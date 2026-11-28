@@ -869,7 +869,8 @@ export function Planung() {
                               </>
                             ) : (
                               <>
-                                {zeit && <span className={'shrink-0 rounded-[7px] px-1.5 py-0.5 text-[12.5px] font-bold tabular-nums ' + (alleinText ? 'bg-amber-soft text-amber-deep' : 'bg-surface-2 text-ink')}>{zeit}{alleinText && ' ?'}</span>}
+                                {/* Ohne grauen Hintergrund, wie im schmalen Balken (Amir 28.11.2026: einheitlich) */}
+                                {zeit && <span className={'shrink-0 text-[12.5px] font-bold tabular-nums ' + (alleinText ? 'text-amber-deep' : 'text-ink')}>{zeit}{alleinText && ' ?'}</span>}
                                 <span className="min-w-0 truncate text-[14px] font-semibold text-ink2">{name}</span>
                                 {/* Hinweis fürs Team (0049): kleines Zeichen, der Text steht im Tooltip und im Tag */}
                                 {plan.hinweis && <MessageSquareText size={12} className="shrink-0 text-ink3" aria-label="mit Hinweis" />}
