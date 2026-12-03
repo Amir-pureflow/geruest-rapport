@@ -81,6 +81,16 @@ export function Bestaetigung() {
       body: JSON.stringify({ token, aktion, kommentar: kommentar.trim() || undefined }),
     }).catch(() => null);
     setSendet(false);
+    if (r && (r.status === 409 || r.status === 410)) {
+      // Abgelaufen (410) oder das Büro hat den Rapport inzwischen zurück auf Entwurf genommen (409): nochmals senden
+      // hilft nicht — den Grund der Function zeigen und die Knöpfe wegnehmen (T-4, 03.12.2026).
+      const j = (await r.json().catch(() => null)) as { fehler?: string } | null;
+      setZustand('fehler');
+      setMeldung(j?.fehler ?? (r.status === 410
+        ? 'Dieser Link ist abgelaufen. Bitte melden Sie sich beim Absender.'
+        : 'Dieser Regierapport wird gerade überarbeitet. Sie erhalten ihn neu per Mail.'));
+      return;
+    }
     if (!r || !r.ok) {
       setSendeFehler('Das hat nicht geklappt — bitte nochmals versuchen.');
       return;

@@ -364,10 +364,12 @@ export function Zusatzauftrag() {
   /** Versehentlich erledigt → wieder offen; der Stand ergibt sich dann wieder aus den Daten. */
   async function wiederOeffnen(a: Auftrag) {
     if (!supabase) return;
-    await supabase
+    const { error } = await supabase
       .from('zusatzauftrag')
       .update({ status: 'offen', erledigt_grund: null, erledigt_am: null, erledigt_von: null })
       .eq('id', a.id);
+    // Nie still scheitern (T-4, 03.12.2026)
+    if (error) setFehler('Konnte nicht wieder öffnen: ' + error.message);
     void ladeListe();
   }
 

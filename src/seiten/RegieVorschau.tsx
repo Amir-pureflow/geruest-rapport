@@ -3,13 +3,13 @@
  * Aufruf: /regie/neu?meldung=<tagesmeldung_id> (aus der Wochenübersicht, gelbe Karte).
  * Gibt es zur Meldung schon einen Rapport, geht es direkt dorthin.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Shell } from '../ui/Shell';
 import { FotoGalerie } from '../ui/FotoGalerie';
 import { supabase } from '../lib/supabase';
-import { formatChf } from '../lib/tarif';
-import { ausIso, lang } from '../lib/datum';
+import { formatChf, rund5, tarifHinweis } from '../lib/tarif';
+import { ausIso, iso, lang } from '../lib/datum';
 import { positionenAusEintraegen, regierapportAnlegen, summe, vorhandenerRapport, type RegiePosition } from '../lib/regie';
 
 interface Meldung {
@@ -34,6 +34,8 @@ function tagKurz(isoDatum: string): string {
 
 export function RegieVorschau() {
   const navigiere = useNavigate();
+  /** SGUV-Liste läuft ab? Wie im Entwurf (RegieDetail) — die Vorschau rechnet mit denselben Ansätzen. */
+  const tarifWarnung = useMemo(() => tarifHinweis(iso(new Date())), []);
   const meldungId = new URLSearchParams(window.location.search).get('meldung');
   // Überstunden am normalen Tag: nur die Mehrzeit ist Regie, nicht der ganze Tag
   const nurUeber = new URLSearchParams(window.location.search).get('nur') === 'ueber';
@@ -70,6 +72,7 @@ export function RegieVorschau() {
   async function speichern() {
     if (!supabase || !meldung?.baustelle) return;
     setZustand('speichert');
+    setFehler('');
     const erg = await regierapportAnlegen(supabase, { meldungId: meldung.id, baustelleId: meldung.baustelle.id, zusatzauftragId: auftragId, positionen });
     if ('fehler' in erg) { setZustand('bereit'); setFehler(erg.fehler); return; }
     navigiere(`/regie/${erg.id}`, { replace: true });
@@ -79,6 +82,11 @@ export function RegieVorschau() {
 
   return (
     <Shell zurueck schmal>
+      {tarifWarnung && (
+        <p className={'mb-4 rounded-xl px-4 py-3 text-sm ' + (tarifWarnung.art === 'abgelaufen' ? 'bg-accent-soft text-accent-deep' : 'bg-amber-soft text-ink')} role="status">
+          {tarifWarnung.text}
+        </p>
+      )}
       <div className="space-y-5">
         <header>
           <p className="lbl mb-1">Regierapport · Vorschau</p>
@@ -86,7 +94,8 @@ export function RegieVorschau() {
           {meldung?.baustelle && <p className="mt-1 text-sm text-ink3"><span className="knr">{meldung.baustelle.konto_nr}</span> · noch nicht gespeichert</p>}
         </header>
 
-        {zustand === 'fehler' && <div className="card border-accent/40 bg-accent-soft text-sm">{fehler}</div>}
+        {/* Auch ein Fehler beim Speichern (Zustand wieder «bereit») muss sichtbar sein — vorher stand er nirgends */}
+        {fehler && <div className="card border-accent/40 bg-accent-soft text-sm">{zustand === 'fehler' ? fehler : 'Nicht gespeichert: ' + fehler}</div>}
 
         {meldung && (
           <>
@@ -114,9 +123,17 @@ export function RegieVorschau() {
                   </div>
                 ))}
               </div>
+              {/* Total auf 5 Rappen wie im Entwurf, im PDF und in der Datenbank (rund5 / regie_rund5, 0056) — vorher stand hier
+                  die ungerundete Summe und der gespeicherte Entwurf zeigte danach einen anderen Betrag */}
+              {rund5(summe(positionen)) !== summe(positionen) && (
+                <div className="mt-2 flex items-center justify-between text-sm text-ink3">
+                  <span>Rundung auf 5 Rappen</span>
+                  <span className="font-mono tabular-nums">{formatChf(rund5(summe(positionen)) - summe(positionen))}</span>
+                </div>
+              )}
               <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
                 <span className="font-display font-semibold">Total</span>
-                <span className="font-mono text-lg font-semibold tabular-nums text-accent-deep">{formatChf(summe(positionen))}</span>
+                <span className="font-mono text-lg font-semibold tabular-nums text-accent-deep">{formatChf(rund5(summe(positionen)))}</span>
               </div>
               <p className="mt-1 text-[11px] text-ink3">
                 Lieferwagen, Etappenzuschlag und Materialmiete kommen im Entwurf dazu, Stunden lassen sich dort anpassen.

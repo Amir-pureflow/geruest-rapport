@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase';
 import { formatChf, materialmiete, tarifNachCode, positionBetrag, rund5, totalAnzeige, tarifHinweis, ETAPPE_MIN_RAPPEN } from '../lib/tarif';
 import { ausIso, iso, lang, stunden } from '../lib/datum';
 import { taetigkeitText } from '../lib/zusatzauftrag';
+import { funktionsFehlerText } from '../lib/funktionsfehler';
 
 /**
  * Phase 4 — der einzelne Regierapport:
@@ -157,8 +158,9 @@ export function RegieDetail() {
     setPdfLaeuft(true);
     const fenster = window.open('', '_blank');
     const { data, error } = await supabase.functions.invoke('regierapport-pdf', { body: { regierapport_id: rapport.id } });
+    const text = (await funktionsFehlerText(data, error, 'PDF nicht erstellt')) ?? (data?.url ? null : 'PDF nicht erstellt: keine Datei zurückbekommen.');
     setPdfLaeuft(false);
-    if (error || !data?.url) { fenster?.close(); setFehler('PDF konnte nicht erstellt werden: ' + (data?.fehler ?? error?.message ?? '')); return; }
+    if (text) { fenster?.close(); setFehler(text); return; }
     if (fenster) fenster.location.href = data.url; else window.open(data.url, '_blank');
   }
   const [beschriebInfo, setBeschriebInfo] = useState('');
@@ -203,6 +205,9 @@ export function RegieDetail() {
    *  die Meldung des Teams und deren Fotos bleiben unberührt (Beleg). */
   async function entwurfVerwerfen() {
     if (!supabase || !id || rapport?.status !== 'entwurf') return;
+    // Schon einmal verschickt (zurück auf Entwurf nach einer Rückfrage): bleibt. Der Zustellnachweis lässt sich bei echten
+    // Firmen nicht löschen (0041) — vorher waren dann die Positionen weg und der Rapport stand leer da (T-4, 03.12.2026).
+    if (rapport.versendet_am) return;
     // Dateien im Bucket bleiben liegen (Regel #8, Migration 0009 erlaubt kein Löschen) — nur die Verweise gehen weg.
     await supabase.from('foto').delete().eq('regierapport_id', id);
     await supabase.from('regie_position').delete().eq('regierapport_id', id);
@@ -457,17 +462,12 @@ export function RegieDetail() {
     const { data, error } = await supabase.functions.invoke('regierapport-senden', {
       body: { regierapport_id: id, empfaenger_email: empfaenger.trim() },
     });
+    // Bei einem Fehlerstatus steckt der Grund im Antworttext, nicht in error.message — 400/403/502/500 und «kein Netz»
+    // je mit einem verständlichen Satz (lib/funktionsfehler.ts), nie still und nie «non-2xx status code».
+    const text = await funktionsFehlerText(data, error, 'Nicht gesendet');
     setSendet(false);
-    let antwortFehler = (data as { fehler?: string } | null)?.fehler;
-    // Bei einem Fehlerstatus steckt der Grund im Antworttext, nicht in error.message.
-    if (!antwortFehler && error && 'context' in error && error.context instanceof Response) {
-      try {
-        const j = (await error.context.json()) as { fehler?: string };
-        antwortFehler = j.fehler;
-      } catch { /* kein JSON */ }
-    }
-    if (error || antwortFehler) {
-      setFehler(antwortFehler ?? error?.message ?? 'Versand fehlgeschlagen.');
+    if (text) {
+      setFehler(text);
       return;
     }
     void laden();
@@ -697,7 +697,7 @@ export function RegieDetail() {
                   Fester Betreff «Regie {rapport.baustelle?.bezeichnung} · {rapport.baustelle?.konto_nr}»,
                   Frist läuft ab Versand 3 Tage.
                 </p>
-                <div className="border-t border-line pt-3">
+                {!rapport.versendet_am && <div className="border-t border-line pt-3">
                   {!verwerfenFrage ? (
                   <button type="button" onClick={() => setVerwerfenFrage(true)} className="text-xs font-semibold text-ink3 underline underline-offset-2">
                     Entwurf verwerfen
@@ -711,7 +711,7 @@ export function RegieDetail() {
                     </div>
                   </div>
                   )}
-                </div>
+                </div>}
               </section>
             ) : (
               <section className="card space-y-2">
@@ -739,6 +739,8 @@ export function RegieDetail() {
                     {kopiert ? 'Kopiert ✓' : 'Kundenlink kopieren'}
                   </button>
                 </div>
+                {/* Fehler ausserhalb des Entwurfs (z. B. «Korrigieren — zurück auf Entwurf» scheitert) — sonst stand er nirgends */}
+                {fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>}
               </section>
             )}
             {/* Ursprung: woher die Zahlen kommen — Tagesmeldung des Teams und die Bestellung des Kunden */}
