@@ -1834,7 +1834,7 @@ function EinsatzDialog({
                 <button type="button" onClick={() => setBaustelle(null)} className="flex w-full items-center gap-3 text-left" title="Andere Baustelle wählen">
                   <span className="w-20 shrink-0 text-[13.5px] font-semibold text-ink3">Baustelle</span>
                   <span className="flex min-w-0 flex-1 items-center gap-2">
-                    <span className="knr bg-white">{baustelle.konto_nr}</span>
+                    <span className="knr">{baustelle.konto_nr}</span>
                     <span className="truncate text-[15px] font-semibold text-ink">{baustelle.bezeichnung || 'Baustelle'}</span>
                   </span>
                   <ChevronRight size={16} className="shrink-0 text-ink3" aria-hidden="true" />
