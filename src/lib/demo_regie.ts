@@ -15,7 +15,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addTage, iso, montag } from './datum';
-import { tarifNachCode, positionBetrag, materialmiete, ETAPPE_MIN_RAPPEN, RUECKFALL_ANSATZ_RAPPEN } from './tarif';
+import { tarifNachCode, positionBetrag, materialmiete, ETAPPE_MIN_RAPPEN, RUECKFALL_ANSATZ_RAPPEN, rund5 } from './tarif';
 import type { DemoBetrieb, Protokoll } from './demo';
 
 export interface ZusatzauftragRow {
@@ -189,7 +189,7 @@ export function erzeugeDemoRegie(d: DemoBetrieb, opts: { heute: Date; userId: st
     regierapporte.push({
       id: rid, zusatzauftrag_id: za?.id ?? null, tagesmeldung_id: m.id, baustelle_id: m.baustelle_id,
       nummer: `RR-2026-${String(nummer++).padStart(4, '0')}`,
-      status, betrag_rappen: basis + miete, frist_bis: status === 'entwurf' ? null : iso(frist),
+      status, betrag_rappen: rund5(basis + miete) /* Total auf 5 Rappen wie echte Rapporte (0056) */, frist_bis: status === 'entwurf' ? null : iso(frist),
       erstellt_am: ts(erstellt, 9, z.int(0, 59)),
       versendet_am: status === 'entwurf' ? null : ts(versendet, 10, z.int(0, 59)),
       bestaetigt_am: bestaetigt ? ts(bestaetigt, 14, z.int(0, 59)) : null,

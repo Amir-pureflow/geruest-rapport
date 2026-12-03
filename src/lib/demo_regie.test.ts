@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { erzeugeDemoBetrieb } from './demo';
 import { erzeugeDemoRegie } from './demo_regie';
+import { rund5 } from './tarif';
 
 const baustellen = Array.from({ length: 217 }, (_, i) => ({
   id: `b${i}`,
@@ -27,12 +28,12 @@ describe('Demodaten Regie — nur für Firmen mit MODUS_ERFASSUNG = regie', () =
     }
   });
 
-  it('jeder Rapport hat Positionen, und der Betrag ist deren Summe', () => {
+  it('jeder Rapport hat Positionen, und der Betrag ist deren Summe auf 5 Rappen', () => {
     expect(r.regierapporte.length).toBeGreaterThan(0);
     for (const rap of r.regierapporte) {
       const pos = r.positionen.filter((p) => p.regierapport_id === rap.id);
       expect(pos.length).toBeGreaterThan(0);
-      expect(rap.betrag_rappen).toBe(pos.reduce((s, p) => s + p.betrag_rappen, 0));
+      expect(rap.betrag_rappen).toBe(rund5(pos.reduce((s, p) => s + p.betrag_rappen, 0)));
       // Materialmiete liegt immer oben drauf (SGUV) — sonst stimmt die Vorrechnung nicht
       expect(pos.some((p) => p.tarif_code === 'materialmiete')).toBe(true);
     }

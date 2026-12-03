@@ -19,7 +19,9 @@ set search_path = public
 as $$
   select coalesce((select f.ist_demo from regierapport r join firma f on f.id = r.firma_id where r.id = p_rapport), false)
 $$;
-revoke all on function regie_ist_demo(uuid) from public, anon, authenticated;
+revoke all on function regie_ist_demo(uuid) from public, anon;
+-- authenticated braucht Execute: die Sperr-Trigger laufen mit den Rechten der Sitzung (03.12.2026 beim ersten Laden vergessen)
+grant execute on function regie_ist_demo(uuid) to authenticated, service_role;
 
 create or replace function regie_position_pruefen()
 returns trigger
