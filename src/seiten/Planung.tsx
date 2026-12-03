@@ -921,6 +921,11 @@ export function Planung() {
                         // Wetter an den Baustellen des Teams (nur mit Ort — ohne Ort steht das Gebiet oben im Kopf)
                         const wetterHier = einsaetzeHier.map((p) => (p.baustelle ? wetter.ort.get(`${p.baustelle.id}|${dIso}`) : undefined)).filter((w): w is WetterTag => !!w);
                         const wetterWarn = warnungenZusammen(wetterHier);
+                        // Nichts Besonderes an dem Tag (Amir 04.12.2026): kein Knopf — die leere Pille beim Darüberfahren sah wie ein
+                        // Fehler aus. Den Tag öffnet man über den Einsatz-Balken; der Platz im Raster bleibt.
+                        if (leer && !zelleMarkiert) {
+                          return <div key={'t' + dIso} aria-hidden="true" style={{ gridColumn: tagSpalte(i), gridRow: zeileTag }} />;
+                        }
                         return (
                           <button key={'t' + dIso} type="button" onClick={() => setTagWahl({ teamId: team.id, datum: dIso })}
                             ref={zelleMarkiert && team.id === markTeams[0]?.id ? markZelle : undefined}
