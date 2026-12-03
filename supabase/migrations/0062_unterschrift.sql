@@ -14,8 +14,8 @@
 --   Das unterschriebene PDF liegt als rapporte/<id>/bestaetigt-<…>.pdf neben dem versandten (nie überschreiben);
 --   spätere Fassungen eines versandten, noch nicht bestätigten Rapports als rapporte/<id>/fassung-<…>.pdf.
 --
--- Beleg-Schutz (Auslöser `regierapport_beleg_schutz`, Einwand E-5): `versendet_von` setzt nur der Server
--- (Service-Role); `pdf_pfad` nach dem Versand (versendet_am gesetzt) nur der Server — das Büro könnte sonst den
+-- Beleg-Schutz (Auslöser `regierapport_beleg_schutz`, Einwände E-5/E-6): `versendet_von` und `versendet_am` setzt nur
+-- der Server (Service-Role, nie leeren, nie ändern); `pdf_pfad` nach dem Versand (versendet_am gesetzt) nur der Server — das Büro könnte sonst den
 -- Verweis auf das versandte bzw. unterschriebene PDF auf eine eigene Datei biegen. Vor dem Versand wie bisher.
 --
 -- Regeln, die die Datenbank selbst durchsetzt (Auslöser `regierapport_unterschrift_schutz`):
@@ -124,6 +124,9 @@ begin
     if new.versendet_von is not null then
       raise exception 'Wer versendet hat, trägt nur der Versand ein' using errcode = '42501';
     end if;
+    if new.versendet_am is not null then
+      raise exception 'Den Versand trägt nur der Versand ein' using errcode = '42501';
+    end if;
     if new.pdf_pfad is not null and new.versendet_am is not null then
       raise exception 'Das PDF eines versendeten Rapports setzt nur der Server' using errcode = '42501';
     end if;
@@ -131,6 +134,11 @@ begin
   end if;
   if new.versendet_von is distinct from old.versendet_von then
     raise exception 'Wer versendet hat, trägt nur der Versand ein' using errcode = '42501';
+  end if;
+  -- E-6: versendet_am setzt nur der Versand (regierapport-senden). Leeren hiesse: Beleg überschreibbar, pdf_pfad offen,
+  -- Linkablauf verschoben. Die App selbst schreibt versendet_am nirgends (ausser «Demo laden», oben ausgenommen).
+  if new.versendet_am is distinct from old.versendet_am then
+    raise exception 'Den Versand trägt nur der Versand ein' using errcode = '42501';
   end if;
   if new.pdf_pfad is distinct from old.pdf_pfad and (old.versendet_am is not null or old.status <> 'entwurf') then
     raise exception 'Das PDF eines versendeten Rapports setzt nur der Server' using errcode = '42501';

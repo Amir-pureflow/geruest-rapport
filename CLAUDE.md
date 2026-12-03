@@ -369,11 +369,13 @@ Der Geschäftsführer einer neuen Gerüstbaufirma will eine echte Unterschrift i
   auf die neue — der Kundenlink bietet sie zum Herunterladen an. Scheitert das PDF, bleibt die Bestätigung gültig:
   `console.error` + `detail.pdf_fehler` im Verlauf («Unterschriebenes PDF nicht erstellt»), das Büro drückt wie bisher
   «PDF mit Unterschrift» (`regierapport-pdf`). Gelungen: `detail.pdf` = neuer Pfad.
-- **Versandter Beleg bleibt (E-4, Regel #8):** `rapporte/<id>.pdf` wird nur geschrieben, solange der Rapport **nie
-  versendet** war (`versendet_am` leer, `pdfZiel` in `rapport_pdf.ts`). Danach immer eine neue Datei, nie überschreiben:
+- **Versandter Beleg bleibt (E-4/E-6, Regel #8):** Kein PDF wird je überschrieben (`upsert: false`). `rapporte/<id>.pdf`
+  nur, solange der Rapport **nie versendet** war (`versendet_am` leer, `pdfZiel` in `rapport_pdf.ts`) und die Datei noch
+  nicht existiert — sonst `fassung-<uuid>.pdf`. Nach dem Versand immer eine neue Datei:
   bestätigt → `bestaetigt-<uuid>.pdf`, sonst (auch nach «Korrigieren») → `fassung-<uuid>.pdf`; `pdf_pfad` zeigt auf die
   neueste. Gilt für Büro-«PDF», «PDF mit Unterschrift» und erneuten Versand.
-- **Beleg-Schutz (E-5, Auslöser `regierapport_beleg_schutz`):** `versendet_von` setzt nur der Server (Service-Role),
+- **Beleg-Schutz (E-5/E-6, Auslöser `regierapport_beleg_schutz`):** `versendet_von` und `versendet_am` setzt nur der
+  Server (Service-Role; nie leeren, nie ändern — die App schreibt `versendet_am` nur bei «Demo laden»),
   `pdf_pfad` nach dem Versand nur der Server; vor dem Versand wie bisher. Demo-Firma ausgenommen (wie 0060).
 - **Härtung Kundenlink:** Der Server zählt die Tinte im PNG (`unterschriftTinte`: entpacken mit `DecompressionStream`,
   Filter rückgängig, ≥ 100 deckende Pixel über ≥ 30 px) — leeres Feld oder Punkt → 400. Bewusst das Bild statt

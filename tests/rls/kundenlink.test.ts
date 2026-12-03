@@ -172,7 +172,8 @@ describe('PDF-Function: nur das eigene Büro', () => {
     const r = await pdf(await anmelden('A', 'buero'), F.A.rapport);
     const d = await r.json();
     expect(r.status, JSON.stringify(d)).toBe(200);
-    expect(d.pfad).toBe(`rapporte/${F.A.rapport}.pdf`);
+    // rapporte/<id>.pdf entsteht höchstens einmal (E-6); gibt es ihn schon (frühere Testläufe), eine Fassung
+    expect(d.pfad).toMatch(new RegExp(`^rapporte/${F.A.rapport}(\.pdf|/fassung-[0-9a-f-]{36}\.pdf)$`));
     // Versendet: der Beleg rapporte/<id>.pdf bleibt, das Büro bekommt eine neue Fassung
     sql(`update regierapport set versendet_am = now() where id='${F.A.rapport}';`);
     const d2 = await (await pdf(await anmelden('A', 'buero'), F.A.rapport)).json();
@@ -326,7 +327,7 @@ describe('Unterschriebenes PDF automatisch nach der Unterschrift (Entscheid Lead
     const { data } = await buero.storage.from('anhaenge').download(name);
     return data ? new Uint8Array(await data.arrayBuffer()) : null;
   };
-  /** Der «versandte» Beleg: PDF vor dem Versand (rapporte/<id>.pdf), danach gilt der Rapport als versendet */
+  /** Der «versandte» Beleg: PDF vor dem Versand (rapporte/<id>.pdf, gibt es den schon: eine Fassung), danach versendet */
   const versandBeleg = async () => {
     sql(`update regierapport set versendet_am = null where id='${F.A.rapport}';`);
     expect((await bueroPdf()).status).toBe(200);
@@ -336,9 +337,8 @@ describe('Unterschriebenes PDF automatisch nach der Unterschrift (Entscheid Lead
 
   it('Unterschrift → neues PDF im Ordner des Rapports, pdf_pfad zeigt darauf, das versandte PDF bleibt unverändert', async () => {
     schalter(true);
-    await versandBeleg(); // «versandte» Fassung: rapporte/<id>.pdf
-    const alt = `rapporte/${F.A.rapport}.pdf`;
-    expect(pdfPfad()).toBe(alt);
+    await versandBeleg(); // «versandte» Fassung
+    const alt = pdfPfad();
     const altStand = objekt(alt);
     expect(altStand).not.toBe('-');
     const r = await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Sandra Gerber', unterschrift: UNTERSCHRIFT });
@@ -392,8 +392,9 @@ describe('Unterschriebenes PDF automatisch nach der Unterschrift (Entscheid Lead
   it('ohne Schalter: kein neues PDF, pdf_pfad bleibt', async () => {
     schalter(false);
     await versandBeleg();
+    const beleg = pdfPfad();
     await antworten({ token: F.A.token, aktion: 'bestaetigt' });
-    expect(pdfPfad()).toBe(`rapporte/${F.A.rapport}.pdf`);
+    expect(pdfPfad()).toBe(beleg);
   });
 
   it('PDF scheitert → Bestätigung mit Unterschrift bleibt gültig, Fehler im Verlauf, das Büro erzeugt es danach', async () => {
@@ -420,10 +421,23 @@ describe('Unterschriebenes PDF automatisch nach der Unterschrift (Entscheid Lead
     expect(pdfText((await herunterladen(pdfPfad()))!)).toContain('Sandra Gerber');
   });
 
+  it('E-6: selbst wenn versendet_am leer wäre, überschreibt das Büro-PDF den Beleg nicht (md5 vorher = nachher)', async () => {
+    await versandBeleg();
+    const beleg = pdfPfad();
+    const vorher = await md5(beleg);
+    const stand = objekt(beleg);
+    // Datenbank-Verwaltung (am Schutz vorbei) leert versendet_am — die Function darf trotzdem nicht überschreiben
+    sqlStreng(`update regierapport set versendet_am = null where id='${F.A.rapport}';`);
+    expect((await bueroPdf()).status).toBe(200);
+    expect(pdfPfad()).toMatch(new RegExp(`^rapporte/${F.A.rapport}/fassung-[0-9a-f-]{36}\\.pdf$`));
+    expect(await md5(beleg)).toBe(vorher);
+    expect(objekt(beleg)).toBe(stand);
+  });
+
   it('E-4: «PDF» und «PDF mit Unterschrift» im Büro überschreiben den versandten Beleg nie (md5 vorher = nachher)', async () => {
     schalter(true);
     await versandBeleg();
-    const beleg = `rapporte/${F.A.rapport}.pdf`;
+    const beleg = pdfPfad();
     const vorher = await md5(beleg);
     const stand = objekt(beleg);
     // Versendet, noch nicht bestätigt: Büro holt das PDF → neue Fassung
@@ -479,6 +493,25 @@ describe('Beleg-Schutz: versendet_von und pdf_pfad (Einwand E-5, 0062)', () => {
       update regierapport set status='bestaetigt', bestaetigt_am=now() where id='${F.A.rapport}';`);
     expect((await setzen(`rapporte/${F.A.rapport}.pdf`)).error).not.toBeNull();
     expect(wert()).toBe(`-|${eigene}`);
+  });
+
+  it('E-6: Büro kann versendet_am weder leeren noch ändern noch beim Anlegen setzen (versendet und bestätigt)', async () => {
+    const buero = await anmelden('A', 'buero');
+    const vorher = sql(`select versendet_am from regierapport where id='${F.A.rapport}';`);
+    for (const w of [null, '2020-01-01T00:00:00Z', new Date().toISOString()]) {
+      const { error } = await buero.from('regierapport').update({ versendet_am: w }).eq('id', F.A.rapport);
+      expect(error?.code, String(w)).toBe('42501');
+    }
+    sqlStreng(`update regierapport set status='bestaetigt', bestaetigt_am=now() where id='${F.A.rapport}';`);
+    expect((await buero.from('regierapport').update({ versendet_am: null }).eq('id', F.A.rapport)).error).not.toBeNull();
+    expect(sql(`select versendet_am from regierapport where id='${F.A.rapport}';`)).toBe(vorher);
+    const { error: e3 } = await buero.from('regierapport').insert({ id: crypto.randomUUID(), baustelle_id: F.A.baustelle, firma_id: F.A.firma, status: 'entwurf', betrag_rappen: 0, versendet_am: new Date().toISOString() });
+    expect(e3?.code).toBe('42501');
+    for (const [f, rolle] of [['A', 'chef'], ['A', 'monteur'], ['B', 'buero']] as const) {
+      const c = await anmelden(f, rolle);
+      await c.from('regierapport').update({ versendet_am: null }).eq('id', F.A.rapport);
+      expect(sql(`select versendet_am from regierapport where id='${F.A.rapport}';`), `${f}/${rolle}`).toBe(vorher);
+    }
   });
 
   it('Chefmonteur, Monteur und fremdes Büro: ändern nichts (0 Zeilen oder gesperrt)', async () => {

@@ -144,7 +144,7 @@ describe('PDF mit Unterschrift (0062)', () => {
  * `rapportPdfErzeugen` mit einer nachgebauten Datenbank: welche Datei, welcher Sachbearbeiter (Entscheid Lead T-8 —
  * nach der Unterschrift erzeugt `bestaetigung` das PDF neu, ohne angemeldeten Aufrufer).
  */
-function attrappe(stand: { versendet_von?: string | null; spalteFehlt?: boolean; hochladenScheitert?: boolean; status?: string; versendet_am?: string | null } = {}) {
+function attrappe(stand: { versendet_von?: string | null; spalteFehlt?: boolean; hochladenScheitert?: boolean; status?: string; versendet_am?: string | null; vorhanden?: string[] } = {}) {
   const hochgeladen: { pfad: string; upsert: boolean }[] = [];
   const geaendert: Record<string, unknown>[] = [];
   const kopf = {
@@ -176,6 +176,7 @@ function attrappe(stand: { versendet_von?: string | null; spalteFehlt?: boolean;
         download: async () => ({ data: null }),
         upload: async (pfad: string, _b: Uint8Array, o: { upsert: boolean }) => {
           hochgeladen.push({ pfad, upsert: o.upsert });
+          if (!o.upsert && stand.vorhanden?.includes(pfad)) return { error: { message: 'The resource already exists' } };
           return { error: stand.hochladenScheitert ? { message: 'exists' } : null };
         },
       }),
@@ -196,10 +197,20 @@ describe('Unterschriebenes PDF nach der Bestätigung (Entscheid Lead T-8)', () =
     expect(texte()).toContain('Bestätigt durch');
   });
 
-  it('ohne Pfad, nie versendet: rapporte/<id>.pdf, eigene frühere Fassung überschreiben (wie bisher)', async () => {
+  it('ohne Pfad, nie versendet: rapporte/<id>.pdf — aber nie überschreiben (E-6)', async () => {
     const a = attrappe();
     await rapportPdfErzeugen(a.supa, 'r1', {});
-    expect(a.hochgeladen).toEqual([{ pfad: 'rapporte/r1.pdf', upsert: true }]);
+    expect(a.hochgeladen).toEqual([{ pfad: 'rapporte/r1.pdf', upsert: false }]);
+    expect(a.geaendert).toEqual([{ pdf_pfad: 'rapporte/r1.pdf' }]);
+  });
+
+  it('rapporte/<id>.pdf gibt es schon (z. B. versendet_am wurde geleert) → neue Fassung, Beleg bleibt (E-6)', async () => {
+    const a = attrappe({ vorhanden: ['rapporte/r1.pdf'] });
+    const erg = await rapportPdfErzeugen(a.supa, 'r1', {});
+    expect(a.hochgeladen.map((h) => h.upsert)).toEqual([false, false]);
+    expect(a.hochgeladen[0].pfad).toBe('rapporte/r1.pdf');
+    expect(erg.pfad).toMatch(/^rapporte\/r1\/fassung-[0-9a-f-]{36}\.pdf$/);
+    expect(a.geaendert).toEqual([{ pdf_pfad: erg.pfad }]);
   });
 
   it('ohne Pfad, versendet/bestätigt (Büro «PDF mit Unterschrift»): neue Datei, nie rapporte/<id>.pdf (E-4)', async () => {
@@ -313,12 +324,12 @@ describe('Leere oder fast leere Unterschrift (Server zählt die Tinte im Bild)',
 });
 
 describe('Versandter Beleg wird nie überschrieben (Einwand E-4)', () => {
-  it('nie versendet → rapporte/<id>.pdf (überschreiben wie bisher); danach immer eine neue Datei', () => {
-    expect(pdfZiel('r1', { status: 'entwurf', versendet_am: null }, 'k')).toEqual({ pfad: 'rapporte/r1.pdf', ueberschreiben: true });
-    expect(pdfZiel('r1', { status: 'versendet', versendet_am: '2026-12-01T08:00:00Z' }, 'k')).toEqual({ pfad: fassungPdfPfad('r1', 'k'), ueberschreiben: false });
+  it('nie versendet → rapporte/<id>.pdf (gibt es ihn schon: Fassung); danach immer eine neue Datei', () => {
+    expect(pdfZiel('r1', { status: 'entwurf', versendet_am: null }, 'k')).toEqual({ pfad: 'rapporte/r1.pdf', ausweichen: 'rapporte/r1/fassung-k.pdf' });
+    expect(pdfZiel('r1', { status: 'versendet', versendet_am: '2026-12-01T08:00:00Z' }, 'k')).toEqual({ pfad: fassungPdfPfad('r1', 'k'), ausweichen: null });
     // «Korrigieren» setzt auf Entwurf zurück, versendet_am bleibt — der erste Beleg bleibt trotzdem unangetastet
     expect(pdfZiel('r1', { status: 'entwurf', versendet_am: '2026-12-01T08:00:00Z' }, 'k').pfad).toBe('rapporte/r1/fassung-k.pdf');
-    expect(pdfZiel('r1', { status: 'rueckfrage', versendet_am: '2026-12-01T08:00:00Z' }, 'k').ueberschreiben).toBe(false);
-    expect(pdfZiel('r1', { status: 'bestaetigt', versendet_am: '2026-12-01T08:00:00Z' }, 'k')).toEqual({ pfad: bestaetigtPdfPfad('r1', 'k'), ueberschreiben: false });
+    expect(pdfZiel('r1', { status: 'rueckfrage', versendet_am: '2026-12-01T08:00:00Z' }, 'k').pfad).toBe('rapporte/r1/fassung-k.pdf');
+    expect(pdfZiel('r1', { status: 'bestaetigt', versendet_am: '2026-12-01T08:00:00Z' }, 'k')).toEqual({ pfad: bestaetigtPdfPfad('r1', 'k'), ausweichen: null });
   });
 });
