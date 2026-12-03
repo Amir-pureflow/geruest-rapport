@@ -1170,9 +1170,12 @@ export function Cockpit() {
                         ))}
 
                         {faelle.map(({ meldung, eintraege: liste, ausloeser, geprueft, info, rapport, keineRegie: keineRegieGrund }) => (
-                          <div key={meldung.id} className={'rounded-[12px] border p-3 ' + (rapport || keineRegieGrund || geprueft || info ? 'border-line bg-ground' : 'border-amber/40 bg-amber-soft/60') + (markierteMeldung === meldung.id ? ' ring-2 ring-steel' : '')}>
+                          // 04.12.2026 (Amir: Grau und Gelb «sehen altmodisch aus»): weisse Karte wie die Wochenzellen (Konzept A),
+                          // der Stand steckt im feinen Strich links — Bernstein = noch entscheiden, Grün = erledigt, Blau = nur Info.
+                          <div key={meldung.id} className={'relative overflow-hidden rounded-[14px] border bg-surface py-3.5 pl-5 pr-4 shadow-[0_1px_2px_rgb(17_17_19/0.04)] ' + (rapport || keineRegieGrund || geprueft || info ? 'border-line' : 'border-amber/35') + (markierteMeldung === meldung.id ? ' ring-2 ring-steel' : '')}>
+                            <span className={'absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full ' + (info ? 'bg-steel' : rapport || keineRegieGrund || geprueft ? 'bg-good' : 'bg-amber')} aria-hidden="true" />
                             <div className="flex items-baseline justify-between gap-2">
-                              <span className="font-display text-[14px] font-semibold">
+                              <span className={'font-display text-[14px] font-semibold ' + (rapport || keineRegieGrund || geprueft || info ? 'text-ink' : 'text-amber-deep')}>
                                 {rapport ? 'Regierapport angelegt ✓'
                                   : keineRegieGrund ? 'Keine Regie ✓'
                                   : info ? 'Länger gearbeitet'
@@ -1190,7 +1193,7 @@ export function Cockpit() {
                               </div>
                             )}
                             {meldung.transkript && (
-                              <div className="mt-2 rounded-[10px] bg-surface px-3 py-2 text-sm text-ink2">
+                              <div className="mt-2 rounded-[10px] bg-ground px-3 py-2 text-sm text-ink2">
                                 <p className="italic">«{meldung.transkript}»</p>
                                 {meldung.transkript_quelle && (
                                   <details className="mt-1 text-xs text-ink3">
