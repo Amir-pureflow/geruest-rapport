@@ -39,7 +39,7 @@ describe('Stufen (Entscheid Lead E-3: dieselben Zahlen wie Kachel und Regie-List
         rapport({ id: 're', status: 'bestaetigt', zusatzauftrag_id: 'e' }),
       ],
     );
-    expect(n).toEqual({ offen: 4, beim_kunden: 3, bestaetigt: 1, offenAuftraege: 2 });
+    expect(n).toEqual({ offen: 4, beim_kunden: 3, bestaetigt: 1, offenAuftraege: 2, wartetUnterschrift: 0 });
   });
 
   it('«Beim Kunden» der Karte = Anzahl der Kachel', () => {
@@ -48,7 +48,7 @@ describe('Stufen (Entscheid Lead E-3: dieselben Zahlen wie Kachel und Regie-List
   });
 
   it('ohne Aufträge und Rapporte alles 0', () => {
-    expect(stufenZaehlen([], [])).toEqual({ offen: 0, beim_kunden: 0, bestaetigt: 0, offenAuftraege: 0 });
+    expect(stufenZaehlen([], [])).toEqual({ offen: 0, beim_kunden: 0, bestaetigt: 0, offenAuftraege: 0, wartetUnterschrift: 0 });
   });
 });
 
@@ -150,7 +150,7 @@ describe('Übersicht', () => {
       [{ id: 'r1', status: 'versendet', betrag_rappen: 100, frist_bis: '2026-12-01' }],
       HEUTE,
     );
-    expect(u.stufen).toEqual({ offen: 0, beim_kunden: 1, bestaetigt: 0, offenAuftraege: 0 });
+    expect(u.stufen).toEqual({ offen: 0, beim_kunden: 1, bestaetigt: 0, offenAuftraege: 0, wartetUnterschrift: 0 });
     expect(u.schritte.map((s) => s.text)).toEqual(['Frist abgelaufen — beim Kunden nachfragen']);
   });
 });
@@ -221,5 +221,34 @@ describe('Regierapporte ohne Zusatzauftrag (Entscheid Lead 03.12.2026: jeder Hin
     expect(k.fristAbgelaufen).toBe(2);
     expect(u.schritte.filter((s) => s.text.includes('Frist abgelaufen'))).toHaveLength(2);
     expect(u.stufen.beim_kunden).toBe(k.anzahl); // gleiche Zahl in Kachel und Karte (E-3)
+  });
+});
+
+describe('Nachtrag (T-9, 0063): erst mit Unterschrift freigegeben', () => {
+  it('wartet auf die Unterschrift: nicht offen, kein Schritt — nur gezählt', () => {
+    const a = [auftrag({ id: 'n1', stand: 'wartet_unterschrift', nachtrag_stand: 'wartet' }), auftrag({ id: 'n2', stand: 'wartet_unterschrift', nachtrag_stand: 'entwurf' })];
+    const u = zusatzUebersicht(a, [], HEUTE);
+    expect(u.stufen).toEqual({ offen: 0, beim_kunden: 0, bestaetigt: 0, offenAuftraege: 0, wartetUnterschrift: 2 });
+    expect(u.schritte).toEqual([]);
+  });
+  it('unterschrieben: offen fürs Team und Schritt «einplanen» in die Woche des gewünschten Tags', () => {
+    const u = zusatzUebersicht([auftrag({ id: 'n1', stand: 'bestellt', nachtrag_stand: 'unterschrieben', geplant_fuer: '2026-12-10' })], [], HEUTE);
+    expect(u.stufen.offen).toBe(1);
+    expect(u.schritte).toEqual([{ id: 'n1', titel: 'Baustelle n1', text: 'Nachtrag unterschrieben — einplanen', zu: '/planung?woche=2026-12-07', dringend: false }]);
+  });
+  it('unterschrieben, ohne Tag: diese Woche; Tag vorbei oder gemeldet: kein Schritt mehr', () => {
+    expect(naechsteSchritte([auftrag({ id: 'n1', stand: 'bestellt', nachtrag_stand: 'unterschrieben' })], [], HEUTE)[0].zu).toBe('/planung?woche=2026-11-30');
+    expect(naechsteSchritte([auftrag({ id: 'n1', stand: 'bestellt', nachtrag_stand: 'unterschrieben', geplant_fuer: '2026-12-01' })], [], HEUTE)).toEqual([]);
+    expect(naechsteSchritte([auftrag({ id: 'n1', stand: 'gemeldet', nachtrag_stand: 'unterschrieben', gemeldet_am: '2026-12-02' })], [], HEUTE)[0].text).toMatch(/Rapport erstellen/);
+  });
+  it('abgelehnt: dringend «Kunde anrufen», zuerst', () => {
+    const s = naechsteSchritte([
+      auftrag({ id: 'a', stand: 'im_regierapport', regierapport_id: 'r', bestellt_am: '2026-11-01T08:00:00Z' }),
+      auftrag({ id: 'n1', stand: 'abgelehnt', nachtrag_stand: 'abgelehnt' }),
+    ], [], HEUTE);
+    expect(s[0]).toEqual({ id: 'n1', titel: 'Baustelle n1', text: 'Nachtrag abgelehnt — Kunde anrufen', zu: '/zusatzauftrag?auftrag=n1', dringend: true });
+  });
+  it('ohne Nachtrag (bestellt, nachtrag_stand null): wie bisher kein Schritt', () => {
+    expect(naechsteSchritte([auftrag({ id: 'a', stand: 'bestellt', nachtrag_stand: null })], [], HEUTE)).toEqual([]);
   });
 });

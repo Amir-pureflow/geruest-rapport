@@ -8,6 +8,8 @@ Seit 20.09.2026 braucht die App nur noch **eine** Function:
 |---|---|---|
 | `push-senden` | **nein** | Benachrichtigungen «Plan für morgen» (16:00) und «Plan geändert» an die Teamgeräte (Web Push, 0052). Ruft nur die Datenbank auf (pg_net) — Zugang über `x-push-geheim` = `PUSH_GEHEIM` aus `konfiguration`. Verschlüsselung und Signatur in `_shared/webpush.ts` (nur WebCrypto, gegen http_ece und echten Chrome-Empfang geprüft). |
 | `wetter-laden` | **nein** | Wetter der MeteoSchweiz-Lokalprognose (Open Data) für Baustellen und Gebiete (0054). Alle zwei Stunden von der Datenbank aufgerufen (pg_cron → `wetter_anstossen` → pg_net), `{"teil":"tage"}` und `{"teil":"boeen"}` getrennt. Zugang über `x-wetter-geheim` = `WETTER_GEHEIM` aus `konfiguration`. |
+| `nachtrag-senden` | ja | Nachtrag (0063, T-9): das Büro schickt dem Kunden den Link `/n/<token>`. Nur Regie + `funk_nachtrag` der Firma des Auftrags, Empfänger wie Regie, reservierte Domains nur simuliert, Inhalt beim Versand festgehalten. |
+| `nachtrag` | **nein** | Kundenlink zum Nachtrag: GET Inhalt (ohne Token/Mail/Kennungen), POST `unterschreiben` (Name + PNG wie 0062) oder `ablehnen` («Nicht so — bitte melden»). Danach PDF «Nachtrag» nach `nachtraege/<id>/` und Mail an den Kunden. Der `token` ist der Zugang (60 Tage nach Versand, 30 nach Unterschrift oder Ablehnung). |
 | `transkribieren` | ja | Sprachnotiz → Text (Mistral, Voxtral). Zwei Wege: «Vorschau» direkt aus der Erfassung (`audio_base64` + `team_id`, Text wird vor dem Speichern geprüft) und nachträglich per `client_uuid` / `tagesmeldung_id` (offline erfasst, Fehler, «Text erstellen» im Cockpit). Sprache kommt aus `mitarbeiter.sprache`, wird nie geraten. |
 
 Die Regie-Functions `regierapport-senden`, `bestaetigung`, `regierapport-pdf`, `mehrkosten-anzeigen` und
@@ -17,8 +19,8 @@ Dashboard gelöscht werden; die Beschreibung steht in `archiv/regie-und-board/or
 ## Zugang (seit 13.10.2026)
 
 Jede Function mit Service-Role prüft zuerst `aufrufer(req)` aus `_shared/zugang.ts` (Firma + Rolle der Sitzung) und
-vergleicht die `firma_id` der betroffenen Zeile. Nur `bestaetigung` (Kundenlink) läuft ohne JWT — dort ist der
-`link_token` der Zugang, und Antworten zählen nur, solange der Rapport beim Kunden ist.
+vergleicht die `firma_id` der betroffenen Zeile. Nur `bestaetigung` und `nachtrag` (Kundenlinks) laufen ohne JWT — dort
+ist der Token der Zugang, und Antworten zählen nur, solange der Rapport beim Kunden bzw. der Nachtrag offen ist.
 
 ## Deploy
 
@@ -27,6 +29,8 @@ Per Supabase-MCP (`deploy_edge_function`) oder CLI:
 ```
 npx supabase functions deploy transkribieren --project-ref rilknynqwzamgpimniyz --use-api
 npx supabase functions deploy bestaetigung --project-ref rilknynqwzamgpimniyz --use-api --no-verify-jwt
+npx supabase functions deploy nachtrag-senden --project-ref rilknynqwzamgpimniyz --use-api
+npx supabase functions deploy nachtrag --project-ref rilknynqwzamgpimniyz --use-api --no-verify-jwt
 npx supabase functions deploy push-senden --project-ref rilknynqwzamgpimniyz --use-api --no-verify-jwt
 npx supabase functions deploy wetter-laden --project-ref rilknynqwzamgpimniyz --use-api --no-verify-jwt
 ```
