@@ -2,12 +2,14 @@
 // Briefkopf, Rechnungsadresse, Objekt, «Regierapport Nr.», Arbeit/Beschrieb, Tabelle nach Tarifklasse,
 // Summe, Unterschriftszeile, Fristsatz, Fotos von der Baustelle. Beträge in Rappen (int) → Franken nur bei der Ausgabe.
 //
-// Wird von `regierapport-senden` (Anhang der Kundenmail) und `regierapport-pdf` (Ansicht in der App) genutzt.
+// Wird von `regierapport-senden` (Anhang der Kundenmail), `regierapport-pdf` (Ansicht in der App) und `bestaetigung`
+// (unterschriebene Fassung nach der Unterschrift, T-8) genutzt.
 // Beim Deploy über den MCP liegt die Datei neben index.ts als `./rapport_pdf.ts` (Import wird beim Deploy umgeschrieben).
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from 'npm:pdf-lib@1.17.1';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { pfadPasst } from './zugang.ts';
 import { chf, gruppieren, totalAusZeilen, type Klassenzeile, type Position } from './tarifklassen.ts';
+import { zeitCh } from './unterschrift.ts';
 
 export { chf };
 function menge(hundertstel: number): string {
@@ -35,6 +37,11 @@ export interface RapportDaten {
   firma: Record<string, string>;
   /** Fotos der Team-Meldung und nachgereichte, als Bytes (JPEG/PNG; anderes wird übersprungen). */
   fotos?: Uint8Array[];
+  /**
+   * Unterschrift des Kunden aus dem Kundenlink (0062): Name in Druckschrift, Zeit der Bestätigung (ISO), Bild (PNG).
+   * Ohne → Unterschriftszeile zum Ausfüllen wie bisher.
+   */
+  unterschrift?: { name: string; zeit: string; png: Uint8Array | null } | null;
 }
 
 /** Höchstens so viele Fotos ins PDF — es hängt an der Kundenmail. Die Fotos werden beim Hochladen auf 1600 px verkleinert (~300 KB). */
@@ -165,11 +172,37 @@ export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
   y -= 50;
 
   // ── Unterschrift + Frist ───────────────────────────────────────────────────
-  t('Unterschrift Auftraggeber: ' + '.'.repeat(70), L, y, { g: 10 }); y -= 22;
-  t(`Wir bitten Sie, den Regierapport innert ${d.frist_tage} ${d.frist_tage === 1 ? 'Tag' : 'Tagen'} unterschrieben zu retournieren.`, L, y, { g: 10 }); y -= 14;
-  // Wortlaut wie in der Mail (Prüfung T-6, 03.12.2026): «bestätigen, ohne Anmeldung» + Link ist das Muster von
-  // Phishing-Mails — Spamfilter lesen auch den Text im PDF-Anhang (CLAUDE.md «Regie-Mails: Postfach statt Spam»).
-  if (d.link) { t(`Online ansehen und gegenzeichnen: ${d.link}`, L, y, { g: 9, farbe: grau }); y -= 14; }
+  if (d.unterschrift) {
+    // Im Kundenlink unterschrieben (0062): Block «Bestätigt durch» mit Bild, Name, Datum und Uhrzeit (Schweizer Zeit).
+    // Bildhöhe höchstens 56 pt, Breite höchstens 220 pt, Seitenverhältnis bleibt; ohne lesbares Bild nur Name und Zeit.
+    const bild = d.unterschrift.png ? await bildEinbetten(doc, d.unterschrift.png) : null;
+    // Der Block braucht ~110 pt — reicht es über der Fusszeile nicht mehr, auf die nächste Seite (mit Kopfzeile)
+    if (y - 110 < 56) {
+      seite = doc.addPage(A4);
+      y = 790;
+      t(`Regierapport ${d.nummer ?? ''} · ${d.baustelle?.bezeichnung ?? ''}`.trim(), L, y, { g: 9, farbe: grau });
+      y -= 30;
+    }
+    t('Bestätigt durch', L, y, { f: fett, g: 10 });
+    y -= 8;
+    const linieY = y - 60;
+    if (bild) {
+      const s = Math.min(220 / bild.width, 56 / bild.height, 1);
+      const w = bild.width * s, h = bild.height * s;
+      seite.drawImage(bild, { x: L, y: linieY + 2, width: w, height: h });
+    }
+    seite.drawLine({ start: { x: L, y: linieY }, end: { x: L + 240, y: linieY }, thickness: 0.6, color: grau });
+    y = linieY - 13;
+    t(d.unterschrift.name, L, y, { g: 10 }); y -= 13;
+    const zeit = zeitCh(d.unterschrift.zeit);
+    t(`Digital unterschrieben${zeit ? ` am ${zeit} Uhr` : ''} über den Bestätigungslink`, L, y, { g: 9, farbe: grau }); y -= 14;
+  } else {
+    t('Unterschrift Auftraggeber: ' + '.'.repeat(70), L, y, { g: 10 }); y -= 22;
+    t(`Wir bitten Sie, den Regierapport innert ${d.frist_tage} ${d.frist_tage === 1 ? 'Tag' : 'Tagen'} unterschrieben zu retournieren.`, L, y, { g: 10 }); y -= 14;
+    // Wortlaut wie in der Mail (Prüfung T-6, 03.12.2026): «bestätigen, ohne Anmeldung» + Link ist das Muster von
+    // Phishing-Mails — Spamfilter lesen auch den Text im PDF-Anhang (CLAUDE.md «Regie-Mails: Postfach statt Spam»).
+    if (d.link) { t(`Online ansehen und gegenzeichnen: ${d.link}`, L, y, { g: 9, farbe: grau }); y -= 14; }
+  }
 
   // ── Fotos von der Baustelle (seit 08.10.2026) ──────────────────────────────
   // Vorher nur im Kundenlink. Kunden wollen sie im Rapport selbst («die Fotos müssen alle manuell eingefügt
@@ -234,16 +267,43 @@ export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
   return await doc.save();
 }
 
-/** Daten laden, PDF bauen, im Bucket «anhaenge» unter rapporte/<id>.pdf ablegen, pdf_pfad setzen. */
-export async function rapportPdfErzeugen(supa: SupabaseClient, regierapportId: string, opts: { basisUrl?: string; sachbearbeiter?: string | null } = {}) {
+/** Dateiname des unterschriebenen PDFs, das `bestaetigung` nach der Unterschrift erzeugt (T-8): eigener Name je
+ * Bestätigung im Ordner des Rapports — das zuvor versandte `rapporte/<id>.pdf` bleibt unverändert liegen (Regel #8). */
+export function bestaetigtPdfPfad(rapportId: string, kennung: string): string {
+  return `rapporte/${rapportId}/bestaetigt-${kennung.replace(/[^A-Za-z0-9-]/g, '')}.pdf`;
+}
+
+/** Spätere Fassung eines versendeten, noch nicht bestätigten Rapports (Büro «PDF», erneuter Versand nach «Korrigieren»). */
+export function fassungPdfPfad(rapportId: string, kennung: string): string {
+  return `rapporte/${rapportId}/fassung-${kennung.replace(/[^A-Za-z0-9-]/g, '')}.pdf`;
+}
+
+/**
+ * Wohin das PDF gehört (Einwände E-4/E-6, Regel #8): Keine PDF-Datei wird je überschrieben. `rapporte/<id>.pdf` nur,
+ * solange der Rapport nie versendet war — und auch dann nur, wenn es die Datei noch nicht gibt (sonst `ausweichen`:
+ * `fassung-<uuid>.pdf`). So bleibt der Beleg, selbst wenn `versendet_am` je falsch leer wäre. Versendet + bestätigt →
+ * `bestaetigt-<uuid>.pdf`, versendet und noch nicht bestätigt (auch nach «Korrigieren») → `fassung-<uuid>.pdf`.
+ */
+export function pdfZiel(rapportId: string, stand: { status: string | null; versendet_am: string | null }, kennung: string): { pfad: string; ausweichen: string | null } {
+  if (!stand.versendet_am) return { pfad: `rapporte/${rapportId}.pdf`, ausweichen: fassungPdfPfad(rapportId, kennung) };
+  if (stand.status === 'bestaetigt') return { pfad: bestaetigtPdfPfad(rapportId, kennung), ausweichen: null };
+  return { pfad: fassungPdfPfad(rapportId, kennung), ausweichen: null };
+}
+
+/**
+ * Daten laden, PDF bauen, im Bucket «anhaenge» ablegen, pdf_pfad setzen. Ziel nach `pdfZiel` (oder `pfad`, T-8: nach
+ * der Unterschrift); nie überschreiben (`upsert: false`) — gibt es `rapporte/<id>.pdf` schon, eine neue Fassung.
+ * Sachbearbeiter: der Aufrufer; sonst wer den Rapport versendet hat (`versendet_von`, 0062); sonst die Firma wie bisher.
+ */
+export async function rapportPdfErzeugen(supa: SupabaseClient, regierapportId: string, opts: { basisUrl?: string; sachbearbeiter?: string | null; pfad?: string } = {}) {
   const { data: rRoh, error } = await supa
     .from('regierapport')
-    .select('id, nummer, betrag_rappen, beschrieb, erstellt_am, link_token, tagesmeldung_id, firma:firma_id(name, briefkopf_name, briefkopf_slogan, briefkopf_adresse, briefkopf_tel, briefkopf_fax, briefkopf_mail, briefkopf_web, briefkopf_bank, briefkopf_mwst), baustelle:baustelle_id(bezeichnung, konto_nr, strasse, plz, ort, kunde:kunde_id(name, adresse, ansprechperson, frist_tage)), tagesmeldung:tagesmeldung_id(datum, client_uuid)')
+    .select('id, status, versendet_am, nummer, betrag_rappen, beschrieb, erstellt_am, link_token, tagesmeldung_id, firma:firma_id(name, briefkopf_name, briefkopf_slogan, briefkopf_adresse, briefkopf_tel, briefkopf_fax, briefkopf_mail, briefkopf_web, briefkopf_bank, briefkopf_mwst), baustelle:baustelle_id(bezeichnung, konto_nr, strasse, plz, ort, kunde:kunde_id(name, adresse, ansprechperson, frist_tage)), tagesmeldung:tagesmeldung_id(datum, client_uuid)')
     .eq('id', regierapportId)
     .single();
   if (error || !rRoh) throw new Error('Regierapport nicht gefunden');
   const r = rRoh as unknown as {
-    id: string; nummer: string | null; betrag_rappen: number | null; beschrieb: string | null; erstellt_am: string; link_token: string;
+    id: string; status: string | null; versendet_am: string | null; nummer: string | null; betrag_rappen: number | null; beschrieb: string | null; erstellt_am: string; link_token: string;
     tagesmeldung_id: string | null;
     firma: {
       name: string; briefkopf_name: string | null; briefkopf_slogan: string | null; briefkopf_adresse: string | null;
@@ -269,6 +329,20 @@ export async function rapportPdfErzeugen(supa: SupabaseClient, regierapportId: s
     return data ? new Uint8Array(await data.arrayBuffer()) : null;
   }))).filter((b): b is Uint8Array => !!b);
   const firma: Record<string, string> = Object.fromEntries((conf ?? []).map((k: { schluessel: string; wert: string }) => [k.schluessel, k.wert]));
+
+  // Unterschrift aus dem Kundenlink (0062) — eigene Abfrage: ohne die Spalten (0062 nicht eingespielt) wie bisher
+  let unterschrift: RapportDaten['unterschrift'] = null;
+  const { data: u } = await supa.from('regierapport').select('status, bestaetigt_am, unterschrieben_von, unterschrift_pfad, versendet_von').eq('id', r.id).maybeSingle();
+  const us = u as { status: string; bestaetigt_am: string | null; unterschrieben_von: string | null; unterschrift_pfad: string | null; versendet_von: string | null } | null;
+  if (us && us.status === 'bestaetigt' && us.unterschrieben_von && us.bestaetigt_am) {
+    let png: Uint8Array | null = null;
+    // Nur aus dem Ordner dieses Rapports (zugang.ts)
+    if (us.unterschrift_pfad && pfadPasst(us.unterschrift_pfad, `rapporte/${r.id}/unterschrift`)) {
+      const { data } = await supa.storage.from('anhaenge').download(us.unterschrift_pfad);
+      png = data ? new Uint8Array(await data.arrayBuffer()) : null;
+    }
+    unterschrift = { name: us.unterschrieben_von, zeit: us.bestaetigt_am, png };
+  }
 
   // Briefkopf der Firma schlägt die globalen Werte (Migration 0021). Leere Felder lassen den
   // alten Wert stehen, damit nichts bricht, solange eine Firma ihren Briefkopf nicht erfasst hat.
@@ -296,15 +370,27 @@ export async function rapportPdfErzeugen(supa: SupabaseClient, regierapportId: s
     arbeitsdatum: r.tagesmeldung?.datum ?? null,
     kunde: r.baustelle?.kunde ? { name: r.baustelle.kunde.name, adresse: r.baustelle.kunde.adresse, ansprechperson: r.baustelle.kunde.ansprechperson } : null,
     baustelle: r.baustelle ? { bezeichnung: r.baustelle.bezeichnung, konto_nr: r.baustelle.konto_nr, strasse: r.baustelle.strasse, plz: r.baustelle.plz, ort: r.baustelle.ort } : null,
-    sachbearbeiter: opts.sachbearbeiter ?? null,
+    sachbearbeiter: opts.sachbearbeiter || us?.versendet_von || null,
     positionen: (pos ?? []) as Position[],
     firma,
     fotos,
+    unterschrift,
   });
-  const pfad = `rapporte/${r.id}.pdf`;
-  const { error: up } = await supa.storage.from('anhaenge').upload(pfad, bytes, { contentType: 'application/pdf', upsert: true });
+  const ziel = opts.pfad
+    ? { pfad: opts.pfad, ausweichen: null }
+    : pdfZiel(r.id, { status: r.status ?? null, versendet_am: r.versendet_am ?? null }, crypto.randomUUID());
+  let pfad = ziel.pfad;
+  const eigen = (p: string) => pfadPasst(p, `rapporte/${r.id}.pdf`, `rapporte/${r.id}/bestaetigt-`, `rapporte/${r.id}/fassung-`);
+  if (!eigen(pfad)) throw new Error('PDF-Pfad gehört nicht zu diesem Rapport');
+  // Nie überschreiben (Regel #8): gibt es die Datei schon (z. B. den versandten Beleg rapporte/<id>.pdf), neue Fassung
+  let { error: up } = await supa.storage.from('anhaenge').upload(pfad, bytes, { contentType: 'application/pdf', upsert: false });
+  if (up && ziel.ausweichen && eigen(ziel.ausweichen)) {
+    pfad = ziel.ausweichen;
+    ({ error: up } = await supa.storage.from('anhaenge').upload(pfad, bytes, { contentType: 'application/pdf', upsert: false }));
+  }
   if (up) throw new Error('PDF konnte nicht gespeichert werden: ' + up.message);
-  await supa.from('regierapport').update({ pdf_pfad: pfad }).eq('id', r.id);
+  const { error: zeiger } = await supa.from('regierapport').update({ pdf_pfad: pfad }).eq('id', r.id);
+  if (zeiger) throw new Error('pdf_pfad konnte nicht nachgeführt werden: ' + zeiger.message);
   const dateiname = `${(r.nummer ?? 'Regierapport').replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`;
   return { bytes, pfad, dateiname };
 }

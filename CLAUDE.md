@@ -338,6 +338,59 @@ ausgefüllte Tagesmeldung bleibt. Büro-Ansichten bleiben immer deutsch, auch au
   Überstunden = orë shtesë, Sprachnotiz = mesazh zanor, Gast = ndihmës, Regie bleibt Regie — mit Leuten von der
   Baustelle prüfen.
 
+## Kundenlink mit Unterschrift (T-8, 0062, 03.12.2026)
+
+Der Geschäftsführer einer neuen Gerüstbaufirma will eine echte Unterschrift im Regierapport statt eines Klicks.
+- **Wann:** nur, wenn die Firma **des Rapports** Regie hat UND `funk_unterschrift` (0061). Das entscheidet die Edge Function
+  `bestaetigung` auf dem Server (`unterschriftVerlangt` in `_shared/unterschrift.ts`) und meldet es im GET als
+  `unterschrift_verlangt` — der Kunde ist nicht angemeldet, `funktion()` der App gilt für ihn nicht. Ohne Schalter ist
+  alles wie vorher (Klick, mitgeschickte Unterschrift wird ignoriert). Fehlen 0061/0062, gilt «nicht verlangt».
+- **Seite** (`Bestaetigung.tsx`): Unterschriftsfeld + Pflichtfeld «Name in Druckschrift»; «Unterschreiben und
+  bestätigen» erst, wenn beides da ist («Es fehlt noch: …»). Rückfrage wie bisher, ohne Unterschrift.
+- **Feld** `src/ui/Unterschrift.tsx` — **wiederverwendbar** (Nachtrag T-9): Pointer Events mit `getCoalescedEvents`,
+  Kurven durch die Mitten, Fläche × devicePixelRatio (max. 3), `touch-action: none` nur auf dem Feld, «Löschen»,
+  Stand vorgelesen (aria-live). Gibt nach jedem Strich ein PNG (Ausschnitt, durchsichtig, max. 1200 × 500) oder null.
+  Zu kurz = Gesamtstrich < 90 px oder schmaler als 40 px. Logik + Tests in `src/lib/unterschrift.ts`.
+- **Speichern** (Edge Function, Service-Role): Name (2–80 Zeichen, ≥ 2 Buchstaben, bereinigt) und PNG prüfen (echte
+  PNG-Signatur, IHDR, IEND, Masse 20–4000 px, ≤ 200 KB; sonst 400 mit `feld`) → Bild nach
+  `rapporte/<id>/unterschrift-<uuid>.png` (eigener Name je Versuch, nie überschreiben) → Stand, `bestaetigt_am`,
+  `unterschrieben_von`, `unterschrift_pfad` in **einer** Änderung mit `.in('status', BEIM_KUNDEN)`. Scheitert das
+  Hochladen, ändert sich nichts; scheitert die Änderung, bleibt nur eine unbenutzte Datei (Regel #8). Zeit = `bestaetigt_am`.
+  `zustellung_log.detail` bekommt `unterschrieben_von` + `unterschrift: true`.
+- **Datenbank (0062):** Spalten `regierapport.unterschrieben_von`, `unterschrift_pfad` (beides oder nichts, Pfad nur im
+  eigenen Ordner), `versendet_von`. Auslöser `regierapport_unterschrift_schutz`: setzen nur Service-Role und nur zusammen mit «bestätigt»;
+  nach der Bestätigung gesperrt für alle. Speicher-Regel `anhaenge_firma_schreiben`: das Büro darf in `rapporte/…`
+  keine Datei «unterschrift…», «bestaetigt-…» oder «fassung-…» hochladen (sonst Fälschung). Demo-Firma (`ist_demo`) ausgenommen, wie 0060.
+- **PDF** (`rapport_pdf.ts`): unterschrieben → Block «Bestätigt durch» mit Bild, Name, «Digital unterschrieben am
+  03.12.2026, 14:32 Uhr» (Europe/Zurich, `zeitCh`) statt Unterschriftszeile/Fristsatz; rutscht bei Platzmangel auf
+  Seite 2. **Nach der Unterschrift erzeugt `bestaetigung` das PDF sofort neu** (Entscheid Lead T-8: Kunde und Büro
+  bekommen nie ein PDF ohne Unterschrift als «bestätigt»): neue Datei `rapporte/<id>/bestaetigt-<uuid>.pdf`
+  (`bestaetigtPdfPfad`, `upsert: false`), das versandte `rapporte/<id>.pdf` bleibt liegen (Regel #8), `pdf_pfad` zeigt
+  auf die neue — der Kundenlink bietet sie zum Herunterladen an. Scheitert das PDF, bleibt die Bestätigung gültig:
+  `console.error` + `detail.pdf_fehler` im Verlauf («Unterschriebenes PDF nicht erstellt»), das Büro drückt wie bisher
+  «PDF mit Unterschrift» (`regierapport-pdf`). Gelungen: `detail.pdf` = neuer Pfad.
+- **Versandter Beleg bleibt (E-4/E-6, Regel #8):** Kein PDF wird je überschrieben (`upsert: false`). `rapporte/<id>.pdf`
+  nur, solange der Rapport **nie versendet** war (`versendet_am` leer, `pdfZiel` in `rapport_pdf.ts`) und die Datei noch
+  nicht existiert — sonst `fassung-<uuid>.pdf`. Nach dem Versand immer eine neue Datei:
+  bestätigt → `bestaetigt-<uuid>.pdf`, sonst (auch nach «Korrigieren») → `fassung-<uuid>.pdf`; `pdf_pfad` zeigt auf die
+  neueste. Gilt für Büro-«PDF», «PDF mit Unterschrift» und erneuten Versand.
+- **Beleg-Schutz (E-5/E-6, Auslöser `regierapport_beleg_schutz`):** `versendet_von` und `versendet_am` setzt nur der
+  Server (Service-Role; nie leeren, nie ändern — die App schreibt `versendet_am` nur bei «Demo laden»),
+  `pdf_pfad` nach dem Versand nur der Server; vor dem Versand wie bisher. Demo-Firma ausgenommen (wie 0060).
+- **Härtung Kundenlink:** Der Server zählt die Tinte im PNG (`unterschriftTinte`: entpacken mit `DecompressionStream`,
+  Filter rückgängig, ≥ 100 deckende Pixel über ≥ 30 px) — leeres Feld oder Punkt → 400. Bewusst das Bild statt
+  mitgeschickter Strichlängen: gespeichert und gezeigt wird das Bild, Strichdaten könnte jeder ebenso erfinden.
+  Ungültiges JSON → 400 «Ungültige Anfrage.»; 500 nur allgemein (Details nur im Log). Scheitert die Abfrage von
+  Schalter/Firma aus anderem Grund als fehlender Spalte → 503 «Bitte später nochmals versuchen» statt ohne Unterschrift.
+- **Sachbearbeiter im PDF:** `regierapport-senden` speichert den Namen aus der Sitzung des Aufrufers in
+  `regierapport.versendet_von` (0062; Zeitplan/Erinnerung ohne Aufrufer lässt ihn stehen). `rapportPdfErzeugen` nimmt
+  den Aufrufer, sonst `versendet_von`, sonst wie bisher die Firma (alte Rapporte ohne Wert).
+- **Büro** (`RegieDetail.tsx`): Karte «Unterschrift der Bauleitung» (signierter Link 5 Min., Name, Zeit) über dem Verlauf;
+  im Verlauf «unterschrieben von …». Lesen nur Büro (0048 + `anhang_gehoert_firma`).
+- **Demo:** mit eingeschaltetem Schalter bekommen bestätigte Demo-Rapporte eine erfundene Unterschrift (`demoStriche`,
+  im Browser zu PNG) und einen ganzen erfundenen Namen («M. Huber» → «Marco Huber», `demoDruckname`).
+- Nach Änderungen: `bestaetigung`, `regierapport-pdf`, `regierapport-senden` neu ausliefern (alle nutzen `_shared`).
+
 ## Regie-Mails: Postfach statt Spam (20.10.2026)
 
 Amir: «Sie dürfen nicht im Spam landen.» Regeln in `supabase/functions/regierapport-senden`:
@@ -616,7 +669,7 @@ Lesende Prüfung genauso, mit SQL statt `-f` (z. B. `select … from information
 - Eine Datei läuft als ein Block: scheitert eine Zeile, bleibt die ganze Datei draussen. Danach mit einer Abfrage
   bestätigen, nicht glauben.
 - Am Ende einer Migration mit neuen Spalten/Tabellen: `notify pgrst, 'reload schema';`.
-- **Stand:** 0061 (Zusatzfunktionen je Firma, `funk_*` + erweitertes `firma_schutz`) am 03.12.2026 vom Lead per CLI
+- **Stand:** 0062 (Unterschrift im Kundenlink, T-8) ist **noch nicht eingespielt** — nur lokal geprüft. 0061 (Zusatzfunktionen je Firma, `funk_*` + erweitertes `firma_schutz`) am 03.12.2026 vom Lead per CLI
   eingespielt, vorher zurückgerollt getestet (Büro echte Firma gesperrt 42501, andere Spalte erlaubt, Demo-Büro erlaubt,
   fremde Firma 0 Zeilen, postgres erlaubt, zwei Läufe ändern die Demo nicht); bestätigt: We-Plan alles ausser Standort an,
   echte Firmen alles aus. 0060 (Regie-Sperren nicht für Demo) ist live (`regie_ist_demo` vorhanden). 0059 (Nachtarbeit: Enden bis 2880 Min., zählt zum Starttag) am 28.11.2026 im SQL-Editor eingespielt und bestätigt. 0058 (getippt_am = Zeit des Tippens für «gemeldet um», von der DB begrenzt) am 28.11.2026 im SQL-Editor eingespielt und bestätigt. 0056 (Regie-Betrag aus den Zeilen, 5 Rappen, bestätigt = eingefroren) und 0057 (eine Normalmeldung je Team, Tag und Baustelle, Fehlercode RPD01) am 28.11.2026 von Amir im SQL-Editor eingespielt, danach lesend bestätigt — der Supabase-Connector von claude.ai lehnt Schreiben in VS Code still ab («declined»), darum SQL-Editor. 0001–0054 sind eingespielt (0054 = Wetter, am 25.10.2026 nach zurückgerolltem Test: Punkt nach Koordinaten vor PLZ, nur eigene Firma, Hilfsfunktionen und Schreiben gesperrt, Zeitplan; 0053 = Fehlt melden, am 25.10.2026 nach zurückgerolltem Test: Rechte je Rolle,
@@ -666,7 +719,7 @@ src/lib/zusatzauftrag.ts          Tätigkeits- und Grundtexte (nie der DB-Code a
 src/seiten/Zusatzauftrag.tsx      Regie-Modus: Kundenbestellung am Telefon festhalten
 src/seiten/RegieListe.tsx         Regie-Modus: Entwurf → beim Kunden → bestätigt, offene Rückfragen zuoberst
 src/seiten/RegieVorschau.tsx      Regie-Modus: Rapport vorrechnen (Positionen aus den Stunden)
-src/seiten/RegieDetail.tsx        Regie-Modus: senden, Zustellnachweis, Rückfrage, PDF
+src/seiten/RegieDetail.tsx        Regie-Modus: senden, Zustellnachweis, Rückfrage, PDF, Unterschrift der Bauleitung (0062)
 src/seiten/Auswertung.tsx         Regie-Modus: Regie je Baustelle, Kunde, Monat
 src/seiten/Planung.tsx            Regie-Modus: Planung Team × Tag (ersetzt 06.10.2026 das Board) — Einsatz für Tag/Woche/länger planen, ändern, entfernen; schreibt jahresplan + planaenderung
 src/lib/planung.ts                Spuren, Ausschnitt, Schnellwahl der Zeiträume, Konfliktliste (+ Tests)
@@ -689,7 +742,10 @@ supabase/functions/push-senden/   Versand (Web Push, Schlüssel aus konfiguratio
 supabase/functions/_shared/webpush.ts  VAPID + aes128gcm nur mit WebCrypto
 src/ui/Landkarte.tsx              MapLibre mit swisstopo-Vektorkarten (nur von Karte.tsx nachgeladen)
 src/ui/AdressSuche.tsx            Adresssuche mit Trefferliste (Baustellen, Werkhof)
-src/seiten/Bestaetigung.tsx       Kundenlink ohne Login (/b/:token) — nur im Regie-Modus
+src/seiten/Bestaetigung.tsx       Kundenlink ohne Login (/b/:token) — nur im Regie-Modus; mit funk_unterschrift Unterschrift + Name (0062)
+src/ui/Unterschrift.tsx           Unterschriftsfeld (Finger/Stift/Maus), wiederverwendbar — Kundenlink, Nachtrag
+src/lib/unterschrift.ts           Unterschrift: gültig/zu kurz, glatte Linie, PNG-Ausschnitt, Demo-Unterschrift (+ Tests)
+supabase/functions/_shared/unterschrift.ts  Prüfung auf dem Server: PNG, Name, Pfad, Schweizer Zeit, «verlangt?»
 src/lib/datum.ts                  Wochen-/Datumshelfer, NORMALTAG_MIN
 src/lib/foto.ts                   Fotos verkleinern (1600 px, JPEG) vor Queue/Upload
 src/ui/Diagramm.tsx               DiagrammKarte, WochenTeams — je Tag eine Zeile mit Spur (Flächen, keine Bibliothek, kein SVG); ZusatzStufen (ersetzt 03.12.2026 den Trichter), RegieMonate, Fristen
@@ -701,7 +757,7 @@ src/ui/FotoGalerie.tsx            Vorschau aus dem Bucket «anhaenge» (signiert
 src/ui/Sprachnotiz.tsx            Pegelbalken während der Aufnahme, Text-Enthüllung nach dem Speichern
 src/ui/Shell.tsx                  Rahmen: Büro-Ansichten mit Bereichsleiste (md) / Seitenleiste (lg), Baustellen-Ansichten Handy-Spalte
 supabase/functions/transkribieren Sprachnotiz → Text (Mistral)
-supabase/migrations/              0001–0015 historisch (inkl. Regie-Tabellen) · 0016 Zeiten von–bis · 0017 Firmen-Schalter (durch 0019 abgelöst) · 0019 mehrere Firmen, Rechte je Firma · 0020 Dateien und Rapportnummern je Firma · 0021 Briefkopf je Firma · 0026 normaler Arbeitstag je Firma · 0027 Zusatzauftrag «erledigt» ohne Regie · 0028 «Gelb markieren ab» je Firma · 0029 dritte Zeitspanne (Znüni-Pause abziehen) · 0030 absichtlich leer · 0031 Korrekturen nach normalem Arbeitstag der Firma · 0032 Einladung und Gerät (verworfen) · 0033 persönliche Zugänge, entfernt 0032 wieder · 0034 Konten aus der Verwaltung, Mail-Domain je Firma, inaktiv = kein Zugang · 0035 Funktionen nie ohne Anmeldung · 0036 Wünsche Arbnor/Mehmeti 10.10. (Pause je Firma, Lieferwagen, Abwesenheiten, Einsatz je Person) · 0037 Spanisch (es, Azure es-ES) · 0038 Verlauf der Planung (plan_verlauf + Auslöser) · 0039 Demo: Verlauf nach «Demo laden» leeren · 0040 Firma der Subunternehmer · 0041 Rechte je Rolle · 0042 Dateien am Regierapport · 0043 Meldung ersetzen in einer Transaktion · 0044 Pause am Morgen frei einstellbar · 0045 Sprachnotiz Pflicht ab (Grenze je Firma) · 0046 dieselbe Grenze als Tagestotal · 0047 Arbeitsbeginn und Mittag je Firma (Pause im Vormittag der Firma) · 0048 Regie-Beträge liest nur das Büro · 0049 Einsatzfelder (Leute nötig, Beginn, Treffpunkt, Hinweis) · 0050 Ort der Baustelle (Koordinaten) und Werkhof · 0051 Posteingang (Auslöser, Bündel, gelesen je Zugang, Feiertage Bern in SQL) · 0052 Benachrichtigungen (push_abo, push_ausgang, 16:00 und Änderungen) · 0053 Fehlt melden (fehlmeldung, Posteingang, Ersatz in der Planung) · 0054 Wetter in der Planung (MeteoSchweiz, wetter_ort + wetter, `wetter_tage(von, bis)`) · 0055 Live-Aktualisierung (Tabellen in der Publikation supabase_realtime) · 0056 Regie-Betrag aus den Zeilen, auf 5 Rappen, beim Bestätigen eingefroren (bestaetigt_betrag_rappen) · 0057 eine normale Meldung je Team, Tag und Baustelle (Trigger, Fehlercode RPD01) · 0058 «gemeldet um» = getippt_am vom Teamgerät (von der DB begrenzt) · 0059 Nachtarbeit (Enden bis 2880 Min., zählt zum Starttag) · 0060 Regie-Sperren aus 0056 gelten nicht für Demo-Firmen (`ist_demo`) · 0061 Zusatzfunktionen je Firma (`funk_*`, nur PureFlow, ausser Demo) — **nächste freie Nummer: 0062** (vor dem Anlegen `git pull`, damit nicht zwei dieselbe Nummer nehmen)
+supabase/migrations/              0001–0015 historisch (inkl. Regie-Tabellen) · 0016 Zeiten von–bis · 0017 Firmen-Schalter (durch 0019 abgelöst) · 0019 mehrere Firmen, Rechte je Firma · 0020 Dateien und Rapportnummern je Firma · 0021 Briefkopf je Firma · 0026 normaler Arbeitstag je Firma · 0027 Zusatzauftrag «erledigt» ohne Regie · 0028 «Gelb markieren ab» je Firma · 0029 dritte Zeitspanne (Znüni-Pause abziehen) · 0030 absichtlich leer · 0031 Korrekturen nach normalem Arbeitstag der Firma · 0032 Einladung und Gerät (verworfen) · 0033 persönliche Zugänge, entfernt 0032 wieder · 0034 Konten aus der Verwaltung, Mail-Domain je Firma, inaktiv = kein Zugang · 0035 Funktionen nie ohne Anmeldung · 0036 Wünsche Arbnor/Mehmeti 10.10. (Pause je Firma, Lieferwagen, Abwesenheiten, Einsatz je Person) · 0037 Spanisch (es, Azure es-ES) · 0038 Verlauf der Planung (plan_verlauf + Auslöser) · 0039 Demo: Verlauf nach «Demo laden» leeren · 0040 Firma der Subunternehmer · 0041 Rechte je Rolle · 0042 Dateien am Regierapport · 0043 Meldung ersetzen in einer Transaktion · 0044 Pause am Morgen frei einstellbar · 0045 Sprachnotiz Pflicht ab (Grenze je Firma) · 0046 dieselbe Grenze als Tagestotal · 0047 Arbeitsbeginn und Mittag je Firma (Pause im Vormittag der Firma) · 0048 Regie-Beträge liest nur das Büro · 0049 Einsatzfelder (Leute nötig, Beginn, Treffpunkt, Hinweis) · 0050 Ort der Baustelle (Koordinaten) und Werkhof · 0051 Posteingang (Auslöser, Bündel, gelesen je Zugang, Feiertage Bern in SQL) · 0052 Benachrichtigungen (push_abo, push_ausgang, 16:00 und Änderungen) · 0053 Fehlt melden (fehlmeldung, Posteingang, Ersatz in der Planung) · 0054 Wetter in der Planung (MeteoSchweiz, wetter_ort + wetter, `wetter_tage(von, bis)`) · 0055 Live-Aktualisierung (Tabellen in der Publikation supabase_realtime) · 0056 Regie-Betrag aus den Zeilen, auf 5 Rappen, beim Bestätigen eingefroren (bestaetigt_betrag_rappen) · 0057 eine normale Meldung je Team, Tag und Baustelle (Trigger, Fehlercode RPD01) · 0058 «gemeldet um» = getippt_am vom Teamgerät (von der DB begrenzt) · 0059 Nachtarbeit (Enden bis 2880 Min., zählt zum Starttag) · 0060 Regie-Sperren aus 0056 gelten nicht für Demo-Firmen (`ist_demo`) · 0061 Zusatzfunktionen je Firma (`funk_*`, nur PureFlow, ausser Demo) · 0062 Unterschrift im Kundenlink (`unterschrieben_von`, `unterschrift_pfad`, `versendet_von`, Schutz-Auslöser für Unterschrift und Beleg, keine «unterschrift…»/«bestaetigt-…»/«fassung-…»-Datei vom Büro) — **nächste freie Nummer: 0063** (vor dem Anlegen `git pull`, damit nicht zwei dieselbe Nummer nehmen)
 archiv/regie-und-board/           Stand vom 20.09. als Nachschlagewerk — nicht mehr die Quelle (Regie ist zurück, hinter Schaltern)
 ```
 

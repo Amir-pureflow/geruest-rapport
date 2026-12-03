@@ -17,6 +17,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addTage, iso, montag } from './datum';
 import { tarifNachCode, positionBetrag, materialmiete, ETAPPE_MIN_RAPPEN, RUECKFALL_ANSATZ_RAPPEN, rund5 } from './tarif';
 import type { DemoBetrieb, Protokoll } from './demo';
+import { funktion } from './einstellungen';
+import { demoStriche, unterschriftPng } from './unterschrift';
 
 export interface ZusatzauftragRow {
   id: string; client_uuid: string; baustelle_id: string; besteller_name: string; besteller_rolle: string;
@@ -33,7 +35,12 @@ export interface RegiePositionRow {
   id: string; regierapport_id: string; tarif_code: string; bezeichnung: string;
   menge_hundertstel: number; ansatz_rappen: number; betrag_rappen: number;
 }
-export interface ZustellungRow { id: string; regierapport_id: string; an: string; ereignis: string; zeitpunkt: string; detail?: { kommentar: string } | null }
+export interface ZustellungRow {
+  id: string; regierapport_id: string; an: string; ereignis: string; zeitpunkt: string;
+  detail?: { kommentar?: string; unterschrieben_von?: string; unterschrift?: boolean } | null;
+}
+/** Beispiel-Unterschrift eines bestätigten Demo-Rapports (Zusatzfunktion «Unterschrift», 0062) — erfundener Name. */
+export interface DemoUnterschrift { regierapport_id: string; name: string }
 
 /** Was die Bauleitung bei einer Rückfrage schreibt — so steht es im Kasten oben am Rapport. */
 const RUECKFRAGE_TEXT = 'Die Zusatzarbeit haben wir so verlangt, das stimmt. Aber waren dafür wirklich zwei Mann nötig? Bitte kurz begründen, dann bestätige ich.';
@@ -43,6 +50,8 @@ export interface DemoRegie {
   regierapporte: RegierapportRow[];
   positionen: RegiePositionRow[];
   zustellungen: ZustellungRow[];
+  /** Nur mit `unterschrift: true` gefüllt: wer welchen bestätigten Rapport unterschrieben hat */
+  unterschriften: DemoUnterschrift[];
 }
 
 /** Derselbe Zufall wie in demo.ts (mulberry32) — eigener Seed, damit die Grunddaten unberührt bleiben. */
@@ -78,6 +87,17 @@ function ts(d: Date, h: number, m: number): string {
   return x.toISOString();
 }
 
+/** «M. Huber» → «Marco Huber»: in Druckschrift steht ein ganzer Name. Erfunden wie die Demo-Kunden selbst. */
+const VORNAMEN: Record<string, string> = {
+  A: 'Andrea', B: 'Beat', C: 'Claudia', D: 'Daniel', E: 'Esther', F: 'Fabian', G: 'Gabriel', H: 'Hans', J: 'Jürg',
+  K: 'Karin', L: 'Lukas', M: 'Marco', N: 'Nadine', O: 'Oliver', P: 'Peter', R: 'Reto', S: 'Sandra', T: 'Thomas',
+  U: 'Urs', V: 'Vera', W: 'Walter', Y: 'Yvonne', Z: 'Zoe', I: 'Iris', Q: 'Quirin', X: 'Xaver',
+};
+export function demoDruckname(ansprechperson: string): string {
+  const m = /^([A-ZÄÖÜ])\.\s*(.+)$/.exec(ansprechperson.trim());
+  return m ? `${VORNAMEN[m[1]] ?? m[1] + '.'} ${m[2]}` : ansprechperson.trim();
+}
+
 const TAETIGKEITEN = ['versetzen', 'ergaenzen', 'teilabbau', 'reparieren'] as const;
 const NOTIZEN = ['Maurer blockiert', 'Fenstermontage braucht Platz', 'Sturmschaden Ostseite', 'Dachdecker braucht Zugang'] as const;
 
@@ -88,7 +108,7 @@ const NOTIZEN = ['Maurer blockiert', 'Fenstermontage braucht Platz', 'Sturmschad
  * versendet, nach vier Tagen auch Rückfragen, nach zehn Tagen bestätigt oder Frist abgelaufen.
  * So ist auf der Regierapporte-Seite jede Spalte besetzt.
  */
-export function erzeugeDemoRegie(d: DemoBetrieb, opts: { heute: Date; userId: string; seed?: number }): DemoRegie {
+export function erzeugeDemoRegie(d: DemoBetrieb, opts: { heute: Date; userId: string; seed?: number; unterschrift?: boolean }): DemoRegie {
   const z = new Zufall(opts.seed ?? 20261002);
   const jetzt = new Date(opts.heute);
   const heute = new Date(opts.heute);
@@ -98,6 +118,7 @@ export function erzeugeDemoRegie(d: DemoBetrieb, opts: { heute: Date; userId: st
   const regierapporte: RegierapportRow[] = [];
   const positionen: RegiePositionRow[] = [];
   const zustellungen: ZustellungRow[] = [];
+  const unterschriften: DemoUnterschrift[] = [];
 
   const kundeVon = (baustelleId: string) => {
     const b = d.baustellen.find((x) => x.id === baustelleId);
@@ -205,7 +226,14 @@ export function erzeugeDemoRegie(d: DemoBetrieb, opts: { heute: Date; userId: st
       }
       if (status === 'bestaetigt' && bestaetigt) {
         zustellungen.push({ id: z.uuid(), regierapport_id: rid, an, ereignis: 'link_geklickt', zeitpunkt: ts(bestaetigt, 14, z.int(0, 30)) });
-        zustellungen.push({ id: z.uuid(), regierapport_id: rid, an, ereignis: 'bestaetigt', zeitpunkt: ts(bestaetigt, 14, z.int(31, 59)) });
+        // Mit Zusatzfunktion «Unterschrift»: die Bauleitung (erfundene Demo-Person) hat im Link unterschrieben. Der Zeitpunkt
+        // der Unterschrift ist bestaetigt_am; der Eintrag im Verlauf trägt den Namen wie beim echten Kundenlink.
+        const signiert = opts.unterschrift ? demoDruckname(k.ansprechperson) : null;
+        if (signiert) unterschriften.push({ regierapport_id: rid, name: signiert });
+        zustellungen.push({
+          id: z.uuid(), regierapport_id: rid, an, ereignis: 'bestaetigt', zeitpunkt: ts(bestaetigt, 14, z.int(31, 59)),
+          ...(signiert ? { detail: { unterschrieben_von: signiert, unterschrift: true } } : {}),
+        });
       }
       if (status === 'rueckfrage') zustellungen.push({ id: z.uuid(), regierapport_id: rid, an, ereignis: 'rueckfrage', zeitpunkt: ts(addTage(versendet, 1), 9, z.int(0, 59)), detail: { kommentar: RUECKFRAGE_TEXT } });
       if (status === 'frist_abgelaufen') zustellungen.push({ id: z.uuid(), regierapport_id: rid, an, ereignis: 'erinnert', zeitpunkt: ts(frist, 8, 0) });
@@ -249,7 +277,7 @@ export function erzeugeDemoRegie(d: DemoBetrieb, opts: { heute: Date; userId: st
     }
   }
 
-  return { zusatzauftraege, regierapporte, positionen, zustellungen };
+  return { zusatzauftraege, regierapporte, positionen, zustellungen, unterschriften };
 }
 
 /** Die vier Regie-Tabellen füllen. Wird nur im Regie-Modus aufgerufen (siehe `demoLaden`). */
@@ -259,7 +287,7 @@ export async function demoRegieLaden(
   userId: string,
   log: Protokoll,
 ): Promise<{ auftraege: number; rapporte: number }> {
-  const r = erzeugeDemoRegie(d, { heute: new Date(), userId });
+  const r = erzeugeDemoRegie(d, { heute: new Date(), userId, unterschrift: funktion('unterschrift') });
   const einfuegen = async (tabelle: string, rows: object[]) => {
     for (let i = 0; i < rows.length; i += 200) {
       const { error } = await client.from(tabelle).insert(rows.slice(i, i + 200) as Record<string, unknown>[]);
@@ -271,5 +299,36 @@ export async function demoRegieLaden(
   await einfuegen('regierapport', r.regierapporte);
   await einfuegen('regie_position', r.positionen);
   await einfuegen('zustellung_log', r.zustellungen);
+  if (r.unterschriften.length > 0) await demoUnterschriftenLaden(client, r.unterschriften, log);
   return { auftraege: r.zusatzauftraege.length, rapporte: r.regierapporte.length };
+}
+
+/**
+ * Beispiel-Unterschriften der bestätigten Demo-Rapporte (0062): im Browser gezeichnet (`demoStriche` → PNG), in den
+ * Ordner des Rapports gelegt, dann Name und Pfad am Rapport gesetzt — das darf nur die Demo-Firma (Auslöser
+ * `regierapport_unterschrift_schutz`). Jede Ladung bekommt eigene Dateinamen (nie überschreiben, Regel #8).
+ * Fehlt 0062 (Spalte unbekannt), wird die Unterschrift übersprungen, der Rest der Demo bleibt.
+ */
+async function demoUnterschriftenLaden(client: SupabaseClient, liste: DemoUnterschrift[], log: Protokoll): Promise<void> {
+  const lauf = Date.now().toString(36);
+  let gesetzt = 0;
+  for (let i = 0; i < liste.length; i += 6) {
+    const ergebnisse = await Promise.all(liste.slice(i, i + 6).map(async (u) => {
+      const png = unterschriftPng(demoStriche(u.name));
+      if (!png) return 'ohne_canvas';
+      const pfad = `rapporte/${u.regierapport_id}/unterschrift-demo-${lauf}.png`;
+      const blob = await (await fetch(png)).blob();
+      const { error: e1 } = await client.storage.from('anhaenge').upload(pfad, blob, { contentType: 'image/png', upsert: false });
+      if (e1 && !/already exists|409/i.test(e1.message)) return 'Datei: ' + e1.message;
+      const { error: e2 } = await client.from('regierapport').update({ unterschrieben_von: u.name, unterschrift_pfad: pfad }).eq('id', u.regierapport_id);
+      if (e2) return e2.code === '42703' || e2.code === 'PGRST204' ? 'spalte_fehlt' : 'Rapport: ' + e2.message;
+      return 'ok';
+    }));
+    gesetzt += ergebnisse.filter((x) => x === 'ok').length;
+    const fehler = ergebnisse.find((x) => x !== 'ok');
+    if (fehler === 'spalte_fehlt') { log('Unterschriften übersprungen — Migration 0062 fehlt noch'); return; }
+    if (fehler === 'ohne_canvas') { log('Unterschriften übersprungen — dieser Browser kann nicht zeichnen'); return; }
+    if (fehler) throw new Error('Unterschrift: ' + fehler);
+  }
+  log(`Unterschriften: ${gesetzt}`);
 }

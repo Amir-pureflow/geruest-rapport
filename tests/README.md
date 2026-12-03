@@ -27,6 +27,7 @@ npx supabase@2 start --workdir tests/lokal               # lokale Datenbank (bei
 # 1) Rechnen (ohne Datenbank) + Firmen-Trennung, Kunden-Link, Geräte/Funkloch (mit lokaler Datenbank)
 npx supabase@2 functions serve --workdir tests/lokal     # in einem zweiten Fenster laufen lassen
 npx vitest run --config tests/vitest.config.ts
+# Läuft die Function-Laufzeit für eine andere Arbeitskopie: eigene Laufzeit + RAPPORTO_FN_URL=http://127.0.0.1:<port>
 
 # 2) Browser: App gegen die lokale Datenbank starten (drittes Fenster) …
 VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_ANON_KEY=<ANON aus tests/umgebung/.env.test> npx vite --port 3000 --strictPort --host 127.0.0.1
@@ -53,7 +54,8 @@ npx supabase@2 stop --workdir tests/lokal
 | `einheit/lohn_excel.test.ts` | Lohn je Woche, Abwesenheiten, Überstunden, Temporärbüro, Excel wieder eingelesen |
 | `einheit/sperre.test.ts` | Die Sperre selbst |
 | `rls/firmen.test.ts` | Firma A sieht/ändert nichts von Firma B (jede Tabelle, jede Rolle, Speicher) |
-| `rls/kundenlink.test.ts` | Kunden-Link: was er zeigt, was der Kunde tun kann; PDF-Function |
+| `rls/kundenlink.test.ts` | Kunden-Link: was er zeigt, was der Kunde tun kann; PDF-Function; Unterschrift (0062): mit/ohne Schalter, ungültiges PNG, zu gross, fehlender Name, doppelt, fremder Pfad, Büro fälscht nicht; unterschriebenes PDF automatisch (neue Datei, altes bleibt, Fehlerfall, `versendet_von`), Beleg nie überschrieben (md5, auch bei geleertem versendet_am), Beleg-Schutz je Rolle (versendet_von, versendet_am, pdf_pfad), leere Unterschrift, ungültiges JSON, 503 |
+| `einheit/unterschrift.test.ts` | Unterschrift: Prüfung auf dem Server (PNG, Name, Zeit) und Block «Bestätigt durch» im PDF; `rapportPdfErzeugen` mit nachgebauter DB (Pfad, nie überschreiben, Sachbearbeiter, pdfZiel), Tinte im PNG (alle Filter, Farbtypen, leer, Punkt). Text echter PDFs: `hilfen/pdftext.ts` |
 | `rls/regie_betrag.test.ts` | Regie-Betrag aus den Zeilen, 5 Rappen, Sperre im Versand/nach Bestätigung (Migration 0056) |
 | `rls/zusatzfunktionen.test.ts` | Zusatzfunktionen `funk_*` (0061): echte Firma nur PureFlow, Demo-Büro darf, Chefmonteur/Monteur/fremde Firma nie |
 | `einheit/zeitfeld.test.ts` | Uhrzeit-Feld lehnt «1775» ab |

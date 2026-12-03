@@ -133,3 +133,31 @@ describe('Demo-Rapporte über den Kundenlink (T-4, 03.12.2026: Vorführung mit R
     });
   }
 });
+
+describe('Demodaten Regie mit Zusatzfunktion «Unterschrift» (T-8, 0062)', () => {
+  const mit = erzeugeDemoRegie(betrieb, { heute, userId, unterschrift: true });
+
+  it('ohne Schalter: keine Unterschriften, Verlauf wie bisher', () => {
+    expect(r.unterschriften).toEqual([]);
+    expect(r.zustellungen.some((z) => z.detail?.unterschrieben_von)).toBe(false);
+  });
+
+  it('mit Schalter: jeder bestätigte Rapport hat genau eine Unterschrift mit ganzem, erfundenem Namen — sonst keiner', () => {
+    const bestaetigt = mit.regierapporte.filter((x) => x.status === 'bestaetigt');
+    expect(bestaetigt.length).toBeGreaterThan(0);
+    expect(mit.unterschriften.map((u) => u.regierapport_id).sort()).toEqual(bestaetigt.map((x) => x.id).sort());
+    for (const u of mit.unterschriften) {
+      expect(u.name).toMatch(/^\p{L}+ \p{L}/u);      // «Marco Huber», nicht «M. Huber»
+      expect(u.name).not.toMatch(/@|\d/);
+    }
+  });
+
+  it('mit Schalter: der Eintrag «bestätigt» im Verlauf trägt den Namen; die übrigen Daten bleiben gleich', () => {
+    for (const u of mit.unterschriften) {
+      const z = mit.zustellungen.find((x) => x.regierapport_id === u.regierapport_id && x.ereignis === 'bestaetigt');
+      expect(z?.detail).toEqual({ unterschrieben_von: u.name, unterschrift: true });
+    }
+    expect(mit.regierapporte).toEqual(r.regierapporte);
+    expect(mit.positionen).toEqual(r.positionen);
+  });
+});
