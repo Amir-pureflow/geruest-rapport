@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ABLEHNUNG_MAX, ablehnungPruefen, empfaengerErlaubt, fantasieAdresse, linkMail, nachtragBetreff, nachtragEingeschaltet,
   nachtragLinkAbgelaufen, nachtragPdfPfad, nachtragStand, nachtragUnterschriftPfad, taetigkeitText, unterschriebenMail,
-  type NachtragInhalt,
+  type NachtragInhalt, fassungPasst, versandAenderung, versenden,
 } from '../../supabase/functions/_shared/nachtrag';
 import { nachtragPdfBauen } from '../../supabase/functions/_shared/nachtrag_pdf';
 import { protokoll } from '../ersatz/pdf-lib';
@@ -132,5 +132,45 @@ describe('PDF «Nachtrag»', () => {
     });
     expect(texte()).toContain('Max Muster');
     expect(texte()).toContain('Unterschrieben durch');
+  });
+});
+
+describe('Versand: erst die Mail, dann alles zusammen (E-8)', () => {
+  it('Mail scheitert → nichts wird umgeschaltet, der alte Stand bleibt', async () => {
+    let umgeschaltet = 0;
+    const r = await versenden({ mail: async () => ({ ok: false, fehler: 'Resend: 500' }), umschalten: async () => { umgeschaltet++; return 'ok'; } });
+    expect(r).toEqual({ art: 'mail_fehler', fehler: 'Resend: 500' });
+    expect(umgeschaltet).toBe(0);
+    // Netzfehler (wirft) ebenso
+    const r2 = await versenden({ mail: async () => { throw new Error('Netz weg'); }, umschalten: async () => { umgeschaltet++; return 'ok'; } });
+    expect(r2.art).toBe('mail_fehler');
+    expect(umgeschaltet).toBe(0);
+  });
+
+  it('Mail raus → einmal umschalten; inzwischen unterschrieben/neu gesendet → Konflikt; Datenbankfehler → Fehler', async () => {
+    const folge: string[] = [];
+    const ok = await versenden({ mail: async () => { folge.push('mail'); return { ok: true, id: 're_1' }; }, umschalten: async () => { folge.push('umschalten'); return 'ok'; } });
+    expect(ok).toEqual({ art: 'ok', mailId: 're_1' });
+    expect(folge).toEqual(['mail', 'umschalten']);
+    expect((await versenden({ mail: async () => ({ ok: true, id: 'x' }), umschalten: async () => 'konflikt' })).art).toBe('konflikt');
+    expect((await versenden({ mail: async () => ({ ok: true, id: 'x' }), umschalten: async () => { throw new Error('db'); } })).art).toBe('fehler');
+  });
+
+  it('eine Änderung: Inhalt, Adresse, Token und Fassung gemeinsam, Ablehnung beantwortet', () => {
+    const i = { text: 'Neu' } as NachtragInhalt;
+    const a = versandAenderung({ inhalt: i, kunde_email: 'k@kunde.test', token: 't-1', jetzt: '2026-12-04T10:00:00.000Z', von: 'Büro', verlauf: [] });
+    expect(a).toEqual({
+      inhalt: i, kunde_email: 'k@kunde.test', token: 't-1', versendet_am: '2026-12-04T10:00:00.000Z', versendet_von: 'Büro',
+      abgelehnt_am: null, ablehnung_text: null, verlauf: [],
+    });
+  });
+
+  it('Fassung: Pflicht und genau die gesehene (Zeitformat der Datenbank egal)', () => {
+    expect(fassungPasst('2026-12-04T10:00:00.123Z', '2026-12-04T10:00:00.123+00:00')).toBe(true);
+    expect(fassungPasst('2026-12-04T10:00:00.123Z', '2026-12-04T10:00:01.123+00:00')).toBe(false);
+    expect(fassungPasst(undefined, '2026-12-04T10:00:00Z')).toBe(false);
+    expect(fassungPasst('', '2026-12-04T10:00:00Z')).toBe(false);
+    expect(fassungPasst('Unsinn', '2026-12-04T10:00:00Z')).toBe(false);
+    expect(fassungPasst('2026-12-04T10:00:00Z', null)).toBe(false);
   });
 });

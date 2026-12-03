@@ -25,6 +25,8 @@
 --     dort niemand ausser der Service-Role (und die Demo-Firma) — keine untergeschobene Unterschrift, kein falsches PDF.
 --   - Posteingang des Büros: «Nachtrag unterschrieben» / «Nachtrag abgelehnt» (Auslöser, neue Art 'nachtrag').
 --   - Kein Regierapport auf einen Nachtrag ohne Unterschrift (auch abgelehnt) — Auslöser auf `regierapport`, jeder Weg.
+--   - Inhalt, Adresse und Token wechseln nur zusammen mit einer neuen Fassung (`versendet_am`) — der Kunde unterschreibt
+--     nur, was er gesehen hat (E-8).
 -- Wiederholbar.
 
 -- ────────────────────────────────────────────────────────────────────────────────────────────
@@ -160,6 +162,13 @@ begin
     or new.unterschrift_pfad is distinct from old.unterschrift_pfad or new.abgelehnt_am is distinct from old.abgelehnt_am
     or new.ablehnung_text is distinct from old.ablehnung_text or new.pdf_pfad is distinct from old.pdf_pfad) then
     raise exception 'Unterschrift und Ablehnung setzt nur der Kundenlink' using errcode = '42501';
+  end if;
+  -- Was der Kunde liest (Inhalt), wohin der Link geht (Adresse, Token) und die Fassung, gegen die seine Unterschrift
+  -- geprüft wird (versendet_am), wechseln nur ZUSAMMEN — sonst könnte er einen Text unterschreiben, den er nie gesehen
+  -- hat (Einwand E-8 der Prüfung T-9). Gilt auch für die Service-Role.
+  if (new.inhalt is distinct from old.inhalt or new.kunde_email is distinct from old.kunde_email or new.token is distinct from old.token)
+     and new.versendet_am is not distinct from old.versendet_am then
+    raise exception 'Inhalt, Adresse und Link ändern sich nur mit einem neuen Versand (neue Fassung)' using errcode = 'P0001';
   end if;
   if new.unterschrieben_am is not null and new.versendet_am is null then
     raise exception 'Unterschreiben geht erst nach dem Versand' using errcode = 'P0001';

@@ -262,3 +262,54 @@ export function base64(buf: Uint8Array): string {
   for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
   return btoa(bin);
 }
+
+// ── Versand: erst die Mail, dann alles in EINER Änderung (Einwand E-8 der Prüfung T-9) ─────────────────────────────
+// Was der Kunde liest (Inhalt), wohin der Link geht (Adresse, Token) und die Fassung, gegen die seine Unterschrift
+// geprüft wird (`versendet_am`), wechseln nur zusammen — und erst, wenn die Mail wirklich raus ist. Scheitert die Mail,
+// bleibt alles wie vorher: der alte Link gilt weiter, mit dem alten Inhalt. Die Datenbank erzwingt dasselbe
+// (`nachtrag_schutz`: Inhalt, Adresse oder Token nur mit neuer Fassung).
+
+/** Die eine Änderung beim Versand — Inhalt, Adresse, Token und Fassung gemeinsam; eine frühere Ablehnung ist beantwortet. */
+export function versandAenderung(o: {
+  inhalt: NachtragInhalt; kunde_email: string; token: string; jetzt: string; von: string | null; verlauf: unknown[];
+}): Record<string, unknown> {
+  return {
+    inhalt: o.inhalt, kunde_email: o.kunde_email, token: o.token, versendet_am: o.jetzt, versendet_von: o.von,
+    abgelehnt_am: null, ablehnung_text: null, verlauf: o.verlauf,
+  };
+}
+
+export type VersandErgebnis =
+  | { art: 'ok'; mailId: string }
+  | { art: 'mail_fehler'; fehler: string }
+  | { art: 'konflikt' }
+  | { art: 'fehler'; fehler: string };
+
+/**
+ * Ablauf des Versands: `mail()` zuerst; nur wenn sie gelingt, `umschalten()` (bedingte Änderung: noch nicht
+ * unterschrieben UND dieselbe Fassung wie beim Lesen). Wirft eine der beiden, gilt das als Fehler — nie halb.
+ */
+export async function versenden(o: {
+  mail: () => Promise<{ ok: true; id: string } | { ok: false; fehler: string }>;
+  umschalten: () => Promise<'ok' | 'konflikt'>;
+}): Promise<VersandErgebnis> {
+  let m: { ok: true; id: string } | { ok: false; fehler: string };
+  try {
+    m = await o.mail();
+  } catch (e) {
+    return { art: 'mail_fehler', fehler: e instanceof Error ? e.message : String(e) };
+  }
+  if (!m.ok) return { art: 'mail_fehler', fehler: m.fehler };
+  try {
+    return (await o.umschalten()) === 'ok' ? { art: 'ok', mailId: m.id } : { art: 'konflikt' };
+  } catch (e) {
+    return { art: 'fehler', fehler: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Unterschrift/Ablehnung zählt nur für die Fassung, die der Kunde gesehen hat (`fassung` aus dem GET). */
+export function fassungPasst(fassung: unknown, versendetAm: string | null | undefined): boolean {
+  if (typeof fassung !== 'string' || !fassung || !versendetAm) return false;
+  const a = Date.parse(fassung), b = Date.parse(versendetAm);
+  return Number.isFinite(a) && a === b;
+}

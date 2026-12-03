@@ -412,6 +412,13 @@ will. Der Bauführer macht das dann.» Kein Preis. Nur mit Regie + `funk_nachtra
 - **Kein Rapport ohne Unterschrift** (Server, nicht nur die Oberfläche): Auslöser `regierapport_nachtrag_pruefen`
   auf `regierapport` (insert und update of `zusatzauftrag_id`) lehnt jeden Rapport auf einen Nachtrag ohne
   Unterschrift ab — auch abgelehnt, auch über `regierapport_anlegen` oder Umhängen. Aufträge ohne Nachtrag: wie bisher.
+- **Nur unterschreiben, was gesehen wurde** (E-8): `nachtrag-senden` schickt ZUERST die Mail und setzt erst danach Inhalt,
+  Adresse, Token und Fassung (`versendet_am`) in EINER bedingten Änderung (`versenden()`/`versandAenderung()` in
+  `_shared/nachtrag.ts`). Mailfehler (502) → nichts geändert, der alte Link gilt weiter. `nachtrag_schutz` erzwingt es
+  auch in der DB (Inhalt/Adresse/Token nur mit neuer Fassung, auch für die Service-Role). Beim Unterschreiben und
+  Ablehnen ist `fassung` **Pflicht** (`fassungPasst`), fehlt sie oder ist sie alt → 409 «Seite neu laden».
+- **Leere Unterschrift** (durchsichtig, nur ein Punkt) → 400 über `unterschriftTinte` aus T-8 (E-7). 500er-Antworten
+  beider Functions nur mit allgemeinem Text, Einzelheiten ins Log.
 - **Tabelle `nachtrag`** (1:1 zum Zusatzauftrag, eigene Tabelle statt Spalten: Token und Kundendaten liest nur das
   Büro, die Offline-Warteschlange bleibt unberührt): `token`, `kunde_email`, `inhalt` (beim Versand festgehalten — das
   liest und unterschreibt der Kunde, spätere Änderungen am Auftrag zählen nicht), `versendet_am/_von`, `angesehen_am`,

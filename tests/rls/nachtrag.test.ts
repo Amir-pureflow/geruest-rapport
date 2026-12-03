@@ -8,7 +8,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
 // @ts-expect-error — .mjs ohne Typen
 import { ANON, F, PASSWORT, URL_LOKAL, konto, testdatenAnlegen } from '../lokal/testdaten.mjs';
-import { alsDataUrl, png } from '../hilfen/png';
+import { alsDataUrl, png, pngBild } from '../hilfen/png';
 import { pdfText } from '../hilfen/pdftext';
 
 const FN = process.env.RAPPORTO_FN_URL ?? `${URL_LOKAL}/functions/v1`;
@@ -46,8 +46,13 @@ const holen = async (token: string) => {
   const r = await fetch(`${FN}/nachtrag?token=${encodeURIComponent(token)}`, { headers: { apikey: ANON } });
   return { status: r.status, body: await r.json().catch(() => null), text: '' };
 };
-const antworten = async (b: unknown) => {
-  const r = await fetch(`${FN}/nachtrag`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+/** Fassung, die der Kunde gerade sieht (= versendet_am, wie im GET) — ohne den Link zu öffnen («angesehen» bleibt). */
+const fassungVon = (tok: unknown) => typeof tok === 'string' && /^[0-9a-f-]{36}$/i.test(tok)
+  ? sql(`select to_json(versendet_am)#>>'{}' from nachtrag where token='${tok}';`) || undefined : undefined;
+/** Antwort des Kunden. Wie die Seite schickt sie die gesehene Fassung mit — ausser der Test setzt `fassung` selbst. */
+const antworten = async (b: Record<string, unknown>) => {
+  const mit = 'fassung' in b ? b : { ...b, fassung: fassungVon(b.token) };
+  const r = await fetch(`${FN}/nachtrag`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify(mit) });
   return { status: r.status, body: await r.json().catch(() => null) };
 };
 
@@ -206,6 +211,7 @@ describe('Senden', () => {
     if (sql(`select count(*) from konfiguration where schluessel='APP_URL';`) === '0') {
       const r = await senden(buero, id as string);
       expect(r.status).toBe(500);
+      expect(JSON.stringify(r.body)).not.toMatch(/APP_URL|konfiguration/);   // nur allgemeiner Text, Einzelheiten ins Log
       expect(stand(id as string)).toBe('wartet_unterschrift|entwurf');
     }
   });
@@ -309,6 +315,59 @@ describe('Kunde unterschreibt', () => {
     const { tok } = await gesendet();
     const r = await antworten({ token: tok, aktion: 'unterschreiben', name: 'Marco Huber', unterschrift: UNTERSCHRIFT, fassung: '2020-01-01T00:00:00Z' });
     expect(r.status).toBe(409);
+  });
+
+  it('E-7: leeres Unterschriftsfeld (durchsichtiges PNG) und ein Punkt → 400, nichts gespeichert, Auftrag wartet weiter', async () => {
+    const { id, tok } = await gesendet();
+    const leer = alsDataUrl(pngBild(360, 140, () => [Math.floor(Math.random() * 256), 40, 90, 0]));
+    const punkt = alsDataUrl(pngBild(360, 140, (x, y) => [0, 0, 0, Math.abs(x - 180) < 3 && Math.abs(y - 70) < 3 ? 255 : 0]));
+    for (const unterschrift of [leer, punkt]) {
+      const r = await antworten({ token: tok, aktion: 'unterschreiben', name: 'Marco Huber', unterschrift });
+      expect(r.status).toBe(400);
+      expect(r.body).toMatchObject({ feld: 'unterschrift' });
+      expect(r.body.fehler).toMatch(/leer oder zu kurz/);
+    }
+    expect(stand(id)).toBe('wartet_unterschrift|wartet');
+    expect(sql(`select coalesce(unterschrift_pfad,'-') from nachtrag where zusatzauftrag_id='${id}';`)).toBe('-');
+    expect(sql(`select count(*) from storage.objects where bucket_id='anhaenge' and name like 'nachtraege/${id}/%';`)).toBe('0');
+  });
+
+  it('E-8: Text zwischen Öffnen und Unterschreiben geändert → 409; unterschrieben wird nur, was der Kunde gesehen hat', async () => {
+    const { id, tok, buero } = await gesendet();
+    const alt = await holen(tok);
+    expect(alt.body.text).toBe('Konsole Ostseite für den Dachdecker, 3 Felder');
+    // Das Büro ändert den Text und sendet neu (gleiche Adresse, gleicher Link)
+    expect((await buero.from('zusatzauftrag').update({ notiz: 'NEUER TEXT: Konsole rundherum, 9 Felder' }).eq('id', id)).error).toBeNull();
+    expect((await mitAppUrl(() => senden(buero, id))).status).toBe(200);
+    // Unterschrift mit der alten Fassung (Seite nicht neu geladen) oder ganz ohne Fassung → 409, nichts unterschrieben
+    for (const fassung of [alt.body.fassung, undefined]) {
+      const r = await antworten({ token: tok, aktion: 'unterschreiben', name: 'Marco Huber', unterschrift: UNTERSCHRIFT, fassung });
+      expect(r.status).toBe(409);
+    }
+    expect((await antworten({ token: tok, aktion: 'ablehnen', text: 'zu viel', fassung: alt.body.fassung })).status).toBe(409);
+    expect(stand(id)).toBe('wartet_unterschrift|wartet');
+    // Neu geladen: der neue Text — erst jetzt unterschrieben, und genau dieser Text steht im Beleg
+    const neu = await holen(tok);
+    expect(neu.body.text).toBe('NEUER TEXT: Konsole rundherum, 9 Felder');
+    expect((await antworten({ token: tok, aktion: 'unterschreiben', name: 'Marco Huber', unterschrift: UNTERSCHRIFT, fassung: neu.body.fassung })).status).toBe(200);
+    const pdf = await buero.storage.from('anhaenge').download(sql(`select pdf_pfad from nachtrag where zusatzauftrag_id='${id}';`));
+    const text = pdfText(new Uint8Array(await pdf.data!.arrayBuffer()));
+    expect(text).toContain('NEUER TEXT');
+    expect(text).not.toContain('3 Felder');
+  });
+
+  it('E-8: Inhalt, Adresse oder Link ändern sich nie ohne neue Fassung — auch nicht am Server vorbei', async () => {
+    const { id } = await gesendet();
+    const vorher = sql(`select md5(inhalt::text)||token||kunde_email||versendet_am from nachtrag where zusatzauftrag_id='${id}';`);
+    for (const aenderung of [
+      `inhalt = jsonb_set(inhalt, '{text}', '"UNGESEHEN"')`,
+      `token = gen_random_uuid()`,
+      `kunde_email = 'andere@kunde.test'`,
+    ]) {
+      expect(() => sqlStreng(`update nachtrag set ${aenderung} where zusatzauftrag_id='${id}';`)).toThrow(/nur mit einem neuen Versand/);
+      expect(() => sqlStreng(`begin; set local role service_role; update nachtrag set ${aenderung} where zusatzauftrag_id='${id}'; commit;`)).toThrow(/nur mit einem neuen Versand/);
+    }
+    expect(sql(`select md5(inhalt::text)||token||kunde_email||versendet_am from nachtrag where zusatzauftrag_id='${id}';`)).toBe(vorher);
   });
 });
 

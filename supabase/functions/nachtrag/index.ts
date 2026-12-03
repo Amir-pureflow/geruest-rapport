@@ -11,14 +11,15 @@
 //
 // Regeln: Nur wenn die Firma DES NACHTRAGS Regie + `funk_nachtrag` hat — sonst gilt der Link nicht (404). Nie versendet
 // → 404. Link 60 Tage nach Versand, 30 Tage nach Unterschrift/Ablehnung (wie Regie). Zweimal unterschreiben ist harmlos
-// (Zeit bleibt die erste). `fassung` = Versandzeit aus dem GET: wurde inzwischen neu gesendet (anderer Inhalt), 409.
+// (Zeit bleibt die erste). `fassung` = Versandzeit aus dem GET, PFLICHT: fehlt sie oder wurde inzwischen neu gesendet
+// (anderer Inhalt), 409 — unterschrieben wird nur, was der Kunde gesehen hat (E-8). Leere Unterschrift → 400 (E-7).
 //
 // Deploy: `npx supabase functions deploy nachtrag --project-ref … --use-api --no-verify-jwt`.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { pfadPasst } from '../_shared/zugang.ts';
-import { nameBereinigen, namePruefen, unterschriftPruefen, zeitCh } from '../_shared/unterschrift.ts';
+import { nameBereinigen, namePruefen, unterschriftPruefen, unterschriftTinte, zeitCh } from '../_shared/unterschrift.ts';
 import {
-  NACHTRAG_ABGELAUFEN_TEXT, NACHTRAG_UNGUELTIG_TEXT, ablehnungPruefen, absenderZeile, base64, fantasieAdresse, mailNorm,
+  NACHTRAG_ABGELAUFEN_TEXT, NACHTRAG_UNGUELTIG_TEXT, ablehnungPruefen, absenderZeile, base64, fantasieAdresse, fassungPasst, mailNorm,
   nachtragEingeschaltet, nachtragLinkAbgelaufen, nachtragStand, nachtragUnterschriftPfad, taetigkeitText,
   unterschriebenMail, type NachtragInhalt,
 } from '../_shared/nachtrag.ts';
@@ -36,6 +37,8 @@ function antwort(status: number, body: unknown): Response {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const GEAENDERT_TEXT = 'Der Nachtrag wurde inzwischen geändert. Bitte die Seite neu laden.';
+/** Allgemeiner Text für unerwartete Fehler — Einzelheiten nur ins Log (wie T-8). */
+const FEHLER_TEXT = 'Das hat nicht geklappt — bitte später nochmals versuchen.';
 
 type Supa = ReturnType<typeof createClient>;
 
@@ -137,9 +140,9 @@ Deno.serve(async (req) => {
       if (aktion === 'ablehnen') return antwort(200, { status: 'abgelehnt' });
       return antwort(409, { fehler: 'Sie haben uns schon zurückgemeldet, dass etwas nicht stimmt. Wir melden uns bei Ihnen.' });
     }
-    if (typeof body?.fassung === 'string' && body.fassung && Date.parse(body.fassung) !== Date.parse(n.versendet_am!)) {
-      return antwort(409, { fehler: GEAENDERT_TEXT });
-    }
+    // Nur die Fassung, die der Kunde gesehen hat (E-8): fehlt sie oder wurde inzwischen neu gesendet → 409, neu laden.
+    // Die Änderung unten ist zusätzlich an dieselbe Fassung gebunden (eq versendet_am) — dazwischen neu gesendet → 409.
+    if (!fassungPasst(body?.fassung, n.versendet_am)) return antwort(409, { fehler: GEAENDERT_TEXT });
     const jetzt = new Date().toISOString();
 
     if (aktion === 'ablehnen') {
@@ -161,11 +164,17 @@ Deno.serve(async (req) => {
     if (nameFehler) return antwort(400, { fehler: nameFehler, feld: 'name' });
     const bild = unterschriftPruefen(body?.unterschrift);
     if (!bild.ok) return antwort(400, { fehler: bild.fehler, feld: 'unterschrift' });
+    // Leeres oder fast leeres Bild (durchsichtig, nur ein Punkt) → 400: die Tinte im Bild selbst zählt (E-7, wie T-8)
+    const tinte = await unterschriftTinte(bild.bytes);
+    if (!tinte.ok) return antwort(400, { fehler: tinte.fehler, feld: 'unterschrift' });
     const name = nameBereinigen(body.name);
     // Eigener Dateiname je Versuch: nie überschreiben (Regel #8); scheitert das Hochladen, ändert sich nichts
     const pfad = nachtragUnterschriftPfad(n.zusatzauftrag_id, crypto.randomUUID());
     const { error: hoch } = await supa.storage.from('anhaenge').upload(pfad, bild.bytes, { contentType: 'image/png', upsert: false });
-    if (hoch) return antwort(500, { fehler: 'Die Unterschrift konnte nicht gespeichert werden — bitte nochmals versuchen.' });
+    if (hoch) {
+      console.error('nachtrag: Unterschrift nicht hochgeladen', n.zusatzauftrag_id, hoch.message);
+      return antwort(500, { fehler: 'Die Unterschrift konnte nicht gespeichert werden — bitte nochmals versuchen.' });
+    }
     // Nur, wenn in DIESEM Moment noch offen und dieselbe Fassung (nicht inzwischen neu gesendet oder abgelehnt)
     const { data: geaendert, error } = await supa.from('nachtrag')
       .update({ unterschrieben_am: jetzt, unterschrieben_von: name, unterschrift_pfad: pfad })
@@ -190,7 +199,9 @@ Deno.serve(async (req) => {
     await verlaufDazu(supa, n.zusatzauftrag_id, ...ereignisse);
     return antwort(200, { status: 'unterschrieben', unterschrieben_von: name, unterschrieben_am: jetzt });
   } catch (e) {
-    return antwort(500, { fehler: String(e) });
+    // Intern protokollieren, dem Kunden nur allgemein antworten
+    console.error('nachtrag:', e instanceof Error ? e.message : String(e));
+    return antwort(500, { fehler: FEHLER_TEXT });
   }
 });
 

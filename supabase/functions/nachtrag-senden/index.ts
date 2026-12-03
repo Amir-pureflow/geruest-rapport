@@ -9,6 +9,8 @@
 //   - Hält den Inhalt fest, den der Kunde unterschreibt (`nachtrag.inhalt`) — spätere Änderungen am Auftrag zählen nicht.
 //   - Nochmals senden (nicht unterschrieben, auch nach «abgelehnt») geht; an eine neue Adresse mit neuem Token, damit der
 //     alte Link nicht mehr gilt. Unterschrieben → 409.
+//   - Erst die Mail, dann Inhalt + Adresse + Token + Fassung in EINER Änderung (E-8): scheitert die Mail (502), bleibt
+//     der alte Stand samt altem Link gültig; nie ein Inhalt, den der Kunde nicht gesehen hat.
 //   - Der Link zeigt immer auf `APP_URL` aus `konfiguration`, nie auf eine Adresse aus der Anfrage.
 //
 // Deploy: `npx supabase functions deploy nachtrag-senden --project-ref … --use-api` (mit JWT-Prüfung).
@@ -16,7 +18,12 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { aufrufer } from '../_shared/zugang.ts';
 import {
   absenderZeile, empfaengerErlaubt, fantasieAdresse, linkMail, mailNorm, nachtragEingeschaltet, type NachtragInhalt,
+  versandAenderung, versenden,
 } from '../_shared/nachtrag.ts';
+
+/** Allgemeiner Text für unerwartete Fehler — Einzelheiten nur ins Log (wie T-8). */
+const ALLGEMEIN_TEXT = 'Das hat nicht geklappt — bitte später nochmals versuchen.';
+const EINRICHTUNG_TEXT = 'Der Mailversand ist nicht fertig eingerichtet — bitte PureFlow melden.';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -75,7 +82,10 @@ Deno.serve(async (req) => {
     const { data: conf } = await supa.from('konfiguration').select('schluessel,wert');
     const k: Record<string, string> = Object.fromEntries(((conf ?? []) as { schluessel: string; wert: string }[]).map((r) => [r.schluessel, r.wert]));
     const basis = String(k.APP_URL ?? '').replace(/\/$/, '');
-    if (!basis) return antwort(500, { fehler: 'APP_URL fehlt in konfiguration' });
+    if (!basis) {
+      console.error('nachtrag-senden: APP_URL fehlt in konfiguration');
+      return antwort(500, { fehler: EINRICHTUNG_TEXT });
+    }
 
     const kunde = n.auftrag?.baustelle?.kunde ?? null;
     const gewuenscht = mailNorm(body?.kunde_email) || mailNorm(n.kunde_email) || mailNorm(kunde?.email);
@@ -92,7 +102,10 @@ Deno.serve(async (req) => {
       });
     }
     const simuliert = fantasieAdresse(gewuenscht);
-    if (!simuliert && !k.RESEND_API_KEY) return antwort(500, { fehler: 'RESEND_API_KEY fehlt in konfiguration' });
+    if (!simuliert && !k.RESEND_API_KEY) {
+      console.error('nachtrag-senden: RESEND_API_KEY fehlt in konfiguration');
+      return antwort(500, { fehler: EINRICHTUNG_TEXT });
+    }
 
     // Wer sendet — Name für Gruss und «Sachbearbeiter» im PDF
     const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
@@ -117,48 +130,66 @@ Deno.serve(async (req) => {
       firma: firmaName,
       kunde: kunde?.name ?? null,
     };
-    // An eine andere Adresse als zuletzt → neuer Token: der alte Link gilt nicht mehr
+    // An eine andere Adresse als zuletzt → neuer Token: der alte Link gilt nicht mehr (aber erst, wenn die Mail raus ist)
     const neuerToken = !!n.versendet_am && !!n.kunde_email && mailNorm(n.kunde_email) !== gewuenscht;
     const token = neuerToken ? crypto.randomUUID() : n.token;
-    const { error: e1 } = await supa.from('nachtrag')
-      .update({ inhalt, kunde_email: gewuenscht, ...(neuerToken ? { token } : {}) })
-      .eq('zusatzauftrag_id', n.zusatzauftrag_id)
-      .is('unterschrieben_am', null);
-    if (e1) return antwort(500, { fehler: 'Nachtrag konnte nicht vorbereitet werden: ' + e1.message });
-
     const link = `${basis}/n/${token}`;
     const antwortAn = n.firma?.briefkopf_mail ?? k.MAIL_ANTWORT_AN ?? null;
     const fuss = `${firmaName}${antwortAn ? ` · Rückfragen an ${antwortAn}` : ''}`;
     const anrede = kunde?.ansprechperson && gewuenscht === mailNorm(kunde?.email) ? kunde.ansprechperson : null;
     const teile = linkMail({ inhalt, anrede, absenderName, fuss, link });
 
-    let resendId = 'simuliert';
-    if (!simuliert) {
-      const mail: Record<string, unknown> = { from: absenderZeile(firmaName, k.MAIL_ABSENDER), to: [gewuenscht], subject: teile.betreff, html: teile.html, text: teile.text };
-      if (antwortAn) mail.reply_to = antwortAn;
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${k.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(mail),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) return antwort(502, { fehler: 'Mail nicht versendet (Resend: ' + (j?.message ?? res.status) + ')' });
-      resendId = j.id;
-    }
+    // Erst die Mail, dann Inhalt + Adresse + Token + Fassung in EINER bedingten Änderung (E-8). Scheitert die Mail,
+    // ändert sich nichts: der alte Link zeigt weiter genau das, was der Kunde unterschreiben kann.
+    let jetzt = '';
+    const ergebnis = await versenden({
+      mail: async () => {
+        if (simuliert) return { ok: true, id: 'simuliert' };
+        const mail: Record<string, unknown> = { from: absenderZeile(firmaName, k.MAIL_ABSENDER), to: [gewuenscht], subject: teile.betreff, html: teile.html, text: teile.text };
+        if (antwortAn) mail.reply_to = antwortAn;
+        const res = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${k.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(mail),
+        });
+        const j = await res.json().catch(() => ({}));
+        return res.ok ? { ok: true, id: String(j.id) } : { ok: false, fehler: 'Resend: ' + (j?.message ?? res.status) };
+      },
+      umschalten: async () => {
+        jetzt = new Date().toISOString();
+        const verlauf = [...(Array.isArray(n.verlauf) ? n.verlauf : []), {
+          ereignis: 'gesendet', zeit: jetzt, an: gewuenscht, von: absenderName, ...(simuliert ? { simuliert: true } : {}),
+          ...(n.abgelehnt_am ? { nach_ablehnung: true } : {}),
+        }];
+        let q = supa.from('nachtrag')
+          .update(versandAenderung({ inhalt, kunde_email: gewuenscht, token, jetzt, von: absenderName, verlauf }))
+          .eq('zusatzauftrag_id', n.zusatzauftrag_id)
+          .is('unterschrieben_am', null);
+        // Dieselbe Fassung wie beim Lesen — zwei gleichzeitige Versände überschreiben sich nicht
+        q = n.versendet_am ? q.eq('versendet_am', n.versendet_am) : q.is('versendet_am', null);
+        const { data, error } = await q.select('zusatzauftrag_id');
+        if (error) throw new Error(error.message);
+        return data && data.length > 0 ? 'ok' : 'konflikt';
+      },
+    });
 
-    const jetzt = new Date().toISOString();
-    const verlauf = [...(Array.isArray(n.verlauf) ? n.verlauf : []), {
-      ereignis: 'gesendet', zeit: jetzt, an: gewuenscht, von: absenderName, ...(simuliert ? { simuliert: true } : { resend_id: resendId }),
-      ...(n.abgelehnt_am ? { nach_ablehnung: true } : {}),
-    }];
-    // Versand gilt; eine frühere Ablehnung ist damit beantwortet (sie bleibt im Verlauf)
-    const { error: e2 } = await supa.from('nachtrag')
-      .update({ versendet_am: jetzt, versendet_von: absenderName, abgelehnt_am: null, ablehnung_text: null, verlauf })
-      .eq('zusatzauftrag_id', n.zusatzauftrag_id)
-      .is('unterschrieben_am', null);
-    if (e2) return antwort(500, { fehler: 'Mail ist raus, aber der Stand wurde nicht gespeichert: ' + e2.message });
+    if (ergebnis.art === 'mail_fehler') {
+      console.error('nachtrag-senden: Mail nicht versendet', n.zusatzauftrag_id, ergebnis.fehler);
+      return antwort(502, { fehler: 'Die Mail konnte nicht versendet werden — bitte später nochmals versuchen. Der bisherige Stand bleibt.' });
+    }
+    if (ergebnis.art === 'konflikt') {
+      console.error('nachtrag-senden: inzwischen geändert', n.zusatzauftrag_id);
+      return antwort(409, { fehler: 'Der Nachtrag wurde inzwischen geändert oder unterschrieben — bitte die Seite neu laden.' });
+    }
+    if (ergebnis.art === 'fehler') {
+      console.error('nachtrag-senden: Stand nicht gespeichert (Mail ist raus)', n.zusatzauftrag_id, ergebnis.fehler);
+      return antwort(500, { fehler: ALLGEMEIN_TEXT });
+    }
+    const resendId = simuliert ? 'simuliert' : ergebnis.mailId;
+    // Eine Ablehnung, die damit beantwortet ist, verschwindet aus dem Posteingang (Auslöser posteingang_nachtrag)
     return antwort(200, { ok: true, kunde_email: gewuenscht, resend_id: resendId, simuliert });
   } catch (e) {
-    return antwort(500, { fehler: String(e) });
+    console.error('nachtrag-senden:', e instanceof Error ? e.message : String(e));
+    return antwort(500, { fehler: ALLGEMEIN_TEXT });
   }
 });
