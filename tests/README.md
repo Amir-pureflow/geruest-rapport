@@ -59,6 +59,7 @@ npx supabase@2 stop --workdir tests/lokal
 | `rls/regie_betrag.test.ts` | Regie-Betrag aus den Zeilen, 5 Rappen, Sperre im Versand/nach Bestätigung (Migration 0056) |
 | `rls/nachtrag.test.ts` | Nachtrag (0063): ohne Schalter wie heute, Rechte je Rolle (Chefmonteur sieht nur den Stand), fremde Firma, Senden (simuliert, fremde Adresse 403, neuer Token), Kundenlink (falscher/abgelaufener Token, Schalter aus), unterschreiben (PDF, Posteingang, doppelt), PNG/Name 400, «Nicht so» + neu senden, `fassung` 409, Fälschung (Büro ändert/lädt nicht hoch), Sperren nach der Unterschrift, Demo |
 | `einheit/nachtrag.test.ts` | Nachtrag: Linkfrist, Schalter, Empfänger, Ablehnungstext, Pfade, Mails (ohne Preis), PDF «Nachtrag» mit dem echten Baustein |
+| `rls/material.test.ts` | Materialliste + Rolle Lagerist (0064): Konto nur mit Schalter, Lager liest nichts ausser Material (Tabellen, Speicher), melden/ändern/zurückziehen je Rolle, Abhaken je Rolle, RPM01, Tagesfenster, fremde Firma, Schalter aus, Demo |
 | `rls/zusatzfunktionen.test.ts` | Zusatzfunktionen `funk_*` (0061): echte Firma nur PureFlow, Demo-Büro darf, Chefmonteur/Monteur/fremde Firma nie |
 | `einheit/zeitfeld.test.ts` | Uhrzeit-Feld lehnt «1775» ab |
 | `rls/geraete.test.ts` | Funkloch, App schliessen, zwei Geräte gleichzeitig (echte Warteschlange der App) |

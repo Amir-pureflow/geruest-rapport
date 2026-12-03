@@ -94,7 +94,7 @@ geraten) — die Ausgabe ist immer Deutsch. **Kein Dialekt-Thema: es geht um Hoc
 ## Ansichten und Rechte (09.09., Anmeldung zurück am 02.10.)
 
 Zuerst meldet sich die **Firma** an (`src/seiten/Anmelden.tsx`, Mail + Passwort). Danach wählt man die Ansicht:
-**Bauführer, Sekretariat, Chefmonteur, Monteur**. Die Wahl liegt im Gerät (`localStorage.ansicht`,
+**Bauführer, Sekretariat, Chefmonteur, Monteur** (mit `funk_material` dazu **Lager**, T-17). Die Wahl liegt im Gerät (`localStorage.ansicht`,
 `src/lib/ansicht.ts`), die Seiten je Ansicht liefert `seitenFuer()`. Das Gerät bleibt angemeldet, bis jemand abmeldet:
 auf der Baustelle tippt niemand jeden Abend ein Passwort.
 
@@ -108,7 +108,8 @@ Sitzung, die freigegeben hat.
 
 **Persönliche Zugänge für alle Rollen (09.10.2026 `0033`, aus der Verwaltung seit 10.10. `0034`).**
 Das Büro legt sie selbst an: Verwaltung → Mitarbeitende → Person → **Benutzerkonto** (`verwaltung/Konto.tsx`).
-**Vier Rollen**: Monteur, Chefmonteur, Bauführer, Sekretariat (Erin 10.10.: «Was ist, wenn eine Sekretärin kommt?»),
+**Vier Rollen**: Monteur, Chefmonteur, Bauführer, Sekretariat (Erin 10.10.: «Was ist, wenn eine Sekretärin kommt?»)
+— mit `funk_material` als fünfte **Lagerist** (`ansicht = 'lager'`, 0064, `kontoRollen(material)`; vergibt keine Konten),
 vorgeschlagen aus der Funktion (`rolleVorschlag()`). Passwort vorgeschlagen («Anker-4827»), ein Knopf; Adresse und
 Passwort erscheinen **einmal** zum Kopieren. Später: Rolle ändern, Passwort neu setzen, Konto löschen. Neue Person:
 nach dem Speichern bleibt der Dialog offen, damit das Konto gleich folgt.
@@ -133,7 +134,7 @@ nach dem Speichern bleibt der Dialog offen, damit das Konto gleich folgt.
 - Der **Einladungslink per WhatsApp** (`0032`, `/e/:token`, Edge Function `einladung`) ist am 09.10. verworfen
   worden (Erin: «das wollen wir nicht mehr machen»); `0033` entfernt seine Tabellen wieder. Nicht wieder einbauen.
 - **Rechte je Rolle in der Datenbank** (`0041`, Amir 13.10.: «Die App darf keine Fehler haben»). `aktuelle_rolle()`
-  liefert `buero` (Firmen-Zugang ohne Ansicht, Bauführer, Sekretariat), `chef` oder `monteur` — nur bei aktiver
+  liefert `buero` (Firmen-Zugang ohne Ansicht, Bauführer, Sekretariat), `chef`, `monteur` oder (0064) `lager` — nur bei aktiver
   Person. RESTRICTIVE-Regeln zusätzlich zu den Firmen-Regeln, Lesen bleibt für alle Rollen der Firma offen:
   - **Büro**: alles in der eigenen Firma.
   - **Chefmonteur**: Tagesmeldung, Zeilen (nur `offen`) und Fotos melden; offene Meldung ersetzen (löschen, solange
@@ -337,6 +338,25 @@ ausgefüllte Tagesmeldung bleibt. Büro-Ansichten bleiben immer deutsch, auch au
   `Noch {n} Meldung{en}` = drei Schlüssel). Begriffe: Bauführer = shefi i kantierit, Chefmonteur = shefi i ekipit,
   Überstunden = orë shtesë, Sprachnotiz = mesazh zanor, Gast = ndihmës, Regie bleibt Regie — mit Leuten von der
   Baustelle prüfen.
+
+## Materialliste und Lager (T-17, 0064, 04.12.2026)
+
+Nur mit `funk_material` (0061); ohne Schalter ändert sich nichts. Demo-Firma: «Demo laden» legt Favoriten und Listen an.
+- **Chefmonteur** (Teamgerät/Handy, `/material`, Karte auf StartChef): meldet je Baustelle eine Liste für **heute oder
+  den nächsten Arbeitstag** (`tagWahl`), freie Positionen (Menge freiwillig) + Schnellwahl aus den Firmen-Favoriten.
+  Mehrere Listen pro Tag; ändern/zurückziehen, solange nichts abgehakt ist. **Bewusste Ausnahme von Regel #2**
+  (Freitext), so bestellt. Offline über die Dexie-Warteschlange (`material`, ganze Fassung je Liste, Regel #5).
+- **Lagerist** (Rolle `lager`, eigenes Konto über die Kontenverwaltung, `StartLager`): sieht nur Materiallisten der
+  eigenen Firma (Offen/Erledigt, je Tag und Baustelle), hakt Positionen oder die ganze Liste ab. Keine Stunden, keine
+  Regie, keine Personendaten: RESTRICTIVE `<tabelle>_nicht_lager` auf allen übrigen Tabellen, `mitarbeiter` nur die
+  eigene Zeile, kein Speicher (`anhaenge_nicht_lager`). Albanisch wie Chefmonteur.
+- **Büro/Bauführer**: `/material` lesen + abhaken. Favoriten: Verwaltung → «Material» (`MaterialFavoriten.tsx`).
+- **Teilen**: Text per `mailto:`, WhatsApp (`wa.me/?text=`), `navigator.share` (`teilenText` in `material.ts`).
+- **Datenbank (0064)**: `material_favorit`, `materialliste`, `materialposition` (Lesen je Firma, alle Rollen);
+  geschrieben nur über `materialliste_speichern(p)` (Chefmonteur; Büro nur Demo; Tag gestern..+7; abgehakt → RPM01),
+  `materialliste_loeschen(id)` und `material_abhaken(liste, position, erledigt)` (Büro/Lager, Liste schliesst/öffnet
+  sich selbst). Schalter aus → `material_erlaubt()` sperrt Anlegen, Abhaken, Favoriten und Lager-Konten (ausser Demo).
+  `konto_anlegen`/`konto_rolle` kennen `lager`. Läuft 0063 nach 0064 ein, 0064 nochmals einspielen (Regel auf `nachtrag`).
 
 ## Kundenlink mit Unterschrift (T-8, 0062, 03.12.2026)
 
@@ -756,6 +776,10 @@ src/seiten/Start.tsx              Verteiler je Ansicht; Bauführer-Dashboard: Ka
 src/seiten/StartChef.tsx          Chefmonteur: Team, heute, laufende Woche
 src/seiten/StartMonteur.tsx       Monteur: «Meine Woche» — eigene Stunden (mit Zeiten), nur lesen
 src/seiten/StartSekretariat.tsx   Sekretariat: Stunden je Mitarbeiter, Temporärbüros, Export, Verwaltung
+src/seiten/Material.tsx           Materialliste (funk_material): Chefmonteur meldet (ListeEditor), Lager/Büro haken ab (LagerListen), StartLager, Teilen
+src/lib/material.ts               Materialliste: Tage, Bereinigen, Fortschritt, Teilen-Text/Links, Laden, Abhaken (+ Tests)
+src/lib/demo_material.ts          Demo-Favoriten und -Listen in allen Stadien (nur mit funk_material)
+src/seiten/verwaltung/MaterialFavoriten.tsx  Favoriten der Schnellwahl: hinzufügen, umbenennen, sortieren, alphabetisch
 src/lib/ansicht.ts                Ansicht lesen/setzen, Seiten je Ansicht (seitenFuer — hängt an den Schaltern)
 src/lib/einstellungen.ts          Schalter der angemeldeten Firma: lesen, zwischenspeichern, setzen; Zusatzfunktionen `funktion()` (+ Tests)
 src/lib/konto.ts                  Anmelden, abmelden, «ist jemand angemeldet», personLaden (persönlicher Zugang → feste Ansicht)
@@ -829,7 +853,7 @@ src/ui/FotoGalerie.tsx            Vorschau aus dem Bucket «anhaenge» (signiert
 src/ui/Sprachnotiz.tsx            Pegelbalken während der Aufnahme, Text-Enthüllung nach dem Speichern
 src/ui/Shell.tsx                  Rahmen: Büro-Ansichten mit Bereichsleiste (md) / Seitenleiste (lg), Baustellen-Ansichten Handy-Spalte
 supabase/functions/transkribieren Sprachnotiz → Text (Mistral)
-supabase/migrations/              0001–0015 historisch (inkl. Regie-Tabellen) · 0016 Zeiten von–bis · 0017 Firmen-Schalter (durch 0019 abgelöst) · 0019 mehrere Firmen, Rechte je Firma · 0020 Dateien und Rapportnummern je Firma · 0021 Briefkopf je Firma · 0026 normaler Arbeitstag je Firma · 0027 Zusatzauftrag «erledigt» ohne Regie · 0028 «Gelb markieren ab» je Firma · 0029 dritte Zeitspanne (Znüni-Pause abziehen) · 0030 absichtlich leer · 0031 Korrekturen nach normalem Arbeitstag der Firma · 0032 Einladung und Gerät (verworfen) · 0033 persönliche Zugänge, entfernt 0032 wieder · 0034 Konten aus der Verwaltung, Mail-Domain je Firma, inaktiv = kein Zugang · 0035 Funktionen nie ohne Anmeldung · 0036 Wünsche Arbnor/Mehmeti 10.10. (Pause je Firma, Lieferwagen, Abwesenheiten, Einsatz je Person) · 0037 Spanisch (es, Azure es-ES) · 0038 Verlauf der Planung (plan_verlauf + Auslöser) · 0039 Demo: Verlauf nach «Demo laden» leeren · 0040 Firma der Subunternehmer · 0041 Rechte je Rolle · 0042 Dateien am Regierapport · 0043 Meldung ersetzen in einer Transaktion · 0044 Pause am Morgen frei einstellbar · 0045 Sprachnotiz Pflicht ab (Grenze je Firma) · 0046 dieselbe Grenze als Tagestotal · 0047 Arbeitsbeginn und Mittag je Firma (Pause im Vormittag der Firma) · 0048 Regie-Beträge liest nur das Büro · 0049 Einsatzfelder (Leute nötig, Beginn, Treffpunkt, Hinweis) · 0050 Ort der Baustelle (Koordinaten) und Werkhof · 0051 Posteingang (Auslöser, Bündel, gelesen je Zugang, Feiertage Bern in SQL) · 0052 Benachrichtigungen (push_abo, push_ausgang, 16:00 und Änderungen) · 0053 Fehlt melden (fehlmeldung, Posteingang, Ersatz in der Planung) · 0054 Wetter in der Planung (MeteoSchweiz, wetter_ort + wetter, `wetter_tage(von, bis)`) · 0055 Live-Aktualisierung (Tabellen in der Publikation supabase_realtime) · 0056 Regie-Betrag aus den Zeilen, auf 5 Rappen, beim Bestätigen eingefroren (bestaetigt_betrag_rappen) · 0057 eine normale Meldung je Team, Tag und Baustelle (Trigger, Fehlercode RPD01) · 0058 «gemeldet um» = getippt_am vom Teamgerät (von der DB begrenzt) · 0059 Nachtarbeit (Enden bis 2880 Min., zählt zum Starttag) · 0060 Regie-Sperren aus 0056 gelten nicht für Demo-Firmen (`ist_demo`) · 0061 Zusatzfunktionen je Firma (`funk_*`, nur PureFlow, ausser Demo) · 0062 Unterschrift im Kundenlink (`unterschrieben_von`, `unterschrift_pfad`, `versendet_von`, Schutz-Auslöser für Unterschrift und Beleg, keine «unterschrift…»/«bestaetigt-…»/«fassung-…»-Datei vom Büro) · 0063 Nachtrag (Tabelle `nachtrag`, `nachtrag_anlegen`, Stände `wartet_unterschrift`/`abgelehnt` + `nachtrag_stand` in `zusatzauftrag_stand`, Ordner `nachtraege/`, Posteingang-Art `nachtrag`, kein Regierapport auf einen Nachtrag ohne Unterschrift) — **nächste freie Nummer: 0066** (0064 = Material T-17, 0065 = Serien T-18 sind vergeben; vor dem Anlegen `git pull`, damit nicht zwei dieselbe Nummer nehmen)
+supabase/migrations/              0001–0015 historisch (inkl. Regie-Tabellen) · 0016 Zeiten von–bis · 0017 Firmen-Schalter (durch 0019 abgelöst) · 0019 mehrere Firmen, Rechte je Firma · 0020 Dateien und Rapportnummern je Firma · 0021 Briefkopf je Firma · 0026 normaler Arbeitstag je Firma · 0027 Zusatzauftrag «erledigt» ohne Regie · 0028 «Gelb markieren ab» je Firma · 0029 dritte Zeitspanne (Znüni-Pause abziehen) · 0030 absichtlich leer · 0031 Korrekturen nach normalem Arbeitstag der Firma · 0032 Einladung und Gerät (verworfen) · 0033 persönliche Zugänge, entfernt 0032 wieder · 0034 Konten aus der Verwaltung, Mail-Domain je Firma, inaktiv = kein Zugang · 0035 Funktionen nie ohne Anmeldung · 0036 Wünsche Arbnor/Mehmeti 10.10. (Pause je Firma, Lieferwagen, Abwesenheiten, Einsatz je Person) · 0037 Spanisch (es, Azure es-ES) · 0038 Verlauf der Planung (plan_verlauf + Auslöser) · 0039 Demo: Verlauf nach «Demo laden» leeren · 0040 Firma der Subunternehmer · 0041 Rechte je Rolle · 0042 Dateien am Regierapport · 0043 Meldung ersetzen in einer Transaktion · 0044 Pause am Morgen frei einstellbar · 0045 Sprachnotiz Pflicht ab (Grenze je Firma) · 0046 dieselbe Grenze als Tagestotal · 0047 Arbeitsbeginn und Mittag je Firma (Pause im Vormittag der Firma) · 0048 Regie-Beträge liest nur das Büro · 0049 Einsatzfelder (Leute nötig, Beginn, Treffpunkt, Hinweis) · 0050 Ort der Baustelle (Koordinaten) und Werkhof · 0051 Posteingang (Auslöser, Bündel, gelesen je Zugang, Feiertage Bern in SQL) · 0052 Benachrichtigungen (push_abo, push_ausgang, 16:00 und Änderungen) · 0053 Fehlt melden (fehlmeldung, Posteingang, Ersatz in der Planung) · 0054 Wetter in der Planung (MeteoSchweiz, wetter_ort + wetter, `wetter_tage(von, bis)`) · 0055 Live-Aktualisierung (Tabellen in der Publikation supabase_realtime) · 0056 Regie-Betrag aus den Zeilen, auf 5 Rappen, beim Bestätigen eingefroren (bestaetigt_betrag_rappen) · 0057 eine normale Meldung je Team, Tag und Baustelle (Trigger, Fehlercode RPD01) · 0058 «gemeldet um» = getippt_am vom Teamgerät (von der DB begrenzt) · 0059 Nachtarbeit (Enden bis 2880 Min., zählt zum Starttag) · 0060 Regie-Sperren aus 0056 gelten nicht für Demo-Firmen (`ist_demo`) · 0061 Zusatzfunktionen je Firma (`funk_*`, nur PureFlow, ausser Demo) · 0062 Unterschrift im Kundenlink (`unterschrieben_von`, `unterschrift_pfad`, `versendet_von`, Schutz-Auslöser für Unterschrift und Beleg, keine «unterschrift…»/«bestaetigt-…»/«fassung-…»-Datei vom Büro) · 0063 Nachtrag (Tabelle `nachtrag`, `nachtrag_anlegen`, Stände `wartet_unterschrift`/`abgelehnt` + `nachtrag_stand` in `zusatzauftrag_stand`, Ordner `nachtraege/`, Posteingang-Art `nachtrag`, kein Regierapport auf einen Nachtrag ohne Unterschrift) · 0064 Materialliste und Rolle Lagerist (`materialliste`, `materialposition`, `material_favorit`, `lager` in Konten und Rechten, Sperren `<tabelle>_nicht_lager`) — **nächste freie Nummer: 0066** (0064 = Material T-17, 0065 = Serien T-18 sind vergeben; vor dem Anlegen `git pull`, damit nicht zwei dieselbe Nummer nehmen)
 archiv/regie-und-board/           Stand vom 20.09. als Nachschlagewerk — nicht mehr die Quelle (Regie ist zurück, hinter Schaltern)
 ```
 

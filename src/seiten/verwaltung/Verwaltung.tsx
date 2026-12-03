@@ -7,9 +7,11 @@ import { Kunden } from './Kunden';
 import { Baustellen } from './Baustellen';
 import { Demo } from './Demo';
 import { Einstellungen } from './Einstellungen';
+import { MaterialFavoriten } from './MaterialFavoriten';
+import { funktion } from '../../lib/einstellungen';
 import { istDemoFirma } from '../../lib/demo';
 
-type Tab = 'mitarbeiter' | 'teams' | 'abwesenheiten' | 'kunden' | 'baustellen' | 'einstellungen' | 'demo';
+type Tab = 'mitarbeiter' | 'teams' | 'abwesenheiten' | 'kunden' | 'baustellen' | 'material' | 'einstellungen' | 'demo';
 
 const TABS: [Tab, string][] = [
   ['mitarbeiter', 'Mitarbeitende'],
@@ -17,12 +19,16 @@ const TABS: [Tab, string][] = [
   ['abwesenheiten', 'Abwesenheiten'],
   ['kunden', 'Kunden'],
   ['baustellen', 'Baustellen'],
+  ['material', 'Material'],
   ['einstellungen', 'Einstellungen'],
   ['demo', 'Demo'],
 ];
 
 /** Der Demo-Tab ersetzt alle Bewegungsdaten — nur in Demo-Firmen (We-Plan), nie bei einem echten Betrieb. */
-const tabsFuerFirma = (): [Tab, string][] => (istDemoFirma() ? TABS : TABS.filter(([t]) => t !== 'demo'));
+const tabsFuerFirma = (): [Tab, string][] => TABS
+  .filter(([t]) => t !== 'demo' || istDemoFirma())
+  // Favoriten der Materialliste (T-17): nur mit der Zusatzfunktion `funk_material`
+  .filter(([t]) => t !== 'material' || funktion('material'));
 
 /** Stammdaten — das, was die App braucht, bevor sie mit echten Leuten läuft. */
 export function Verwaltung() {
@@ -59,6 +65,7 @@ export function Verwaltung() {
         {tab === 'abwesenheiten' && <Abwesenheiten />}
         {tab === 'kunden' && <Kunden />}
         {tab === 'baustellen' && <Baustellen />}
+        {tab === 'material' && funktion('material') && <MaterialFavoriten />}
         {tab === 'einstellungen' && <Einstellungen />}
         {tab === 'demo' && istDemoFirma() && <Demo />}
       </div>

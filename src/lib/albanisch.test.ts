@@ -58,4 +58,17 @@ describe('Albanische Oberfläche (Baustelle)', () => {
     expect(tageImText('Di 17.11.')).toBe('Mar 17.11.');
     expect(tageImText('heute')).toBe('sot');
   });
+
+  it('übersetzt Materialliste und Lager (T-17)', () => {
+    expect(sq('Material bestellen')).toBe('Porosit materialin');
+    expect(sq('An das Lager senden')).toBe('Dërgo te magazina');
+    expect(sq('Alles bereit')).toBe('Gjithçka gati');
+    expect(sq('3 offen')).toBe('3 të hapura');
+    expect(sq('2 bereit')).toBe('2 gati');
+    expect(sq('Erledigt 06:40')).toBe('U krye 06:40');
+    expect(sq('Lager · Mo 7.12.')).toBe('Magazina · Hën 7.12.');
+    expect(sq('Di 8.12.')).toBe('Mar 8.12.');
+    // Was das Team bestellt, bleibt, wie es getippt wurde
+    expect(sq('Rahmen 2.0 m')).toBeNull();
+  });
 });

@@ -147,6 +147,8 @@ async function belegHochladen(client: SupabaseClient, pfad: string, blob: Blob, 
 
 export type LokaleMeldung = QueueEintrag;
 export type LokalerAuftrag = QueueEintrag;
+/** payload: { art: 'speichern', fassung: ListeFassung } oder { art: 'loeschen', id } (material.ts). */
+export type LokaleMaterialliste = QueueEintrag;
 
 /**
  * Belege liegen als rohe Bytes im Gerätespeicher, nicht als Blob: Safari (iPhone) wirft beim
@@ -224,6 +226,8 @@ class LokaleDb extends Dexie {
   fotos!: Table<LokalesFoto, string>;
   /** Zusatzaufträge — nur im Regie-Modus benutzt, die Tabelle existiert aber immer (ein Code, zwei Modi). */
   auftraege!: Table<LokalerAuftrag, string>;
+  /** Materiallisten des Chefmonteurs (T-17, 0064) — eine Fassung je Liste, nur mit `funk_material` benutzt. */
+  material!: Table<LokaleMaterialliste, string>;
 
   constructor() {
     super('geruest-rapport');
@@ -257,6 +261,14 @@ class LokaleDb extends Dexie {
       audio: 'client_uuid',
       auftraege: 'client_uuid, status, erstellt',
       fotos: 'id, client_uuid',
+    });
+    // 04.12.2026 (T-17): Materialliste — je Liste die neueste Fassung (client_uuid = id der Liste)
+    this.version(6).stores({
+      meldungen: 'client_uuid, status, erstellt',
+      audio: 'client_uuid',
+      auftraege: 'client_uuid, status, erstellt',
+      fotos: 'id, client_uuid',
+      material: 'client_uuid, status, erstellt',
     });
   }
 }
@@ -420,11 +432,12 @@ export function aktualisiereMeldung(clientUuid: string, payload: MeldungPayload,
 /** Noch nicht gesendet — nur, was zur aktuellen Anmeldung gehört (Meldungen und Zusatzaufträge). */
 export async function offeneAnzahl(): Promise<number> {
   const z = zugangJetzt();
-  const [m, a] = await Promise.all([
+  const [m, a, mat] = await Promise.all([
     db.meldungen.where('status').equals('lokal').toArray(),
     db.auftraege.where('status').equals('lokal').toArray(),
+    db.material.where('status').equals('lokal').toArray(),
   ]);
-  return m.filter((e) => gehoertZu(e, z)).length + a.filter((e) => gehoertZu(e, z)).length;
+  return m.filter((e) => gehoertZu(e, z)).length + a.filter((e) => gehoertZu(e, z)).length + mat.filter((e) => gehoertZu(e, z)).length;
 }
 
 /** Zusatzauftrag lokal ablegen (Bauführer am Telefon — muss auch ohne Netz klappen). Nur Regie-Modus. */
@@ -433,6 +446,38 @@ export async function enqueueZusatzauftrag(payload: Record<string, unknown>): Pr
   await db.auftraege.add(e);
   warteschlangeGeaendert();
   return e.client_uuid;
+}
+
+/**
+ * Materialliste ablegen (T-17): die ganze Fassung, unter der id der Liste. Eine neuere Fassung derselben Liste ersetzt
+ * die wartende — gesendet wird immer nur die neueste (`rev` verhindert, dass ein laufendes Senden sie als «gesendet»
+ * abhakt). `art: 'loeschen'` zieht die Liste zurück.
+ */
+export async function enqueueMaterial(id: string, payload: { art: 'speichern'; fassung: Record<string, unknown> } | { art: 'loeschen' }): Promise<void> {
+  const z = zugang();
+  await db.transaction('rw', db.material, async () => {
+    const alt = await db.material.get(id);
+    // Zurückziehen geht immer an den Server, auch wenn die Liste nie dort ankam: das Senden kann angekommen sein, ohne
+    // dass die Antwort kam — `materialliste_loeschen` tut nichts, wenn es sie nicht gibt.
+    await db.material.put({
+      client_uuid: id, payload: { ...payload, id }, erstellt: alt?.erstellt ?? Date.now(), status: 'lokal', rev: (alt?.rev ?? 0) + 1,
+      firma_id: alt?.firma_id ?? z?.firma ?? null, firma_name: alt?.firma_name ?? z?.name ?? null, auth_user_id: alt?.auth_user_id ?? z?.user ?? null,
+      amServer: alt?.amServer,
+    });
+  });
+  warteschlangeGeaendert();
+}
+
+/** Wartende Materiallisten der aktuellen Anmeldung (lokal = noch nicht gesendet, verworfen = kommt nie durch). */
+export async function wartendeMaterial(): Promise<LokaleMaterialliste[]> {
+  const z = zugangJetzt();
+  return (await db.material.where('status').anyOf('lokal', 'verworfen').sortBy('erstellt')).filter((e) => gehoertZu(e, z));
+}
+
+/** Eine verworfene Materialliste (Lager war schneller) zur Kenntnis genommen — weg damit. */
+export async function materialVergessen(id: string): Promise<void> {
+  await db.material.delete(id);
+  warteschlangeGeaendert();
 }
 
 /** Noch nicht gesendete Zusatzaufträge — für die «wird gesendet…»-Anzeige in der Liste. */
@@ -603,7 +648,7 @@ async function flushMeldungen(client: SupabaseClient, z: { user: string | null; 
 
 /** Lokale Warteschlange komplett leeren — nur noch für Tests. Die App leert höchstens die Demo-Firma (`firmaWarteschlangeLeeren`). */
 export async function lokaleWarteschlangeLeeren(): Promise<void> {
-  await Promise.all([db.meldungen.clear(), db.audio.clear(), db.auftraege.clear(), db.fotos.clear()]);
+  await Promise.all([db.meldungen.clear(), db.audio.clear(), db.auftraege.clear(), db.fotos.clear(), db.material.clear()]);
 }
 
 /**
@@ -621,8 +666,10 @@ export function firmaWarteschlangeLeeren(firmaId: string): Promise<number> {
       await db.meldungen.delete(e.client_uuid);
     }
     for (const e of a) await db.auftraege.delete(e.client_uuid);
+    const mat = await db.material.filter((e) => e.firma_id === firmaId).toArray();
+    for (const e of mat) await db.material.delete(e.client_uuid);
     warteschlangeGeaendert();
-    return m.length + a.length;
+    return m.length + a.length + mat.length;
   });
 }
 
@@ -635,6 +682,7 @@ export async function warteschlangeZuordnen(user: string, firma: string, name: s
   const ohne = (e: QueueEintrag) => e.auth_user_id === user && !e.firma_id;
   await db.meldungen.filter(ohne).modify({ firma_id: firma, firma_name: name });
   await db.auftraege.filter(ohne).modify({ firma_id: firma, firma_name: name });
+  await db.material.filter(ohne).modify({ firma_id: firma, firma_name: name });
 }
 
 /** Zusatzaufträge senden — im Wochenblatt-Modus ist die Warteschlange leer, die Schleife läuft nicht. */
@@ -669,17 +717,72 @@ async function flushAuftraege(client: SupabaseClient, z: { user: string | null; 
   return { gesendet, fehler, verworfen, fehlerText };
 }
 
-/** Ein Durchgang: erst die Meldungen, dann die Zusatzaufträge. */
+/**
+ * Materiallisten senden (T-17, 0064): je Liste die neueste Fassung in einem Aufruf (`materialliste_speichern`,
+ * idempotent). Hat das Lager schon angefangen (RPM01) oder gibt es die Baustelle nicht mehr, kommt die Fassung nie durch:
+ * «verworfen» mit Grund — die Seite zeigt ihn, der Chefmonteur nimmt ihn zur Kenntnis. Ohne Schalter bleibt die Tabelle leer.
+ */
+async function flushMaterial(client: SupabaseClient, z: { user: string | null; firma: string | null }): Promise<FlushErgebnis> {
+  const offene = (await db.material.where('status').equals('lokal').sortBy('erstellt')).filter((e) => gehoertZu(e, z));
+  let gesendet = 0, fehler = 0, verworfen = 0;
+  let fehlerText: string | undefined;
+  for (const e of offene) {
+    try {
+      const p = e.payload as { art: 'speichern' | 'loeschen'; fassung?: Record<string, unknown> };
+      const { error } = p.art === 'loeschen'
+        ? await client.rpc('materialliste_loeschen', { p_id: e.client_uuid })
+        : await client.rpc('materialliste_speichern', { p: p.fassung });
+      if (error) {
+        const d = materialFehler(error);
+        if (d.endgueltig) {
+          await db.material.update(e.client_uuid, { status: 'verworfen', fehlerText: d.text, fehlerZeit: Date.now() });
+          verworfen += 1;
+        } else {
+          await db.material.update(e.client_uuid, { fehlerText: d.text, fehlerZeit: Date.now() });
+          fehler += 1;
+        }
+        fehlerText = d.text;
+        continue;
+      }
+      const rev = e.rev ?? 0;
+      await db.transaction('rw', db.material, async () => {
+        const f = await db.material.get(e.client_uuid);
+        if (!f) return;
+        if ((f.rev ?? 0) === rev && f.status === 'lokal') await db.material.update(e.client_uuid, { status: 'gesendet', amServer: p.art === 'speichern', fehlerText: undefined });
+        else await db.material.update(e.client_uuid, { amServer: p.art === 'speichern' });
+      });
+      gesendet += 1;
+    } catch (err) {
+      fehler += 1;
+      const text = err instanceof Error ? err.message : String(err);
+      fehlerText = istVerbindungsfehler(text) ? 'Keine Verbindung zum Server — die Liste bleibt auf dem Gerät und geht automatisch raus.' : text;
+    }
+  }
+  return { gesendet, fehler, verworfen, fehlerText };
+}
+
+/** Gleiche Deutung wie `fehlerDeuten` in material.ts — hier eigens, damit db.ts nichts von den Seiten lädt. */
+function materialFehler(e: { code?: string; message: string }): { text: string; endgueltig: boolean } {
+  if (e.code === 'RPM01') return { text: 'Das Lager hat schon mit dieser Liste angefangen — die Änderung ist nicht übernommen.', endgueltig: true };
+  if (e.code === '23503') return { text: 'Diese Baustelle gibt es auf dem Server nicht mehr — bitte Büro anrufen.', endgueltig: true };
+  if (e.code === '22023') return { text: e.message, endgueltig: true };
+  if (e.code === '42501' && /nicht eingeschaltet/.test(e.message)) return { text: 'Die Materialliste ist für eure Firma nicht eingeschaltet.', endgueltig: true };
+  if (istVerbindungsfehler(e.message)) return { text: 'Keine Verbindung zum Server — die Liste bleibt auf dem Gerät und geht automatisch raus.', endgueltig: false };
+  return { text: e.message, endgueltig: false };
+}
+
+/** Ein Durchgang: erst die Meldungen, dann die Zusatzaufträge, dann die Materiallisten. */
 async function durchgang(client: SupabaseClient): Promise<FlushErgebnis> {
   const z = await zugangZumSenden(client);
   const m = await flushMeldungen(client, z);
   const a = await flushAuftraege(client, z);
+  const mat = await flushMaterial(client, z);
   return {
-    gesendet: m.gesendet + a.gesendet,
-    fehler: m.fehler + a.fehler,
-    verworfen: m.verworfen + a.verworfen,
+    gesendet: m.gesendet + a.gesendet + mat.gesendet,
+    fehler: m.fehler + a.fehler + mat.fehler,
+    verworfen: m.verworfen + a.verworfen + mat.verworfen,
     haengend: m.haengend ?? 0,
-    fehlerText: m.fehlerText ?? a.fehlerText,
+    fehlerText: m.fehlerText ?? a.fehlerText ?? mat.fehlerText,
   };
 }
 
