@@ -306,14 +306,20 @@ export function funktion(name: Zusatzfunktion): boolean {
   return NUR_MIT_REGIE.includes(name) ? an && zwischenspeicher.erfassung === 'regie' : an;
 }
 
-/** Stand die Zusatzfunktionen in der Datenbank? `false` = Migration 0061 fehlt noch (dann sind alle aus). */
+/**
+ * Stand die Zusatzfunktionen in der Datenbank? `false` = Migration 0061 fehlt noch (dann sind alle aus), `null` = noch
+ * nicht gelesen oder Störung beim Lesen (dann gilt der letzte bekannte Stand).
+ */
 export function funktionenAusDatenbank(): boolean | null {
   return funktionenGelesen;
 }
 
-/** Fehler ohne Verbindung (offline, Zeitlimit) — dann bleibt der letzte bekannte Stand, nie der Standard. */
-function istNetzfehler(text: string): boolean {
-  return /fetch|network|kein Netz/i.test(text);
+/**
+ * Kennt die Datenbank die Spalten `funk_*` nicht (Migration 0061 fehlt)? Nur am Fehlercode der unbekannten Spalte —
+ * Postgres 42703 beim Lesen, PostgREST PGRST204 beim Schreiben — nie an einer Störung wie «kein Netz».
+ */
+function funktionSpalteFehlt(error: { code?: string; message: string }): boolean {
+  return error.code === '42703' || (error.code === 'PGRST204' && /funk_/.test(error.message));
 }
 
 /**
@@ -326,9 +332,7 @@ export async function funktionSetzen(name: Zusatzfunktion, an: boolean): Promise
   if (!firma) return 'Die Firma ist noch nicht geladen. Seite neu laden und nochmals versuchen.';
   const { data, error } = await supabase.from('firma').update({ [FUNKTION_SPALTE[name]]: an }).eq('id', firma.id).select('id');
   if (error) {
-    if (/funk_/.test(error.message) && /does not exist|column|schema cache/i.test(error.message)) {
-      return 'Die Datenbank kennt die Zusatzfunktionen noch nicht — Migration 0061 fehlt.';
-    }
+    if (funktionSpalteFehlt(error)) return 'Die Datenbank kennt die Zusatzfunktionen noch nicht — Migration 0061 fehlt.';
     if (error.code === '42501' || /nur PureFlow/i.test(error.message)) return 'Zusatzfunktionen stellt PureFlow ein.';
     return /row-level security|permission denied/i.test(error.message)
       ? 'Die Datenbank lässt das nicht zu — Einstellungen ändert nur das Büro.'
@@ -426,13 +430,15 @@ export async function einstellungenLaden(): Promise<Einstellungen> {
   const np = await supabase.from('firma').select('notiz_pflicht_ab_min').eq('id', r.id).limit(1);
   const npWert = !np.error && np.data?.[0] ? gueltigeNotizSchwelle((np.data[0] as { notiz_pflicht_ab_min: unknown }).notiz_pflicht_ab_min) : undefined;
   notizGelesen = npWert !== undefined;
-  // Zusatzfunktionen (0061) für sich: fehlt die Spalte noch, sind alle aus — kurz kein Netz = letzter Stand
+  // Zusatzfunktionen (0061) für sich: nur wenn die Spalte wirklich fehlt, sind alle aus und «Migration fehlt» gilt.
+  // Jede andere Störung (kein Netz, Zeitlimit) = letzter bekannter Stand, ohne Aussage über die Migration.
   const fk = await supabase.from('firma').select(ZUSATZFUNKTIONEN.map((f) => FUNKTION_SPALTE[f]).join(',')).eq('id', r.id).limit(1);
   const fkZeile = !fk.error && fk.data?.[0] ? fk.data[0] : null;
-  funktionenGelesen = fkZeile !== null;
+  const fkSpalteFehlt = !!fk.error && funktionSpalteFehlt(fk.error);
+  funktionenGelesen = fkZeile ? true : fkSpalteFehlt ? false : null;
   const funktionen = fkZeile
     ? funktionenAus(fkZeile, (f) => FUNKTION_SPALTE[f])
-    : fk.error && istNetzfehler(fk.error.message) ? zwischenspeicher.funktionen : FUNKTIONEN_AUS;
+    : fkSpalteFehlt ? FUNKTIONEN_AUS : zwischenspeicher.funktionen;
   const neu: Einstellungen = {
     erfassung: r.modus_erfassung === 'regie' ? 'regie' : 'wochenblatt',
     sekretariat: r.modus_sekretariat === 'voll' ? 'voll' : 'stunden',

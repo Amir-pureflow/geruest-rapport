@@ -21,6 +21,8 @@ const h = vi.hoisted(() => {
     zeile: {} as Record<string, unknown>,
     /** Kein Netz: jede Abfrage scheitert wie fetch ohne Verbindung */
     netzWeg: { select: false, funk: false },
+    /** Beliebiger Fehler nur für die Abfrage der Zusatzfunktionen */
+    funkFehler: null as { message: string; code?: string } | null,
     /** Antwort auf ein Update (null = wie die Datenbank: Zeile ändern) */
     updateAntwort: null as Antwort | null,
     updates: [] as Record<string, unknown>[],
@@ -28,6 +30,7 @@ const h = vi.hoisted(() => {
 });
 
 function auswaehlen(spalten: string): Antwort {
+  if (h.funkFehler && spalten.includes('funk_')) return { data: null, error: h.funkFehler };
   if (h.netzWeg.select || (h.netzWeg.funk && spalten.includes('funk_'))) return { data: null, error: { message: 'TypeError: Failed to fetch' } };
   const fehlt = spalten.split(',').find((s) => !(s in h.zeile));
   if (fehlt) return { data: null, error: { message: `column firma.${fehlt} does not exist`, code: '42703' } };
@@ -79,6 +82,7 @@ beforeEach(() => {
   h.speicher.clear();
   h.zeile = {};
   h.netzWeg = { select: false, funk: false };
+  h.funkFehler = null;
   h.updateAntwort = null;
   h.updates = [];
 });
@@ -152,7 +156,30 @@ describe('Laden aus der Datenbank', () => {
     await e.einstellungenLaden();
     expect(e.funktion('serien')).toBe(true);
     expect(e.funktion('unterschrift')).toBe(true);
-    expect(e.funktionenAusDatenbank()).toBe(false);
+    // Keine Aussage «Migration 0061 fehlt» — die Spalte ist ja da, nur das Netz war weg
+    expect(e.funktionenAusDatenbank()).toBeNull();
+  });
+
+  it('andere Störung (Zeitlimit, Server 503): letzter Stand, keine Meldung «Migration fehlt»', async () => {
+    h.speicher.set('firma-einstellungen', JSON.stringify({ funktionen: { chat: true } }));
+    h.zeile = { ...VOR_0061, ...AUS };
+    h.funkFehler = { message: 'upstream connect error', code: 'PGRST002' };
+    const e = await laden();
+    await e.einstellungenLaden();
+    expect(e.funktion('chat')).toBe(true);
+    expect(e.funktionenAusDatenbank()).toBeNull();
+  });
+
+  it('erst kein Netz, dann wieder da: der Stand aus der Datenbank gilt und «gelesen» steht', async () => {
+    h.zeile = { ...VOR_0061, ...AUS, funk_serien: true };
+    h.netzWeg.funk = true;
+    const e = await laden();
+    await e.einstellungenLaden();
+    expect(e.funktionenAusDatenbank()).toBeNull();
+    h.netzWeg.funk = false;
+    await e.einstellungenLaden();
+    expect(e.funktionenAusDatenbank()).toBe(true);
+    expect(e.funktion('serien')).toBe(true);
   });
 
   it('die Datenbank liefert gar nichts: der letzte bekannte Stand bleibt gültig', async () => {

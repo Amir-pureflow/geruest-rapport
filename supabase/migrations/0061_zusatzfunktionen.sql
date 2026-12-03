@@ -21,8 +21,8 @@
 -- selbst um. Chefmonteur und Monteur ändern `firma` ohnehin nie (Regel `firma_rolle_aendern`, 0041), fremde Firmen
 -- sehen die Zeile nicht einmal.
 --
--- Die Demo-Firma (We-Plan) bekommt alles ausser dem Live-Standort eingeschaltet. Achtung: ein zweiter Lauf setzt
--- die Demo wieder auf diesen Stand zurück.
+-- Die Demo-Firma (We-Plan) bekommt alles ausser dem Live-Standort eingeschaltet — aber nur, solange dort noch alle
+-- Schalter aus sind (also beim ersten Lauf). Ein zweiter Lauf lässt umgestellte Demo-Schalter, wie sie sind.
 -- Wiederholbar.
 
 -- ────────────────────────────────────────────────────────────────────────────────────────────
@@ -80,11 +80,12 @@ drop trigger if exists firma_schutz on firma;
 create trigger firma_schutz before update on firma for each row execute function firma_schutz();
 
 -- ────────────────────────────────────────────────────────────────────────────────────────────
--- 3. Demo-Firma: alles ausser Live-Standort eingeschaltet
+-- 3. Demo-Firma: alles ausser Live-Standort eingeschaltet (nur, solange dort noch alles aus ist)
 -- ────────────────────────────────────────────────────────────────────────────────────────────
 update firma
    set funk_unterschrift = true, funk_nachtrag = true, funk_material = true, funk_serien = true, funk_chat = true,
        funk_standort = false
- where ist_demo;
+ where ist_demo
+   and not (funk_unterschrift or funk_nachtrag or funk_material or funk_serien or funk_chat or funk_standort);
 
 notify pgrst, 'reload schema';
