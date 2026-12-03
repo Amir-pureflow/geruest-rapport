@@ -370,11 +370,12 @@ const ZUSATZ_STUFEN: { key: StufeKey; titel: string; zu: string; flaeche: string
 /**
  * Zusatzaufträge (Konzept A, Amir 03.12.2026 — ersetzt den Trichter mit fünf Balken: «sieht sehr komisch aus»).
  * Oben drei Stufen als Felder mit grosser Zahl, je ein Link zur passenden Liste; darunter höchstens drei nächste
- * Schritte (Fristen und Rückfragen zuerst). Stufen und Schritte rechnet `lib/zusatzuebersicht.ts`.
+ * Schritte (Fristen und Rückfragen zuerst, auch von Regierapporten ohne Auftrag). Stufen (nur Zusatzaufträge) und
+ * Schritte rechnet `lib/zusatzuebersicht.ts`.
  */
 export function ZusatzStufen({ stufen, schritte }: { stufen: Record<StufeKey, number>; schritte: NaechsterSchritt[] }) {
   const gesamt = stufen.offen + stufen.beim_kunden + stufen.bestaetigt;
-  if (gesamt === 0) return <LeerHinweis text="Keine offenen Zusatzaufträge" />;
+  if (gesamt === 0 && schritte.length === 0) return <LeerHinweis text="Keine offenen Zusatzaufträge" />;
   return (
     <div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1 sm:gap-2">
@@ -390,7 +391,7 @@ export function ZusatzStufen({ stufen, schritte }: { stufen: Record<StufeKey, nu
       </div>
       {schritte.length === 0 ? (
         <p className="mt-4 border-t border-line pt-4 text-[13px] text-ink3">
-          {stufen.offen + stufen.beim_kunden === 0 ? 'Keine offenen Zusatzaufträge' : 'Bei den Zusatzaufträgen ist gerade nichts zu tun.'}
+          {stufen.offen + stufen.beim_kunden === 0 ? 'Keine offenen Zusatzaufträge' : 'Gerade nichts zu tun.'}
         </p>
       ) : (
         <ul className="mt-4 divide-y divide-line border-t border-line">

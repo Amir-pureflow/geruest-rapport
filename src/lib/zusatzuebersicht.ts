@@ -33,7 +33,15 @@ export interface RapportBeimKunden {
   status: string;
   betrag_rappen: number | null;
   frist_bis: string | null;
+  nummer?: string | null;
+  zusatzauftrag_id?: string | null;
+  versendet_am?: string | null;
+  erstellt_am?: string | null;
+  baustelle?: { bezeichnung: string | null; konto_nr: string | null } | null;
 }
+
+/** Spalten für die Abfrage der Rapporte beim Kunden — passend zu `RapportBeimKunden`. */
+export const RAPPORT_SPALTEN = 'id,status,betrag_rappen,frist_bis,nummer,zusatzauftrag_id,versendet_am,erstellt_am,baustelle:baustelle_id(bezeichnung,konto_nr)';
 
 export const BEIM_KUNDEN_STATUS = ['versendet', 'rueckfrage', 'frist_abgelaufen'] as const;
 
@@ -116,16 +124,51 @@ export function schrittVon(a: AuftragStand, fristen: ReadonlyMap<string, string 
 }
 
 /**
- * Höchstens `max` nächste Schritte: Fristen und Rückfragen zuerst, dann die ältesten Aufträge.
- * `fristen` = Frist je Regierapport (id → frist_bis), aus den Rapporten beim Kunden.
+ * Regierapporte beim Kunden, die zu keinem der gezeigten Zusatzaufträge gehören (ohne Auftrag, z. B. aus «War das
+ * Regie?» bei Überstunden, oder Auftrag älter als der Zeitraum), aber eine abgelaufene Frist oder eine Rückfrage haben.
+ * Entscheid Lead 03.12.2026: jeder Hinweis der Kachel «Regie» braucht eine passende Zeile in der Karte.
  */
-export function naechsteSchritte(auftraege: AuftragStand[], fristen: ReadonlyMap<string, string | null>, heuteIso: string, max = 3): NaechsterSchritt[] {
-  return auftraege
-    .map((a) => ({ a, s: schrittVon(a, fristen, heuteIso) }))
-    .filter((x): x is { a: AuftragStand; s: NonNullable<ReturnType<typeof schrittVon>> } => x.s !== null)
-    .sort((x, y) => Number(y.s.dringend) - Number(x.s.dringend) || x.a.bestellt_am.localeCompare(y.a.bestellt_am) || x.a.id.localeCompare(y.a.id))
+function rapportSchritte(rapporte: RapportBeimKunden[], auftraege: AuftragStand[], heuteIso: string): { datum: string; schritt: NaechsterSchritt }[] {
+  const auftragIds = new Set(auftraege.map((a) => a.id));
+  const rapportIds = new Set(auftraege.map((a) => a.regierapport_id).filter(Boolean));
+  const out: { datum: string; schritt: NaechsterSchritt }[] = [];
+  for (const r of rapporte) {
+    // steht schon beim Auftrag
+    if ((r.zusatzauftrag_id && auftragIds.has(r.zusatzauftrag_id)) || rapportIds.has(r.id)) continue;
+    const was = r.status === 'rueckfrage' ? 'Rückfrage des Kunden — beantworten'
+      : fristAbgelaufen(r.status, r.frist_bis, heuteIso) ? 'Frist abgelaufen — beim Kunden nachfragen' : null;
+    if (!was) continue;
+    out.push({
+      datum: r.versendet_am ?? r.erstellt_am ?? '',
+      schritt: {
+        id: `rapport-${r.id}`,
+        titel: r.baustelle?.bezeichnung || r.baustelle?.konto_nr || 'Baustelle',
+        text: `${r.nummer ? `Regierapport ${r.nummer}` : 'Regierapport'} · ${was}`,
+        zu: `/regie/${r.id}`,
+        dringend: true,
+      },
+    });
+  }
+  return out;
+}
+
+/**
+ * Höchstens `max` nächste Schritte: Fristen und Rückfragen zuerst, dann die ältesten (Auftrag: bestellt am; Rapport
+ * ohne Auftrag: versendet am). `rapporte` = alle Rapporte beim Kunden — liefern die Fristen und die Zeilen ohne Auftrag.
+ */
+export function naechsteSchritte(auftraege: AuftragStand[], rapporte: RapportBeimKunden[], heuteIso: string, max = 3): NaechsterSchritt[] {
+  const fristen = new Map(rapporte.map((r) => [r.id, r.frist_bis]));
+  const ausAuftraegen = auftraege.flatMap((a) => {
+    const s = schrittVon(a, fristen, heuteIso);
+    if (!s) return [];
+    const titel = a.baustelle_bezeichnung || a.kunde_name || a.konto_nr || 'Baustelle';
+    return [{ datum: a.bestellt_am, schritt: { id: a.id, titel, ...s } }];
+  });
+  const ausRapporten = rapportSchritte(rapporte, auftraege, heuteIso);
+  return [...ausAuftraegen, ...ausRapporten]
+    .sort((x, y) => Number(y.schritt.dringend) - Number(x.schritt.dringend) || x.datum.localeCompare(y.datum) || x.schritt.id.localeCompare(y.schritt.id))
     .slice(0, max)
-    .map(({ a, s }) => ({ id: a.id, titel: a.baustelle_bezeichnung || a.kunde_name || a.konto_nr || 'Baustelle', ...s }));
+    .map((x) => x.schritt);
 }
 
 /** Alles, was die Karte «Zusatzaufträge» zeigt. */
@@ -135,6 +178,5 @@ export interface ZusatzUebersicht {
 }
 
 export function zusatzUebersicht(auftraege: AuftragStand[], rapporte: RapportBeimKunden[], heuteIso: string): ZusatzUebersicht {
-  const fristen = new Map(rapporte.map((r) => [r.id, r.frist_bis]));
-  return { stufen: stufenZaehlen(auftraege), schritte: naechsteSchritte(auftraege, fristen, heuteIso) };
+  return { stufen: stufenZaehlen(auftraege), schritte: naechsteSchritte(auftraege, rapporte, heuteIso) };
 }

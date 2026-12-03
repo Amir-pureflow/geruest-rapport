@@ -402,7 +402,7 @@ function StartBauf() {
           {rz && (
             <DiagrammKarte
               titel="Zusatzaufträge"
-              unter="Was der Kunde zusätzlich bestellt hat"
+              unter="Was der Kunde zusätzlich bestellt hat — und was zu tun ist"
               aktion={<Link to="/zusatzauftrag" className="shrink-0 text-xs font-semibold text-steel">Alle ansehen ›</Link>}
             >
               <ZusatzStufen stufen={rz.zusatz.stufen} schritte={rz.zusatz.schritte} />

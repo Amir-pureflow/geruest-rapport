@@ -73,14 +73,16 @@ describe('Kachel «Regie»', () => {
 });
 
 describe('Nächste Schritte', () => {
-  const fristen = new Map<string, string | null>([['rv', '2026-11-25'], ['rl', '2026-12-20']]);
+  // Rapporte beim Kunden, die zu den Aufträgen unten gehören — liefern nur die Fristen, keine eigenen Zeilen
+  const rv: RapportBeimKunden = { id: 'rv', status: 'versendet', betrag_rappen: 1000, frist_bis: '2026-11-25', zusatzauftrag_id: 'frist' };
+  const fristen: RapportBeimKunden[] = [{ id: 'rl', status: 'versendet', betrag_rappen: 1000, frist_bis: '2026-12-20', zusatzauftrag_id: 'k' }];
 
   it('je Stand der richtige Satz und der richtige Ort', () => {
     const s = naechsteSchritte([
       auftrag({ id: 'frist', stand: 'beim_kunden', regierapport_id: 'rv', regierapport_status: 'versendet', bestellt_am: '2026-11-25T08:00:00Z' }),
       auftrag({ id: 'rf', stand: 'beim_kunden', regierapport_id: 'rr', regierapport_status: 'rueckfrage', bestellt_am: '2026-11-26T08:00:00Z' }),
       auftrag({ id: 'gem', stand: 'gemeldet', taetigkeit: 'teilabbau', gemeldet_am: '2026-12-01', bestellt_am: '2026-11-10T08:00:00Z' }),
-    ], fristen, HEUTE);
+    ], [...fristen, rv], HEUTE);
     expect(s).toEqual([
       { id: 'frist', titel: 'Baustelle frist', text: 'Frist abgelaufen — beim Kunden nachfragen', zu: '/regie/rv', dringend: true },
       { id: 'rf', titel: 'Baustelle rf', text: 'Rückfrage des Kunden — beantworten', zu: '/regie/rr', dringend: true },
@@ -134,5 +136,65 @@ describe('Übersicht', () => {
     );
     expect(u.stufen).toEqual({ offen: 0, beim_kunden: 1, bestaetigt: 0 });
     expect(u.schritte.map((s) => s.text)).toEqual(['Frist abgelaufen — beim Kunden nachfragen']);
+  });
+});
+
+describe('Regierapporte ohne Zusatzauftrag (Entscheid Lead 03.12.2026: jeder Hinweis der Kachel hat eine Zeile)', () => {
+  const ohne = (teil: Partial<RapportBeimKunden> & { id: string; status: string }): RapportBeimKunden => ({
+    betrag_rappen: 50000, frist_bis: null, nummer: 'RR-2026-0012', zusatzauftrag_id: null,
+    versendet_am: '2026-11-20T08:00:00Z', erstellt_am: '2026-11-19T08:00:00Z',
+    baustelle: { bezeichnung: 'Schulhaus Lorraine', konto_nr: '903091' }, ...teil,
+  });
+
+  it('Frist abgelaufen und Rückfrage erscheinen mit Nummer und führen zum Rapport', () => {
+    const s = naechsteSchritte([], [
+      ohne({ id: 'f', status: 'frist_abgelaufen' }),
+      ohne({ id: 'r', status: 'rueckfrage', nummer: 'RR-2026-0013', versendet_am: '2026-11-21T08:00:00Z' }),
+      ohne({ id: 'v', status: 'versendet', frist_bis: '2026-11-30', nummer: null, baustelle: null, versendet_am: '2026-11-22T08:00:00Z' }),
+    ], HEUTE);
+    expect(s).toEqual([
+      { id: 'rapport-f', titel: 'Schulhaus Lorraine', text: 'Regierapport RR-2026-0012 · Frist abgelaufen — beim Kunden nachfragen', zu: '/regie/f', dringend: true },
+      { id: 'rapport-r', titel: 'Schulhaus Lorraine', text: 'Regierapport RR-2026-0013 · Rückfrage des Kunden — beantworten', zu: '/regie/r', dringend: true },
+      { id: 'rapport-v', titel: 'Baustelle', text: 'Regierapport · Frist abgelaufen — beim Kunden nachfragen', zu: '/regie/v', dringend: true },
+    ]);
+  });
+
+  it('laufende Frist ohne Auftrag: keine Zeile', () => {
+    expect(naechsteSchritte([], [ohne({ id: 'x', status: 'versendet', frist_bis: '2026-12-10' })], HEUTE)).toEqual([]);
+  });
+
+  it('Rapport eines gezeigten Auftrags erscheint nur einmal (beim Auftrag)', () => {
+    const s = naechsteSchritte(
+      [auftrag({ id: 'a', stand: 'beim_kunden', regierapport_id: 'r1', regierapport_status: 'rueckfrage' })],
+      [ohne({ id: 'r1', status: 'rueckfrage', zusatzauftrag_id: 'a' })],
+      HEUTE,
+    );
+    expect(s.map((x) => x.id)).toEqual(['a']);
+  });
+
+  it('Auftrag älter als der Zeitraum (nicht geladen): der Rapport bekommt trotzdem seine Zeile', () => {
+    const s = naechsteSchritte([], [ohne({ id: 'alt', status: 'frist_abgelaufen', zusatzauftrag_id: 'ausserhalb' })], HEUTE);
+    expect(s.map((x) => x.id)).toEqual(['rapport-alt']);
+  });
+
+  it('dringende Rapporte und Aufträge gemeinsam nach Alter, vor allem Nicht-Dringenden', () => {
+    const s = naechsteSchritte(
+      [
+        auftrag({ id: 'entwurf', stand: 'im_regierapport', regierapport_id: 'e', bestellt_am: '2026-10-01T08:00:00Z' }),
+        auftrag({ id: 'rf', stand: 'beim_kunden', regierapport_id: 'q', regierapport_status: 'rueckfrage', bestellt_am: '2026-11-25T08:00:00Z' }),
+      ],
+      [ohne({ id: 'f', status: 'frist_abgelaufen', versendet_am: '2026-11-10T08:00:00Z' })],
+      HEUTE,
+    );
+    expect(s.map((x) => x.id)).toEqual(['rapport-f', 'rf', 'entwurf']);
+  });
+
+  it('jeder Hinweis der Kachel hat eine Zeile in der Karte (bis drei)', () => {
+    const rapporte = [ohne({ id: 'f1', status: 'frist_abgelaufen' }), ohne({ id: 'f2', status: 'versendet', frist_bis: '2026-12-01' })];
+    const k = regieKachel(rapporte, HEUTE);
+    const u = zusatzUebersicht([], rapporte, HEUTE);
+    expect(k.fristAbgelaufen).toBe(2);
+    expect(u.schritte.filter((s) => s.text.includes('Frist abgelaufen'))).toHaveLength(2);
+    expect(u.stufen).toEqual({ offen: 0, beim_kunden: 0, bestaetigt: 0 }); // Stufen zählen nur Zusatzaufträge
   });
 });

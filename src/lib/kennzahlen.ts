@@ -11,7 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addTage, iso, montag, WOCHENTAGE, kurz } from './datum';
 import { gelbePersonen } from './einstellungen';
 import { alle } from './abfrage';
-import { AUFTRAG_SPALTEN, BEIM_KUNDEN_STATUS, regieKachel, zusatzUebersicht, type AuftragStand, type RapportBeimKunden, type RegieKachel, type ZusatzUebersicht } from './zusatzuebersicht';
+import { AUFTRAG_SPALTEN, BEIM_KUNDEN_STATUS, RAPPORT_SPALTEN, regieKachel, zusatzUebersicht, type AuftragStand, type RapportBeimKunden, type RegieKachel, type ZusatzUebersicht } from './zusatzuebersicht';
 
 export interface WochenTag {
   label: string;
@@ -187,7 +187,7 @@ export async function regieStart(c: SupabaseClient, heuteIso: string, tageZuruec
   seit.setDate(seit.getDate() - tageZurueck);
   const [auftraege, rapporte] = await Promise.all([
     alle<AuftragStand>((von, bis) => c.from('zusatzauftrag_stand').select(AUFTRAG_SPALTEN).gte('bestellt_am', seit.toISOString()).order('id').range(von, bis)),
-    alle<RapportBeimKunden>((von, bis) => c.from('regierapport').select('id,status,betrag_rappen,frist_bis').in('status', [...BEIM_KUNDEN_STATUS]).order('id').range(von, bis)),
+    alle<RapportBeimKunden>((von, bis) => c.from('regierapport').select(RAPPORT_SPALTEN).in('status', [...BEIM_KUNDEN_STATUS]).order('id').range(von, bis)),
   ]);
   return { kachel: regieKachel(rapporte, heuteIso), zusatz: zusatzUebersicht(auftraege, rapporte, heuteIso) };
 }

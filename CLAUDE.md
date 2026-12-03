@@ -613,7 +613,7 @@ Lesende Prüfung genauso, mit SQL statt `-f` (z. B. `select … from information
 
 ```
 src/seiten/Ansicht.tsx            Erste Seite: Welche Ansicht? (vier Knöpfe, kein Login)
-src/seiten/Start.tsx              Verteiler je Ansicht; Bauführer-Dashboard: Kacheln Teams heute, Freigabe, Überstunden (+ im Regie-Modus «Regie»: Betrag beim Kunden, Hinweis bei abgelaufener Frist — Konzept A 03.12.2026), «Freigabe diese Woche», im Regie-Modus Karte «Zusatzaufträge» (3 Stufen + höchstens 3 nächste Schritte, letzte 60 Tage), Team-Board
+src/seiten/Start.tsx              Verteiler je Ansicht; Bauführer-Dashboard: Kacheln Teams heute, Freigabe, Überstunden (+ im Regie-Modus «Regie»: Betrag beim Kunden, Hinweis bei abgelaufener Frist — Konzept A 03.12.2026), «Freigabe diese Woche», im Regie-Modus Karte «Zusatzaufträge» (3 Stufen nur aus Zusatzaufträgen, letzte 60 Tage + höchstens 3 nächste Schritte, auch Regierapporte ohne Auftrag mit Frist/Rückfrage), Team-Board
 src/seiten/StartChef.tsx          Chefmonteur: Team, heute, laufende Woche
 src/seiten/StartMonteur.tsx       Monteur: «Meine Woche» — eigene Stunden (mit Zeiten), nur lesen
 src/seiten/StartSekretariat.tsx   Sekretariat: Stunden je Mitarbeiter, Temporärbüros, Export, Verwaltung
