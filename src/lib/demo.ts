@@ -24,7 +24,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addTage, iso, montag } from './datum';
 import { aufteilen } from './zeiten';
-import { eigeneFirma, einstellungen, normaltagMin } from './einstellungen';
+import { eigeneFirma, einstellungen, funktion, normaltagMin } from './einstellungen';
 
 /**
  * Nur diese Firmen dürfen den Demo-Betrieb laden oder leeren. Er ersetzt ALLE Bewegungsdaten —
@@ -726,5 +726,11 @@ export async function demoLaden(client: SupabaseClient, userId: string, log: Pro
   }
 
   await verlaufLeeren(client, log);
+  // Live-Standort (0067): nur, wenn er in der Demo eingeschaltet ist — Beispiel-Punkte bei den heutigen Baustellen.
+  // Sie veralten nach 15 Minuten wie echte; die Karte setzt sie in der Demo dann einmal nach.
+  if (funktion('standort')) {
+    const { error: se, data: sn } = await client.rpc('standort_demo');
+    log(se ? 'Beispiel-Standorte nicht gesetzt: ' + se.message : `standort: ${typeof sn === 'number' ? sn : 0} Teams`);
+  }
   return { mitarbeiter: d.mitarbeiter.length, teams: d.teams.length, kunden: d.kunden.length, meldungen: d.meldungen.length, eintraege: d.eintraege.length, regierapporte };
 }

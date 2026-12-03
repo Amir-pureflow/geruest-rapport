@@ -4,20 +4,21 @@
  * für alle Geräte dieser Firma. Nach dem Umschalten lädt die App neu, damit Menü und Erfassung passen.
  */
 import { useEffect, useState } from 'react';
-import { Clock3, Coffee, Highlighter, Mic, Minus, Plus, Puzzle, Sunrise, Truck, Warehouse } from 'lucide-react';
+import { Clock3, Coffee, Highlighter, MapPin, Mic, Minus, Plus, Puzzle, Sunrise, Truck, Warehouse } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AdressSuche } from '../../ui/AdressSuche';
 import {
   einstellungen, einstellungSetzen, schalterGelesen, eigeneFirma,
   briefkopf, briefkopfSetzen, normaltagMin, normaltagAusDatenbank, NORMALTAG_BEREICH,
   markierenAbMin, markierenAusDatenbank, znueni, znueniAusDatenbank, znueniSetzen, lieferwagenTagRp,
-  arbeitstag, arbeitstagAusDatenbank, arbeitstagSetzen,
+  arbeitstag, arbeitstagAusDatenbank, arbeitstagSetzen, funktion, standortFenster, feierabendAusDatenbank,
   notizPflichtAbMin, notizAusDatenbank,
   funktionSetzen, funktionenAusDatenbank, ZUSATZFUNKTIONEN, NUR_MIT_REGIE,
   type Briefkopf, type Einstellungen, type EinzelEinstellung, type Zusatzfunktion,
 } from '../../lib/einstellungen';
 import { stunden } from '../../lib/datum';
 import { ARBEITSTAG_BEREICH, uhrzeit } from '../../lib/zeiten';
+import { FEIERABEND_BEREICH } from '../../lib/standort';
 import { Schalter, Segment } from '../../ui/Segment';
 import { Auswahl } from '../../ui/Auswahl';
 import { istDemoFirma } from '../../lib/demo';
@@ -381,6 +382,76 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
 }
 
 /**
+ * Live-Standort (T-20, 0067): nur mit dem Schalter sichtbar. Das Teamgerät teilt seinen Ort an Arbeitstagen von
+ * Arbeitsbeginn (Karte «Arbeitszeiten») bis Feierabend — hier stellt das Büro den Feierabend ein. Die Datenbank prüft das
+ * Fenster selbst; ausserhalb speichert sie nichts.
+ */
+function StandortKarte() {
+  const [f, setF] = useState(standortFenster);
+  const [speichert, setSpeichert] = useState(false);
+  const [meldung, setMeldung] = useState<{ text: string; art: 'ok' | 'fehler' } | null>(null);
+  const ausDatenbank = feierabendAusDatenbank();
+  const liste = VIERTELSTUNDEN(FEIERABEND_BEREICH.min, FEIERABEND_BEREICH.max).filter((m) => m % 30 === 0 && m >= f.beginn + 240);
+
+  async function waehlen(neu: number) {
+    if (speichert) return;
+    setSpeichert(true);
+    setMeldung(null);
+    const fehler = await einstellungSetzen('feierabendMin', neu);
+    setSpeichert(false);
+    if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
+    setF(standortFenster());
+    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+  }
+
+  return (
+    <section className="card space-y-4">
+      <div className="flex items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+          <MapPin size={19} strokeWidth={2.2} aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="font-display text-[15px] font-semibold">Live-Standort</h2>
+          <p className="mt-0.5 text-xs text-ink3">
+            Das Teamgerät teilt seinen Ort nur an Arbeitstagen von Arbeitsbeginn bis Feierabend und nur, solange Rapporto
+            offen ist. Gespeichert wird je Team nur der letzte Ort, auf etwa 50 Meter gerundet — kein Verlauf. Nach
+            Feierabend ist er gelöscht. Das Team sieht dauernd, dass geteilt wird, und kann pausieren.
+          </p>
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <p className="lbl">Ab (Arbeitsbeginn)</p>
+          <p className="py-1.5 text-sm font-semibold text-ink">{uhrzeit(f.beginn)}</p>
+        </div>
+        <div className="space-y-1.5">
+          <p className="lbl">Bis (Feierabend)</p>
+          <Auswahl
+            id="feierabend"
+            label="Feierabend"
+            wert={String(f.feierabend)}
+            aendern={(v) => void waehlen(Number(v))}
+            optionen={(liste.includes(f.feierabend) ? liste : [...liste, f.feierabend].sort((a, b) => a - b)).map((m) => ({ wert: String(m), text: uhrzeit(m) }))}
+            suche={false}
+            art="pille"
+          />
+        </div>
+      </div>
+      {(meldung || speichert) && (
+        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : meldung?.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>
+          {speichert ? 'Speichert …' : meldung?.text}
+        </p>
+      )}
+      {ausDatenbank === false && (
+        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+          Die Datenbank kennt den Live-Standort noch nicht (Migration 0067 fehlt) — bis dahin wird nichts geteilt.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
  * Pause am Morgen (Migration 0036, Arbnor 10.10.2026; frei einstellbar seit 0044, 13.10.2026): Bei der Gerüst GmbH
  * dauert sie 9:00–9:15 und wird immer abgezogen — vom Vormittag 7–12 werden 4.75 h bezahlt. Andere Firmen wählen
  * Beginn und Dauer selbst und ziehen sie immer oder nur dann ab, wenn der Bauherr sie nicht zahlt («− Pause»).
@@ -706,7 +777,7 @@ const ZUSATZ_TEXTE: Record<Zusatzfunktion, { titel: string; text: string }> = {
   material: { titel: 'Materialliste und Lager', text: 'Material je Baustelle erfassen; der Lagerist stellt es im Lager bereit.' },
   serien: { titel: 'Serien in der Planung', text: 'Einsätze, die sich wiederholen, einmal planen statt jede Woche neu.' },
   chat: { titel: 'Baustellen-Chat und Unterlagen', text: 'Nachrichten, Pläne und Fotos je Baustelle an einem Ort.' },
-  standort: { titel: 'Live-Standort', text: 'Das Büro sieht, wo die Teams gerade arbeiten.' },
+  standort: { titel: 'Live-Standort', text: 'Das Büro sieht auf der Karte, wo die Teams gerade arbeiten — nur während der Arbeitszeit, nur vom Teamgerät, ohne Verlauf.' },
 };
 
 /**
@@ -856,6 +927,7 @@ export function Einstellungen() {
       {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-2.5 text-sm text-accent-deep">{fehler}</p>}
 
       <ArbeitstagKarte geaendert={() => neuZeichnen((n) => n + 1)} />
+      {funktion('standort') && <StandortKarte />}
       <ZnueniKarte />
       <NormaltagKarte />
       <MarkierenKarte />

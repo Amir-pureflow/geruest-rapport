@@ -207,7 +207,7 @@ Anmeldung**, einmal (`einstellungenLaden()`), danach aus dem Zwischenspeicher (`
 | `funk_material` | boolean | aus | Zusatzfunktion: Materialliste und Lager (Rolle Lagerist) |
 | `funk_serien` | boolean | aus | Zusatzfunktion: Serien in der Planung |
 | `funk_chat` | boolean | aus | Zusatzfunktion: Baustellen-Chat und Unterlagen |
-| `funk_standort` | boolean | aus | Zusatzfunktion: Live-Standort |
+| `funk_standort` | boolean | aus | Zusatzfunktion: Live-Standort der Teamgeräte während der Arbeitszeit (0067, siehe unten) |
 
 **Zusatzfunktionen (0061, 03.12.2026):** Ausbaustufe für eine neue Gerüstbaufirma, jede Funktion hinter einem eigenen
 Schalter. 0061 legt nur die Schalter an — die Funktionen selbst kommen einzeln. Abfragen nur über
@@ -620,8 +620,42 @@ Umplanung in der Vorführung erschiene nicht.
   prüfen» (bis drei Treffer zum Antippen, «selbst suchen» klappt die Baustelle unten auf) oder «Nicht gefunden». Ohne
   bekanntes Gebiet zuerst schweizweit, dann die unklaren nochmals im Umkreis der sicheren. Gespeichert wird erst mit
   «x Adressen übernehmen» (wie ein Treffer der Suche: `lage_quelle = 'suche'`). Probelauf mit den 217 echten
-  Bezeichnungen: 174 sicher, 37 prüfen, 6 ohne Treffer; Stichprobe ohne Fehltreffer. Zeigt nur Baustellen,
-  **nie Personen** (keine Standortverfolgung).
+  Bezeichnungen: 174 sicher, 37 prüfen, 6 ohne Treffer; Stichprobe ohne Fehltreffer. Zeigt Baustellen, **nie
+  Personen** — einzige Ausnahme ist der Live-Standort der **Teams** hinter `funk_standort` (0067, Entscheid Amir
+  03.12.2026, Abschnitt unten).
+
+## Live-Standort der Teams während der Arbeitszeit (T-20, 0067, Entscheid Amir 03.12.2026)
+
+Amir: «nein bitte live standort während arbeitszeit bauen!» — Ausnahme von «Laufende Standortverfolgung — nicht bauen»,
+mit diesen Grenzen (revDSG, alle auch in der Datenbank geprüft):
+- **Nur mit Schalter** `funk_standort` (0061, Standard aus, auch in der We-Plan-Demo aus — einschalten Lead/Amir). Ohne
+  Schalter bindet die Shell `ui/StandortTeilen.tsx` nicht ein und die Karte lädt nichts: kein Code fragt den Ort ab.
+- **Wer sendet:** nur das **Teamgerät** = Gerät in der Ansicht Chefmonteur mit gewähltem Team (persönlicher
+  Chefmonteur-Zugang des Teams — Chefmonteur oder festes Mitglied — oder der Firmen-Zugang). Persönliche Monteur-Handys,
+  Bauführer und Sekretariat mit eigenem Konto senden nie (`standort_darf_senden`). Ein Punkt je **Team**, nicht je Person.
+- **Wann:** nur solange Rapporto offen und sichtbar ist (kein Hintergrund, kein Service Worker), nur an Arbeitstagen
+  (Kanton Bern, `arbeitstag_bern`) von Arbeitsbeginn (`arbeitsbeginn_min`, 0047) bis **Feierabend** (`firma.feierabend_min`,
+  neu in 0067, Standard 18:00, 15:00–22:00, Verwaltung → Einstellungen → Karte «Live-Standort», nur mit Schalter). Die
+  Datenbank lehnt Senden ausserhalb mit Fehlercode **RPS01** ab. Takt: alle 60 s ein ungenauer Ort (`enableHighAccuracy:
+  false`, höchstens 1 Min. alt), gesendet bei > 50 m Bewegung, sonst alle 2 Min.; Orte ungenauer als 1 km nicht.
+- **Kein Verlauf:** Tabelle `standort` hält je Team nur den letzten Punkt (Upsert), auf 0.0005° (~50 m) gerundet,
+  Genauigkeit auf 10 m. Älter als **15 Min.** = veraltet (die Regel gibt ihn nicht mehr heraus). Gelöscht von
+  `standort_aufraeumen()` (pg_cron alle 5 Min. `standort_aufraeumen`, dazu bei jedem Senden): veraltet, von gestern,
+  ausserhalb der Arbeitszeit, Schalter aus. Schalter aus → Auslöser `standort_schalter_aus` löscht sofort.
+- **Lesen nur das Büro** (Rolle `buero`: Firmen-Zugang, Bauführer, Sekretariat) der eigenen Firma, nur mit Schalter, nur in
+  der Arbeitszeit (Demo ausgenommen). Chefmonteur, Monteur und jede andere Rolle (Lagerist 0064, unbekannte) sehen nichts.
+  Direkt in die Tabelle schreibt niemand — nur `standort_melden`, `standort_pausieren`, `standort_demo`.
+- **Transparenz am Gerät** (`ui/StandortTeilen.tsx`, im klebenden Kopf der Shell): erstmalige Einwilligung je Gerät
+  (`localStorage standort-einwilligung-v1`, «Einverstanden» / «Nicht teilen» — abgelehnt bleibt eine stille Zeile «Doch
+  teilen»); solange geteilt wird dauernd grün «Standort wird geteilt (Arbeitszeit)» mit «Pausieren». **Pause** gilt bis
+  Tagesende (`standort-pause`), löscht den Ort in der Datenbank, das Büro sieht «pausiert». Browser-Recht abgelehnt →
+  Bernstein-Hinweis, nichts erzwungen, erst «Nochmals» fragt wieder. Texte in `albanisch_woerter.ts`.
+- **Büro** (`seiten/Karte.tsx`, nur heute): Teams als runde blaue Punkte «Team 2 · vor 3 Min.» (blasser ab 5 Min.), in der
+  Liste «Live-Standort» mit «vor X Min.» oder «pausiert»; liest jede Minute, solange die Seite sichtbar ist.
+- **Bewusst nicht über die Offline-Warteschlange** (Regel #4 gilt der Erfassung): ein alter Ort wäre bloss Verlauf.
+- **Demo:** «Demo laden» setzt mit eingeschaltetem Schalter erfundene Punkte bei den heutigen Baustellen
+  (`standort_demo()`, nur Demo-Firma/Büro, jedes sechste Team «pausiert»); sie veralten wie echte, die Karte setzt sie in
+  der Demo einmal je Besuch nach. Logik + Tests: `lib/standort.ts`, `tests/rls/standort.test.ts`.
 
 ## Posteingang (0051, 24.10.2026, Caturix-Analyse Schritt 4)
 
@@ -705,7 +739,10 @@ kennen heute nur de/ar/pl/en (Check-Constraint). Kommt mit dem Transkriptions-Sp
   der Gerüst GmbH nirgends auftauchen
 - Automatische Freigabe «plausibler» Stunden
 - Mitarbeiter-Scoring oder -Bewertung
-- Laufende Standortverfolgung (GPS nur punktuell, freiwillig, optional)
+- Laufende Standortverfolgung von **Personen** oder mit Verlauf (GPS nur punktuell, freiwillig, optional). **Ausnahme
+  (Entscheid Amir 03.12.2026):** Live-Standort der **Teamgeräte** hinter `funk_standort`, nur Arbeitszeit, nur App offen,
+  nur letzter Punkt, nur Büro liest (0067, Abschnitt «Live-Standort»). Nicht ausweiten: kein Hintergrund-Tracking,
+  kein Verlauf, keine Monteur-Handys.
 - Automatische Kürzung von Stunden, stiller Pausenabzug (die Pause am Morgen je Firma, 0036, steht sichtbar als eigene Zeile da)
 - Eigenes Backend-Framework, native Apps, Microservices
 
@@ -735,7 +772,7 @@ Lesende Prüfung genauso, mit SQL statt `-f` (z. B. `select … from information
 - Eine Datei läuft als ein Block: scheitert eine Zeile, bleibt die ganze Datei draussen. Danach mit einer Abfrage
   bestätigen, nicht glauben.
 - Am Ende einer Migration mit neuen Spalten/Tabellen: `notify pgrst, 'reload schema';`.
-- **Stand:** 0063 (Nachtrag, T-9) am 04.12.2026 von Amir im SQL-Editor eingespielt, vom Lead lesend bestätigt (Tabelle mit RLS + 4 Policies, `nachtrag_anlegen`, `nachtrag_schutz`, `regierapport_nachtrag_pruefen`, Posteingang-Art, Ordner `nachtraege/`); dazu `nachtrag` (--no-verify-jwt) und `nachtrag-senden` ausgeliefert. 0062 (Unterschrift im Kundenlink, T-8) am 03.12.2026 von Amir im SQL-Editor eingespielt, vom Lead lesend bestätigt (3 Spalten, 2 Auslöser, 3 Prüfregeln, Speicher-Regel); dazu `bestaetigung` (--no-verify-jwt), `regierapport-pdf`, `regierapport-senden` ausgeliefert (Sicherung der alten Fassungen unter `%USERPROFILE%\.pureflow-synapse\sicherung\rapporto\*-2026-12-03`). 0061 (Zusatzfunktionen je Firma, `funk_*` + erweitertes `firma_schutz`) am 03.12.2026 vom Lead per CLI
+- **Stand:** 0067 (Live-Standort, T-20) nur lokal getestet, **noch nicht live** — nach dem Einspielen prüfen, ob `cron.job` `standort_aufraeumen` hat. 0063 (Nachtrag, T-9) am 04.12.2026 von Amir im SQL-Editor eingespielt, vom Lead lesend bestätigt (Tabelle mit RLS + 4 Policies, `nachtrag_anlegen`, `nachtrag_schutz`, `regierapport_nachtrag_pruefen`, Posteingang-Art, Ordner `nachtraege/`); dazu `nachtrag` (--no-verify-jwt) und `nachtrag-senden` ausgeliefert. 0062 (Unterschrift im Kundenlink, T-8) am 03.12.2026 von Amir im SQL-Editor eingespielt, vom Lead lesend bestätigt (3 Spalten, 2 Auslöser, 3 Prüfregeln, Speicher-Regel); dazu `bestaetigung` (--no-verify-jwt), `regierapport-pdf`, `regierapport-senden` ausgeliefert (Sicherung der alten Fassungen unter `%USERPROFILE%\.pureflow-synapse\sicherung\rapporto\*-2026-12-03`). 0061 (Zusatzfunktionen je Firma, `funk_*` + erweitertes `firma_schutz`) am 03.12.2026 vom Lead per CLI
   eingespielt, vorher zurückgerollt getestet (Büro echte Firma gesperrt 42501, andere Spalte erlaubt, Demo-Büro erlaubt,
   fremde Firma 0 Zeilen, postgres erlaubt, zwei Läufe ändern die Demo nicht); bestätigt: We-Plan alles ausser Standort an,
   echte Firmen alles aus. 0060 (Regie-Sperren nicht für Demo) ist live (`regie_ist_demo` vorhanden). 0059 (Nachtarbeit: Enden bis 2880 Min., zählt zum Starttag) am 28.11.2026 im SQL-Editor eingespielt und bestätigt. 0058 (getippt_am = Zeit des Tippens für «gemeldet um», von der DB begrenzt) am 28.11.2026 im SQL-Editor eingespielt und bestätigt. 0056 (Regie-Betrag aus den Zeilen, 5 Rappen, bestätigt = eingefroren) und 0057 (eine Normalmeldung je Team, Tag und Baustelle, Fehlercode RPD01) am 28.11.2026 von Amir im SQL-Editor eingespielt, danach lesend bestätigt — der Supabase-Connector von claude.ai lehnt Schreiben in VS Code still ab («declined»), darum SQL-Editor. 0001–0054 sind eingespielt (0054 = Wetter, am 25.10.2026 nach zurückgerolltem Test: Punkt nach Koordinaten vor PLZ, nur eigene Firma, Hilfsfunktionen und Schreiben gesperrt, Zeitplan; 0053 = Fehlt melden, am 25.10.2026 nach zurückgerolltem Test: Rechte je Rolle,
@@ -799,7 +836,10 @@ src/lib/feiertage.ts              Feiertage Kanton Bern, istArbeitstag (+ Tests)
 src/lib/adresse.ts                Adresssuche geo.admin.ch, Adresszeile, Navigieren-Link, LV03 (+ Tests)
 src/lib/tageskarte.ts             Karte «Heute/Morgen» des Chefmonteurs: Leute des Tages, Text zum Teilen (+ Tests)
 src/lib/karte.ts                  Tageskarte: ein Punkt je Baustelle, Suche (+ Tests)
-src/seiten/Karte.tsx              Tageskarte /karte (Liste + Landkarte)
+src/seiten/Karte.tsx              Tageskarte /karte (Liste + Landkarte; mit funk_standort Live-Standort der Teams, 0067)
+src/lib/standort.ts               Live-Standort: Arbeitszeitfenster, Rundung, Senden ja/nein, Veraltung, «vor X Min.» (+ Tests)
+src/lib/standort_dienst.ts        Live-Standort: senden, pausieren, lesen (Büro), Demo-Punkte (RPCs aus 0067)
+src/ui/StandortTeilen.tsx         Teamgerät: Einwilligung, «Standort wird geteilt (Arbeitszeit)», Pausieren, blockiert
 src/lib/posteingang.ts            Posteingang: Texte der Einträge, wer liest was, Laden/gelesen, Glocke (+ Tests)
 src/seiten/Posteingang.tsx        Posteingang /posteingang (Neu / Früher)
 src/ui/Landkarte.tsx              (siehe oben) — blendet erst ein, wenn alles geladen ist
@@ -829,7 +869,7 @@ src/ui/FotoGalerie.tsx            Vorschau aus dem Bucket «anhaenge» (signiert
 src/ui/Sprachnotiz.tsx            Pegelbalken während der Aufnahme, Text-Enthüllung nach dem Speichern
 src/ui/Shell.tsx                  Rahmen: Büro-Ansichten mit Bereichsleiste (md) / Seitenleiste (lg), Baustellen-Ansichten Handy-Spalte
 supabase/functions/transkribieren Sprachnotiz → Text (Mistral)
-supabase/migrations/              0001–0015 historisch (inkl. Regie-Tabellen) · 0016 Zeiten von–bis · 0017 Firmen-Schalter (durch 0019 abgelöst) · 0019 mehrere Firmen, Rechte je Firma · 0020 Dateien und Rapportnummern je Firma · 0021 Briefkopf je Firma · 0026 normaler Arbeitstag je Firma · 0027 Zusatzauftrag «erledigt» ohne Regie · 0028 «Gelb markieren ab» je Firma · 0029 dritte Zeitspanne (Znüni-Pause abziehen) · 0030 absichtlich leer · 0031 Korrekturen nach normalem Arbeitstag der Firma · 0032 Einladung und Gerät (verworfen) · 0033 persönliche Zugänge, entfernt 0032 wieder · 0034 Konten aus der Verwaltung, Mail-Domain je Firma, inaktiv = kein Zugang · 0035 Funktionen nie ohne Anmeldung · 0036 Wünsche Arbnor/Mehmeti 10.10. (Pause je Firma, Lieferwagen, Abwesenheiten, Einsatz je Person) · 0037 Spanisch (es, Azure es-ES) · 0038 Verlauf der Planung (plan_verlauf + Auslöser) · 0039 Demo: Verlauf nach «Demo laden» leeren · 0040 Firma der Subunternehmer · 0041 Rechte je Rolle · 0042 Dateien am Regierapport · 0043 Meldung ersetzen in einer Transaktion · 0044 Pause am Morgen frei einstellbar · 0045 Sprachnotiz Pflicht ab (Grenze je Firma) · 0046 dieselbe Grenze als Tagestotal · 0047 Arbeitsbeginn und Mittag je Firma (Pause im Vormittag der Firma) · 0048 Regie-Beträge liest nur das Büro · 0049 Einsatzfelder (Leute nötig, Beginn, Treffpunkt, Hinweis) · 0050 Ort der Baustelle (Koordinaten) und Werkhof · 0051 Posteingang (Auslöser, Bündel, gelesen je Zugang, Feiertage Bern in SQL) · 0052 Benachrichtigungen (push_abo, push_ausgang, 16:00 und Änderungen) · 0053 Fehlt melden (fehlmeldung, Posteingang, Ersatz in der Planung) · 0054 Wetter in der Planung (MeteoSchweiz, wetter_ort + wetter, `wetter_tage(von, bis)`) · 0055 Live-Aktualisierung (Tabellen in der Publikation supabase_realtime) · 0056 Regie-Betrag aus den Zeilen, auf 5 Rappen, beim Bestätigen eingefroren (bestaetigt_betrag_rappen) · 0057 eine normale Meldung je Team, Tag und Baustelle (Trigger, Fehlercode RPD01) · 0058 «gemeldet um» = getippt_am vom Teamgerät (von der DB begrenzt) · 0059 Nachtarbeit (Enden bis 2880 Min., zählt zum Starttag) · 0060 Regie-Sperren aus 0056 gelten nicht für Demo-Firmen (`ist_demo`) · 0061 Zusatzfunktionen je Firma (`funk_*`, nur PureFlow, ausser Demo) · 0062 Unterschrift im Kundenlink (`unterschrieben_von`, `unterschrift_pfad`, `versendet_von`, Schutz-Auslöser für Unterschrift und Beleg, keine «unterschrift…»/«bestaetigt-…»/«fassung-…»-Datei vom Büro) · 0063 Nachtrag (Tabelle `nachtrag`, `nachtrag_anlegen`, Stände `wartet_unterschrift`/`abgelehnt` + `nachtrag_stand` in `zusatzauftrag_stand`, Ordner `nachtraege/`, Posteingang-Art `nachtrag`, kein Regierapport auf einen Nachtrag ohne Unterschrift) — **nächste freie Nummer: 0066** (0064 = Material T-17, 0065 = Serien T-18 sind vergeben; vor dem Anlegen `git pull`, damit nicht zwei dieselbe Nummer nehmen)
+supabase/migrations/              0001–0015 historisch (inkl. Regie-Tabellen) · 0016 Zeiten von–bis · 0017 Firmen-Schalter (durch 0019 abgelöst) · 0019 mehrere Firmen, Rechte je Firma · 0020 Dateien und Rapportnummern je Firma · 0021 Briefkopf je Firma · 0026 normaler Arbeitstag je Firma · 0027 Zusatzauftrag «erledigt» ohne Regie · 0028 «Gelb markieren ab» je Firma · 0029 dritte Zeitspanne (Znüni-Pause abziehen) · 0030 absichtlich leer · 0031 Korrekturen nach normalem Arbeitstag der Firma · 0032 Einladung und Gerät (verworfen) · 0033 persönliche Zugänge, entfernt 0032 wieder · 0034 Konten aus der Verwaltung, Mail-Domain je Firma, inaktiv = kein Zugang · 0035 Funktionen nie ohne Anmeldung · 0036 Wünsche Arbnor/Mehmeti 10.10. (Pause je Firma, Lieferwagen, Abwesenheiten, Einsatz je Person) · 0037 Spanisch (es, Azure es-ES) · 0038 Verlauf der Planung (plan_verlauf + Auslöser) · 0039 Demo: Verlauf nach «Demo laden» leeren · 0040 Firma der Subunternehmer · 0041 Rechte je Rolle · 0042 Dateien am Regierapport · 0043 Meldung ersetzen in einer Transaktion · 0044 Pause am Morgen frei einstellbar · 0045 Sprachnotiz Pflicht ab (Grenze je Firma) · 0046 dieselbe Grenze als Tagestotal · 0047 Arbeitsbeginn und Mittag je Firma (Pause im Vormittag der Firma) · 0048 Regie-Beträge liest nur das Büro · 0049 Einsatzfelder (Leute nötig, Beginn, Treffpunkt, Hinweis) · 0050 Ort der Baustelle (Koordinaten) und Werkhof · 0051 Posteingang (Auslöser, Bündel, gelesen je Zugang, Feiertage Bern in SQL) · 0052 Benachrichtigungen (push_abo, push_ausgang, 16:00 und Änderungen) · 0053 Fehlt melden (fehlmeldung, Posteingang, Ersatz in der Planung) · 0054 Wetter in der Planung (MeteoSchweiz, wetter_ort + wetter, `wetter_tage(von, bis)`) · 0055 Live-Aktualisierung (Tabellen in der Publikation supabase_realtime) · 0056 Regie-Betrag aus den Zeilen, auf 5 Rappen, beim Bestätigen eingefroren (bestaetigt_betrag_rappen) · 0057 eine normale Meldung je Team, Tag und Baustelle (Trigger, Fehlercode RPD01) · 0058 «gemeldet um» = getippt_am vom Teamgerät (von der DB begrenzt) · 0059 Nachtarbeit (Enden bis 2880 Min., zählt zum Starttag) · 0060 Regie-Sperren aus 0056 gelten nicht für Demo-Firmen (`ist_demo`) · 0061 Zusatzfunktionen je Firma (`funk_*`, nur PureFlow, ausser Demo) · 0062 Unterschrift im Kundenlink (`unterschrieben_von`, `unterschrift_pfad`, `versendet_von`, Schutz-Auslöser für Unterschrift und Beleg, keine «unterschrift…»/«bestaetigt-…»/«fassung-…»-Datei vom Büro) · 0063 Nachtrag (Tabelle `nachtrag`, `nachtrag_anlegen`, Stände `wartet_unterschrift`/`abgelehnt` + `nachtrag_stand` in `zusatzauftrag_stand`, Ordner `nachtraege/`, Posteingang-Art `nachtrag`, kein Regierapport auf einen Nachtrag ohne Unterschrift) · 0067 Live-Standort (`firma.feierabend_min`, Tabelle `standort` ein Punkt je Team, `standort_melden`/`_pausieren`/`_demo`/`_aufraeumen`, Fehlercode RPS01, pg_cron alle 5 Min.) — **nächste freie Nummer: 0068** (0064 = Material T-17, 0065 = Serien T-18, 0066 = Chat T-19 sind vergeben; vor dem Anlegen `git pull`, damit nicht zwei dieselbe Nummer nehmen)
 archiv/regie-und-board/           Stand vom 20.09. als Nachschlagewerk — nicht mehr die Quelle (Regie ist zurück, hinter Schaltern)
 ```
 

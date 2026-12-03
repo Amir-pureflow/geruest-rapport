@@ -44,6 +44,8 @@ export async function testdatenAnlegen() {
     do $$ begin if to_regclass('public.nachtrag') is not null then
       delete from nachtrag where firma_id in ('${F.A.firma}','${F.B.firma}'); end if; end $$;
     delete from posteingang where firma_id in ('${F.A.firma}','${F.B.firma}');
+    do $$ begin if to_regclass('public.standort') is not null then
+      delete from standort where firma_id in ('${F.A.firma}','${F.B.firma}'); end if; end $$;
     delete from zusatzauftrag where firma_id in ('${F.A.firma}','${F.B.firma}');
     delete from zeiteintrag where firma_id in ('${F.A.firma}','${F.B.firma}');
     delete from tagesmeldung where firma_id in ('${F.A.firma}','${F.B.firma}');

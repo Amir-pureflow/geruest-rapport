@@ -295,9 +295,32 @@ export const WOERTER = new Map<string, string>(Object.entries({
 
   // ── Startseite (Wahl der Ansicht) ──
   'Tagesmeldung, Stunden und Freigabe — ohne Papier, ohne Suchen.': 'Raporti ditor, orët dhe aprovimi — pa letra, pa kërkuar.',
+
+  // ── Live-Standort auf dem Teamgerät (T-20, 0067) ──
+  'Standort fürs Büro teilen?': 'Të ndahet vendndodhja me zyrën?',
+  'Das Büro sieht auf der Karte, wo euer Team gerade arbeitet — auf etwa 50 Meter genau.': 'Zyra sheh në hartë ku po punon ekipi juaj tani — me saktësi rreth 50 metra.',
+  'Nur während der Arbeitszeit und nur, solange Rapporto offen ist.': 'Vetëm gjatë orarit të punës dhe vetëm sa kohë që Rapporto është i hapur.',
+  'Kein Verlauf: gespeichert ist nur der letzte Ort. Nach Feierabend ist er gelöscht.': 'Pa historik: ruhet vetëm vendi i fundit. Pas orarit të punës fshihet.',
+  'Pausieren geht jederzeit.': 'Mund ta ndaloni në çdo kohë.',
+  'Nicht teilen': 'Mos e ndaj', 'Einverstanden': 'Dakord',
+  'Standort wird geteilt (Arbeitszeit)': 'Vendndodhja po ndahet (orari i punës)',
+  'zuletzt gesendet': 'dërguar së fundmi', 'Pausieren': 'Ndalo', 'Standort pausiert': 'Vendndodhja është ndalur',
+  'Das Büro sieht «pausiert» statt eures Orts.': 'Zyra sheh «ndalur» në vend të vendit tuaj.', 'Wieder teilen': 'Ndaj përsëri',
+  'Dieses Gerät kann keinen Standort bestimmen.': 'Kjo pajisje nuk mund ta gjejë vendndodhjen.',
+  'Standort im Browser blockiert': 'Vendndodhja është e bllokuar në shfletues',
+  'Das Büro sieht euer Team nicht auf der Karte. Freigeben in den Einstellungen des Browsers.': 'Zyra nuk e sheh ekipin tuaj në hartë. Lejojeni te cilësimet e shfletuesit.',
+  'Standort wird nicht geteilt.': 'Vendndodhja nuk po ndahet.', 'Doch teilen': 'Ndaje gjithsesi',
+  'Ort zu ungenau — nichts gesendet.': 'Vendi është shumë i pasaktë — nuk u dërgua asgjë.',
+  'Kein Netz — der nächste Versuch kommt von selbst.': 'Pa internet — prova tjetër vjen vetë.',
+  'Ort gerade nicht gefunden — der nächste Versuch kommt von selbst.': 'Vendi nuk u gjet tani — prova tjetër vjen vetë.',
+  'Kein Netz — das Büro sieht den letzten Ort noch höchstens 15 Minuten.': 'Pa internet — zyra e sheh vendin e fundit edhe më së shumti 15 minuta.',
+  'Ausserhalb der Arbeitszeit — es wird nichts geteilt.': 'Jashtë orarit të punës — nuk ndahet asgjë.',
+  'Live-Standort ist für diese Firma nicht eingeschaltet.': 'Vendndodhja live nuk është aktivizuar për këtë firmë.',
 }));
 
 export const MUSTER: Muster[] = [
+  // Live-Standort (T-20): «Arbeitszeit 7:00–18:00»
+  [/^Arbeitszeit (\d{1,2}:\d{2}–\d{1,2}:\d{2})$/, 'Orari i punës $1'],
   // Erfassung Konzept C (21.11.2026): kurzer Hinweis zu Pause und Mittag, eigene Zeit einer Person
   [/^Pause (\S+) ist abgezogen, Mittag (\S+) frei\.$/, 'Pushimi $1 është zbritur, dreka $2 e lirë.'],
   [/^Mittag (\S+) ist frei\. Pause (\S+) nicht bezahlt\? «− Pause» tippen\.$/, 'Dreka $1 është e lirë. Pushimi $2 nuk paguhet? Shtyp «− Pushimi».'],
