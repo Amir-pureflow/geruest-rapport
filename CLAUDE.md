@@ -638,6 +638,8 @@ src/lib/kennzahlen.ts             Diagramm «Freigabe Vorwoche» und Team-Board
 src/lib/demo.ts                   Deterministischer Demo-Betrieb (Meldungen mit Überstunden + Notizen) + Tests
 src/lib/demo_regie.ts             Demodaten für den Regie-Modus: Zusatzaufträge, Regierapporte in allen Stadien, Zustellnachweise
 src/lib/regie.ts                  Regierapport: Stand ableiten, Fristen, Nummern + Tests
+src/lib/funktionsfehler.ts        Fehler aus Edge Functions lesbar machen (Grund der Function statt «non-2xx») + Tests
+src/lib/kundenlink.ts             Kundenlink: Antwort der Function deuten (404/409/410, schon bestätigt) + Tests
 src/lib/tarif.ts                  SGUV-Tarife, Materialmiete, Etappenzuschlag + Tests (Modellfall Fr. 955.93)
 src/lib/zusatzauftrag.ts          Tätigkeits- und Grundtexte (nie der DB-Code auf dem Bildschirm)
 src/seiten/Zusatzauftrag.tsx      Regie-Modus: Kundenbestellung am Telefon festhalten
