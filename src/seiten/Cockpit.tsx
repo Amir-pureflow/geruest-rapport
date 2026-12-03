@@ -1105,25 +1105,32 @@ export function Cockpit() {
                         </div>
 
                         {korrektur && detail.some((e) => e.id === korrektur.id) && korrektur.total !== korrektur.alt && (
-                          <div className="rounded-[10px] border border-steel/40 bg-steel-soft px-3 py-2">
-                            <p className="text-xs font-semibold text-steel">
-                              {detail.find((e) => e.id === korrektur.id)?.mitarbeiter.name}: {stunden(korrektur.alt)} → {stunden(korrektur.total)} h · Warum?
-                            </p>
-                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          // 04.12.2026 (Amir: «cleaner»): weisse Karte mit blauem Strich wie der Regie-Kasten, Abbrechen leise rechts,
+                          // «alle im Team» als Pillen unter einer feinen Linie statt unterstrichener Links.
+                          <div className="relative overflow-hidden rounded-[14px] border border-line bg-surface py-3 pl-5 pr-4 shadow-[0_1px_2px_rgb(17_17_19/0.04)]">
+                            <span className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full bg-steel" aria-hidden="true" />
+                            <div className="flex items-baseline justify-between gap-3">
+                              <p className="text-[13px] text-ink2">
+                                <span className="font-semibold text-ink">{detail.find((e) => e.id === korrektur.id)?.mitarbeiter.name}</span>
+                                <span className="ml-2 font-mono tabular-nums text-ink3">{stunden(korrektur.alt)} → <span className="font-semibold text-ink">{stunden(korrektur.total)} h</span></span>
+                                <span className="ml-2 text-ink3">· Warum?</span>
+                              </p>
+                              <button type="button" className="shrink-0 text-xs font-medium text-ink3 hover:text-ink" onClick={() => setKorrektur(null)}>Abbrechen</button>
+                            </div>
+                            <div className="mt-2.5 flex flex-wrap gap-1.5">
                               {GRUENDE.map((g) => (
-                                <button key={g} type="button" disabled={speichert} className="chip px-2.5 py-1 text-xs" onClick={() => void korrekturSpeichern(detail.find((e) => e.id === korrektur.id)!, g)}>{g}</button>
+                                <button key={g} type="button" disabled={speichert} className="chip px-3 py-1 text-xs" onClick={() => void korrekturSpeichern(detail.find((e) => e.id === korrektur.id)!, g)}>{g}</button>
                               ))}
-                              <button type="button" className="btn-ghost px-2.5 py-1 text-xs" onClick={() => setKorrektur(null)}>Abbrechen</button>
                             </div>
                             {tag.offen.length > 1 && (
-                              <p className="mt-2 text-[11px] text-ink3">
-                                Gilt der Wert für alle im Team an diesem Tag?{' '}
+                              <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
+                                <span className="mr-1 text-[11.5px] text-ink3">Für alle im Team an diesem Tag:</span>
                                 {GRUENDE.slice(0, 2).map((g) => (
-                                  <button key={g} type="button" disabled={speichert} className="mr-1 font-semibold text-steel underline underline-offset-2" onClick={() => void teamSetzen(tag.eintraege, korrektur.total, g)}>
-                                    alle auf {stunden(korrektur.total)} h ({g})
+                                  <button key={g} type="button" disabled={speichert} className="rounded-full border border-steel/30 px-2.5 py-0.5 text-[11.5px] font-semibold text-steel transition hover:border-steel/60 hover:bg-steel-soft/60" onClick={() => void teamSetzen(tag.eintraege, korrektur.total, g)}>
+                                    alle auf {stunden(korrektur.total)} h · {g}
                                   </button>
                                 ))}
-                              </p>
+                              </div>
                             )}
                           </div>
                         )}
