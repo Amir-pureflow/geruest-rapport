@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 // @ts-expect-error — .mjs ohne Typen
 import { ANON, F, PASSWORT, URL_LOKAL, konto, testdatenAnlegen } from '../lokal/testdaten.mjs';
 import { alsDataUrl, png } from '../hilfen/png';
+import { pdfText } from '../hilfen/pdftext';
 
 // RAPPORTO_FN_URL: Functions aus einer eigenen Laufzeit prüfen (z. B. wenn die Laufzeit der lokalen Supabase gerade
 // eine andere Arbeitskopie bedient). Die Sperre (tests/sperre.ts) lässt ohnehin nur 127.0.0.1 zu.
@@ -303,6 +304,109 @@ describe('Unterschrift: nur mit Schalter der Firma des Rapports', () => {
   });
 });
 
+describe('Unterschriebenes PDF automatisch nach der Unterschrift (Entscheid Lead T-8)', () => {
+  const schalter = (an: boolean) => sql(`update firma set funk_unterschrift = ${an}, modus_erfassung = 'regie' where id='${F.A.firma}';`);
+  const UNTERSCHRIFT = alsDataUrl(png(360, 140));
+  const pdfPfad = () => sql(`select coalesce(pdf_pfad,'-') from regierapport where id='${F.A.rapport}';`);
+  const objekt = (name: string) => sql(`select coalesce(max(updated_at)::text,'-') from storage.objects where bucket_id='anhaenge' and name='${name}';`);
+  const PDF_NEU = new RegExp(`^rapporte/${F.A.rapport}/bestaetigt-[0-9a-f-]{36}\\.pdf$`);
+  const bueroPdf = async () => {
+    const buero = await anmelden('A', 'buero');
+    const token = (await buero.auth.getSession()).data.session?.access_token;
+    return fetch(`${FN}/regierapport-pdf`, { method: 'POST', headers: { apikey: ANON, authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ regierapport_id: F.A.rapport }) });
+  };
+  const herunterladen = async (name: string) => {
+    const buero = await anmelden('A', 'buero');
+    const { data } = await buero.storage.from('anhaenge').download(name);
+    return data ? new Uint8Array(await data.arrayBuffer()) : null;
+  };
+
+  it('Unterschrift → neues PDF im Ordner des Rapports, pdf_pfad zeigt darauf, das versandte PDF bleibt unverändert', async () => {
+    schalter(true);
+    expect((await bueroPdf()).status).toBe(200); // «versandte» Fassung: rapporte/<id>.pdf
+    const alt = `rapporte/${F.A.rapport}.pdf`;
+    expect(pdfPfad()).toBe(alt);
+    const altStand = objekt(alt);
+    expect(altStand).not.toBe('-');
+    const r = await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Sandra Gerber', unterschrift: UNTERSCHRIFT });
+    expect(r.status).toBe(200);
+    expect((await r.json()).unterschrieben_von).toBe('Sandra Gerber');
+    const neu = pdfPfad();
+    expect(neu).toMatch(PDF_NEU);
+    expect(sql(`select metadata->>'mimetype' from storage.objects where bucket_id='anhaenge' and name='${neu}';`)).toBe('application/pdf');
+    expect(objekt(alt)).toBe(altStand); // nichts überschrieben, nichts gelöscht (Regel #8)
+    const text = pdfText((await herunterladen(neu))!);
+    expect(text).toContain('Bestätigt durch');
+    expect(text).toContain('Sandra Gerber');
+    expect(text).not.toContain('Unterschrift Auftraggeber');
+    // Im Verlauf steht, welche Datei es ist
+    expect(sql(`select detail->>'pdf' from zustellung_log where regierapport_id='${F.A.rapport}' and ereignis='bestaetigt';`)).toBe(neu);
+    // Der Kundenlink bietet jetzt die unterschriebene Fassung zum Herunterladen an
+    const d = await (await holen(F.A.token)).json();
+    expect(d.pdf_url).toContain(`bestaetigt-`);
+  });
+
+  it('Sachbearbeiter im unterschriebenen PDF = wer versendet hat (versendet_von); ohne Wert die Firma wie bisher', async () => {
+    schalter(true);
+    sql(`update regierapport set versendet_von = 'Petra Keller' where id='${F.A.rapport}';`);
+    await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Sandra Gerber', unterschrift: UNTERSCHRIFT });
+    expect(pdfText((await herunterladen(pdfPfad()))!)).toMatch(/Sachbearbeiter:\nPetra Keller/);
+  });
+
+  it('ohne versendet_von (alte Rapporte): Zeile wie bisher mit der Firma', async () => {
+    schalter(true);
+    await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Sandra Gerber', unterschrift: UNTERSCHRIFT });
+    expect(pdfText((await herunterladen(pdfPfad()))!)).toMatch(/Sachbearbeiter:\nTestbau A/);
+  });
+
+  it('Versand speichert den Namen des Sachbearbeiters aus der Sitzung (simulierte Mail an …@kunde.test)', async () => {
+    const vorher = sql(`select string_agg(schluessel, ',') from konfiguration where schluessel in ('RESEND_API_KEY','APP_URL');`);
+    expect(vorher, 'lokale konfiguration hat schon Mail-Schlüssel — Test würde sie überschreiben').toBe('');
+    sql(`insert into konfiguration (schluessel, wert) values ('RESEND_API_KEY','re_nur_lokal_nie_benutzt'), ('APP_URL','http://127.0.0.1:5173');`);
+    try {
+      const buero = await anmelden('A', 'buero');
+      const token = (await buero.auth.getSession()).data.session?.access_token;
+      const r = await fetch(`${FN}/regierapport-senden`, { method: 'POST', headers: { apikey: ANON, authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ regierapport_id: F.A.rapport }) });
+      const d = await r.json();
+      expect(r.status, JSON.stringify(d)).toBe(200);
+      expect(d.resend_id).toBe('simuliert');
+      expect(sql(`select versendet_von from regierapport where id='${F.A.rapport}';`)).toBe('buero A');
+    } finally {
+      sql(`delete from konfiguration where schluessel in ('RESEND_API_KEY','APP_URL');`);
+    }
+  });
+
+  it('ohne Schalter: kein neues PDF, pdf_pfad bleibt', async () => {
+    schalter(false);
+    expect((await bueroPdf()).status).toBe(200);
+    await antworten({ token: F.A.token, aktion: 'bestaetigt' });
+    expect(pdfPfad()).toBe(`rapporte/${F.A.rapport}.pdf`);
+  });
+
+  it('PDF scheitert → Bestätigung mit Unterschrift bleibt gültig, Fehler im Verlauf, das Büro erzeugt es danach', async () => {
+    schalter(true);
+    // Nur in diesem Test: das Speichern von bestaetigt-….pdf lässt die lokale Datenbank scheitern
+    sqlStreng(`create or replace function t8_test_pdf_sperre() returns trigger language plpgsql as $$ begin
+        if new.name like 'rapporte/%/bestaetigt-%' then raise exception 'Test: PDF-Speicher gesperrt'; end if; return new; end $$;
+      drop trigger if exists t8_pdf_sperre on storage.objects;
+      create trigger t8_pdf_sperre before insert on storage.objects for each row execute function t8_test_pdf_sperre();`);
+    try {
+      const r = await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Sandra Gerber', unterschrift: UNTERSCHRIFT });
+      expect(r.status).toBe(200);
+      expect((await r.json()).status).toBe('bestaetigt');
+    } finally {
+      sqlStreng(`drop trigger if exists t8_pdf_sperre on storage.objects; drop function if exists t8_test_pdf_sperre();`);
+    }
+    expect(sql(`select status||'|'||unterschrieben_von from regierapport where id='${F.A.rapport}';`)).toBe('bestaetigt|Sandra Gerber');
+    expect(pdfPfad()).not.toMatch(PDF_NEU);
+    expect(sql(`select detail->>'pdf_fehler' from zustellung_log where regierapport_id='${F.A.rapport}' and ereignis='bestaetigt';`)).toMatch(/nicht gespeichert/);
+    // Wie bisher: «PDF mit Unterschrift» im Büro
+    const p = await bueroPdf();
+    expect(p.status).toBe(200);
+    expect(pdfText((await herunterladen(pdfPfad()))!)).toContain('Sandra Gerber');
+  });
+});
+
 describe('Unterschrift: das Büro kann sie weder setzen noch fälschen (0062)', () => {
   it('Name/Pfad am Rapport setzen → gesperrt (vor und nach der Bestätigung)', async () => {
     const buero = await anmelden('A', 'buero');
@@ -319,6 +423,11 @@ describe('Unterschrift: das Büro kann sie weder setzen noch fälschen (0062)', 
     const bild = new Uint8Array(png());
     for (const name of [`rapporte/${F.A.rapport}/unterschrift.png`, `rapporte/${F.A.rapport}/unterschrift-${crypto.randomUUID()}.png`, `rapporte/${F.A.rapport}/Unterschrift-x.png`, `rapporte/${F.B.rapport}/unterschrift-x.png`]) {
       const { error } = await buero.storage.from('anhaenge').upload(name, bild, { contentType: 'image/png' });
+      expect(error, name).not.toBeNull();
+    }
+    // Auch kein «unterschriebenes PDF» (rapporte/<id>/bestaetigt-….pdf, T-8) — das legt nur der Kundenlink an
+    for (const name of [`rapporte/${F.A.rapport}/bestaetigt-${crypto.randomUUID()}.pdf`, `rapporte/${F.A.rapport}/Bestaetigt-x.pdf`]) {
+      const { error } = await buero.storage.from('anhaenge').upload(name, new Uint8Array([37, 80, 68, 70]), { contentType: 'application/pdf' });
       expect(error, name).not.toBeNull();
     }
     const { error } = await buero.storage.from('anhaenge').upload(`rapporte/${F.A.rapport}/${Date.now()}-sorba.pdf`, new Uint8Array([37, 80, 68, 70]), { contentType: 'application/pdf' });

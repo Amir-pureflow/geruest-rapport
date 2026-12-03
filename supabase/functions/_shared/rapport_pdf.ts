@@ -2,7 +2,8 @@
 // Briefkopf, Rechnungsadresse, Objekt, «Regierapport Nr.», Arbeit/Beschrieb, Tabelle nach Tarifklasse,
 // Summe, Unterschriftszeile, Fristsatz, Fotos von der Baustelle. Beträge in Rappen (int) → Franken nur bei der Ausgabe.
 //
-// Wird von `regierapport-senden` (Anhang der Kundenmail) und `regierapport-pdf` (Ansicht in der App) genutzt.
+// Wird von `regierapport-senden` (Anhang der Kundenmail), `regierapport-pdf` (Ansicht in der App) und `bestaetigung`
+// (unterschriebene Fassung nach der Unterschrift, T-8) genutzt.
 // Beim Deploy über den MCP liegt die Datei neben index.ts als `./rapport_pdf.ts` (Import wird beim Deploy umgeschrieben).
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from 'npm:pdf-lib@1.17.1';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';

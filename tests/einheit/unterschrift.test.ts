@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_UNTERSCHRIFT_BYTES, namePruefen, nameBereinigen, unterschriftPfad, unterschriftPruefen, unterschriftVerlangt, zeitCh,
 } from '../../supabase/functions/_shared/unterschrift';
-import { pdfBauen, type RapportDaten } from '../../supabase/functions/_shared/rapport_pdf';
+import { bestaetigtPdfPfad, pdfBauen, rapportPdfErzeugen, type RapportDaten } from '../../supabase/functions/_shared/rapport_pdf';
 import { protokoll, zeileMit } from '../ersatz/pdf-lib';
 import { alsDataUrl, png } from '../hilfen/png';
 
@@ -137,5 +137,96 @@ describe('PDF mit Unterschrift (0062)', () => {
     await pdfBauen(rapport({ positionen: viele, unterschrift: { name: 'Max Muster', zeit: '2026-12-03T13:32:00Z', png: null } }));
     const n = protokoll.find((p) => p.text === 'Max Muster')!;
     expect(n.y).toBeGreaterThan(56);
+  });
+});
+
+/**
+ * `rapportPdfErzeugen` mit einer nachgebauten Datenbank: welche Datei, welcher Sachbearbeiter (Entscheid Lead T-8 —
+ * nach der Unterschrift erzeugt `bestaetigung` das PDF neu, ohne angemeldeten Aufrufer).
+ */
+function attrappe(stand: { versendet_von?: string | null; spalteFehlt?: boolean; hochladenScheitert?: boolean } = {}) {
+  const hochgeladen: { pfad: string; upsert: boolean }[] = [];
+  const geaendert: Record<string, unknown>[] = [];
+  const kopf = {
+    id: 'r1', nummer: 'R-1', betrag_rappen: 10800, beschrieb: null, erstellt_am: '2026-12-01T08:00:00Z', link_token: 't',
+    tagesmeldung_id: null, firma: { name: 'Testbau A AG' }, baustelle: null, tagesmeldung: null,
+  };
+  const zweiter = stand.spalteFehlt
+    ? { data: null, error: { code: '42703', message: 'column does not exist' } }
+    : { data: { status: 'bestaetigt', bestaetigt_am: '2026-12-03T13:32:00Z', unterschrieben_von: 'Sandra Gerber', unterschrift_pfad: null, versendet_von: stand.versendet_von ?? null }, error: null };
+  const abfrage = (tabelle: string) => {
+    let felder = '';
+    let ergebnis: { data: unknown; error: unknown } = { data: [], error: null };
+    const q: Record<string, unknown> = {};
+    const kette = () => q;
+    Object.assign(q, {
+      select: (f: string) => { felder = f; ergebnis = tabelle === 'regierapport' ? (felder.includes('nummer') ? { data: kopf, error: null } : zweiter) : { data: [], error: null }; return q; },
+      eq: kette, or: kette, order: kette, limit: kette,
+      update: (w: Record<string, unknown>) => { geaendert.push(w); ergebnis = { data: null, error: null }; return q; },
+      single: async () => ergebnis,
+      maybeSingle: async () => ergebnis,
+      then: (ok: (v: unknown) => unknown, nein?: (e: unknown) => unknown) => Promise.resolve(ergebnis).then(ok, nein),
+    });
+    return q;
+  };
+  const supa = {
+    from: abfrage,
+    storage: {
+      from: () => ({
+        download: async () => ({ data: null }),
+        upload: async (pfad: string, _b: Uint8Array, o: { upsert: boolean }) => {
+          hochgeladen.push({ pfad, upsert: o.upsert });
+          return { error: stand.hochladenScheitert ? { message: 'exists' } : null };
+        },
+      }),
+    },
+  };
+  return { supa: supa as unknown as Parameters<typeof rapportPdfErzeugen>[0], hochgeladen, geaendert };
+}
+
+describe('Unterschriebenes PDF nach der Bestätigung (Entscheid Lead T-8)', () => {
+  it('neue Datei im Ordner des Rapports, nie überschreiben; pdf_pfad zeigt darauf', async () => {
+    const a = attrappe({ versendet_von: 'Petra Keller' });
+    const pfad = bestaetigtPdfPfad('r1', 'ab12-cd34');
+    expect(pfad).toBe('rapporte/r1/bestaetigt-ab12-cd34.pdf');
+    const erg = await rapportPdfErzeugen(a.supa, 'r1', { pfad });
+    expect(erg.pfad).toBe(pfad);
+    expect(a.hochgeladen).toEqual([{ pfad, upsert: false }]);
+    expect(a.geaendert).toEqual([{ pdf_pfad: pfad }]);
+    expect(texte()).toContain('Bestätigt durch');
+  });
+
+  it('ohne Pfad wie bisher: rapporte/<id>.pdf, eigene frühere Fassung überschreiben', async () => {
+    const a = attrappe();
+    await rapportPdfErzeugen(a.supa, 'r1', {});
+    expect(a.hochgeladen).toEqual([{ pfad: 'rapporte/r1.pdf', upsert: true }]);
+  });
+
+  it('fremde oder umgebogene Pfade → Fehler, nichts hochgeladen', async () => {
+    for (const p of ['rapporte/r2/bestaetigt-x.pdf', 'rapporte/r1/../r2.pdf', 'fotos/r1/bestaetigt-x.pdf', 'rapporte/r1/unterschrift-x.png']) {
+      const a = attrappe();
+      await expect(rapportPdfErzeugen(a.supa, 'r1', { pfad: p })).rejects.toThrow();
+      expect(a.hochgeladen).toEqual([]);
+    }
+    expect(bestaetigtPdfPfad('r1', '../x/y')).toBe('rapporte/r1/bestaetigt-xy.pdf');
+  });
+
+  it('Hochladen scheitert → Fehler (die Function protokolliert ihn), pdf_pfad bleibt', async () => {
+    const a = attrappe({ hochladenScheitert: true });
+    await expect(rapportPdfErzeugen(a.supa, 'r1', { pfad: bestaetigtPdfPfad('r1', 'u1') })).rejects.toThrow(/nicht gespeichert/);
+    expect(a.geaendert).toEqual([]);
+  });
+
+  it('Sachbearbeiter: Aufrufer vor gespeichertem Versender; ohne beides die Firma wie bisher', async () => {
+    await rapportPdfErzeugen(attrappe({ versendet_von: 'Petra Keller' }).supa, 'r1', { pfad: bestaetigtPdfPfad('r1', 'u2') });
+    expect(zeileMit('Sachbearbeiter:').slice(0, 2)).toEqual(['Sachbearbeiter:', 'Petra Keller']);
+    await rapportPdfErzeugen(attrappe({ versendet_von: 'Petra Keller' }).supa, 'r1', { sachbearbeiter: 'Urs Büro' });
+    expect(zeileMit('Sachbearbeiter:').slice(0, 2)).toEqual(['Sachbearbeiter:', 'Urs Büro']);
+    await rapportPdfErzeugen(attrappe({ versendet_von: null }).supa, 'r1', {});
+    expect(zeileMit('Sachbearbeiter:')[1]).toBe('Testbau A AG');
+    // Ohne 0062 (Spalten fehlen): wie bisher, ohne Unterschriftsblock
+    await rapportPdfErzeugen(attrappe({ spalteFehlt: true }).supa, 'r1', {});
+    expect(zeileMit('Sachbearbeiter:')[1]).toBe('Testbau A AG');
+    expect(texte()).not.toContain('Bestätigt durch');
   });
 });
