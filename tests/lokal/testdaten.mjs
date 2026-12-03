@@ -41,6 +41,10 @@ export async function testdatenAnlegen() {
     delete from zustellung_log where regierapport_id in (select id from regierapport where firma_id in ('${F.A.firma}','${F.B.firma}'));
     delete from foto where tagesmeldung_id in (select id from tagesmeldung where firma_id in ('${F.A.firma}','${F.B.firma}')) or regierapport_id in (select id from regierapport where firma_id in ('${F.A.firma}','${F.B.firma}'));
     delete from regierapport where firma_id in ('${F.A.firma}','${F.B.firma}');
+    do $$ begin if to_regclass('public.nachtrag') is not null then
+      delete from nachtrag where firma_id in ('${F.A.firma}','${F.B.firma}'); end if; end $$;
+    delete from posteingang where firma_id in ('${F.A.firma}','${F.B.firma}');
+    delete from zusatzauftrag where firma_id in ('${F.A.firma}','${F.B.firma}');
     delete from zeiteintrag where firma_id in ('${F.A.firma}','${F.B.firma}');
     delete from tagesmeldung where firma_id in ('${F.A.firma}','${F.B.firma}');
     delete from jahresplan where firma_id in ('${F.A.firma}','${F.B.firma}');

@@ -161,3 +161,28 @@ describe('Demodaten Regie mit Zusatzfunktion «Unterschrift» (T-8, 0062)', () =
     expect(mit.positionen).toEqual(r.positionen);
   });
 });
+
+describe('Nachträge in der Demo (T-9, 0063)', () => {
+  const mit = erzeugeDemoRegie(betrieb, { heute, userId, nachtrag: true });
+  it('ohne Schalter keine; die übrigen Demodaten bleiben mit und ohne Schalter dieselben', () => {
+    expect(r.nachtraege).toEqual([]);
+    expect(mit.regierapporte).toEqual(r.regierapporte);
+    expect(mit.zusatzauftraege.slice(0, r.zusatzauftraege.length)).toEqual(r.zusatzauftraege);
+  });
+  it('drei Stände: wartet, unterschrieben (ganzer Name), «Nicht so» (mit Text) — nur erfundene .example-Adressen', () => {
+    expect(mit.nachtraege).toHaveLength(3);
+    const [wartet, unterschrieben, abgelehnt] = mit.nachtraege;
+    expect(wartet.danach).toBeNull();
+    expect(wartet.angesehen_am).toBeNull();
+    expect(unterschrieben.danach && 'unterschrieben_von' in unterschrieben.danach && unterschrieben.danach.unterschrieben_von).toMatch(/^[A-ZÄÖÜ][a-zäöü]+ \S+/);
+    expect(abgelehnt.danach && 'ablehnung_text' in abgelehnt.danach && abgelehnt.danach.ablehnung_text).toBeTruthy();
+    for (const n of mit.nachtraege) {
+      expect(n.kunde_email).toMatch(/\.example$/);
+      const a = mit.zusatzauftraege.find((z) => z.id === n.zusatzauftrag_id)!;
+      expect(a.notiz).toBe(n.inhalt.text);
+      // Nichts in der Zukunft
+      expect(Date.parse(n.versendet_am)).toBeLessThan(heute.getTime());
+      expect(Date.parse(a.bestellt_am)).toBeLessThanOrEqual(Date.parse(n.versendet_am));
+    }
+  });
+});

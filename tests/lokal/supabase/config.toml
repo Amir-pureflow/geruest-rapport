@@ -417,3 +417,7 @@ enabled = true
 
 [functions.bestaetigung]
 verify_jwt = false
+
+# Kundenlink zum Nachtrag (T-9, 0063): ohne Anmeldung, wie bestaetigung
+[functions.nachtrag]
+verify_jwt = false

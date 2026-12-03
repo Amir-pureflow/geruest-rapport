@@ -5,7 +5,8 @@
  *   Teamgerät / Chefmonteur: Plan für heute oder den nächsten Arbeitstag geändert, Leute dazu oder weg, jemand fehlt,
  *     Stunden vom Büro korrigiert.
  *   Monteur mit eigenem Zugang: in einem anderen Team eingeteilt, eigene Stunden korrigiert.
- *   Büro: Rückfrage des Kunden, Regierapport bestätigt, Frist abgelaufen, Meldung mit Abweichung, «fehlt» vom Team (0053).
+ *   Büro: Rückfrage des Kunden, Regierapport bestätigt, Frist abgelaufen, Meldung mit Abweichung, «fehlt» vom Team (0053),
+ *   Nachtrag vom Kunden unterschrieben oder «Nicht so» (0063).
  *
  * Die Bündel tragen den Stand vorher und nachher (`inhalt.posten`); den Satz dazu baut `eintragText()` hier — so
  * bleibt die Sprache in der App und die Datenbank speichert nur Daten. Ohne Netz zeigt die Glocke den letzten Stand
@@ -19,8 +20,9 @@ import { artText } from './abwesenheit';
 import { uhrzeit } from './zeiten';
 import { festeAnsicht, seitenFuer, type Ansicht } from './ansicht';
 import { useAuffrischen } from './auffrischen';
+import { TAETIGKEIT_LABEL } from './zusatzauftrag';
 
-export type PostArt = 'plan' | 'korrektur' | 'rueckfrage' | 'bestaetigt' | 'frist' | 'abweichung' | 'fehlt';
+export type PostArt = 'plan' | 'korrektur' | 'rueckfrage' | 'bestaetigt' | 'frist' | 'abweichung' | 'fehlt' | 'nachtrag';
 
 /** Ein Posten eines Bündels: Stand vor der ersten Änderung und jetzt (null = gab es nicht / gibt es nicht mehr). */
 export interface Posten {
@@ -213,6 +215,18 @@ export function eintragText(e: Eintrag, heuteIso: string): EintragText {
         zeilen: [um ? `Vom Team gemeldet um ${um}` : 'Vom Team gemeldet', e.erledigt_am ? 'Erledigt' : 'Ersatz vorschlagen und eintragen →'],
         ziel: tag ? `/planung?woche=${iso(montag(ausIso(tag)))}` : '/planung',
       };
+    }
+    case 'nachtrag': {
+      // Kunde hat den Nachtrag unterschrieben (→ einplanen) oder «Nicht so — bitte melden» (→ anrufen), 0063
+      const arbeit = TAETIGKEIT_LABEL[String(i.taetigkeit)] ?? text(i.taetigkeit);
+      const kopf = [baustelle, arbeit].filter(Boolean).join(' · ') || null;
+      const ziel = e.bezug_id ? `/zusatzauftrag?auftrag=${e.bezug_id}` : '/zusatzauftrag';
+      if (i.ergebnis === 'abgelehnt') {
+        const z = [kopf, text(i.text) ? `«${text(i.text)}»` : null, e.erledigt_am ? 'Neu gesendet' : 'Kunde anrufen, anpassen und neu senden →'];
+        return { titel: 'Nachtrag abgelehnt', zeilen: z.filter((x): x is string => !!x), ziel };
+      }
+      const z = [kopf, text(i.von) ? `unterschrieben von ${text(i.von)}` : null, 'Jetzt einplanen →'];
+      return { titel: 'Nachtrag unterschrieben', zeilen: z.filter((x): x is string => !!x), ziel };
     }
     case 'abweichung': {
       const typ = ABWEICHUNG[String(i.typ)] ?? 'Abweichung';

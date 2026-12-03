@@ -28,6 +28,7 @@ const NACHLADEN = {
   // Tageskarte (24.10.2026) — MapLibre lädt erst die Seite, wenn sie gezeigt wird
   karte: () => import('./seiten/Karte'),
   bestaetigung: () => import('./seiten/Bestaetigung'),
+  nachtragLink: () => import('./seiten/NachtragLink'),
 };
 const Zusatzauftrag = lazy(() => NACHLADEN.zusatzauftrag().then((m) => ({ default: m.Zusatzauftrag })));
 const RegieListe = lazy(() => NACHLADEN.regieListe().then((m) => ({ default: m.RegieListe })));
@@ -37,6 +38,13 @@ const Auswertung = lazy(() => NACHLADEN.auswertung().then((m) => ({ default: m.A
 const Planung = lazy(() => NACHLADEN.planung().then((m) => ({ default: m.Planung })));
 const Tageskarte = lazy(() => NACHLADEN.karte().then((m) => ({ default: m.Karte })));
 const Bestaetigung = lazy(() => NACHLADEN.bestaetigung().then((m) => ({ default: m.Bestaetigung })));
+const NachtragLink = lazy(() => NACHLADEN.nachtragLink().then((m) => ({ default: m.NachtragLink })));
+
+/** Kundenlinks ohne Konto: /b/:token (Regierapport) und /n/:token (Nachtrag, T-9). */
+function kundenlink(): boolean {
+  const p = window.location.pathname;
+  return p.startsWith('/b/') || p.startsWith('/n/');
+}
 
 /** Nach dem Start, wenn der Browser Luft hat: die nachgeladenen Seiten schon holen (ohne Regie nur den Zusatzauftrag). */
 function vorladen(regie: boolean) {
@@ -274,8 +282,8 @@ function App() {
   if (!bereit) return null; // kurzer Moment beim Start
 
   // Niemand angemeldet: nur die Anmeldeseite, sonst nichts.
-  // Der Kundenlink /b/:token bleibt offen — die Bauleitung hat kein Konto und soll keines brauchen.
-  if (!sitzung && !window.location.pathname.startsWith('/b/')) {
+  // Die Kundenlinks /b/:token und /n/:token bleiben offen — die Bauleitung hat kein Konto und soll keines brauchen.
+  if (!sitzung && !kundenlink()) {
     return (
       <BrowserRouter>
         <Routes>
@@ -286,7 +294,7 @@ function App() {
   }
 
   // Angemeldet, aber ohne Firma: sonst wären alle Listen leer und jedes Speichern meldete «row-level security».
-  if (sitzung && ohneFirma && !window.location.pathname.startsWith('/b/')) return <OhneFirma stand={ohneFirma} />;
+  if (sitzung && ohneFirma && !kundenlink()) return <OhneFirma stand={ohneFirma} />;
 
   const hat = (seite: string) => sitzung && !!ansicht && seitenFuer(ansicht).includes(seite);
 
@@ -309,6 +317,7 @@ function App() {
         {/* Immer, nicht nur im Regie-Modus (21.10.2026): Die Bauleitung ist nicht angemeldet, ihr Gerät kennt die Firma
             nicht — einstellungen() stand auf «wochenblatt», die Route fehlte und der Link aus der Mail zeigte «Wer bist du?». */}
         <Route path="/b/:token" element={<Bestaetigung />} />
+        <Route path="/n/:token" element={<NachtragLink />} />
         {hat('zusatzauftrag') && <Route path="/zusatzauftrag" element={<Zusatzauftrag />} />}
         {hat('regie') && <Route path="/regie" element={<RegieListe />} />}
         {hat('regie') && <Route path="/regie/neu" element={<RegieVorschau />} />}
