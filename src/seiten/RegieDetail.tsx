@@ -459,6 +459,18 @@ export function RegieDetail() {
       return;
     }
     setSendet(true);
+    // Ungespeicherter Leistungsbeschrieb geht sonst nicht mit (die Function liest ihn aus der Datenbank): zuerst speichern,
+    // gleich wie der Knopf «Speichern». Scheitert das, wird nicht gesendet (T-4, 03.12.2026).
+    const beschriebText = beschrieb.trim();
+    if (rapport?.status === 'entwurf' && beschriebText !== (rapport.beschrieb ?? '')) {
+      const quelle = beschriebInfo.startsWith('Vorschlag aus') ? 'ki' : 'hand';
+      const { error: e } = await supabase.from('regierapport').update({ beschrieb: beschriebText || null, beschrieb_quelle: beschriebText ? quelle : null }).eq('id', id);
+      if (e) {
+        setSendet(false);
+        setFehler('Nicht gesendet: Der Text «Was gemacht wurde» konnte nicht gespeichert werden (' + e.message + ').');
+        return;
+      }
+    }
     const { data, error } = await supabase.functions.invoke('regierapport-senden', {
       body: { regierapport_id: id, empfaenger_email: empfaenger.trim() },
     });
