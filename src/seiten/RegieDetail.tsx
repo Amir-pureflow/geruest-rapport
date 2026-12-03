@@ -154,27 +154,44 @@ export function RegieDetail() {
   const [beschriebLaeuft, setBeschriebLaeuft] = useState(false);
   // PDF wie der SORBA-Ausdruck: erzeugt der Server, öffnet in neuem Tab
   const [pdfLaeuft, setPdfLaeuft] = useState(false);
-  // Fertiges PDF als Link (04.12.2026, Amir: «PDF mit Unterschrift — es kommt nichts»): Das Fenster wird vor der
-  // Serverantwort geöffnet; blockiert der Browser bzw. die installierte App es, blieb der Klick ohne sichtbare Folge.
-  // Der Link darunter ist ein echter Klick und öffnet das PDF immer.
+  // PDF ohne Pop-up (04.12.2026, Amir: «PDF mit Unterschrift — es kommt nichts», auch nicht mit Link): Der Browser bzw.
+  // die installierte App blockierte das vorab geöffnete Fenster, der Link-Abruf kam nie an. Jetzt: Datei holen und
+  // direkt herunterladen (Download-Leiste des Browsers); der Link «PDF öffnen» bleibt als zweiter Weg stehen.
   const [pdfLink, setPdfLink] = useState('');
+  const [pdfInfo, setPdfInfo] = useState('');
   async function pdfAnsehen() {
     if (!supabase || !rapport || pdfLaeuft) return;
     setPdfLaeuft(true);
     setPdfLink('');
+    setPdfInfo('');
     setFehler('');
-    const fenster = window.open('', '_blank');
     const { data, error } = await supabase.functions.invoke('regierapport-pdf', { body: { regierapport_id: rapport.id } });
     const text = (await funktionsFehlerText(data, error, 'PDF nicht erstellt')) ?? (data?.url ? null : 'PDF nicht erstellt: keine Datei zurückbekommen.');
-    setPdfLaeuft(false);
-    if (text) { fenster?.close(); setFehler(text); return; }
+    if (text) { setPdfLaeuft(false); setFehler(text); return; }
     setPdfLink(data.url);
-    if (fenster && !fenster.closed) fenster.location.href = data.url;
+    try {
+      const res = await fetch(data.url);
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = (data.dateiname as string | undefined) ?? `Regierapport ${rapport.nummer ?? ''}.pdf`.replace(/\s+\.pdf$/, '.pdf');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 60_000);
+      setPdfInfo('PDF heruntergeladen ✓');
+    } catch {
+      setPdfInfo('Download startete nicht — über «PDF öffnen» geht es.');
+    }
+    setPdfLaeuft(false);
   }
   const pdfFertig = pdfLink && (
-    <a href={pdfLink} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-sm font-semibold text-steel hover:underline">
-      PDF öffnen ›
-    </a>
+    <span className="inline-flex items-center gap-3 text-sm">
+      {pdfInfo && <span className="text-ink3">{pdfInfo}</span>}
+      <a href={pdfLink} target="_blank" rel="noopener" className="font-semibold text-steel hover:underline">PDF öffnen ›</a>
+    </span>
   );
   const [beschriebInfo, setBeschriebInfo] = useState('');
   const [beschriebKopiert, setBeschriebKopiert] = useState(false);
