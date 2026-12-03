@@ -24,6 +24,7 @@
 --   - Datei: `nachtraege/<zusatzauftrag_id>/…` liest nur das Büro der Firma (`anhang_gehoert_firma`); hochladen darf
 --     dort niemand ausser der Service-Role (und die Demo-Firma) — keine untergeschobene Unterschrift, kein falsches PDF.
 --   - Posteingang des Büros: «Nachtrag unterschrieben» / «Nachtrag abgelehnt» (Auslöser, neue Art 'nachtrag').
+--   - Kein Regierapport auf einen Nachtrag ohne Unterschrift (auch abgelehnt) — Auslöser auf `regierapport`, jeder Weg.
 -- Wiederholbar.
 
 -- ────────────────────────────────────────────────────────────────────────────────────────────
@@ -446,6 +447,36 @@ $$;
 drop trigger if exists nachtrag_posteingang on nachtrag;
 create trigger nachtrag_posteingang after update on nachtrag
   for each row execute function posteingang_nachtrag();
+
+-- ────────────────────────────────────────────────────────────────────────────────────────────
+-- 8. Kein Rapport auf einen Nachtrag ohne Unterschrift
+-- ────────────────────────────────────────────────────────────────────────────────────────────
+-- Gilt für jeden Weg: regierapport_anlegen, direkte Inserts und das Umhängen (update of zusatzauftrag_id).
+-- Aufträge ohne Nachtrag sind nicht betroffen. Keine Demo-Ausnahme nötig: die Demo hängt keine Rapporte an Nachträge.
+create or replace function regierapport_nachtrag_pruefen()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.zusatzauftrag_id is null
+     or (tg_op = 'UPDATE' and new.zusatzauftrag_id is not distinct from old.zusatzauftrag_id) then
+    return new;
+  end if;
+  if exists (select 1 from nachtrag n where n.zusatzauftrag_id = new.zusatzauftrag_id and n.unterschrieben_am is null) then
+    raise exception 'Der Nachtrag ist noch nicht vom Kunden unterschrieben — erst danach gibt es einen Rapport dazu'
+      using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function regierapport_nachtrag_pruefen() from public, anon;
+
+drop trigger if exists regierapport_nachtrag_pruefen on regierapport;
+create trigger regierapport_nachtrag_pruefen before insert or update of zusatzauftrag_id on regierapport
+  for each row execute function regierapport_nachtrag_pruefen();
 
 -- Live-Aktualisierung der Büroseiten (wie 0055), wenn die Publikation existiert
 do $$

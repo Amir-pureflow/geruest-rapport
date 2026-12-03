@@ -357,6 +357,35 @@ describe('Fälschungsschutz und Sperren', () => {
     expect(sql(`select count(*) from nachtrag where zusatzauftrag_id='${id}';`)).toBe('1');
   });
 
+  it('kein Rapport auf einen Nachtrag ohne Unterschrift oder abgelehnt — App, direkt und umhängen; unterschrieben geht', async () => {
+    const SPERRE = /nicht vom Kunden unterschrieben/;
+    const rpc = (c: SupabaseClient, z: string | null) => c.rpc('regierapport_anlegen', { p_meldung: null, p_baustelle: F.A.baustelle, p_zusatzauftrag: z, p_positionen: [] });
+    const direkt = (z: string) => () => sqlStreng(`insert into regierapport (baustelle_id, zusatzauftrag_id, firma_id, betrag_rappen) values ('${F.A.baustelle}', '${z}', '${F.A.firma}', 0);`);
+    const umhaengen = (r: string, z: string) => () => sqlStreng(`update regierapport set zusatzauftrag_id='${z}' where id='${r}';`);
+    const anzahl = (z: string) => sql(`select count(*) from regierapport where zusatzauftrag_id='${z}';`);
+
+    // wartet auf die Unterschrift
+    const { id, tok, buero } = await gesendet();
+    expect((await rpc(buero, id)).error?.message).toMatch(SPERRE);
+    expect(direkt(id)).toThrow(SPERRE);
+    const { data: leer, error: e0 } = await rpc(buero, null);   // Rapport ohne Auftrag geht wie bisher
+    expect(e0).toBeNull();
+    expect(umhaengen(leer as string, id)).toThrow(SPERRE);
+    // abgelehnt
+    expect((await antworten({ token: tok, aktion: 'ablehnen', text: 'Bitte nur 2 Felder.' })).status).toBe(200);
+    expect((await rpc(buero, id)).error?.message).toMatch(SPERRE);
+    expect(umhaengen(leer as string, id)).toThrow(SPERRE);
+    expect(anzahl(id)).toBe('0');
+
+    // unterschrieben → freigegeben, Rapport geht (App und umhängen)
+    const b = await gesendet();
+    expect((await antworten({ token: b.tok, aktion: 'unterschreiben', name: 'Marco Huber', unterschrift: UNTERSCHRIFT })).status).toBe(200);
+    const { error: e1 } = await rpc(b.buero, b.id);
+    expect(e1).toBeNull();
+    expect(umhaengen(leer as string, b.id)).not.toThrow();
+    expect(anzahl(b.id)).toBe('2');
+  });
+
   it('nicht unterschrieben: Auftrag löschen geht (Nachtrag geht mit)', async () => {
     const { id, buero } = await gesendet();
     expect((await buero.from('zusatzauftrag').delete().eq('id', id)).error).toBeNull();
