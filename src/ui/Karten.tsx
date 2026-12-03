@@ -99,7 +99,7 @@ export function Kachel({
   const f = KACHEL_STIL[gewaehlt];
   const anteil = fortschritt && fortschritt.bis > 0 ? fortschritt.von / fortschritt.bis : 0;
   return (
-    <Link to={zu} className={'card group flex flex-col justify-between gap-3.5 rounded-[20px] border-2 border-white/70 shadow-[0_1px_2px_rgb(17_17_19/0.04),0_16px_36px_-18px_rgb(17_17_19/0.22)] ' + f.karte}>
+    <Link to={zu} className={'card group flex h-full flex-col justify-between gap-3.5 rounded-[20px] border-2 border-white/70 shadow-[0_1px_2px_rgb(17_17_19/0.04),0_16px_36px_-18px_rgb(17_17_19/0.22)] ' + f.karte}>
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2.5">
           {Icon && (
