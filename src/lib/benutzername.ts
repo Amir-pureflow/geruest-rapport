@@ -31,14 +31,21 @@ export function kontoAdresse(name: string, domain: string | null | undefined): s
 // Rollen (10.10.2026, Erin: «Was ist, wenn eine Sekretärin kommt?»)
 // ────────────────────────────────────────────────────────────────────────────────────────────
 
-export type KontoRolle = 'monteur' | 'chef' | 'bauf' | 'sekretariat';
+export type KontoRolle = 'monteur' | 'chef' | 'bauf' | 'sekretariat' | 'lager';
 
 export const KONTO_ROLLEN: { key: KontoRolle; titel: string; text: string }[] = [
   { key: 'monteur', titel: 'Monteur', text: 'Sieht die eigenen Stunden, wie auf dem Wochenblatt.' },
   { key: 'chef', titel: 'Chefmonteur', text: 'Macht am Abend die Tagesmeldung fürs Team.' },
   { key: 'bauf', titel: 'Bauführer', text: 'Prüft und gibt Stunden frei, pflegt die Verwaltung.' },
   { key: 'sekretariat', titel: 'Sekretariat', text: 'Stunden je Person, Lohn- und Temporär-Export, Verwaltung.' },
+  // T-17 (0064): nur mit der Zusatzfunktion Materialliste — `kontoRollen()`
+  { key: 'lager', titel: 'Lagerist', text: 'Sieht nur die Materiallisten der Teams und hakt sie ab. Keine Stunden, keine Personaldaten.' },
 ];
+
+/** Rollen, die sich vergeben lassen: «Lagerist» nur, wenn die Firma die Materialliste hat (die Datenbank prüft es auch). */
+export function kontoRollen(material: boolean): typeof KONTO_ROLLEN {
+  return material ? KONTO_ROLLEN : KONTO_ROLLEN.filter((r) => r.key !== 'lager');
+}
 
 /**
  * Funktion für Leute im Büro (Sekretariat, Buchhaltung). Kein SGUV-Tarif — diese Leute melden keine Stunden.
@@ -61,7 +68,7 @@ export function rolleVorschlag(funktion: string): KontoRolle {
  * Bauführer: alles ausser Sekretariat — Lohn sieht nur das Sekretariat (Bauführer 20.09.).
  */
 export function darfVergeben(ich: string | null, rolle: KontoRolle): boolean {
-  if (ich === 'monteur' || ich === 'chef') return false;
+  if (ich === 'monteur' || ich === 'chef' || ich === 'lager') return false;
   if (ich === 'bauf' && rolle === 'sekretariat') return false;
   return true;
 }

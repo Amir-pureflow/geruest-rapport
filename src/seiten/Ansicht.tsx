@@ -9,9 +9,9 @@ import { useNavigate } from 'react-router-dom';
 import { Marke, Wortmarke } from '../ui/Shell';
 import { ansichten, gruppen, ansichtSetzen, useAnsicht, type Ansicht } from '../lib/ansicht';
 import { supabase } from '../lib/supabase';
-import { HardHat, ClipboardList, Users, User, Handshake, ChevronRight, type LucideIcon } from 'lucide-react';
+import { HardHat, ClipboardList, Users, User, Handshake, ChevronRight, type LucideIcon, Package } from 'lucide-react';
 
-const ICON: Record<Ansicht, LucideIcon> = { bauf: HardHat, sekretariat: ClipboardList, chef: Users, monteur: User, kunde: Handshake };
+const ICON: Record<Ansicht, LucideIcon> = { bauf: HardHat, sekretariat: ClipboardList, chef: Users, monteur: User, kunde: Handshake, lager: Package };
 
 export function Ansicht() {
   const navigiere = useNavigate();

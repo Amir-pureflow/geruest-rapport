@@ -2,7 +2,7 @@
  * «Benutzerkonto» im Mitarbeiter-Dialog (10.10.2026, Erin).
  *
  * Wer eine Person erfasst, gibt ihr hier gleich ein Konto: Rolle wählen (Monteur, Chefmonteur, Bauführer,
- * Sekretariat), Passwort steht schon da, ein Knopf. Danach stehen Adresse und Passwort **einmal** da —
+ * Sekretariat, mit Materialliste auch Lagerist — T-17), Passwort steht schon da, ein Knopf. Danach stehen Adresse und Passwort **einmal** da —
  * zum Aufschreiben oder Kopieren und per Nachricht schicken. Später: Rolle ändern, Passwort neu setzen
  * (nicht mehr lesen), Konto löschen.
  *
@@ -15,8 +15,9 @@ import { supabase } from '../../lib/supabase';
 import { festeAnsicht } from '../../lib/ansicht';
 import { KeyRound, Copy, Check, RefreshCw } from 'lucide-react';
 import {
-  benutzername, kontoAdresse, passwortVorschlag, rolleVorschlag, darfVergeben, KONTO_ROLLEN, type KontoRolle,
+  benutzername, kontoAdresse, passwortVorschlag, rolleVorschlag, darfVergeben, KONTO_ROLLEN, kontoRollen, type KontoRolle,
 } from '../../lib/benutzername';
+import { funktion } from '../../lib/einstellungen';
 
 export interface KontoInfo { mitarbeiter_id: string; email: string; ansicht: KontoRolle; letzte_anmeldung: string | null; ich: boolean }
 
@@ -32,7 +33,7 @@ function RollenWahl({ wert, onWahl }: { wert: KontoRolle; onWahl: (r: KontoRolle
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Rolle">
-        {KONTO_ROLLEN.map((r) => {
+        {kontoRollen(funktion('material')).map((r) => {
           const darf = darfVergeben(ich, r.key);
           return (
             <button key={r.key} type="button" disabled={!darf} onClick={() => onWahl(r.key)} aria-pressed={wert === r.key}

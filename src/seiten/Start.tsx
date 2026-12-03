@@ -23,6 +23,7 @@ import { StartChef } from './StartChef';
 import { StartMonteur } from './StartMonteur';
 import { StartSekretariat } from './StartSekretariat';
 import { StartKunde } from './StartKunde';
+import { StartLager } from './Material';
 
 /** Was der Bauführer auf einen Blick braucht: wer hat gemeldet, was wartet auf Freigabe, wo sind Überstunden zu lesen. */
 interface Kennzahlen {
@@ -101,6 +102,7 @@ const BEREICH_TEXT: Record<string, string> = {
   '/board': 'Jahresplan — welches Team wann wo',
   '/heute': 'Wer hat heute gemeldet, wer nicht',
   '/cockpit': 'Prüfen und freigeben, statt telefonieren',
+  '/material': 'Materiallisten der Teams, offen und erledigt',
   '/verwaltung': 'Mitarbeitende, Teams, Kunden, Baustellen',
   '/erfassung?wahl': 'Teamgerät — ein Knopf für den normalen Tag',
 };
@@ -112,6 +114,7 @@ export function Start() {
   if (ansicht === 'monteur') return <StartMonteur />;
   if (ansicht === 'sekretariat') return <StartSekretariat />;
   if (ansicht === 'kunde') return <StartKunde />;
+  if (ansicht === 'lager') return <StartLager />;
   return <StartBauf />;
 }
 
