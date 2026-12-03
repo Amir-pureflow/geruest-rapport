@@ -4,6 +4,7 @@ import { Marke, Wortmarke } from '../ui/Shell';
 import { supabaseUrl } from '../lib/supabase';
 import { formatChf } from '../lib/tarif';
 import { ausIso, lang } from '../lib/datum';
+import { kundenAntwort } from '../lib/kundenlink';
 
 /**
  * Kundenlink — kein Login, kein Konto, kein App-Rahmen.
@@ -80,27 +81,18 @@ export function Bestaetigung() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token, aktion, kommentar: kommentar.trim() || undefined }),
     }).catch(() => null);
+    const body: unknown = r ? await r.json().catch(() => null) : null;
     setSendet(false);
-    if (r && (r.status === 409 || r.status === 410)) {
-      // Abgelaufen (410) oder das Büro hat den Rapport inzwischen zurück auf Entwurf genommen (409): nochmals senden
-      // hilft nicht — den Grund der Function zeigen und die Knöpfe wegnehmen (T-4, 03.12.2026).
-      const j = (await r.json().catch(() => null)) as { fehler?: string } | null;
-      setZustand('fehler');
-      setMeldung(j?.fehler ?? (r.status === 410
-        ? 'Dieser Link ist abgelaufen. Bitte melden Sie sich beim Absender.'
-        : 'Dieser Regierapport wird gerade überarbeitet. Sie erhalten ihn neu per Mail.'));
+    // Abgelaufen (410), zurück auf Entwurf (409) oder ungültig (404): nochmals senden hilft nicht — den Grund der Function
+    // zeigen und die Knöpfe wegnehmen (T-4). Rückfrage zu einem inzwischen bestätigten Rapport: die Function antwortet
+    // «bestaetigt» und speichert nichts — dann nicht «Rückfrage angekommen» sagen (T-6, Einwand E-1). lib/kundenlink.ts
+    const e = kundenAntwort(r ? r.status : null, body, aktion);
+    if (e.art === 'nochmals') {
+      setSendeFehler(e.meldung);
       return;
     }
-    if (!r || !r.ok) {
-      setSendeFehler('Das hat nicht geklappt — bitte nochmals versuchen.');
-      return;
-    }
-    setZustand('fertig');
-    setMeldung(
-      aktion === 'bestaetigt'
-        ? 'Besten Dank — der Regierapport ist bestätigt.'
-        : 'Ihre Rückfrage ist angekommen — wir melden uns.',
-    );
+    setZustand(e.art === 'fertig' ? 'fertig' : 'fehler');
+    setMeldung(e.meldung);
   }
 
   const rueckfrageBereit = kommentar.trim().length > 0;

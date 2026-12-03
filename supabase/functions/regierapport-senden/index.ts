@@ -21,6 +21,7 @@
 // (verify_jwt: true) oder `supabase functions deploy regierapport-senden`.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { rapportPdfErzeugen } from '../_shared/rapport_pdf.ts';
+import { chf } from '../_shared/tarifklassen.ts';
 import { aufrufer, html as h, istServer, pfadPasst, zuerichDatum } from '../_shared/zugang.ts';
 
 const cors = {
@@ -65,8 +66,9 @@ const STIL = 'font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:
 const KNOPF = 'display:inline-block;background:#D82816;color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold';
 const LEISE = 'font-size:13px;color:#6C7B81';
 
+/** «3'699.20» — gleich geschrieben wie im PDF und im Kundenlink (vorher «3699.20», Prüfung T-6 03.12.2026). */
 function chfText(rappen: number | null): string | null {
-  return rappen != null ? (rappen / 100).toFixed(2) : null;
+  return rappen != null ? chf(rappen) : null;
 }
 
 /** «Regierapport RR-2026-0012» bzw. nur «Regierapport», wenn (noch) keine Nummer da ist. */

@@ -171,12 +171,9 @@ export function RegieDetail() {
     setBeschriebLaeuft(true);
     setBeschriebInfo('');
     const { data, error } = await supabase.functions.invoke('beschrieb-vorschlagen', { body: { regierapport_id: rapport.id } });
-    let antwortFehler: string | undefined;
-    if (error && 'context' in error && error.context instanceof Response) {
-      try { antwortFehler = ((await error.context.json()) as { fehler?: string }).fehler; } catch { /* keine JSON-Antwort */ }
-    }
     if (error || !data?.beschrieb) {
-      setBeschriebInfo('Vorschlag nicht möglich: ' + (antwortFehler ?? data?.fehler ?? error?.message ?? 'unbekannter Fehler'));
+      // Wie Senden/PDF: Grund der Function oder ein deutscher Satz, nie «non-2xx status code» (T-6)
+      setBeschriebInfo((await funktionsFehlerText(data, error, 'Vorschlag nicht möglich')) ?? 'Vorschlag nicht möglich: kein Text zurückbekommen.');
     } else {
       setBeschrieb(data.beschrieb);
       const q = data.quellen as { transkript: boolean; zusatzauftrag: boolean; fotos: number } | undefined;

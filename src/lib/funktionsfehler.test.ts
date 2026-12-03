@@ -45,6 +45,22 @@ describe('funktionsFehlerText — Fehler der Edge Functions verständlich, nie s
     expect(t).toContain('Keine Verbindung');
   });
 
+  it('403 «PDF ansehen» als Chefmonteur: Grund der Function statt «non-2xx» (T-6)', async () => {
+    const t = await funktionsFehlerText(null, httpFehler(403, JSON.stringify({ fehler: 'Regierapporte sind Sache des Büros.' })), 'PDF nicht erstellt');
+    expect(t).toBe('PDF nicht erstellt: Regierapporte sind Sache des Büros.');
+  });
+
+  it('404 fremde Firma: Text der Function', async () => {
+    const t = await funktionsFehlerText(null, httpFehler(404, JSON.stringify({ fehler: 'Regierapport nicht gefunden' })), 'PDF nicht erstellt');
+    expect(t).toBe('PDF nicht erstellt: Regierapport nicht gefunden');
+  });
+
+  it('liest die Antwort nicht weg (clone): ein zweiter Leser bekommt sie noch (T-6)', async () => {
+    const e = httpFehler(404, JSON.stringify({ fehler: 'Regierapport nicht gefunden' }));
+    await funktionsFehlerText(null, e, 'x');
+    expect(((await e.context.json()) as { fehler: string }).fehler).toBe('Regierapport nicht gefunden');
+  });
+
   it('200 mit fehler im Körper zählt auch als Fehler', async () => {
     expect(await funktionsFehlerText({ fehler: 'kaputt' }, null, 'PDF nicht erstellt')).toBe('PDF nicht erstellt: kaputt');
   });

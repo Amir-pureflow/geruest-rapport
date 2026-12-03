@@ -167,7 +167,9 @@ export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
   // ── Unterschrift + Frist ───────────────────────────────────────────────────
   t('Unterschrift Auftraggeber: ' + '.'.repeat(70), L, y, { g: 10 }); y -= 22;
   t(`Wir bitten Sie, den Regierapport innert ${d.frist_tage} ${d.frist_tage === 1 ? 'Tag' : 'Tagen'} unterschrieben zu retournieren.`, L, y, { g: 10 }); y -= 14;
-  if (d.link) { t(`Oder online bestätigen, ohne Anmeldung: ${d.link}`, L, y, { g: 9, farbe: grau }); y -= 14; }
+  // Wortlaut wie in der Mail (Prüfung T-6, 03.12.2026): «bestätigen, ohne Anmeldung» + Link ist das Muster von
+  // Phishing-Mails — Spamfilter lesen auch den Text im PDF-Anhang (CLAUDE.md «Regie-Mails: Postfach statt Spam»).
+  if (d.link) { t(`Online ansehen und gegenzeichnen: ${d.link}`, L, y, { g: 9, farbe: grau }); y -= 14; }
 
   // ── Fotos von der Baustelle (seit 08.10.2026) ──────────────────────────────
   // Vorher nur im Kundenlink. Kunden wollen sie im Rapport selbst («die Fotos müssen alle manuell eingefügt
