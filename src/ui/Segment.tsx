@@ -51,9 +51,17 @@ export function SegmentZahl({ n, an }: { n: number; an: boolean }) {
 }
 
 /** Ein/Aus-Schalter mit Text — statt einer nackten Checkbox. */
-export function Schalter({ an, aendern, text }: { an: boolean; aendern: (an: boolean) => void; text: string }) {
+export function Schalter({ an, aendern, text, label, gesperrt = false }: {
+  an: boolean;
+  aendern: (an: boolean) => void;
+  text: string;
+  /** Name für Bildschirmleser, wenn `text` allein nicht sagt, was geschaltet wird (z. B. nur «ein»/«aus») */
+  label?: string;
+  /** Während des Speicherns nicht antippbar */
+  gesperrt?: boolean;
+}) {
   return (
-    <button type="button" role="switch" aria-checked={an} onClick={() => aendern(!an)} className="inline-flex items-center gap-2 rounded-full py-1 pr-1 text-xs font-semibold text-ink2 transition hover:text-ink">
+    <button type="button" role="switch" aria-checked={an} aria-label={label} disabled={gesperrt} onClick={() => aendern(!an)} className="inline-flex items-center gap-2 rounded-full py-1 pr-1 text-xs font-semibold text-ink2 transition hover:text-ink disabled:opacity-60">
       <span className={'relative h-5 w-9 flex-none rounded-full transition-colors ' + (an ? 'bg-good' : 'bg-ink/15')} aria-hidden="true">
         <span className={'absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-[0_1px_3px_rgb(17_17_19/0.3)] transition-[left] ' + (an ? 'left-[18px]' : 'left-0.5')} />
       </span>

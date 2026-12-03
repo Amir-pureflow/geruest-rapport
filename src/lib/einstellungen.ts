@@ -48,6 +48,36 @@ export interface Einstellungen {
   /** Mittag von–bis in Minuten (0047), unbezahlt, im Teamgerät als Lücke vorgegeben. Standard 720–780 = 12:00–13:00. */
   mittagVonMin: number;
   mittagBisMin: number;
+  /**
+   * Zusatzfunktionen (Migration 0061, 03.12.2026): so, wie sie in der Datenbank stehen. Abfragen immer über
+   * `funktion()` — dort gilt auch, dass Unterschrift und Nachtrag nur mit Regie wirken.
+   */
+  funktionen: Record<Zusatzfunktion, boolean>;
+}
+
+/**
+ * Zusatzfunktionen je Firma (0061) — kommen mit der Ausbaustufe für eine neue Gerüstbaufirma. Bei echten Firmen
+ * stellt sie nur PureFlow ein (die Datenbank sperrt das Büro, `firma_schutz`), in der Demo-Firma das Büro selbst.
+ */
+export type Zusatzfunktion = 'unterschrift' | 'nachtrag' | 'material' | 'serien' | 'chat' | 'standort';
+/** Alle Zusatzfunktionen in der Reihenfolge, in der sie in Verwaltung → Einstellungen stehen. */
+export const ZUSATZFUNKTIONEN: readonly Zusatzfunktion[] = ['unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'standort'];
+/** Diese wirken nur, wenn die Firma mit Regie arbeitet (`erfassung === 'regie'`) — ohne Regie gibt es nichts zu unterschreiben. */
+export const NUR_MIT_REGIE: readonly Zusatzfunktion[] = ['unterschrift', 'nachtrag'];
+const FUNKTION_SPALTE: Record<Zusatzfunktion, string> = {
+  unterschrift: 'funk_unterschrift', nachtrag: 'funk_nachtrag', material: 'funk_material',
+  serien: 'funk_serien', chat: 'funk_chat', standort: 'funk_standort',
+};
+const FUNKTIONEN_AUS: Record<Zusatzfunktion, boolean> = {
+  unterschrift: false, nachtrag: false, material: false, serien: false, chat: false, standort: false,
+};
+
+/** Nur echte `true` zählen — alles andere (fehlt, null, Unsinn im Speicher) ist aus. */
+function funktionenAus(x: unknown, spalte: (f: Zusatzfunktion) => string = (f) => f): Record<Zusatzfunktion, boolean> {
+  const quelle = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  const neu = { ...FUNKTIONEN_AUS };
+  for (const f of ZUSATZFUNKTIONEN) neu[f] = quelle[spalte(f)] === true;
+  return neu;
 }
 
 /** Für neue Firmen und solange nichts geladen ist: 9.0 h (wie die Vorgabe der Datenbank, 0046). */
@@ -58,6 +88,7 @@ export const STANDARD: Einstellungen = {
   znueniVonMin: ZNUENI_STANDARD.von, znueniBisMin: ZNUENI_STANDARD.bis, znueniImmer: false, lieferwagenTagRp: null,
   notizPflichtAbMin: NOTIZ_PFLICHT_STANDARD,
   arbeitsbeginnMin: ARBEITSTAG_STANDARD.beginn, mittagVonMin: ARBEITSTAG_STANDARD.mittagVon, mittagBisMin: ARBEITSTAG_STANDARD.mittagBis,
+  funktionen: FUNKTIONEN_AUS,
 };
 
 /** Erlaubtes Tagestotal für «Sprachnotiz Pflicht ab»: 6.0 bis 12.0 h (Prüfregel 0046). null = jede Überstunde. */
@@ -133,6 +164,8 @@ let znueniGelesen: boolean | null = null;
 let normaltagGelesen: boolean | null = null;
 /** Kam «Gelb markieren ab» aus der Datenbank? `false` = Migration 0028 fehlt, jede Überstunde wird gelb. */
 let markierenGelesen: boolean | null = null;
+/** Kamen die Zusatzfunktionen aus der Datenbank? `false` = Migration 0061 fehlt, alle sind aus. */
+let funktionenGelesen: boolean | null = null;
 
 let zwischenspeicher: Einstellungen = lesenLokal();
 /** Hat die Datenbank beim letzten Versuch geliefert? null = noch nicht versucht oder offline. */
@@ -191,6 +224,8 @@ function lesenLokal(): Einstellungen {
           lieferwagenTagRp: gueltigerBetrag(x.lieferwagenTagRp),
           // Ein Wert aus 0045 (Überstunden-Minuten) ist hier ungültig → Vorgabe, bis die Datenbank antwortet
           notizPflichtAbMin: gueltigeNotizSchwelle(x.notizPflichtAbMin) === undefined ? NOTIZ_PFLICHT_STANDARD : gueltigeNotizSchwelle(x.notizPflichtAbMin) as number | null,
+          // Zwischenspeicher von vor 0061 kennt sie nicht → alle aus
+          funktionen: funktionenAus(x.funktionen),
         }
       : STANDARD;
   } catch {
@@ -259,6 +294,51 @@ export function notizPflichtAbMin(): number | null {
 /** Stand «Sprachnotiz Pflicht ab» in der Datenbank? `false` = Migration 0046 fehlt noch. */
 export function notizAusDatenbank(): boolean | null {
   return notizGelesen;
+}
+
+/**
+ * Ist diese Zusatzfunktion für die angemeldete Firma eingeschaltet? (0061) Unterschrift und Nachtrag gelten nur
+ * zusammen mit Regie — schaltet eine Firma die Regie aus, sind sie aus, auch wenn der Schalter noch steht.
+ * Eine Funktion, keine Konstante: beim Laden des Moduls sind die Schalter noch nicht gelesen.
+ */
+export function funktion(name: Zusatzfunktion): boolean {
+  const an = zwischenspeicher.funktionen?.[name] === true;
+  return NUR_MIT_REGIE.includes(name) ? an && zwischenspeicher.erfassung === 'regie' : an;
+}
+
+/** Stand die Zusatzfunktionen in der Datenbank? `false` = Migration 0061 fehlt noch (dann sind alle aus). */
+export function funktionenAusDatenbank(): boolean | null {
+  return funktionenGelesen;
+}
+
+/** Fehler ohne Verbindung (offline, Zeitlimit) — dann bleibt der letzte bekannte Stand, nie der Standard. */
+function istNetzfehler(text: string): boolean {
+  return /fetch|network|kein Netz/i.test(text);
+}
+
+/**
+ * Zusatzfunktion ein- oder ausschalten (0061). Bei echten Firmen lehnt die Datenbank das ab (`firma_schutz`: nur
+ * PureFlow per SQL); in der Demo-Firma darf das Büro. Chefmonteur und Monteur ändern die Firma nie — die Regel lässt
+ * dann still keine Zeile durch, darum zählt hier, ob wirklich eine Zeile geändert wurde.
+ */
+export async function funktionSetzen(name: Zusatzfunktion, an: boolean): Promise<string | null> {
+  if (!supabase) return 'Keine Datenverbindung.';
+  if (!firma) return 'Die Firma ist noch nicht geladen. Seite neu laden und nochmals versuchen.';
+  const { data, error } = await supabase.from('firma').update({ [FUNKTION_SPALTE[name]]: an }).eq('id', firma.id).select('id');
+  if (error) {
+    if (/funk_/.test(error.message) && /does not exist|column|schema cache/i.test(error.message)) {
+      return 'Die Datenbank kennt die Zusatzfunktionen noch nicht — Migration 0061 fehlt.';
+    }
+    if (error.code === '42501' || /nur PureFlow/i.test(error.message)) return 'Zusatzfunktionen stellt PureFlow ein.';
+    return /row-level security|permission denied/i.test(error.message)
+      ? 'Die Datenbank lässt das nicht zu — Einstellungen ändert nur das Büro.'
+      : error.message;
+  }
+  if (!data || data.length === 0) return 'Die Datenbank lässt das nicht zu — Einstellungen ändert nur das Büro.';
+  funktionenGelesen = true;
+  zwischenspeicher = { ...zwischenspeicher, funktionen: { ...zwischenspeicher.funktionen, [name]: an } };
+  try { localStorage.setItem(KEY, JSON.stringify(zwischenspeicher)); } catch { /* egal */ }
+  return null;
 }
 
 /** Stand der Znüni in der Datenbank? `false` = Migration 0036 fehlt noch. */
@@ -346,6 +426,13 @@ export async function einstellungenLaden(): Promise<Einstellungen> {
   const np = await supabase.from('firma').select('notiz_pflicht_ab_min').eq('id', r.id).limit(1);
   const npWert = !np.error && np.data?.[0] ? gueltigeNotizSchwelle((np.data[0] as { notiz_pflicht_ab_min: unknown }).notiz_pflicht_ab_min) : undefined;
   notizGelesen = npWert !== undefined;
+  // Zusatzfunktionen (0061) für sich: fehlt die Spalte noch, sind alle aus — kurz kein Netz = letzter Stand
+  const fk = await supabase.from('firma').select(ZUSATZFUNKTIONEN.map((f) => FUNKTION_SPALTE[f]).join(',')).eq('id', r.id).limit(1);
+  const fkZeile = !fk.error && fk.data?.[0] ? fk.data[0] : null;
+  funktionenGelesen = fkZeile !== null;
+  const funktionen = fkZeile
+    ? funktionenAus(fkZeile, (f) => FUNKTION_SPALTE[f])
+    : fk.error && istNetzfehler(fk.error.message) ? zwischenspeicher.funktionen : FUNKTIONEN_AUS;
   const neu: Einstellungen = {
     erfassung: r.modus_erfassung === 'regie' ? 'regie' : 'wochenblatt',
     sekretariat: r.modus_sekretariat === 'voll' ? 'voll' : 'stunden',
@@ -359,6 +446,7 @@ export async function einstellungenLaden(): Promise<Einstellungen> {
     lieferwagenTagRp: znZeile ? gueltigerBetrag(znZeile.lieferwagen_tag_rp) : zn.error && !/fetch|network|kein Netz/i.test(zn.error.message) ? null : zwischenspeicher.lieferwagenTagRp,
     notizPflichtAbMin: npWert !== undefined ? npWert : zwischenspeicher.notizPflichtAbMin,
     arbeitsbeginnMin: tag.beginn, mittagVonMin: tag.mittagVon, mittagBisMin: tag.mittagBis,
+    funktionen,
   };
   zwischenspeicher = neu;
   try { localStorage.setItem(KEY, JSON.stringify(neu)); } catch { /* ohne Speicher läuft es auch */ }
@@ -419,8 +507,11 @@ export async function arbeitstagSetzen(beginn: number, mittagVon: number, mittag
   return null;
 }
 
+/** Einstellungen mit genau einer Spalte — die Zusatzfunktionen setzt `funktionSetzen()`. */
+export type EinzelEinstellung = keyof typeof SPALTE;
+
 /** Schalter umlegen (Verwaltung → Einstellungen). Schreibt in die eigene Firmenzeile. */
-export async function einstellungSetzen<K extends keyof Einstellungen>(feld: K, wert: Einstellungen[K]): Promise<string | null> {
+export async function einstellungSetzen<K extends EinzelEinstellung>(feld: K, wert: Einstellungen[K]): Promise<string | null> {
   if (!supabase) return 'Keine Datenverbindung.';
   if (!firma) return 'Die Firma ist noch nicht geladen. Seite neu laden und nochmals versuchen.';
   const { error } = await supabase.from('firma').update({ [SPALTE[feld]]: wert }).eq('id', firma.id);

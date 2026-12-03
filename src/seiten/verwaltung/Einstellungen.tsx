@@ -4,7 +4,7 @@
  * für alle Geräte dieser Firma. Nach dem Umschalten lädt die App neu, damit Menü und Erfassung passen.
  */
 import { useEffect, useState } from 'react';
-import { Clock3, Coffee, Highlighter, Mic, Minus, Plus, Sunrise, Truck, Warehouse } from 'lucide-react';
+import { Clock3, Coffee, Highlighter, Mic, Minus, Plus, Puzzle, Sunrise, Truck, Warehouse } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AdressSuche } from '../../ui/AdressSuche';
 import {
@@ -13,11 +13,12 @@ import {
   markierenAbMin, markierenAusDatenbank, znueni, znueniAusDatenbank, znueniSetzen, lieferwagenTagRp,
   arbeitstag, arbeitstagAusDatenbank, arbeitstagSetzen,
   notizPflichtAbMin, notizAusDatenbank,
-  type Briefkopf, type Einstellungen,
+  funktionSetzen, funktionenAusDatenbank, ZUSATZFUNKTIONEN, NUR_MIT_REGIE,
+  type Briefkopf, type Einstellungen, type EinzelEinstellung, type Zusatzfunktion,
 } from '../../lib/einstellungen';
 import { stunden } from '../../lib/datum';
 import { ARBEITSTAG_BEREICH, uhrzeit } from '../../lib/zeiten';
-import { Segment } from '../../ui/Segment';
+import { Schalter, Segment } from '../../ui/Segment';
 import { Auswahl } from '../../ui/Auswahl';
 import { istDemoFirma } from '../../lib/demo';
 import { englischGewaehlt, englischSetzen } from '../../lib/englisch';
@@ -698,6 +699,93 @@ const WAHLEN = [
   } as Wahl<'sekretariat'>,
 ];
 
+/** Was jede Zusatzfunktion tut — ein kurzer Satz, so wie ihn das Büro versteht. */
+const ZUSATZ_TEXTE: Record<Zusatzfunktion, { titel: string; text: string }> = {
+  unterschrift: { titel: 'Unterschrift des Kunden bei Regie', text: 'Der Kunde unterschreibt den Regierapport direkt auf dem Gerät.' },
+  nachtrag: { titel: 'Nachtrag mit Unterschrift vor der Arbeit', text: 'Zusatzarbeit wird vor dem Beginn festgehalten und vom Kunden unterschrieben.' },
+  material: { titel: 'Materialliste und Lager', text: 'Material je Baustelle erfassen; der Lagerist stellt es im Lager bereit.' },
+  serien: { titel: 'Serien in der Planung', text: 'Einsätze, die sich wiederholen, einmal planen statt jede Woche neu.' },
+  chat: { titel: 'Baustellen-Chat und Unterlagen', text: 'Nachrichten, Pläne und Fotos je Baustelle an einem Ort.' },
+  standort: { titel: 'Live-Standort', text: 'Das Büro sieht, wo die Teams gerade arbeiten.' },
+};
+
+/**
+ * Zusatzfunktionen (0061, 03.12.2026): sechs Schalter für die Ausbaustufe einer neuen Gerüstbaufirma. Was eine Firma
+ * bekommt, stellt PureFlow ein (die Datenbank sperrt das Büro, `firma_schutz`) — nur die Demo-Firma schaltet hier
+ * selbst um, für Vorführungen. Echte Firmen sehen die Karte nur, wenn etwas eingeschaltet ist, und dann nur zum Ansehen:
+ * eine Karte mit sechs Mal «aus» wäre für die Gerüst GmbH bloss Lärm über Dinge, die sie nicht hat.
+ */
+function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waehlbar: boolean }) {
+  const [stand, setStand] = useState(werte.funktionen);
+  const [speichert, setSpeichert] = useState<Zusatzfunktion | null>(null);
+  const [meldung, setMeldung] = useState<{ text: string; art: 'ok' | 'fehler' } | null>(null);
+  const ausDatenbank = funktionenAusDatenbank();
+  const mitRegie = werte.erfassung === 'regie';
+  const etwasAn = ZUSATZFUNKTIONEN.some((f) => stand[f]);
+  if (!waehlbar && !etwasAn) return null;
+
+  async function umlegen(f: Zusatzfunktion, an: boolean) {
+    if (speichert) return;
+    setSpeichert(f);
+    setMeldung(null);
+    const fehler = await funktionSetzen(f, an);
+    setSpeichert(null);
+    if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
+    setStand({ ...stand, [f]: an });
+    setMeldung({ text: 'Gespeichert ✓ — die App lädt neu.', art: 'ok' });
+    // Menü und Seiten werden einmal an diesen Schaltern hängen — neu laden ist ehrlicher als halb umgestellt
+    setTimeout(() => location.reload(), 400);
+  }
+
+  return (
+    <section className="card space-y-4">
+      <div className="flex items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+          <Puzzle size={19} strokeWidth={2.2} aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="font-display text-[15px] font-semibold">Zusatzfunktionen{waehlbar ? ' (Demo)' : ''}</h2>
+          <p className="mt-0.5 text-xs text-ink3">
+            {waehlbar
+              ? 'Bei Kunden stellt PureFlow diese Funktionen ein. In der Demo-Firma lassen sie sich hier für Vorführungen umschalten.'
+              : 'Was diese Firma zusätzlich nutzt. Ein- und ausschalten lässt es sich bei PureFlow.'}
+          </p>
+        </div>
+      </div>
+
+      {waehlbar && ausDatenbank === false ? (
+        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+          Die Datenbank kennt die Zusatzfunktionen noch nicht (Migration 0061 fehlt) — bis dahin sind alle aus.
+        </p>
+      ) : (
+        <ul className="divide-y divide-line rounded-[12px] border border-line bg-white">
+          {ZUSATZFUNKTIONEN.filter((f) => waehlbar || stand[f]).map((f) => {
+            const an = stand[f];
+            const ohneRegie = an && NUR_MIT_REGIE.includes(f) && !mitRegie;
+            return (
+              <li key={f} className="flex items-center justify-between gap-3 px-3.5 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-ink">{ZUSATZ_TEXTE[f].titel}</p>
+                  <p className="mt-0.5 text-xs leading-snug text-ink2">{ZUSATZ_TEXTE[f].text}</p>
+                  {ohneRegie && <p className="mt-1 text-xs text-amber-deep">Wirkt erst, wenn die Firma mit Regie arbeitet.</p>}
+                </div>
+                {waehlbar ? (
+                  <Schalter an={an} aendern={(neu) => void umlegen(f, neu)} text={speichert === f ? '…' : an ? 'ein' : 'aus'}
+                    label={ZUSATZ_TEXTE[f].titel} gesperrt={speichert !== null} />
+                ) : (
+                  <span className="shrink-0 rounded-full bg-good-soft px-2.5 py-1 text-[11px] font-semibold text-good-deep">eingeschaltet</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {meldung && <p className={'text-sm font-semibold ' + (meldung.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>{meldung.text}</p>}
+    </section>
+  );
+}
+
 /** Nur Demo-Firma: Oberfläche auf Englisch (für Vorführungen und das englische Launch-Video, 14.10.2026). */
 function SpracheKarte() {
   const en = englischGewaehlt();
@@ -741,7 +829,7 @@ export function Einstellungen() {
   // Nur in der Demo-Firma bleibt sie, für Vorführungen. Umstellen bei Kunden: `konfiguration` per SQL.
   const modusWaehlbar = istDemoFirma();
 
-  async function setzen<K extends keyof Einstellungen>(feld: K, wert: Einstellungen[K]) {
+  async function setzen<K extends EinzelEinstellung>(feld: K, wert: Einstellungen[K]) {
     if (werte[feld] === wert || speichert) return;
     setSpeichert(feld);
     const f = await einstellungSetzen(feld, wert);
@@ -804,6 +892,8 @@ export function Einstellungen() {
           </div>
         </section>
       ))}
+
+      <ZusatzfunktionenKarte werte={werte} waehlbar={modusWaehlbar} />
 
       {werte.erfassung === 'regie' && <BriefkopfKarte />}
 
