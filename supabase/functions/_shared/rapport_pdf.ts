@@ -273,20 +273,36 @@ export function bestaetigtPdfPfad(rapportId: string, kennung: string): string {
   return `rapporte/${rapportId}/bestaetigt-${kennung.replace(/[^A-Za-z0-9-]/g, '')}.pdf`;
 }
 
+/** Spätere Fassung eines versendeten, noch nicht bestätigten Rapports (Büro «PDF», erneuter Versand nach «Korrigieren»). */
+export function fassungPdfPfad(rapportId: string, kennung: string): string {
+  return `rapporte/${rapportId}/fassung-${kennung.replace(/[^A-Za-z0-9-]/g, '')}.pdf`;
+}
+
 /**
- * Daten laden, PDF bauen, im Bucket «anhaenge» ablegen, pdf_pfad setzen. Standard: rapporte/<id>.pdf (überschreibt die
- * eigene frühere Fassung). Mit `pfad` (T-8, nach der Unterschrift): diese neue Datei, nie überschreiben.
+ * Wohin das PDF gehört (Einwand E-4, Regel #8): `rapporte/<id>.pdf` nur, solange der Rapport nie versendet war — danach
+ * ist diese Datei der versandte Beleg und wird nie mehr überschrieben. Versendet + bestätigt → `bestaetigt-<uuid>.pdf`,
+ * versendet und noch nicht bestätigt (auch nach «Korrigieren») → `fassung-<uuid>.pdf`. Neue Dateien: nie überschreiben.
+ */
+export function pdfZiel(rapportId: string, stand: { status: string | null; versendet_am: string | null }, kennung: string): { pfad: string; ueberschreiben: boolean } {
+  if (!stand.versendet_am) return { pfad: `rapporte/${rapportId}.pdf`, ueberschreiben: true };
+  if (stand.status === 'bestaetigt') return { pfad: bestaetigtPdfPfad(rapportId, kennung), ueberschreiben: false };
+  return { pfad: fassungPdfPfad(rapportId, kennung), ueberschreiben: false };
+}
+
+/**
+ * Daten laden, PDF bauen, im Bucket «anhaenge» ablegen, pdf_pfad setzen. Ziel nach `pdfZiel` (oder `pfad`, T-8: nach
+ * der Unterschrift); nur `rapporte/<id>.pdf` vor dem Versand wird überschrieben, alles andere ist eine neue Datei.
  * Sachbearbeiter: der Aufrufer; sonst wer den Rapport versendet hat (`versendet_von`, 0062); sonst die Firma wie bisher.
  */
 export async function rapportPdfErzeugen(supa: SupabaseClient, regierapportId: string, opts: { basisUrl?: string; sachbearbeiter?: string | null; pfad?: string } = {}) {
   const { data: rRoh, error } = await supa
     .from('regierapport')
-    .select('id, nummer, betrag_rappen, beschrieb, erstellt_am, link_token, tagesmeldung_id, firma:firma_id(name, briefkopf_name, briefkopf_slogan, briefkopf_adresse, briefkopf_tel, briefkopf_fax, briefkopf_mail, briefkopf_web, briefkopf_bank, briefkopf_mwst), baustelle:baustelle_id(bezeichnung, konto_nr, strasse, plz, ort, kunde:kunde_id(name, adresse, ansprechperson, frist_tage)), tagesmeldung:tagesmeldung_id(datum, client_uuid)')
+    .select('id, status, versendet_am, nummer, betrag_rappen, beschrieb, erstellt_am, link_token, tagesmeldung_id, firma:firma_id(name, briefkopf_name, briefkopf_slogan, briefkopf_adresse, briefkopf_tel, briefkopf_fax, briefkopf_mail, briefkopf_web, briefkopf_bank, briefkopf_mwst), baustelle:baustelle_id(bezeichnung, konto_nr, strasse, plz, ort, kunde:kunde_id(name, adresse, ansprechperson, frist_tage)), tagesmeldung:tagesmeldung_id(datum, client_uuid)')
     .eq('id', regierapportId)
     .single();
   if (error || !rRoh) throw new Error('Regierapport nicht gefunden');
   const r = rRoh as unknown as {
-    id: string; nummer: string | null; betrag_rappen: number | null; beschrieb: string | null; erstellt_am: string; link_token: string;
+    id: string; status: string | null; versendet_am: string | null; nummer: string | null; betrag_rappen: number | null; beschrieb: string | null; erstellt_am: string; link_token: string;
     tagesmeldung_id: string | null;
     firma: {
       name: string; briefkopf_name: string | null; briefkopf_slogan: string | null; briefkopf_adresse: string | null;
@@ -359,9 +375,14 @@ export async function rapportPdfErzeugen(supa: SupabaseClient, regierapportId: s
     fotos,
     unterschrift,
   });
-  const pfad = opts.pfad ?? `rapporte/${r.id}.pdf`;
-  if (!pfadPasst(pfad, `rapporte/${r.id}.pdf`, `rapporte/${r.id}/bestaetigt-`)) throw new Error('PDF-Pfad gehört nicht zu diesem Rapport');
-  const { error: up } = await supa.storage.from('anhaenge').upload(pfad, bytes, { contentType: 'application/pdf', upsert: !opts.pfad });
+  const ziel = opts.pfad
+    ? { pfad: opts.pfad, ueberschreiben: false }
+    : pdfZiel(r.id, { status: r.status ?? null, versendet_am: r.versendet_am ?? null }, crypto.randomUUID());
+  const pfad = ziel.pfad;
+  if (!pfadPasst(pfad, `rapporte/${r.id}.pdf`, `rapporte/${r.id}/bestaetigt-`, `rapporte/${r.id}/fassung-`)) throw new Error('PDF-Pfad gehört nicht zu diesem Rapport');
+  // Nie den versandten Beleg überschreiben: rapporte/<id>.pdf nur vor dem Versand (pdfZiel), sonst neue Datei
+  if (ziel.ueberschreiben && r.versendet_am) throw new Error('Der versandte Beleg wird nicht überschrieben');
+  const { error: up } = await supa.storage.from('anhaenge').upload(pfad, bytes, { contentType: 'application/pdf', upsert: ziel.ueberschreiben });
   if (up) throw new Error('PDF konnte nicht gespeichert werden: ' + up.message);
   const { error: zeiger } = await supa.from('regierapport').update({ pdf_pfad: pfad }).eq('id', r.id);
   if (zeiger) throw new Error('pdf_pfad konnte nicht nachgeführt werden: ' + zeiger.message);

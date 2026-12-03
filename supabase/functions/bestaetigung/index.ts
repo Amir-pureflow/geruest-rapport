@@ -22,7 +22,7 @@ import { pfadPasst } from '../_shared/zugang.ts';
 import { bestaetigtPdfPfad, rapportPdfErzeugen } from '../_shared/rapport_pdf.ts';
 import { gruppieren, totalAusZeilen, type Position } from '../_shared/tarifklassen.ts';
 import { ABGELAUFEN_TEXT, linkAbgelaufen } from '../_shared/linkfrist.ts';
-import { nameBereinigen, namePruefen, unterschriftPfad, unterschriftPruefen, unterschriftVerlangt } from '../_shared/unterschrift.ts';
+import { nameBereinigen, namePruefen, unterschriftPfad, unterschriftPruefen, unterschriftTinte, unterschriftVerlangt } from '../_shared/unterschrift.ts';
 
 /** In diesen Ständen liegt der Rapport beim Kunden — nur dann zählt seine Antwort. */
 const BEIM_KUNDEN = ['versendet', 'rueckfrage', 'frist_abgelaufen'];
@@ -42,15 +42,31 @@ function antwort(status: number, body: unknown): Response {
 
 type Supa = ReturnType<typeof createClient>;
 
+/** Allgemeine Texte für den Kunden — nie interne Fehlermeldungen (Härtung nach der Prüfung T-8). */
+const UNGUELTIG_TEXT = 'Ungültige Anfrage.';
+const SPAETER_TEXT = 'Bitte später nochmals versuchen.';
+const FEHLER_TEXT = 'Das hat nicht geklappt — bitte später nochmals versuchen.';
+
+/** Abfrage gescheitert, aber nicht wegen einer fehlenden Spalte → nicht raten, sondern 503 (Härtung T-8). */
+class NichtErreichbar extends Error {}
+
+/** Fehlt die Spalte (Migration noch nicht eingespielt)? Nur dann gilt das alte Verhalten. */
+function spalteFehlt(e: { code?: string; message?: string } | null): boolean {
+  return !!e && (e.code === '42703' || e.code === 'PGRST204' || /column .* does not exist/i.test(e.message ?? ''));
+}
+
 /**
  * Unterschrift für diesen Rapport: verlangt? schon geleistet (Name)? Getrennt abgefragt, damit der Link ohne 0061/0062
- * weiterläuft wie bisher — fehlt eine Spalte, gilt «keine Unterschrift verlangt».
+ * weiterläuft wie bisher — fehlt eine Spalte, gilt «keine Unterschrift verlangt». Scheitert eine Abfrage aus einem
+ * anderen Grund (Netz, Datenbank), wird NICHT stillschweigend ohne Unterschrift bestätigt: `NichtErreichbar` → 503.
  */
 async function unterschriftStand(supa: Supa, rapportId: string, firmaId: string | null): Promise<{ verlangt: boolean; von: string | null }> {
   const [{ data: f, error: e1 }, { data: u, error: e2 }] = await Promise.all([
     firmaId ? supa.from('firma').select('modus_erfassung, funk_unterschrift').eq('id', firmaId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     supa.from('regierapport').select('unterschrieben_von').eq('id', rapportId).maybeSingle(),
   ]);
+  if (e1 && !spalteFehlt(e1)) throw new NichtErreichbar('firma: ' + e1.message);
+  if (e2 && !spalteFehlt(e2)) throw new NichtErreichbar('regierapport: ' + e2.message);
   if (e2) return { verlangt: false, von: null }; // 0062 fehlt: nichts, wo die Unterschrift hin könnte
   const von = (u as { unterschrieben_von?: string | null } | null)?.unterschrieben_von ?? null;
   return { verlangt: !e1 && unterschriftVerlangt(f as { modus_erfassung?: string; funk_unterschrift?: boolean } | null), von };
@@ -118,8 +134,8 @@ Deno.serve(async (req) => {
       // PDF wie der SORBA-Ausdruck — zum Herunterladen und Ausdrucken, 1 Stunde gültig
       const pdfPfad = (r as { pdf_pfad?: string | null }).pdf_pfad ?? null;
       let pdfUrl: string | null = null;
-      // rapporte/<id>.pdf (Versand, Büro) oder rapporte/<id>/bestaetigt-….pdf (nach der Unterschrift, T-8)
-      if (pdfPfad && pfadPasst(pdfPfad, `rapporte/${r.id}.`, `rapporte/${r.id}/bestaetigt-`)) {
+      // rapporte/<id>.pdf (Versand), …/bestaetigt-….pdf (nach der Unterschrift), …/fassung-….pdf (spätere Fassung, E-4)
+      if (pdfPfad && pfadPasst(pdfPfad, `rapporte/${r.id}.`, `rapporte/${r.id}/bestaetigt-`, `rapporte/${r.id}/fassung-`)) {
         const { data: s } = await supa.storage.from('anhaenge').createSignedUrl(pdfPfad, 3600, { download: `${(r as { nummer?: string | null }).nummer ?? 'Regierapport'}.pdf` });
         pdfUrl = s?.signedUrl ?? null;
       }
@@ -150,8 +166,11 @@ Deno.serve(async (req) => {
     }
 
     if (req.method === 'POST') {
-      const { token, aktion, kommentar, name, unterschrift } = await req.json();
-      if (!token || !['bestaetigt', 'rueckfrage'].includes(aktion)) {
+      // Ungültiges JSON oder kein Objekt → 400 mit allgemeinem Text (nie die interne Meldung des Parsers)
+      const roh: unknown = await req.json().catch(() => undefined);
+      if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return antwort(400, { fehler: UNGUELTIG_TEXT });
+      const { token, aktion, kommentar, name, unterschrift } = roh as Record<string, unknown>;
+      if (typeof token !== 'string' || typeof aktion !== 'string' || !token || !['bestaetigt', 'rueckfrage'].includes(aktion)) {
         return antwort(400, { fehler: 'token und aktion (bestaetigt|rueckfrage) nötig' });
       }
       const { data: r } = await supa
@@ -179,6 +198,9 @@ Deno.serve(async (req) => {
         if (nameFehler) return antwort(400, { fehler: nameFehler, feld: 'name' });
         const bild = unterschriftPruefen(unterschrift);
         if (!bild.ok) return antwort(400, { fehler: bild.fehler, feld: 'unterschrift' });
+        // Leeres oder fast leeres Bild (nur ein Punkt) → abgelehnt: die Tinte im Bild selbst wird gezählt
+        const tinte = await unterschriftTinte(bild.bytes);
+        if (!tinte.ok) return antwort(400, { fehler: tinte.fehler, feld: 'unterschrift' });
         // Eigener Dateiname je Versuch: nie überschreiben (Regel #8), zwei gleichzeitige Klicks kommen sich nicht in die Quere
         const pfad = unterschriftPfad(r.id, crypto.randomUUID());
         const { error: hoch } = await supa.storage.from('anhaenge').upload(pfad, bild.bytes, { contentType: 'image/png', upsert: false });
@@ -232,6 +254,9 @@ Deno.serve(async (req) => {
 
     return antwort(405, { fehler: 'Methode nicht erlaubt' });
   } catch (e) {
-    return antwort(500, { fehler: String(e) });
+    // Intern protokollieren, dem Kunden nur allgemein antworten
+    console.error('bestaetigung:', e instanceof Error ? e.message : String(e));
+    if (e instanceof NichtErreichbar) return antwort(503, { fehler: SPAETER_TEXT });
+    return antwort(500, { fehler: FEHLER_TEXT });
   }
 });
