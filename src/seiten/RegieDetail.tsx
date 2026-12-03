@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ImagePlus } from 'lucide-react';
+import { ImagePlus, Minus, Plus } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { FotoGalerie } from '../ui/FotoGalerie';
 import { fotoVerkleinern } from '../lib/foto';
@@ -452,6 +452,21 @@ export function RegieDetail() {
     await aendern(async () => c.from('regie_position').update({ menge_hundertstel: menge, betrag_rappen: betrag, bezeichnung }).eq('id', p.id));
   }
 
+  // Franken von Hand (04.12.2026, Amir: «man soll selber auch ändern können»): nur im Entwurf, nicht die Materialmiete
+  // (rechnet die Datenbank aus den übrigen Zeilen, 0056). Total und Miete führt die Datenbank danach selbst nach.
+  // Ändert man später die Stunden mit − / +, gilt wieder der Tarif.
+  const [betragEdit, setBetragEdit] = useState<{ id: string; text: string } | null>(null);
+  async function betragSetzen(p: Position, text: string) {
+    setBetragEdit(null);
+    const c = supabase;
+    if (!c || !id) return;
+    const zahl = Number(text.replace(/fr\.?|chf|'|\s/gi, '').replace(',', '.'));
+    if (!Number.isFinite(zahl) || zahl < 0 || zahl > 999_999) { setFehler('Betrag nicht verstanden — z. B. 60.50'); return; }
+    const rappen = Math.round(zahl * 100);
+    if (rappen === p.betrag_rappen) return;
+    await aendern(async () => c.from('regie_position').update({ betrag_rappen: rappen }).eq('id', p.id));
+  }
+
   async function mieteUmschalten() {
     const c = supabase;
     if (!c || !id) return;
@@ -611,14 +626,38 @@ export function RegieDetail() {
                 {positionen.map((p) => (
                   <div key={p.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
                     <span className="min-w-0 truncate">{p.bezeichnung}</span>
-                    <span className="flex flex-none items-center gap-1.5">
+                    <span className="flex flex-none items-center gap-3">
                       {entwurf && !FIXE_POSITIONEN.has(p.tarif_code) && (
-                        <>
-                          <button type="button" onClick={() => void stundenAnpassen(p, -50)} disabled={arbeitet} className="btn-ghost px-2 py-0.5" title="−0.5 h">−</button>
-                          <button type="button" onClick={() => void stundenAnpassen(p, 50)} disabled={arbeitet} className="btn-ghost px-2 py-0.5" title="+0.5 h">+</button>
-                        </>
+                        // − / + als eine schmale Pille mit Trennstrich (04.12.2026, statt zwei runder Einzelknöpfe)
+                        <span className="inline-flex h-7 items-stretch overflow-hidden rounded-full border border-line bg-surface shadow-[0_1px_2px_rgb(17_17_19/0.04)]">
+                          <button type="button" onClick={() => void stundenAnpassen(p, -50)} disabled={arbeitet} className="grid w-8 place-items-center text-ink3 transition hover:bg-surface-2 hover:text-ink disabled:opacity-40" aria-label={`${p.bezeichnung}: 0.5 Stunden weniger`}><Minus size={13} strokeWidth={2.2} /></button>
+                          <span className="w-px bg-line" aria-hidden="true" />
+                          <button type="button" onClick={() => void stundenAnpassen(p, 50)} disabled={arbeitet} className="grid w-8 place-items-center text-ink3 transition hover:bg-surface-2 hover:text-ink disabled:opacity-40" aria-label={`${p.bezeichnung}: 0.5 Stunden mehr`}><Plus size={13} strokeWidth={2.2} /></button>
+                        </span>
                       )}
-                      <span className="w-24 text-right font-mono tabular-nums">{formatChf(p.betrag_rappen)}</span>
+                      {entwurf && p.tarif_code !== 'materialmiete' ? (
+                        betragEdit?.id === p.id ? (
+                          <input
+                            autoFocus
+                            inputMode="decimal"
+                            value={betragEdit.text}
+                            onChange={(e) => setBetragEdit({ id: p.id, text: e.target.value })}
+                            onBlur={() => void betragSetzen(p, betragEdit.text)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setBetragEdit(null); }}
+                            aria-label={`Betrag ${p.bezeichnung} in Franken`}
+                            className="h-8 w-28 rounded-[10px] border border-steel/50 bg-surface px-2 text-right font-mono text-sm tabular-nums outline-none ring-2 ring-steel/15"
+                          />
+                        ) : (
+                          <button type="button" disabled={arbeitet} onClick={() => setBetragEdit({ id: p.id, text: (p.betrag_rappen / 100).toFixed(2) })}
+                            title="Betrag ändern" className="group flex w-28 flex-col items-end rounded-[10px] px-2 py-0.5 text-right transition hover:bg-surface-2">
+                            <span className="font-mono tabular-nums underline decoration-line-strong decoration-dotted underline-offset-4 group-hover:decoration-ink3">{formatChf(p.betrag_rappen)}</span>
+                            {!FIXE_POSITIONEN.has(p.tarif_code) && p.betrag_rappen !== positionBetrag({ code: p.tarif_code, bezeichnung: p.bezeichnung, mengeHundertstel: p.menge_hundertstel, ansatzRappen: p.ansatz_rappen })
+                              && <span className="text-[10.5px] text-ink3">angepasst</span>}
+                          </button>
+                        )
+                      ) : (
+                        <span className="w-28 px-2 text-right font-mono tabular-nums">{formatChf(p.betrag_rappen)}</span>
+                      )}
                     </span>
                   </div>
                 ))}
@@ -650,7 +689,7 @@ export function RegieDetail() {
               </div>
               <p className="mt-1 text-[11px] text-ink3">
                 Vorgerechnet als Entscheidungshilfe — der verbindliche Beleg ist das Dokument im Anhang.
-                {entwurf && ' Mit − / + nur die Stunden stehen lassen, die wirklich Zusatzarbeit waren.'}
+                {entwurf && ' Mit − / + nur die Stunden stehen lassen, die wirklich Zusatzarbeit waren. Betrag antippen, um ihn selbst zu ändern.'}
               </p>
             </section>
 
