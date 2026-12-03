@@ -5,10 +5,15 @@ import { supabaseUrl } from '../lib/supabase';
 import { formatChf } from '../lib/tarif';
 import { ausIso, lang } from '../lib/datum';
 import { kundenAntwort } from '../lib/kundenlink';
+import { Unterschrift } from '../ui/Unterschrift';
+import { NAME_MAX, fehltNoch, nameBereinigen, namePruefen, zeitCh } from '../lib/unterschrift';
 
 /**
  * Kundenlink — kein Login, kein Konto, kein App-Rahmen.
  * Spricht direkt mit der Edge Function `bestaetigung` (Token-Auth).
+ *
+ * Unterschrift (T-8, 0062): Ob sie verlangt ist, sagt die Edge Function (`unterschrift_verlangt`, aus der Firma des
+ * Rapports) — nicht der Schalter der App, der gilt für den nicht angemeldeten Kunden nicht. Ohne: Klick wie bisher.
  */
 
 interface Daten {
@@ -26,6 +31,11 @@ interface Daten {
   fotos: string[];
   nummer?: string | null;
   pdf_url?: string | null;
+  /** Firma des Rapports hat Regie + Zusatzfunktion Unterschrift (0061/0062) */
+  unterschrift_verlangt?: boolean;
+  /** Nach der Bestätigung: Name in Druckschrift, Zeitpunkt */
+  unterschrieben_von?: string | null;
+  bestaetigt_am?: string | null;
 }
 
 type Zustand = 'laedt' | 'fehler' | 'offen' | 'bestaetigen_frage' | 'rueckfrage_text' | 'fertig';
@@ -39,6 +49,12 @@ export function Bestaetigung() {
   const [sendeFehler, setSendeFehler] = useState('');
   const [kommentar, setKommentar] = useState('');
   const [sendet, setSendet] = useState(false);
+  // Unterschrift: PNG (null = leer/zu kurz) und Name in Druckschrift
+  const [unterschrift, setUnterschrift] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [nameBeruehrt, setNameBeruehrt] = useState(false);
+  /** Wer hat wann unterschrieben — für die Zeile unter «Besten Dank» */
+  const [unterschrieben, setUnterschrieben] = useState<{ von: string; am: string | null } | null>(null);
 
   const basis = supabaseUrl ? `${supabaseUrl}/functions/v1/bestaetigung` : null;
 
@@ -65,6 +81,7 @@ export function Bestaetigung() {
         setDaten(j);
         setZustand(j.status === 'bestaetigt' ? 'fertig' : 'offen');
         if (j.status === 'bestaetigt') setMeldung('Dieser Regierapport wurde bereits bestätigt. Vielen Dank!');
+        if (j.status === 'bestaetigt' && j.unterschrieben_von) setUnterschrieben({ von: j.unterschrieben_von, am: j.bestaetigt_am ?? null });
       })
       .catch(() => {
         setZustand('fehler');
@@ -72,14 +89,21 @@ export function Bestaetigung() {
       });
   }, [basis, token]);
 
+  const mitUnterschrift = !!daten?.unterschrift_verlangt;
+
   async function antworten(aktion: 'bestaetigt' | 'rueckfrage') {
     if (!basis || !token) return;
+    const signiert = aktion === 'bestaetigt' && mitUnterschrift;
+    if (signiert && (!unterschrift || namePruefen(name))) return;
     setSendet(true);
     setSendeFehler('');
     const r = await fetch(basis, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, aktion, kommentar: kommentar.trim() || undefined }),
+      body: JSON.stringify({
+        token, aktion, kommentar: kommentar.trim() || undefined,
+        ...(signiert ? { name: nameBereinigen(name), unterschrift } : {}),
+      }),
     }).catch(() => null);
     const body: unknown = r ? await r.json().catch(() => null) : null;
     setSendet(false);
@@ -88,14 +112,21 @@ export function Bestaetigung() {
     // «bestaetigt» und speichert nichts — dann nicht «Rückfrage angekommen» sagen (T-6, Einwand E-1). lib/kundenlink.ts
     const e = kundenAntwort(r ? r.status : null, body, aktion);
     if (e.art === 'nochmals') {
-      setSendeFehler(e.meldung);
+      // Abgelehnte Unterschrift (400 mit `feld`, T-8): der Server sagt genau, was fehlt
+      const b = (body ?? {}) as { fehler?: unknown; feld?: unknown };
+      setSendeFehler(r?.status === 400 && b.feld && typeof b.fehler === 'string' ? b.fehler : e.meldung);
       return;
     }
+    // Name nur zeigen, wenn der Server die Unterschrift wirklich gespeichert hat (nicht bei «war schon bestätigt»)
+    const von = (body as { unterschrieben_von?: unknown } | null)?.unterschrieben_von;
+    if (e.art === 'fertig' && signiert && typeof von === 'string') setUnterschrieben({ von, am: new Date().toISOString() });
     setZustand(e.art === 'fertig' ? 'fertig' : 'fehler');
     setMeldung(e.meldung);
   }
 
   const rueckfrageBereit = kommentar.trim().length > 0;
+  const fehlt = mitUnterschrift ? fehltNoch(unterschrift ? 'gueltig' : 'leer', name) : [];
+  const nameFehler = nameBeruehrt && name.trim() ? namePruefen(name) : null;
 
   return (
     <div className="min-h-screen">
@@ -186,7 +217,7 @@ export function Bestaetigung() {
 
             {zustand === 'offen' && (
               <div className="grid grid-cols-2 gap-3">
-                <button type="button" onClick={() => { setSendeFehler(''); setZustand('bestaetigen_frage'); }} className="cta cta-good">
+                <button type="button" onClick={() => { setSendeFehler(''); setUnterschrift(null); setZustand('bestaetigen_frage'); }} className="cta cta-good">
                   Bestätigen
                 </button>
                 <button
@@ -199,7 +230,7 @@ export function Bestaetigung() {
               </div>
             )}
 
-            {zustand === 'bestaetigen_frage' && (
+            {zustand === 'bestaetigen_frage' && !mitUnterschrift && (
               <div className="card space-y-3 p-5">
                 <p className="font-display text-lg font-semibold">
                   Regie{daten.betrag_rappen != null ? ` über ${formatChf(daten.betrag_rappen)}` : ''} bestätigen?
@@ -213,6 +244,60 @@ export function Bestaetigung() {
                   Zurück
                 </button>
               </div>
+            )}
+
+            {/* Mit Unterschrift (0062): Feld + Name in Druckschrift, «Bestätigen» erst, wenn beides da ist */}
+            {zustand === 'bestaetigen_frage' && mitUnterschrift && (
+              <form
+                className="card space-y-4 p-5"
+                onSubmit={(e) => { e.preventDefault(); void antworten('bestaetigt'); }}
+                noValidate
+              >
+                <div>
+                  <p className="font-display text-lg font-semibold">
+                    Regie{daten.betrag_rappen != null ? ` über ${formatChf(daten.betrag_rappen)}` : ''} unterschreiben
+                  </p>
+                  <p className="mt-1 text-sm text-ink2">Mit Ihrer Unterschrift anerkennen Sie die aufgeführte Zusatzarbeit.</p>
+                </div>
+                <Unterschrift
+                  beschriftung="Ihre Unterschrift"
+                  hinweis="Mit dem Finger, einem Stift oder der Maus ins Feld schreiben. «Löschen» fängt neu an."
+                  onChange={(png) => { setUnterschrift(png); setSendeFehler(''); }}
+                  deaktiviert={sendet}
+                />
+                <div>
+                  <label className="lbl" htmlFor="unterschrift-name">Name in Druckschrift</label>
+                  <input
+                    id="unterschrift-name"
+                    type="text"
+                    value={name}
+                    onChange={(e) => { setName(e.target.value); setSendeFehler(''); }}
+                    onBlur={() => setNameBeruehrt(true)}
+                    maxLength={NAME_MAX}
+                    autoComplete="name"
+                    autoCapitalize="words"
+                    spellCheck={false}
+                    enterKeyHint="done"
+                    required
+                    aria-required="true"
+                    aria-invalid={nameFehler ? true : undefined}
+                    aria-describedby={nameFehler ? 'unterschrift-name-fehler' : undefined}
+                    placeholder="Vorname Nachname"
+                    className="field"
+                  />
+                  {nameFehler && <p id="unterschrift-name-fehler" className="mt-1 text-xs font-semibold text-amber-deep">{nameFehler}</p>}
+                </div>
+                <button type="submit" disabled={sendet || fehlt.length > 0} className="cta cta-good disabled:opacity-50">
+                  {sendet ? 'Sendet …' : sendeFehler ? 'Nochmals senden' : 'Unterschreiben und bestätigen'}
+                </button>
+                {fehlt.length > 0 && !sendet && (
+                  <p className="text-center text-xs text-ink3" aria-live="polite">Es fehlt noch: {fehlt.join(' und ')}.</p>
+                )}
+                {sendeFehler && <p className="text-sm font-semibold text-accent-deep" role="alert">{sendeFehler}</p>}
+                <button type="button" onClick={() => { setSendeFehler(''); setZustand('offen'); }} className="btn-ghost w-full">
+                  Zurück
+                </button>
+              </form>
             )}
 
             {zustand === 'rueckfrage_text' && (
@@ -244,6 +329,12 @@ export function Bestaetigung() {
             {zustand === 'fertig' && (
               <div className="card border-good/40 bg-good-soft">
                 <p className="font-display font-semibold text-good-deep">{meldung}</p>
+                {unterschrieben && (
+                  <p className="mt-1 text-sm text-good-deep">
+                    Unterschrieben von <strong className="font-semibold">{unterschrieben.von}</strong>
+                    {unterschrieben.am && <> · <span className="whitespace-nowrap">{zeitCh(unterschrieben.am)} Uhr</span></>}
+                  </p>
+                )}
               </div>
             )}
           </>

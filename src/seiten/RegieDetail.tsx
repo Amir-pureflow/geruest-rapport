@@ -9,6 +9,7 @@ import { formatChf, materialmiete, tarifNachCode, positionBetrag, rund5, totalAn
 import { ausIso, iso, lang, stunden } from '../lib/datum';
 import { taetigkeitText } from '../lib/zusatzauftrag';
 import { funktionsFehlerText } from '../lib/funktionsfehler';
+import { zeitCh } from '../lib/unterschrift';
 
 /**
  * Phase 4 — der einzelne Regierapport:
@@ -98,8 +99,8 @@ interface LogZeile {
   ereignis: string;
   zeitpunkt: string;
   an: string;
-  /** Bei «rueckfrage»: der Text, den die Bauleitung geschrieben hat */
-  detail: { kommentar?: string } | null;
+  /** Bei «rueckfrage»: der Text, den die Bauleitung geschrieben hat; bei «bestaetigt» mit Unterschrift der Name (0062) */
+  detail: { kommentar?: string; unterschrieben_von?: string; pdf_fehler?: string } | null;
 }
 
 /** Fasst gleiche Ereignisse direkt hintereinander zusammen (erstes behält Zeit); Rückfragen mit Text nie. */
@@ -214,6 +215,8 @@ export function RegieDetail() {
     navigiere('/regie');
   }
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  /** Unterschrift aus dem Kundenlink (0062): Name, Pfad und signierter Link (5 Minuten, wie FotoGalerie) */
+  const [unterschrift, setUnterschrift] = useState<{ von: string; pfad: string; url: string | null } | null>(null);
 
   /** Nach einer Rückfrage korrigieren: zurück auf Entwurf. Nummer und Kundenlink bleiben, der Verlauf auch —
    *  beim nächsten Senden entsteht ein neues PDF und ein neuer Eintrag «Mail gesendet». */
@@ -292,6 +295,15 @@ export function RegieDetail() {
     if (p.data) setPositionen(p.data);
     if (l.data) setLogs(l.data);
     setZustand('bereit');
+    // Unterschrift getrennt laden: ohne die Spalten (0062 nicht eingespielt) bleibt die Seite wie bisher
+    if (rp.status === 'bestaetigt') {
+      const { data: u } = await c.from('regierapport').select('unterschrieben_von,unterschrift_pfad').eq('id', id).maybeSingle();
+      const us = u as { unterschrieben_von: string | null; unterschrift_pfad: string | null } | null;
+      if (us?.unterschrieben_von && us.unterschrift_pfad) {
+        const { data: s } = await c.storage.from('anhaenge').createSignedUrl(us.unterschrift_pfad, 300);
+        setUnterschrift({ von: us.unterschrieben_von, pfad: us.unterschrift_pfad, url: s?.signedUrl ?? null });
+      } else setUnterschrift(null);
+    } else setUnterschrift(null);
   }, [id]);
 
   useEffect(() => {
@@ -723,6 +735,25 @@ export function RegieDetail() {
                 </div>}
               </section>
             ) : (
+              <>
+              {rapport.status === 'bestaetigt' && unterschrift && (
+                <section className="card space-y-3" aria-labelledby="unterschrift-titel">
+                  <p id="unterschrift-titel" className="lbl mb-0">Unterschrift der Bauleitung</p>
+                  <div className="rounded-[12px] border border-line bg-surface px-4 pb-3 pt-2">
+                    {unterschrift.url
+                      ? <img src={unterschrift.url} alt={`Unterschrift von ${unterschrift.von}`} className="mx-auto block h-24 w-auto max-w-full object-contain" />
+                      : <p className="py-6 text-center text-xs text-ink3">Bild lädt nicht — PDF ansehen.</p>}
+                    <div className="mt-1 border-t border-line-strong pt-2">
+                      <p className="text-sm font-semibold">{unterschrift.von}</p>
+                      {rapport.bestaetigt_am && <p className="text-xs text-ink3">Digital unterschrieben am {zeitCh(rapport.bestaetigt_am)} Uhr</p>}
+                    </div>
+                  </div>
+                  <button type="button" className="btn-ghost" disabled={pdfLaeuft} onClick={() => void pdfAnsehen()}>
+                    {pdfLaeuft ? 'Erstellt …' : 'PDF mit Unterschrift'}
+                  </button>
+                  {fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>}
+                </section>
+              )}
               <section className="card space-y-2">
                 <p className="lbl">Verlauf</p>
                 {rapport.versendet_am && !logs.some((l) => l.ereignis === 'gesendet') && (
@@ -741,6 +772,8 @@ export function RegieDetail() {
                       <span className="font-mono text-xs text-ink3">{zeitstempel(l.zeitpunkt)}</span>
                     </div>
                     {l.ereignis === 'rueckfrage' && l.detail?.kommentar && <p className="mt-0.5 text-xs italic text-ink2">«{l.detail.kommentar}»</p>}
+                    {l.ereignis === 'bestaetigt' && l.detail?.unterschrieben_von && <p className="mt-0.5 text-xs text-ink2">unterschrieben von {l.detail.unterschrieben_von}</p>}
+                    {l.ereignis === 'bestaetigt' && l.detail?.pdf_fehler && <p className="mt-0.5 text-xs text-amber-deep">Unterschriebenes PDF nicht erstellt — «PDF mit Unterschrift» drücken</p>}
                   </div>
                 ))}
                 <div className="flex gap-2 pt-2">
@@ -751,6 +784,7 @@ export function RegieDetail() {
                 {/* Fehler ausserhalb des Entwurfs (z. B. «Korrigieren — zurück auf Entwurf» scheitert) — sonst stand er nirgends */}
                 {fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>}
               </section>
+              </>
             )}
             {/* Ursprung: woher die Zahlen kommen — Tagesmeldung des Teams und die Bestellung des Kunden */}
             {(rapport.tagesmeldung || rapport.zusatzauftrag) && (

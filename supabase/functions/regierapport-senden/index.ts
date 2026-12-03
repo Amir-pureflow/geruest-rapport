@@ -352,6 +352,9 @@ Deno.serve(async (req) => {
       .from('regierapport')
       .update({ status: 'versendet', versendet_am: jetzt.toISOString(), empfaenger_email, frist_bis: frist })
       .eq('id', r.id);
+    // Wer versendet hat — für «Sachbearbeiter» im PDF, das `bestaetigung` nach der Unterschrift neu erzeugt (T-8, 0062).
+    // Eigene Änderung: ohne 0062 scheitert nur sie. Zeitplan (kein Aufrufer) lässt den gespeicherten Namen stehen.
+    if (absender.name) await supa.from('regierapport').update({ versendet_von: absender.name.trim().slice(0, 120) }).eq('id', r.id);
     await supa.from('zustellung_log').insert({
       regierapport_id: r.id,
       an: empfaenger_email,

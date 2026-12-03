@@ -12,10 +12,17 @@
 // den Zeilen, auf 5 Rappen gerundet; Bestätigen nur, wenn der Stand in DERSELBEN Änderung noch «beim Kunden» ist —
 // die Datenbank hält den bestätigten Betrag fest und sperrt danach Betrag und Positionen (Migration 0056).
 // Fotos und PDF nur aus den Ordnern dieses Rapports bzw. seiner Meldung (siehe ../_shared/zugang.ts).
+// Seit 03.12.2026 (T-8, Migration 0062): Hat die Firma DES RAPPORTS Regie und den Schalter `funk_unterschrift`, verlangt
+// das Bestätigen eine Unterschrift (PNG, höchstens 200 KB, echt geprüft) und den Namen in Druckschrift. Entschieden wird
+// hier auf dem Server — der Kunde ist nicht angemeldet, der Schalter der App gilt für ihn nicht. Reihenfolge: prüfen →
+// Bild hochladen (eigener Name je Versuch, nie überschreiben) → Stand, Name und Pfad in EINER bedingten Änderung. Scheitert
+// das Hochladen, ändert sich nichts; scheitert die Änderung, bleibt nur eine unbenutzte Datei liegen (nie löschen, Regel #8).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { pfadPasst } from '../_shared/zugang.ts';
+import { bestaetigtPdfPfad, rapportPdfErzeugen } from '../_shared/rapport_pdf.ts';
 import { gruppieren, totalAusZeilen, type Position } from '../_shared/tarifklassen.ts';
 import { ABGELAUFEN_TEXT, linkAbgelaufen } from '../_shared/linkfrist.ts';
+import { nameBereinigen, namePruefen, unterschriftPfad, unterschriftPruefen, unterschriftVerlangt } from '../_shared/unterschrift.ts';
 
 /** In diesen Ständen liegt der Rapport beim Kunden — nur dann zählt seine Antwort. */
 const BEIM_KUNDEN = ['versendet', 'rueckfrage', 'frist_abgelaufen'];
@@ -33,6 +40,22 @@ function antwort(status: number, body: unknown): Response {
   });
 }
 
+type Supa = ReturnType<typeof createClient>;
+
+/**
+ * Unterschrift für diesen Rapport: verlangt? schon geleistet (Name)? Getrennt abgefragt, damit der Link ohne 0061/0062
+ * weiterläuft wie bisher — fehlt eine Spalte, gilt «keine Unterschrift verlangt».
+ */
+async function unterschriftStand(supa: Supa, rapportId: string, firmaId: string | null): Promise<{ verlangt: boolean; von: string | null }> {
+  const [{ data: f, error: e1 }, { data: u, error: e2 }] = await Promise.all([
+    firmaId ? supa.from('firma').select('modus_erfassung, funk_unterschrift').eq('id', firmaId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    supa.from('regierapport').select('unterschrieben_von').eq('id', rapportId).maybeSingle(),
+  ]);
+  if (e2) return { verlangt: false, von: null }; // 0062 fehlt: nichts, wo die Unterschrift hin könnte
+  const von = (u as { unterschrieben_von?: string | null } | null)?.unterschrieben_von ?? null;
+  return { verlangt: !e1 && unterschriftVerlangt(f as { modus_erfassung?: string; funk_unterschrift?: boolean } | null), von };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const supa = createClient(
@@ -45,7 +68,7 @@ Deno.serve(async (req) => {
       if (!token) return antwort(400, { fehler: 'token fehlt' });
       const { data: r } = await supa
         .from('regierapport')
-        .select('id, nummer, status, betrag_rappen, bestaetigt_betrag_rappen, bestaetigt_am, versendet_am, frist_bis, empfaenger_email, tagesmeldung_id, beschrieb, pdf_pfad, baustelle:baustelle_id(bezeichnung, konto_nr), tagesmeldung:tagesmeldung_id(datum, client_uuid)')
+        .select('id, firma_id, nummer, status, betrag_rappen, bestaetigt_betrag_rappen, bestaetigt_am, versendet_am, frist_bis, empfaenger_email, tagesmeldung_id, beschrieb, pdf_pfad, baustelle:baustelle_id(bezeichnung, konto_nr), tagesmeldung:tagesmeldung_id(datum, client_uuid)')
         .eq('link_token', token)
         .single();
       if (!r) return antwort(404, { fehler: 'Dieser Link ist ungültig.' });
@@ -95,14 +118,20 @@ Deno.serve(async (req) => {
       // PDF wie der SORBA-Ausdruck — zum Herunterladen und Ausdrucken, 1 Stunde gültig
       const pdfPfad = (r as { pdf_pfad?: string | null }).pdf_pfad ?? null;
       let pdfUrl: string | null = null;
-      if (pdfPfad && pfadPasst(pdfPfad, `rapporte/${r.id}.`)) {
+      // rapporte/<id>.pdf (Versand, Büro) oder rapporte/<id>/bestaetigt-….pdf (nach der Unterschrift, T-8)
+      if (pdfPfad && pfadPasst(pdfPfad, `rapporte/${r.id}.`, `rapporte/${r.id}/bestaetigt-`)) {
         const { data: s } = await supa.storage.from('anhaenge').createSignedUrl(pdfPfad, 3600, { download: `${(r as { nummer?: string | null }).nummer ?? 'Regierapport'}.pdf` });
         pdfUrl = s?.signedUrl ?? null;
       }
+      const unterschrift = await unterschriftStand(supa, r.id, (r as { firma_id?: string | null }).firma_id ?? null);
       return antwort(200, {
         nummer: (r as { nummer?: string | null }).nummer ?? null,
         pdf_url: pdfUrl,
         status: r.status,
+        // Unterschrift (0062): verlangt nur bei Regie + Schalter der Firma; nach der Bestätigung der Name und die Zeit
+        unterschrift_verlangt: unterschrift.verlangt,
+        unterschrieben_von: r.status === 'bestaetigt' ? unterschrift.von : null,
+        bestaetigt_am: r.status === 'bestaetigt' ? (r as { bestaetigt_am?: string | null }).bestaetigt_am ?? null : null,
         // Bestätigt → der festgehaltene Betrag; sonst das Total aus den Zeilen (= Kopf, seit 0056 von der DB nachgeführt)
         betrag_rappen: (r as { bestaetigt_betrag_rappen?: number | null }).bestaetigt_betrag_rappen ?? (zeilen.length ? total : r.betrag_rappen),
         rundung_rappen: zeilen.length ? rundung : 0,
@@ -121,13 +150,13 @@ Deno.serve(async (req) => {
     }
 
     if (req.method === 'POST') {
-      const { token, aktion, kommentar } = await req.json();
+      const { token, aktion, kommentar, name, unterschrift } = await req.json();
       if (!token || !['bestaetigt', 'rueckfrage'].includes(aktion)) {
         return antwort(400, { fehler: 'token und aktion (bestaetigt|rueckfrage) nötig' });
       }
       const { data: r } = await supa
         .from('regierapport')
-        .select('id, status, empfaenger_email, versendet_am, bestaetigt_am')
+        .select('id, firma_id, status, empfaenger_email, versendet_am, bestaetigt_am')
         .eq('link_token', token)
         .single();
       if (!r) return antwort(404, { fehler: 'Dieser Link ist ungültig.' });
@@ -138,10 +167,26 @@ Deno.serve(async (req) => {
       }
       const notiz = typeof kommentar === 'string' ? kommentar.trim().slice(0, 2000) : '';
 
-      const update =
+      const update: Record<string, string> =
         aktion === 'bestaetigt'
           ? { status: 'bestaetigt', bestaetigt_am: new Date().toISOString() }
           : { status: 'rueckfrage' };
+
+      // Unterschrift (0062): nur beim Bestätigen und nur, wenn die Firma DES RAPPORTS sie verlangt
+      let unterschriebenVon: string | null = null;
+      if (aktion === 'bestaetigt' && (await unterschriftStand(supa, r.id, (r as { firma_id?: string | null }).firma_id ?? null)).verlangt) {
+        const nameFehler = namePruefen(name);
+        if (nameFehler) return antwort(400, { fehler: nameFehler, feld: 'name' });
+        const bild = unterschriftPruefen(unterschrift);
+        if (!bild.ok) return antwort(400, { fehler: bild.fehler, feld: 'unterschrift' });
+        // Eigener Dateiname je Versuch: nie überschreiben (Regel #8), zwei gleichzeitige Klicks kommen sich nicht in die Quere
+        const pfad = unterschriftPfad(r.id, crypto.randomUUID());
+        const { error: hoch } = await supa.storage.from('anhaenge').upload(pfad, bild.bytes, { contentType: 'image/png', upsert: false });
+        if (hoch) return antwort(500, { fehler: 'Die Unterschrift konnte nicht gespeichert werden — bitte nochmals versuchen.' });
+        unterschriebenVon = nameBereinigen(name);
+        update.unterschrieben_von = unterschriebenVon;
+        update.unterschrift_pfad = pfad;
+      }
       // Nur, wenn der Rapport in DIESEM Moment noch beim Kunden ist (vorher: erst prüfen, dann ohne Bedingung schreiben —
       // dazwischen konnte das Büro ihn auf Entwurf zurücknehmen). Die DB prüft dasselbe noch einmal (Migration 0056).
       const { data: geaendert, error: fehlerUpdate } = await supa
@@ -155,14 +200,34 @@ Deno.serve(async (req) => {
         if (jetzt?.status === 'bestaetigt') return antwort(200, { status: 'bestaetigt' });
         return antwort(409, { fehler: 'Dieser Rapport wird gerade überarbeitet. Sie erhalten ihn neu per Mail.' });
       }
+      // Nach der Unterschrift ist das gespeicherte PDF die unterschriebene Fassung (Entscheid Lead T-8): neue Datei,
+      // das versandte PDF bleibt liegen (Regel #8), pdf_pfad zeigt auf die neue. Scheitert das, bleibt die Bestätigung
+      // gültig — das Büro drückt wie bisher «PDF mit Unterschrift»; der Fehler steht im Log der Function und im Verlauf.
+      let pdfNeu: string | null = null;
+      let pdfFehler: string | null = null;
+      if (unterschriebenVon) {
+        try {
+          pdfNeu = (await rapportPdfErzeugen(supa, r.id, { pfad: bestaetigtPdfPfad(r.id, crypto.randomUUID()) })).pfad;
+        } catch (e) {
+          pdfFehler = (e instanceof Error ? e.message : String(e)).slice(0, 500);
+          console.error('bestaetigung: unterschriebenes PDF nicht erzeugt', r.id, pdfFehler);
+        }
+      }
       await supa.from('zustellung_log').insert({
         regierapport_id: r.id,
         an: r.empfaenger_email ?? 'kunde',
         ereignis: aktion,
         // Welcher Betrag galt, als der Kunde geantwortet hat — steht im Zustellnachweis (Prüfung 28.11.2026)
-        detail: { ...(notiz ? { kommentar: notiz } : {}), betrag_rappen: geaendert[0].bestaetigt_betrag_rappen ?? geaendert[0].betrag_rappen },
+        detail: {
+          ...(notiz ? { kommentar: notiz } : {}),
+          betrag_rappen: geaendert[0].bestaetigt_betrag_rappen ?? geaendert[0].betrag_rappen,
+          // Wer unterschrieben hat — steht im Verlauf des Büros (0062); dazu das unterschriebene PDF oder sein Fehler
+          ...(unterschriebenVon ? { unterschrieben_von: unterschriebenVon, unterschrift: true } : {}),
+          ...(pdfNeu ? { pdf: pdfNeu } : {}),
+          ...(pdfFehler ? { pdf_fehler: pdfFehler } : {}),
+        },
       });
-      return antwort(200, { status: update.status });
+      return antwort(200, { status: update.status, ...(unterschriebenVon ? { unterschrieben_von: unterschriebenVon } : {}) });
     }
 
     return antwort(405, { fehler: 'Methode nicht erlaubt' });

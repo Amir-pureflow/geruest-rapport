@@ -7,9 +7,14 @@ import { createClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
 // @ts-expect-error — .mjs ohne Typen
 import { ANON, F, PASSWORT, URL_LOKAL, konto, testdatenAnlegen } from '../lokal/testdaten.mjs';
+import { alsDataUrl, png } from '../hilfen/png';
 
-const FN = `${URL_LOKAL}/functions/v1`;
+// RAPPORTO_FN_URL: Functions aus einer eigenen Laufzeit prüfen (z. B. wenn die Laufzeit der lokalen Supabase gerade
+// eine andere Arbeitskopie bedient). Die Sperre (tests/sperre.ts) lässt ohnehin nur 127.0.0.1 zu.
+const FN = process.env.RAPPORTO_FN_URL ?? `${URL_LOKAL}/functions/v1`;
 const sql = (t: string) => execFileSync('docker', ['exec', '-i', 'supabase_db_lokal', 'psql', '-U', 'postgres', '-d', 'postgres', '-At'], { input: t, encoding: 'utf8' }).trim();
+/** Wie sql(), bricht aber beim ersten Fehler ab (wirft) — für «gesperrt»-Prüfungen */
+const sqlStreng = (t: string) => execFileSync('docker', ['exec', '-i', 'supabase_db_lokal', 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At'], { input: t, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
 const holen = (token: string) => fetch(`${FN}/bestaetigung?token=${encodeURIComponent(token)}`, { headers: { apikey: ANON } });
 const antworten = (body: unknown) => fetch(`${FN}/bestaetigung`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -165,5 +170,186 @@ describe('PDF-Function: nur das eigene Büro', () => {
     const d = await r.json();
     expect(r.status, JSON.stringify(d)).toBe(200);
     expect(d.pfad).toBe(`rapporte/${F.A.rapport}.pdf`);
+  });
+});
+
+// ── Unterschrift im Kundenlink (T-8, Migration 0062) ─────────────────────────────────────────────────────────────────
+describe('Unterschrift: nur mit Schalter der Firma des Rapports', () => {
+  const schalter = (an: boolean, modus = 'regie') => sql(`update firma set funk_unterschrift = ${an}, modus_erfassung = '${modus}' where id='${F.A.firma}';`);
+  const stand = () => sql(`select status||'|'||coalesce(unterschrieben_von,'-')||'|'||coalesce(unterschrift_pfad,'-') from regierapport where id='${F.A.rapport}';`);
+  const UNTERSCHRIFT = alsDataUrl(png(360, 140));
+  // Dateien bleiben im Speicher (Regel #8, auch zwischen Testläufen) — gezählt wird nur, was dieser Test angelegt hat
+  let start = '';
+  beforeEach(() => { start = sql(`select now();`); });
+  const neueDateien = (muster: string) => sql(`select count(*) from storage.objects where name like '${muster}' and created_at >= '${start}';`);
+
+  it('ohne Schalter: kein Feld verlangt, Bestätigen per Klick wie bisher (mitgeschickte Unterschrift wird ignoriert)', async () => {
+    schalter(false);
+    const d = await (await holen(F.A.token)).json();
+    expect(d.unterschrift_verlangt).toBe(false);
+    const r = await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Max Muster', unterschrift: UNTERSCHRIFT });
+    expect(r.status).toBe(200);
+    expect(stand()).toBe('bestaetigt|-|-');
+    expect(neueDateien(`rapporte/${F.A.rapport}/unterschrift%`)).toBe('0');
+  });
+
+  it('Schalter an, aber Firma ohne Regie: keine Unterschrift verlangt', async () => {
+    schalter(true, 'wochenblatt');
+    expect((await (await holen(F.A.token)).json()).unterschrift_verlangt).toBe(false);
+    expect((await antworten({ token: F.A.token, aktion: 'bestaetigt' })).status).toBe(200);
+    expect(stand()).toBe('bestaetigt|-|-');
+  });
+
+  it('Schalter an: der Link sagt «verlangt»; nur Firma A — B bleibt ohne', async () => {
+    schalter(true);
+    expect((await (await holen(F.A.token)).json()).unterschrift_verlangt).toBe(true);
+    expect((await (await holen(F.B.token)).json()).unterschrift_verlangt).toBe(false);
+  });
+
+  it('Schalter an: ohne Unterschrift, ohne Namen oder mit zu kurzem Namen → 400, Rapport bleibt beim Kunden', async () => {
+    schalter(true);
+    const faelle: [unknown, string][] = [
+      [{ token: F.A.token, aktion: 'bestaetigt' }, 'name'],
+      [{ token: F.A.token, aktion: 'bestaetigt', unterschrift: UNTERSCHRIFT }, 'name'],
+      [{ token: F.A.token, aktion: 'bestaetigt', name: ' M ', unterschrift: UNTERSCHRIFT }, 'name'],
+      [{ token: F.A.token, aktion: 'bestaetigt', name: 'Max Muster' }, 'unterschrift'],
+    ];
+    for (const [body, feld] of faelle) {
+      const r = await antworten(body);
+      expect(r.status).toBe(400);
+      expect((await r.json()).feld).toBe(feld);
+    }
+    expect(stand()).toBe('versendet|-|-');
+    expect(sql(`select count(*) from zustellung_log where regierapport_id='${F.A.rapport}' and ereignis='bestaetigt';`)).toBe('0');
+  });
+
+  it('Schalter an: ungültiges PNG (JPEG, SVG, falscher Typ, kaputt) oder über 200 KB → 400, nichts gespeichert', async () => {
+    schalter(true);
+    const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(500, 1), Buffer.from([0xff, 0xd9])]);
+    const kaputt = png();
+    for (const unterschrift of [
+      alsDataUrl(jpeg), alsDataUrl(jpeg, 'image/jpeg'), alsDataUrl(Buffer.from('<svg>' + ' '.repeat(300) + '</svg>'), 'image/svg+xml'),
+      alsDataUrl(png(), 'image/gif'), alsDataUrl(kaputt.subarray(0, kaputt.length - 20)), 'data:image/png;base64,%%%',
+      alsDataUrl(png(400, 300, true)),
+    ]) {
+      const r = await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Max Muster', unterschrift });
+      expect(r.status).toBe(400);
+      expect((await r.json()).feld).toBe('unterschrift');
+    }
+    expect(stand()).toBe('versendet|-|-');
+    expect(neueDateien(`rapporte/${F.A.rapport}/unterschrift%`)).toBe('0');
+  });
+
+  it('Schalter an: mit Unterschrift und Namen → bestätigt, Bild im Ordner des Rapports, Name im Verlauf und im Link', async () => {
+    schalter(true);
+    const r = await antworten({ token: F.A.token, aktion: 'bestaetigt', name: '  Sandra   Gerber ', unterschrift: UNTERSCHRIFT });
+    expect(r.status).toBe(200);
+    const [st, von, pfad] = stand().split('|');
+    expect([st, von]).toEqual(['bestaetigt', 'Sandra Gerber']);
+    expect(pfad).toMatch(new RegExp(`^rapporte/${F.A.rapport}/unterschrift-[0-9a-f-]{36}\\.png$`));
+    expect(sql(`select metadata->>'mimetype' from storage.objects where bucket_id='anhaenge' and name='${pfad}';`)).toBe('image/png');
+    expect(sql(`select bestaetigt_betrag_rappen from regierapport where id='${F.A.rapport}';`)).toBe('369919');
+    const log = sql(`select detail::text from zustellung_log where regierapport_id='${F.A.rapport}' and ereignis='bestaetigt';`);
+    expect(log).toMatch(/"unterschrieben_von": "Sandra Gerber"/);
+    expect(log).toMatch(/"unterschrift": true/);
+    const d = await (await holen(F.A.token)).json();
+    expect(d.unterschrieben_von).toBe('Sandra Gerber');
+    expect(d.bestaetigt_am).toBeTruthy();
+  });
+
+  it('doppelt bestätigen: die erste Unterschrift bleibt (Name, Bild, Zeit)', async () => {
+    schalter(true);
+    await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Sandra Gerber', unterschrift: UNTERSCHRIFT });
+    const erst = sql(`select bestaetigt_am||'|'||unterschrift_pfad from regierapport where id='${F.A.rapport}';`);
+    const r2 = await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Jemand Anders', unterschrift: alsDataUrl(png(200, 80)) });
+    expect((await r2.json()).status).toBe('bestaetigt');
+    expect(sql(`select bestaetigt_am||'|'||unterschrift_pfad from regierapport where id='${F.A.rapport}';`)).toBe(erst);
+    expect(stand()).toMatch(/^bestaetigt\|Sandra Gerber\|/);
+  });
+
+  it('fremder Pfad aus der Anfrage wird nicht übernommen — gespeichert wird immer im eigenen Ordner', async () => {
+    schalter(true);
+    await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Max Muster', unterschrift: UNTERSCHRIFT, unterschrift_pfad: `rapporte/${F.B.rapport}/unterschrift.png`, pfad: '../x' });
+    expect(stand().split('|')[2]).toMatch(new RegExp(`^rapporte/${F.A.rapport}/unterschrift-`));
+    expect(neueDateien(`rapporte/${F.B.rapport}/%`)).toBe('0');
+  });
+
+  it('Rückfrage geht mit Schalter wie bisher — ohne Unterschrift', async () => {
+    schalter(true);
+    const r = await antworten({ token: F.A.token, aktion: 'rueckfrage', kommentar: 'Zwei Mann nötig?' });
+    expect(r.status).toBe(200);
+    expect(stand()).toBe('rueckfrage|-|-');
+  });
+
+  it('Büro sieht die Unterschrift (signierter Link), Chefmonteur und fremde Firma nicht; PDF des Büros geht', async () => {
+    schalter(true);
+    await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Sandra Gerber', unterschrift: UNTERSCHRIFT });
+    const pfad = stand().split('|')[2];
+    const buero = await anmelden('A', 'buero');
+    const { data: z } = await buero.from('regierapport').select('unterschrieben_von, unterschrift_pfad').eq('id', F.A.rapport).single();
+    expect(z).toEqual({ unterschrieben_von: 'Sandra Gerber', unterschrift_pfad: pfad });
+    const { data: s, error } = await buero.storage.from('anhaenge').createSignedUrl(pfad, 60);
+    expect(error).toBeNull();
+    expect(s?.signedUrl).toBeTruthy();
+    for (const c of [await anmelden('A', 'chef'), await anmelden('B', 'buero')]) {
+      const { data } = await c.storage.from('anhaenge').download(pfad);
+      expect(data).toBeNull();
+      const { data: zeile } = await c.from('regierapport').select('unterschrieben_von').eq('id', F.A.rapport).maybeSingle();
+      expect(zeile).toBeNull();
+    }
+    const token = (await buero.auth.getSession()).data.session?.access_token;
+    const p = await fetch(`${FN}/regierapport-pdf`, { method: 'POST', headers: { apikey: ANON, authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ regierapport_id: F.A.rapport }) });
+    expect(p.status).toBe(200);
+  });
+});
+
+describe('Unterschrift: das Büro kann sie weder setzen noch fälschen (0062)', () => {
+  it('Name/Pfad am Rapport setzen → gesperrt (vor und nach der Bestätigung)', async () => {
+    const buero = await anmelden('A', 'buero');
+    const e1 = await buero.from('regierapport').update({ unterschrieben_von: 'Gefälscht', unterschrift_pfad: `rapporte/${F.A.rapport}/unterschrift-x.png` }).eq('id', F.A.rapport);
+    expect(e1.error).not.toBeNull();
+    // Auch zusammen mit «bestätigt» nicht: das Büro bestätigt nicht im Namen des Kunden mit Unterschrift
+    const e2 = await buero.from('regierapport').update({ status: 'bestaetigt', unterschrieben_von: 'Gefälscht', unterschrift_pfad: `rapporte/${F.A.rapport}/unterschrift-x.png` }).eq('id', F.A.rapport);
+    expect(e2.error).not.toBeNull();
+    expect(sql(`select status||'|'||coalesce(unterschrieben_von,'-') from regierapport where id='${F.A.rapport}';`)).toBe('versendet|-');
+  });
+
+  it('Datei «unterschrift…» in den Rapport-Ordner hochladen → gesperrt; eigenes Dokument daneben geht weiter (0042)', async () => {
+    const buero = await anmelden('A', 'buero');
+    const bild = new Uint8Array(png());
+    for (const name of [`rapporte/${F.A.rapport}/unterschrift.png`, `rapporte/${F.A.rapport}/unterschrift-${crypto.randomUUID()}.png`, `rapporte/${F.A.rapport}/Unterschrift-x.png`, `rapporte/${F.B.rapport}/unterschrift-x.png`]) {
+      const { error } = await buero.storage.from('anhaenge').upload(name, bild, { contentType: 'image/png' });
+      expect(error, name).not.toBeNull();
+    }
+    const { error } = await buero.storage.from('anhaenge').upload(`rapporte/${F.A.rapport}/${Date.now()}-sorba.pdf`, new Uint8Array([37, 80, 68, 70]), { contentType: 'application/pdf' });
+    expect(error).toBeNull();
+  });
+
+  it('nach der Bestätigung: Name und Bild gesperrt — auch für die Datenbank selbst', async () => {
+    sql(`update firma set funk_unterschrift = true, modus_erfassung = 'regie' where id='${F.A.firma}';`);
+    await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Sandra Gerber', unterschrift: alsDataUrl(png()) });
+    expect(() => sqlStreng(`update regierapport set unterschrieben_von = 'Anders' where id='${F.A.rapport}';`)).toThrow(/gesperrt/);
+    expect(() => sqlStreng(`update regierapport set unterschrift_pfad = null, unterschrieben_von = null where id='${F.A.rapport}';`)).toThrow(/gesperrt/);
+    expect(sql(`select unterschrieben_von from regierapport where id='${F.A.rapport}';`)).toBe('Sandra Gerber');
+  });
+
+  it('Prüfregeln: nur beides oder nichts, Pfad nur im eigenen Ordner', async () => {
+    expect(() => sqlStreng(`set session_replication_role = replica; update regierapport set unterschrieben_von = 'Nur Name' where id='${F.A.rapport}';`)).toThrow(/regierapport_unterschrift_paar/);
+    expect(() => sqlStreng(`set session_replication_role = replica; update regierapport set unterschrieben_von = 'Max', unterschrift_pfad = 'rapporte/${F.B.rapport}/unterschrift-x.png' where id='${F.A.rapport}';`)).toThrow(/regierapport_unterschrift_pfad_ordner/);
+  });
+
+  it('Demo-Firma: «Demo laden» darf bestätigte Rapporte mit Beispiel-Unterschrift anlegen (wie 0060)', async () => {
+    sql(`update firma set ist_demo = true where id='${F.A.firma}'; update regierapport set status='bestaetigt', bestaetigt_am=now() where id='${F.A.rapport}';`);
+    try {
+      const buero = await anmelden('A', 'buero');
+      const pfad = `rapporte/${F.A.rapport}/unterschrift-demo-${Date.now()}.png`;
+      const { error: e1 } = await buero.storage.from('anhaenge').upload(pfad, new Uint8Array(png()), { contentType: 'image/png' });
+      expect(e1).toBeNull();
+      const { error: e2 } = await buero.from('regierapport').update({ unterschrieben_von: 'Marco Huber', unterschrift_pfad: pfad }).eq('id', F.A.rapport);
+      expect(e2).toBeNull();
+      expect(sql(`select unterschrieben_von from regierapport where id='${F.A.rapport}';`)).toBe('Marco Huber');
+    } finally {
+      sql(`update firma set ist_demo = false where id='${F.A.firma}';`);
+    }
   });
 });
