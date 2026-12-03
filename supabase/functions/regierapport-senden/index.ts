@@ -10,7 +10,9 @@
 //               (kommagetrennt). Fehlt empfaenger_email, gilt kunde.email. Sonst 403.
 //   erinnerung  { regierapport_id }
 //               Erinnerungsmail an die gespeicherte empfaenger_email, Chronik 'erinnert', Status bleibt.
-//               Aus der App (Büro) oder mit dem Service-Schlüssel (Zeitplan). `regie_erinnerungen_anstossen()` schickt
+//               Aus der App (Büro) oder mit dem Service-Schlüssel (Zeitplan).
+//               { regierapport_id, nachfrage: true } (nur Büro, 04.12.2026): Nachfrage nach abgelaufener Frist — Mail mit
+//               NEUER Frist (heute + Frist des Kunden), erst NACH erfolgreichem Versand Stand → «versendet» + frist_bis neu. `regie_erinnerungen_anstossen()` schickt
 //               noch den anon-Schlüssel und ist ohne SUPABASE_URL/SUPABASE_ANON_KEY in `konfiguration` ohnehin aus.
 //
 // Seit 13.10.2026 (0041): nur das Büro der eigenen Firma. Der Link in der Mail zeigt immer auf `APP_URL` aus
@@ -113,9 +115,11 @@ Deno.serve(async (req) => {
     if (modus !== 'senden' && modus !== 'erinnerung') return antwort(400, { fehler: 'modus muss senden oder erinnerung sein' });
 
     const server = modus === 'erinnerung' && istServer(req);
+    const nachfrage = modus === 'erinnerung' && body?.nachfrage === true;
     const wer = server ? null : await aufrufer(req);
     if (!server && !wer) return antwort(401, { fehler: 'Nicht angemeldet oder kein aktiver Zugang.' });
     if (wer && wer.rolle !== 'buero') return antwort(403, { fehler: 'Regierapporte verschickt das Büro.' });
+    if (nachfrage && server) return antwort(400, { fehler: 'Nachfrage nur aus der App' });
 
     const supa = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -189,12 +193,18 @@ Deno.serve(async (req) => {
       if (!r.empfaenger_email) return antwort(400, { fehler: 'Rapport hat keine gespeicherte Empfänger-Mail — wurde er je versendet?' });
       if (r.status === 'entwurf') return antwort(400, { fehler: 'Entwurf — noch nicht versendet, keine Erinnerung' });
       if (r.status === 'bestaetigt') return antwort(200, { ok: false, grund: 'schon bestätigt' });
+      // Nachfrage: nur bei abgelaufener Frist; neue Frist = heute + Frist des Kunden (Zürcher Datum)
+      const heute = zuerichDatum(new Date());
+      const abgelaufen = r.status === 'frist_abgelaufen' || (r.status === 'versendet' && !!r.frist_bis && r.frist_bis < heute);
+      if (nachfrage && !abgelaufen) return antwort(400, { fehler: 'Die Frist ist noch nicht abgelaufen — Nachfrage erst danach.' });
+      const neueFrist = nachfrage ? zuerichDatum(new Date(Date.now() + fristTage * 86400000)) : null;
+      const neueFristText = neueFrist ? new Date(neueFrist + 'T12:00:00Z').toLocaleDateString('de-CH') : '';
 
       const link = `${basis}/b/${r.link_token}`;
       const chf = chfText(r.betrag_rappen);
       const name = rapportName(r);
       const versandTag = r.versendet_am ? new Date(r.versendet_am).toLocaleDateString('de-CH', { timeZone: 'Europe/Zurich' }) : null;
-      const betreff = `Erinnerung: ${betreffBasis}${r.nummer ? ` · ${r.nummer}` : ''}`;
+      const betreff = `${nachfrage ? 'Nachfrage' : 'Erinnerung'}: ${betreffBasis}${r.nummer ? ` · ${r.nummer}` : ''}`;
 
       // Wortlaut ohne «bestätigen Sie unter diesem Link — ohne Anmeldung» (20.10.2026): Link + «bestätigen» + «ohne
       // Anmeldung» + Frist ist das Muster von Phishing-Mails und kostet bei Spamfiltern Punkte.
@@ -203,6 +213,7 @@ Deno.serve(async (req) => {
         <p>Guten Tag</p>
         <p>Wir haben noch keine Rückmeldung zum <strong>${h(name)}</strong> für <strong>${h(bez)}</strong> (Konto ${h(knr)})${chf ? ` über Fr. ${chf}` : ''}${versandTag ? `, den wir Ihnen am ${versandTag} zugestellt haben` : ''}.</p>
         <p>${fristSatz}${r.frist_bis ? ` — die Frist war der ${new Date(r.frist_bis).toLocaleDateString('de-CH')}` : ''}.</p>
+        ${neueFrist ? `<p><strong>Bitte prüfen Sie den Rapport bis ${h(neueFristText)}.</strong> Stimmt etwas nicht, können Sie über den Link direkt eine Rückfrage stellen.</p>` : ''}
         ${link ? `<p>Den Rapport mit allen Positionen können Sie hier ansehen und gegenzeichnen:</p>
         <p><a href="${h(link)}" style="${KNOPF}">${h(name)} öffnen</a></p>
         <p style="${LEISE}">Oder den Link kopieren: ${h(link)}</p>` : ''}
@@ -215,6 +226,7 @@ Deno.serve(async (req) => {
         '',
         `Wir haben noch keine Rückmeldung zum ${name} für ${bez} (Konto ${knr})${chf ? ` über Fr. ${chf}` : ''}${versandTag ? `, den wir Ihnen am ${versandTag} zugestellt haben` : ''}.`,
         `${fristSatz}${r.frist_bis ? ` — die Frist war der ${new Date(r.frist_bis).toLocaleDateString('de-CH')}` : ''}.`,
+        ...(neueFrist ? [`Bitte prüfen Sie den Rapport bis ${neueFristText}. Stimmt etwas nicht, können Sie über den Link direkt eine Rückfrage stellen.`] : []),
         '',
         ...(link ? ['Den Rapport mit allen Positionen können Sie hier ansehen und gegenzeichnen:', link, ''] : []),
         'Bei Fragen antworten Sie einfach auf diese Mail.',
@@ -229,13 +241,19 @@ Deno.serve(async (req) => {
       const erg = await resend(mail);
       if (!erg.ok) return antwort(502, { fehler: erg.fehler });
 
+      // Erst nach erfolgreichem Versand umschalten — scheitert die Mail, bleibt alles, wie es war (wie T-9 E-8)
+      if (neueFrist) {
+        const { error: fe } = await supa.from('regierapport').update({ status: 'versendet', frist_bis: neueFrist })
+          .eq('id', r.id).in('status', ['frist_abgelaufen', 'versendet']);
+        if (fe) console.error('nachfrage: frist nicht gesetzt', fe.message);
+      }
       await supa.from('zustellung_log').insert({
         regierapport_id: r.id,
         an: r.empfaenger_email,
         ereignis: 'erinnert',
-        detail: { resend_id: erg.id, betreff, nummer: r.nummer, ...(erg.id === 'simuliert' ? { simuliert: true } : {}) },
+        detail: { resend_id: erg.id, betreff, nummer: r.nummer, ...(neueFrist ? { nachfrage: true, neue_frist: neueFrist } : {}), ...(erg.id === 'simuliert' ? { simuliert: true } : {}) },
       });
-      return antwort(200, { ok: true, resend_id: erg.id, modus: 'erinnerung' });
+      return antwort(200, { ok: true, resend_id: erg.id, modus: 'erinnerung', ...(neueFrist ? { neue_frist: neueFrist } : {}) });
     }
 
     // ── Modus Senden ──────────────────────────────────────────────────────────

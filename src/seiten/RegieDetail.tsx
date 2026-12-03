@@ -100,7 +100,7 @@ interface LogZeile {
   zeitpunkt: string;
   an: string;
   /** Bei «rueckfrage»: der Text, den die Bauleitung geschrieben hat; bei «bestaetigt» mit Unterschrift der Name (0062) */
-  detail: { kommentar?: string; unterschrieben_von?: string; pdf_fehler?: string } | null;
+  detail: { kommentar?: string; unterschrieben_von?: string; pdf_fehler?: string; nachfrage?: boolean; neue_frist?: string } | null;
 }
 
 /** Fasst gleiche Ereignisse direkt hintereinander zusammen (erstes behält Zeit); Rückfragen mit Text nie. */
@@ -108,7 +108,7 @@ function verlaufZusammengefasst(logs: LogZeile[]): { l: LogZeile; anzahl: number
   const out: { l: LogZeile; anzahl: number }[] = [];
   for (const l of logs) {
     const vorher = out[out.length - 1];
-    if (vorher && vorher.l.ereignis === l.ereignis && !l.detail?.kommentar && !vorher.l.detail?.kommentar) vorher.anzahl += 1;
+    if (vorher && vorher.l.ereignis === l.ereignis && !l.detail?.kommentar && !vorher.l.detail?.kommentar && !l.detail?.nachfrage && !vorher.l.detail?.nachfrage) vorher.anzahl += 1;
     else out.push({ l, anzahl: 1 });
   }
   return out;
@@ -538,6 +538,22 @@ export function RegieDetail() {
     void laden();
   }
 
+  // Nachfrage nach abgelaufener Frist (04.12.2026, Amir): Mail mit neuer Frist (heute + Frist des Kunden). Der Server
+  // schaltet erst nach erfolgreichem Versand um (Stand «versendet», neue frist_bis) und schreibt es in den Verlauf.
+  const [nachfrageLaeuft, setNachfrageLaeuft] = useState(false);
+  const [nachfrageInfo, setNachfrageInfo] = useState('');
+  async function nachfragen() {
+    if (!supabase || !rapport || nachfrageLaeuft) return;
+    setNachfrageLaeuft(true);
+    setNachfrageInfo('');
+    const { data, error } = await supabase.functions.invoke('regierapport-senden', { body: { regierapport_id: rapport.id, modus: 'erinnerung', nachfrage: true } });
+    const text = await funktionsFehlerText(data, error, 'Nachfrage nicht gesendet');
+    setNachfrageLaeuft(false);
+    if (text || !data?.ok) { setNachfrageInfo(text ?? 'Nachfrage nicht gesendet.'); return; }
+    setNachfrageInfo(`Nachfrage gesendet ✓ — neue Frist bis ${data.neue_frist ? lang(ausIso(data.neue_frist)) : '…'}`);
+    void laden();
+  }
+
   function linkKopieren() {
     if (!rapport) return;
     void navigator.clipboard
@@ -823,6 +839,33 @@ export function RegieDetail() {
                   {fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>}
                 </section>
               )}
+              {(() => {
+                const heute = iso(new Date());
+                const abgelaufen = rapport.status === 'frist_abgelaufen' || (rapport.status === 'versendet' && !!rapport.frist_bis && rapport.frist_bis < heute);
+                if (!abgelaufen || !rapport.empfaenger_email) return null;
+                const tage = rapport.frist_bis ? Math.max(1, Math.round((Date.parse(heute) - Date.parse(rapport.frist_bis)) / 86400000)) : 0;
+                const link = `${window.location.origin}/b/${rapport.link_token}`;
+                const wa = `https://wa.me/?text=${encodeURIComponent(`Guten Tag, der ${rapport.nummer ? `Regierapport ${rapport.nummer}` : 'Regierapport'} für ${rapport.baustelle?.bezeichnung ?? 'die Baustelle'} ist noch offen. Hier können Sie ihn ansehen und gegenzeichnen: ${link}`)}`;
+                return (
+                  // Nur bei abgelaufener Frist: nachfassen statt vergessen (Bestätigen bleibt Sache des Kunden)
+                  <section className="card relative space-y-3 overflow-hidden pl-6" aria-labelledby="nachfrage-titel">
+                    <span className="absolute left-0 top-5 bottom-5 w-[3px] rounded-r-full bg-accent" aria-hidden="true" />
+                    <div>
+                      <p id="nachfrage-titel" className="text-[15px] font-semibold">Frist {tage > 0 ? `seit ${tage} ${tage === 1 ? 'Tag' : 'Tagen'} ` : ''}abgelaufen</p>
+                      <p className="mt-0.5 text-sm text-ink3">Der Kunde hat weder bestätigt noch zurückgefragt.</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <button type="button" className="cta cta-accent w-auto! px-5" disabled={nachfrageLaeuft} onClick={() => void nachfragen()}>
+                        {nachfrageLaeuft ? 'Sendet …' : 'Nochmals nachfragen'}
+                      </button>
+                      <a href={wa} target="_blank" rel="noopener" className="text-sm font-semibold text-steel hover:underline">Per WhatsApp</a>
+                      <button type="button" onClick={linkKopieren} className="text-sm font-semibold text-steel hover:underline">{kopiert ? 'Kopiert ✓' : 'Link kopieren'}</button>
+                    </div>
+                    <p className="text-xs text-ink3">Mail an {rapport.empfaenger_email} mit neuer Frist. Bestätigen kann weiterhin nur der Kunde.</p>
+                    {nachfrageInfo && <p className={'text-sm font-semibold ' + (nachfrageInfo.includes('✓') ? 'text-good-deep' : 'text-accent-deep')}>{nachfrageInfo}</p>}
+                  </section>
+                );
+              })()}
               <section className="card space-y-2">
                 <p className="lbl">Verlauf</p>
                 {rapport.versendet_am && !logs.some((l) => l.ereignis === 'gesendet') && (
@@ -837,9 +880,10 @@ export function RegieDetail() {
                 {verlaufZusammengefasst(logs).map(({ l, anzahl }) => (
                   <div key={l.id} className="text-sm">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span>{EREIGNIS_LABEL[l.ereignis] ?? l.ereignis}{anzahl > 1 && <span className="text-ink3"> · {anzahl}×</span>}</span>
+                      <span>{l.ereignis === 'erinnert' && l.detail?.nachfrage ? 'Nachfrage gesendet' : (EREIGNIS_LABEL[l.ereignis] ?? l.ereignis)}{anzahl > 1 && <span className="text-ink3"> · {anzahl}×</span>}</span>
                       <span className="font-mono text-xs text-ink3">{zeitstempel(l.zeitpunkt)}</span>
                     </div>
+                    {l.ereignis === 'erinnert' && l.detail?.neue_frist && <p className="mt-0.5 text-xs text-ink3">neue Frist bis {lang(ausIso(l.detail.neue_frist))}</p>}
                     {l.ereignis === 'rueckfrage' && l.detail?.kommentar && <p className="mt-0.5 text-xs italic text-ink2">«{l.detail.kommentar}»</p>}
                     {l.ereignis === 'bestaetigt' && l.detail?.unterschrieben_von && <p className="mt-0.5 text-xs text-ink2">unterschrieben von {l.detail.unterschrieben_von}</p>}
                     {l.ereignis === 'bestaetigt' && l.detail?.pdf_fehler && <p className="mt-0.5 text-xs text-amber-deep">Unterschriebenes PDF nicht erstellt — «PDF mit Unterschrift» drücken</p>}
