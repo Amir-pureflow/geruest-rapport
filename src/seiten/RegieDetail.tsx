@@ -154,16 +154,28 @@ export function RegieDetail() {
   const [beschriebLaeuft, setBeschriebLaeuft] = useState(false);
   // PDF wie der SORBA-Ausdruck: erzeugt der Server, öffnet in neuem Tab
   const [pdfLaeuft, setPdfLaeuft] = useState(false);
+  // Fertiges PDF als Link (04.12.2026, Amir: «PDF mit Unterschrift — es kommt nichts»): Das Fenster wird vor der
+  // Serverantwort geöffnet; blockiert der Browser bzw. die installierte App es, blieb der Klick ohne sichtbare Folge.
+  // Der Link darunter ist ein echter Klick und öffnet das PDF immer.
+  const [pdfLink, setPdfLink] = useState('');
   async function pdfAnsehen() {
     if (!supabase || !rapport || pdfLaeuft) return;
     setPdfLaeuft(true);
+    setPdfLink('');
+    setFehler('');
     const fenster = window.open('', '_blank');
     const { data, error } = await supabase.functions.invoke('regierapport-pdf', { body: { regierapport_id: rapport.id } });
     const text = (await funktionsFehlerText(data, error, 'PDF nicht erstellt')) ?? (data?.url ? null : 'PDF nicht erstellt: keine Datei zurückbekommen.');
     setPdfLaeuft(false);
     if (text) { fenster?.close(); setFehler(text); return; }
-    if (fenster) fenster.location.href = data.url; else window.open(data.url, '_blank');
+    setPdfLink(data.url);
+    if (fenster && !fenster.closed) fenster.location.href = data.url;
   }
+  const pdfFertig = pdfLink && (
+    <a href={pdfLink} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-sm font-semibold text-steel hover:underline">
+      PDF öffnen ›
+    </a>
+  );
   const [beschriebInfo, setBeschriebInfo] = useState('');
   const [beschriebKopiert, setBeschriebKopiert] = useState(false);
 
@@ -678,7 +690,7 @@ export function RegieDetail() {
                 <div>
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-ground px-3.5 py-3">
                     <span className="text-sm text-ink2">Die Mail nimmt automatisch ein PDF des Rapports mit.</span>
-                    <button type="button" className="btn-ghost shrink-0" disabled={pdfLaeuft} onClick={() => void pdfAnsehen()}>{pdfLaeuft ? 'Erstellt …' : 'PDF ansehen'}</button>
+                    <span className="flex shrink-0 items-center gap-3">{pdfFertig}<button type="button" className="btn-ghost shrink-0" disabled={pdfLaeuft} onClick={() => void pdfAnsehen()}>{pdfLaeuft ? 'Erstellt …' : 'PDF ansehen'}</button></span>
                   </div>
                   <label className="lbl">Eigenes Dokument statt PDF (optional)</label>
                   {rapport.anhang_pfad ? (
@@ -751,6 +763,7 @@ export function RegieDetail() {
                   <button type="button" className="btn-ghost" disabled={pdfLaeuft} onClick={() => void pdfAnsehen()}>
                     {pdfLaeuft ? 'Erstellt …' : 'PDF mit Unterschrift'}
                   </button>
+                  {pdfFertig && <p>{pdfFertig}</p>}
                   {fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>}
                 </section>
               )}
