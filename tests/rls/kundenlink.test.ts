@@ -5,9 +5,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 // @ts-expect-error — .mjs ohne Typen
 import { ANON, F, PASSWORT, URL_LOKAL, konto, testdatenAnlegen } from '../lokal/testdaten.mjs';
-import { alsDataUrl, png } from '../hilfen/png';
+import { alsDataUrl, png, pngBild } from '../hilfen/png';
 import { pdfText } from '../hilfen/pdftext';
 
 // RAPPORTO_FN_URL: Functions aus einer eigenen Laufzeit prüfen (z. B. wenn die Laufzeit der lokalen Supabase gerade
@@ -166,11 +167,17 @@ describe('PDF-Function: nur das eigene Büro', () => {
     expect((await pdf(null, F.A.rapport)).status).toBe(401);
   });
 
-  it('Büro A bekommt sein eigenes PDF', async () => {
+  it('Büro A bekommt sein eigenes PDF — vor dem Versand rapporte/<id>.pdf, danach eine neue Datei (E-4)', async () => {
+    sql(`update regierapport set versendet_am = null where id='${F.A.rapport}';`);
     const r = await pdf(await anmelden('A', 'buero'), F.A.rapport);
     const d = await r.json();
     expect(r.status, JSON.stringify(d)).toBe(200);
-    expect(d.pfad).toBe(`rapporte/${F.A.rapport}.pdf`);
+    // rapporte/<id>.pdf entsteht höchstens einmal (E-6); gibt es ihn schon (frühere Testläufe), eine Fassung
+    expect(d.pfad).toMatch(new RegExp(`^rapporte/${F.A.rapport}(\.pdf|/fassung-[0-9a-f-]{36}\.pdf)$`));
+    // Versendet: der Beleg rapporte/<id>.pdf bleibt, das Büro bekommt eine neue Fassung
+    sql(`update regierapport set versendet_am = now() where id='${F.A.rapport}';`);
+    const d2 = await (await pdf(await anmelden('A', 'buero'), F.A.rapport)).json();
+    expect(d2.pfad).toMatch(new RegExp(`^rapporte/${F.A.rapport}/fassung-[0-9a-f-]{36}\\.pdf$`));
   });
 });
 
@@ -320,12 +327,18 @@ describe('Unterschriebenes PDF automatisch nach der Unterschrift (Entscheid Lead
     const { data } = await buero.storage.from('anhaenge').download(name);
     return data ? new Uint8Array(await data.arrayBuffer()) : null;
   };
+  /** Der «versandte» Beleg: PDF vor dem Versand (rapporte/<id>.pdf, gibt es den schon: eine Fassung), danach versendet */
+  const versandBeleg = async () => {
+    sql(`update regierapport set versendet_am = null where id='${F.A.rapport}';`);
+    expect((await bueroPdf()).status).toBe(200);
+    sql(`update regierapport set versendet_am = now() where id='${F.A.rapport}';`);
+  };
+  const md5 = async (name: string) => createHash('md5').update((await herunterladen(name))!).digest('hex');
 
   it('Unterschrift → neues PDF im Ordner des Rapports, pdf_pfad zeigt darauf, das versandte PDF bleibt unverändert', async () => {
     schalter(true);
-    expect((await bueroPdf()).status).toBe(200); // «versandte» Fassung: rapporte/<id>.pdf
-    const alt = `rapporte/${F.A.rapport}.pdf`;
-    expect(pdfPfad()).toBe(alt);
+    await versandBeleg(); // «versandte» Fassung
+    const alt = pdfPfad();
     const altStand = objekt(alt);
     expect(altStand).not.toBe('-');
     const r = await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Sandra Gerber', unterschrift: UNTERSCHRIFT });
@@ -378,9 +391,10 @@ describe('Unterschriebenes PDF automatisch nach der Unterschrift (Entscheid Lead
 
   it('ohne Schalter: kein neues PDF, pdf_pfad bleibt', async () => {
     schalter(false);
-    expect((await bueroPdf()).status).toBe(200);
+    await versandBeleg();
+    const beleg = pdfPfad();
     await antworten({ token: F.A.token, aktion: 'bestaetigt' });
-    expect(pdfPfad()).toBe(`rapporte/${F.A.rapport}.pdf`);
+    expect(pdfPfad()).toBe(beleg);
   });
 
   it('PDF scheitert → Bestätigung mit Unterschrift bleibt gültig, Fehler im Verlauf, das Büro erzeugt es danach', async () => {
@@ -403,7 +417,172 @@ describe('Unterschriebenes PDF automatisch nach der Unterschrift (Entscheid Lead
     // Wie bisher: «PDF mit Unterschrift» im Büro
     const p = await bueroPdf();
     expect(p.status).toBe(200);
+    expect(pdfPfad()).toMatch(PDF_NEU);
     expect(pdfText((await herunterladen(pdfPfad()))!)).toContain('Sandra Gerber');
+  });
+
+  it('E-6: selbst wenn versendet_am leer wäre, überschreibt das Büro-PDF den Beleg nicht (md5 vorher = nachher)', async () => {
+    await versandBeleg();
+    const beleg = pdfPfad();
+    const vorher = await md5(beleg);
+    const stand = objekt(beleg);
+    // Datenbank-Verwaltung (am Schutz vorbei) leert versendet_am — die Function darf trotzdem nicht überschreiben
+    sqlStreng(`update regierapport set versendet_am = null where id='${F.A.rapport}';`);
+    expect((await bueroPdf()).status).toBe(200);
+    expect(pdfPfad()).toMatch(new RegExp(`^rapporte/${F.A.rapport}/fassung-[0-9a-f-]{36}\\.pdf$`));
+    expect(await md5(beleg)).toBe(vorher);
+    expect(objekt(beleg)).toBe(stand);
+  });
+
+  it('E-4: «PDF» und «PDF mit Unterschrift» im Büro überschreiben den versandten Beleg nie (md5 vorher = nachher)', async () => {
+    schalter(true);
+    await versandBeleg();
+    const beleg = pdfPfad();
+    const vorher = await md5(beleg);
+    const stand = objekt(beleg);
+    // Versendet, noch nicht bestätigt: Büro holt das PDF → neue Fassung
+    expect((await bueroPdf()).status).toBe(200);
+    expect(pdfPfad()).toMatch(new RegExp(`^rapporte/${F.A.rapport}/fassung-[0-9a-f-]{36}\\.pdf$`));
+    // Kunde unterschreibt → bestaetigt-…; Büro drückt zweimal «PDF mit Unterschrift» → je eine weitere neue Datei
+    await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Sandra Gerber', unterschrift: UNTERSCHRIFT });
+    const nachUnterschrift = pdfPfad();
+    expect(nachUnterschrift).toMatch(PDF_NEU);
+    expect((await bueroPdf()).status).toBe(200);
+    const buero1 = pdfPfad();
+    expect((await bueroPdf()).status).toBe(200);
+    const buero2 = pdfPfad();
+    expect(new Set([nachUnterschrift, buero1, buero2]).size).toBe(3);
+    for (const p of [buero1, buero2]) expect(p).toMatch(PDF_NEU);
+    // Der versandte Beleg: gleicher Inhalt, nie neu geschrieben
+    expect(await md5(beleg)).toBe(vorher);
+    expect(objekt(beleg)).toBe(stand);
+    expect(await md5(nachUnterschrift)).not.toBe(vorher);
+  });
+});
+
+describe('Beleg-Schutz: versendet_von und pdf_pfad (Einwand E-5, 0062)', () => {
+  const wert = () => sql(`select coalesce(versendet_von,'-')||'|'||coalesce(pdf_pfad,'-') from regierapport where id='${F.A.rapport}';`);
+  const eigene = `rapporte/${F.A.rapport}/${Date.now()}-eigen.pdf`;
+
+  it('Büro: versendet_von nie selbst setzen — weder vor noch nach dem Versand, auch nicht beim Anlegen', async () => {
+    const buero = await anmelden('A', 'buero');
+    const { error } = await buero.from('regierapport').update({ versendet_von: 'Gefälscht' }).eq('id', F.A.rapport);
+    expect(error?.code).toBe('42501');
+    sql(`update regierapport set status='entwurf', versendet_am=null where id='${F.A.rapport}';`);
+    const { error: e2 } = await buero.from('regierapport').update({ versendet_von: 'Gefälscht' }).eq('id', F.A.rapport);
+    expect(e2?.code).toBe('42501');
+    const { error: e3 } = await buero.from('regierapport').insert({ id: crypto.randomUUID(), baustelle_id: F.A.baustelle, firma_id: F.A.firma, status: 'entwurf', betrag_rappen: 0, versendet_von: 'Gefälscht' });
+    expect(e3?.code).toBe('42501');
+    expect(wert()).toBe('-|-');
+  });
+
+  it('Büro: pdf_pfad nach dem Versand gesperrt (versendet, nach «Korrigieren», bestätigt); vor dem Versand wie bisher', async () => {
+    const buero = await anmelden('A', 'buero');
+    const setzen = (p: string) => buero.from('regierapport').update({ pdf_pfad: p }).eq('id', F.A.rapport);
+    expect((await setzen(eigene)).error?.code).toBe('42501'); // versendet
+    // «Korrigieren» (Entwurf, versendet_am bleibt): weiterhin gesperrt — der versandte Beleg bleibt der Beleg
+    sqlStreng(`update regierapport set status='entwurf' where id='${F.A.rapport}';`);
+    expect((await setzen(eigene)).error?.code).toBe('42501');
+    expect(wert()).toBe('-|-');
+    // Nie versendet: wie bisher erlaubt
+    sqlStreng(`update regierapport set versendet_am=null where id='${F.A.rapport}';`);
+    expect((await setzen(eigene)).error).toBeNull();
+    expect(wert()).toBe(`-|${eigene}`);
+    // Versendet und bestätigt: gesperrt
+    sqlStreng(`update regierapport set status='versendet', versendet_am=now() where id='${F.A.rapport}';
+      update regierapport set status='bestaetigt', bestaetigt_am=now() where id='${F.A.rapport}';`);
+    expect((await setzen(`rapporte/${F.A.rapport}.pdf`)).error).not.toBeNull();
+    expect(wert()).toBe(`-|${eigene}`);
+  });
+
+  it('E-6: Büro kann versendet_am weder leeren noch ändern noch beim Anlegen setzen (versendet und bestätigt)', async () => {
+    const buero = await anmelden('A', 'buero');
+    const vorher = sql(`select versendet_am from regierapport where id='${F.A.rapport}';`);
+    for (const w of [null, '2020-01-01T00:00:00Z', new Date().toISOString()]) {
+      const { error } = await buero.from('regierapport').update({ versendet_am: w }).eq('id', F.A.rapport);
+      expect(error?.code, String(w)).toBe('42501');
+    }
+    sqlStreng(`update regierapport set status='bestaetigt', bestaetigt_am=now() where id='${F.A.rapport}';`);
+    expect((await buero.from('regierapport').update({ versendet_am: null }).eq('id', F.A.rapport)).error).not.toBeNull();
+    expect(sql(`select versendet_am from regierapport where id='${F.A.rapport}';`)).toBe(vorher);
+    const { error: e3 } = await buero.from('regierapport').insert({ id: crypto.randomUUID(), baustelle_id: F.A.baustelle, firma_id: F.A.firma, status: 'entwurf', betrag_rappen: 0, versendet_am: new Date().toISOString() });
+    expect(e3?.code).toBe('42501');
+    for (const [f, rolle] of [['A', 'chef'], ['A', 'monteur'], ['B', 'buero']] as const) {
+      const c = await anmelden(f, rolle);
+      await c.from('regierapport').update({ versendet_am: null }).eq('id', F.A.rapport);
+      expect(sql(`select versendet_am from regierapport where id='${F.A.rapport}';`), `${f}/${rolle}`).toBe(vorher);
+    }
+  });
+
+  it('Chefmonteur, Monteur und fremdes Büro: ändern nichts (0 Zeilen oder gesperrt)', async () => {
+    for (const [f, rolle] of [['A', 'chef'], ['A', 'monteur'], ['B', 'buero']] as const) {
+      let c;
+      try { c = await anmelden(f, rolle); } catch { continue; } // Rolle nicht in den Testdaten
+      await c.from('regierapport').update({ versendet_von: 'Gefälscht', pdf_pfad: eigene }).eq('id', F.A.rapport);
+      expect(wert(), `${f}/${rolle}`).toBe('-|-');
+    }
+  });
+
+  // Server (Service-Role) darf: geprüft über die echten Functions — «Versand speichert den Namen …» (versendet_von)
+  // und die PDF-Tests oben (pdf_pfad nach Unterschrift und aus dem Büro).
+
+  it('Demo-Firma (ist_demo, wie 0060): «Demo laden» bleibt frei — anlegen, versendet, mit Pfad und Namen', async () => {
+    sql(`update firma set ist_demo = true where id='${F.A.firma}';`);
+    try {
+      const buero = await anmelden('A', 'buero');
+      const id = crypto.randomUUID();
+      const { error: e1 } = await buero.from('regierapport').insert({ id, baustelle_id: F.A.baustelle, firma_id: F.A.firma, status: 'versendet', betrag_rappen: 10000, versendet_am: new Date().toISOString(), empfaenger_email: 'demo@kunde.test' });
+      expect(e1).toBeNull();
+      const { error: e2 } = await buero.from('regierapport').update({ versendet_von: 'Demo Büro', pdf_pfad: `rapporte/${id}.pdf` }).eq('id', id);
+      expect(e2).toBeNull();
+      expect(sql(`select versendet_von||'|'||pdf_pfad from regierapport where id='${id}';`)).toBe(`Demo Büro|rapporte/${id}.pdf`);
+    } finally {
+      sql(`update firma set ist_demo = false where id='${F.A.firma}';`);
+    }
+  });
+});
+
+describe('Kundenlink: Antworten ohne interne Fehlertexte (Härtung T-8)', () => {
+  it('ungültiges JSON oder kein Objekt → 400 «Ungültige Anfrage.»', async () => {
+    for (const body of ['{kaputt', '[]', 'null', '"text"']) {
+      const r = await fetch(`${FN}/bestaetigung`, { method: 'POST', headers: { apikey: ANON, 'content-type': 'application/json' }, body });
+      expect(r.status, body).toBe(400);
+      expect((await r.json()).fehler, body).toBe('Ungültige Anfrage.');
+    }
+    expect(sql(`select status from regierapport where id='${F.A.rapport}';`)).toBe('versendet');
+  });
+
+  it('leeres Unterschriftsfeld (gültiges PNG ohne Tinte) und ein Punkt → 400, nichts gespeichert', async () => {
+    sql(`update firma set funk_unterschrift = true, modus_erfassung = 'regie' where id='${F.A.firma}';`);
+    const leer = alsDataUrl(pngBild(360, 140, () => [Math.floor(Math.random() * 256), 40, 90, 0]));
+    const punkt = alsDataUrl(pngBild(360, 140, (x, y) => (Math.abs(x - 180) < 3 && Math.abs(y - 70) < 3 ? [0, 0, 0, 255] : [0, 0, 0, 0])));
+    for (const unterschrift of [leer, punkt]) {
+      const r = await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Sandra Gerber', unterschrift });
+      expect(r.status).toBe(400);
+      const d = await r.json();
+      expect(d.feld).toBe('unterschrift');
+      expect(d.fehler).toMatch(/leer oder zu kurz/);
+    }
+    expect(sql(`select status||'|'||coalesce(unterschrieben_von,'-') from regierapport where id='${F.A.rapport}';`)).toBe('versendet|-');
+    // Ein echter Strich im Format des Browsers (RGBA, Filter wie Chrome) geht
+    const strich = alsDataUrl(pngBild(360, 140, (x, y) => (Math.abs(y - Math.round((x * 139) / 359)) <= 1 ? [23, 36, 42, 255] : [0, 0, 0, 0]), { filter: 'wechselnd' }));
+    expect((await antworten({ token: F.A.token, aktion: 'bestaetigt', name: 'Sandra Gerber', unterschrift: strich })).status).toBe(200);
+  });
+
+  it('Abfrage des Schalters scheitert (nicht wegen fehlender Spalte) → 503, nicht ohne Unterschrift bestätigt', async () => {
+    sql(`update firma set funk_unterschrift = true, modus_erfassung = 'regie' where id='${F.A.firma}';`);
+    // Nur in diesem Test: Lesen der Firma scheitert für die Service-Role (Rechte weg), danach zurück
+    sqlStreng(`revoke select on table firma from service_role;`);
+    try {
+      const r = await antworten({ token: F.A.token, aktion: 'bestaetigt' });
+      expect(r.status).toBe(503);
+      expect((await r.json()).fehler).toBe('Bitte später nochmals versuchen.');
+      const g = await holen(F.A.token);
+      expect(g.status).toBe(503);
+    } finally {
+      sqlStreng(`grant select on table firma to service_role;`);
+    }
+    expect(sql(`select status from regierapport where id='${F.A.rapport}';`)).toBe('versendet');
   });
 });
 

@@ -5,11 +5,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_UNTERSCHRIFT_BYTES, namePruefen, nameBereinigen, unterschriftPfad, unterschriftPruefen, unterschriftVerlangt, zeitCh,
+  MAX_UNTERSCHRIFT_BYTES, MIN_TINTE_PX, namePruefen, nameBereinigen, unterschriftPfad, unterschriftPruefen, unterschriftTinte, unterschriftVerlangt, zeitCh,
 } from '../../supabase/functions/_shared/unterschrift';
-import { bestaetigtPdfPfad, pdfBauen, rapportPdfErzeugen, type RapportDaten } from '../../supabase/functions/_shared/rapport_pdf';
+import { bestaetigtPdfPfad, fassungPdfPfad, pdfBauen, pdfZiel, rapportPdfErzeugen, type RapportDaten } from '../../supabase/functions/_shared/rapport_pdf';
 import { protokoll, zeileMit } from '../ersatz/pdf-lib';
-import { alsDataUrl, png } from '../hilfen/png';
+import { alsDataUrl, png, pngBild } from '../hilfen/png';
 
 describe('Unterschrift prüfen (Server)', () => {
   it('nimmt ein echtes PNG an — als Data-URL und als reines Base64', () => {
@@ -144,11 +144,11 @@ describe('PDF mit Unterschrift (0062)', () => {
  * `rapportPdfErzeugen` mit einer nachgebauten Datenbank: welche Datei, welcher Sachbearbeiter (Entscheid Lead T-8 —
  * nach der Unterschrift erzeugt `bestaetigung` das PDF neu, ohne angemeldeten Aufrufer).
  */
-function attrappe(stand: { versendet_von?: string | null; spalteFehlt?: boolean; hochladenScheitert?: boolean } = {}) {
+function attrappe(stand: { versendet_von?: string | null; spalteFehlt?: boolean; hochladenScheitert?: boolean; status?: string; versendet_am?: string | null; vorhanden?: string[] } = {}) {
   const hochgeladen: { pfad: string; upsert: boolean }[] = [];
   const geaendert: Record<string, unknown>[] = [];
   const kopf = {
-    id: 'r1', nummer: 'R-1', betrag_rappen: 10800, beschrieb: null, erstellt_am: '2026-12-01T08:00:00Z', link_token: 't',
+    id: 'r1', status: stand.status ?? 'entwurf', versendet_am: stand.versendet_am ?? null, nummer: 'R-1', betrag_rappen: 10800, beschrieb: null, erstellt_am: '2026-12-01T08:00:00Z', link_token: 't',
     tagesmeldung_id: null, firma: { name: 'Testbau A AG' }, baustelle: null, tagesmeldung: null,
   };
   const zweiter = stand.spalteFehlt
@@ -176,6 +176,7 @@ function attrappe(stand: { versendet_von?: string | null; spalteFehlt?: boolean;
         download: async () => ({ data: null }),
         upload: async (pfad: string, _b: Uint8Array, o: { upsert: boolean }) => {
           hochgeladen.push({ pfad, upsert: o.upsert });
+          if (!o.upsert && stand.vorhanden?.includes(pfad)) return { error: { message: 'The resource already exists' } };
           return { error: stand.hochladenScheitert ? { message: 'exists' } : null };
         },
       }),
@@ -196,10 +197,33 @@ describe('Unterschriebenes PDF nach der Bestätigung (Entscheid Lead T-8)', () =
     expect(texte()).toContain('Bestätigt durch');
   });
 
-  it('ohne Pfad wie bisher: rapporte/<id>.pdf, eigene frühere Fassung überschreiben', async () => {
+  it('ohne Pfad, nie versendet: rapporte/<id>.pdf — aber nie überschreiben (E-6)', async () => {
     const a = attrappe();
     await rapportPdfErzeugen(a.supa, 'r1', {});
-    expect(a.hochgeladen).toEqual([{ pfad: 'rapporte/r1.pdf', upsert: true }]);
+    expect(a.hochgeladen).toEqual([{ pfad: 'rapporte/r1.pdf', upsert: false }]);
+    expect(a.geaendert).toEqual([{ pdf_pfad: 'rapporte/r1.pdf' }]);
+  });
+
+  it('rapporte/<id>.pdf gibt es schon (z. B. versendet_am wurde geleert) → neue Fassung, Beleg bleibt (E-6)', async () => {
+    const a = attrappe({ vorhanden: ['rapporte/r1.pdf'] });
+    const erg = await rapportPdfErzeugen(a.supa, 'r1', {});
+    expect(a.hochgeladen.map((h) => h.upsert)).toEqual([false, false]);
+    expect(a.hochgeladen[0].pfad).toBe('rapporte/r1.pdf');
+    expect(erg.pfad).toMatch(/^rapporte\/r1\/fassung-[0-9a-f-]{36}\.pdf$/);
+    expect(a.geaendert).toEqual([{ pdf_pfad: erg.pfad }]);
+  });
+
+  it('ohne Pfad, versendet/bestätigt (Büro «PDF mit Unterschrift»): neue Datei, nie rapporte/<id>.pdf (E-4)', async () => {
+    const v = attrappe({ status: 'versendet', versendet_am: '2026-12-01T08:00:00Z' });
+    await rapportPdfErzeugen(v.supa, 'r1', {});
+    expect(v.hochgeladen).toHaveLength(1);
+    expect(v.hochgeladen[0].pfad).toMatch(/^rapporte\/r1\/fassung-[0-9a-f-]{36}\.pdf$/);
+    expect(v.hochgeladen[0].upsert).toBe(false);
+    const b = attrappe({ status: 'bestaetigt', versendet_am: '2026-12-01T08:00:00Z' });
+    await rapportPdfErzeugen(b.supa, 'r1', { sachbearbeiter: 'Urs Büro' });
+    expect(b.hochgeladen[0].pfad).toMatch(/^rapporte\/r1\/bestaetigt-[0-9a-f-]{36}\.pdf$/);
+    expect(b.hochgeladen[0].upsert).toBe(false);
+    expect(b.geaendert).toEqual([{ pdf_pfad: b.hochgeladen[0].pfad }]);
   });
 
   it('fremde oder umgebogene Pfade → Fehler, nichts hochgeladen', async () => {
@@ -228,5 +252,84 @@ describe('Unterschriebenes PDF nach der Bestätigung (Entscheid Lead T-8)', () =
     await rapportPdfErzeugen(attrappe({ spalteFehlt: true }).supa, 'r1', {});
     expect(zeileMit('Sachbearbeiter:')[1]).toBe('Testbau A AG');
     expect(texte()).not.toContain('Bestätigt durch');
+  });
+});
+
+// ── Härtung nach der Prüfung T-8 ─────────────────────────────────────────────────────────────────────────────────
+/** Schräge Linie wie ein Strich, 3 px dick, dunkle Tinte auf durchsichtigem Grund (so liefert es das Canvas). */
+const strich = (b: number, h: number) => (x: number, y: number): [number, number, number, number] =>
+  Math.abs(y - Math.round((x * (h - 1)) / (b - 1))) <= 1 ? [23, 36, 42, 255] : [0, 0, 0, 0];
+const bytesVon = (b: Buffer) => new Uint8Array(b);
+
+describe('Leere oder fast leere Unterschrift (Server zählt die Tinte im Bild)', () => {
+  it('echter Strich: angenommen — mit jedem PNG-Filter gleich viel Tinte (Entpacken stimmt)', async () => {
+    const zaehlungen: number[] = [];
+    for (const filter of [0, 1, 2, 3, 4, 'wechselnd'] as const) {
+      const t = await unterschriftTinte(bytesVon(pngBild(300, 120, strich(300, 120), { filter })));
+      expect(t.ok, String(filter)).toBe(true);
+      if (t.ok) zaehlungen.push(t.tinte);
+    }
+    expect(new Set(zaehlungen).size).toBe(1);
+    expect(zaehlungen[0]).toBeGreaterThan(MIN_TINTE_PX);
+  });
+
+  it('Farbtypen: RGBA und Grau+Alpha zählen Deckung, RGB und Grau dunkle Pixel', async () => {
+    for (const farbe of [6, 4] as const) {
+      expect((await unterschriftTinte(bytesVon(pngBild(300, 120, strich(300, 120), { farbe, filter: 4 })))).ok, String(farbe)).toBe(true);
+    }
+    // Ohne Durchsichtigkeit: dunkler Strich auf weissem Grund
+    const aufWeiss = (x: number, y: number): [number, number, number, number] => strich(300, 120)(x, y)[3] ? [20, 20, 20, 255] : [255, 255, 255, 255];
+    for (const farbe of [2, 0] as const) {
+      expect((await unterschriftTinte(bytesVon(pngBild(300, 120, aufWeiss, { farbe, filter: 'wechselnd' })))).ok, String(farbe)).toBe(true);
+    }
+    // Ganz weiss ohne Durchsichtigkeit → leer
+    expect((await unterschriftTinte(bytesVon(pngBild(300, 120, () => [255, 255, 255, 255], { farbe: 2 })))).ok).toBe(false);
+  });
+
+  it('leeres Feld (durchsichtig, auch mit «Farbe» in unsichtbaren Pixeln) → abgelehnt, obwohl die Datei gross genug ist', async () => {
+    const leer = pngBild(360, 140, () => [Math.floor(Math.random() * 256), 40, 90, 0]);
+    expect(leer.length).toBeGreaterThan(120);
+    const struktur = unterschriftPruefen(alsDataUrl(leer));
+    expect(struktur.ok).toBe(true); // die Datei selbst ist ein gültiges PNG …
+    const t = await unterschriftTinte(struktur.ok ? struktur.bytes : new Uint8Array());
+    expect(t.ok).toBe(false); // … aber ohne Unterschrift darauf
+    if (!t.ok) expect(t.fehler).toMatch(/leer oder zu kurz/);
+  });
+
+  it('nur ein Punkt oder ein kurzer Tupfer → abgelehnt', async () => {
+    const punkt = (x: number, y: number): [number, number, number, number] => (Math.abs(x - 150) < 3 && Math.abs(y - 60) < 3 ? [0, 0, 0, 255] : [0, 0, 0, 0]);
+    expect((await unterschriftTinte(bytesVon(pngBild(300, 120, punkt)))).ok).toBe(false);
+    // Kompakter Fleck mit vielen Pixeln, aber kleiner als 30 px → abgelehnt
+    const fleck = (x: number, y: number): [number, number, number, number] => (Math.abs(x - 150) < 10 && Math.abs(y - 60) < 10 ? [0, 0, 0, 255] : [0, 0, 0, 0]);
+    expect((await unterschriftTinte(bytesVon(pngBild(300, 120, fleck)))).ok).toBe(false);
+  });
+
+  it('Bild der Test-Hilfe (Grau + Alpha, schräge Linie) bleibt gültig', async () => {
+    expect((await unterschriftTinte(bytesVon(png(360, 140)))).ok).toBe(true);
+    expect((await unterschriftTinte(bytesVon(png(200, 80)))).ok).toBe(true);
+  });
+
+  it('kaputte Bilddaten, 16 Bit, Palette, Interlace → abgelehnt statt Absturz', async () => {
+    const gut = pngBild(300, 120, strich(300, 120));
+    const kaputt = Buffer.from(gut);
+    const idat = kaputt.indexOf('IDAT');
+    for (let i = idat + 6; i < idat + 40; i++) kaputt[i] ^= 0x5a;
+    expect((await unterschriftTinte(bytesVon(kaputt))).ok).toBe(false);
+    for (const [o, w] of [[24, 16], [25, 3], [28, 1]] as const) {
+      const b = Buffer.from(gut);
+      b[o] = w;
+      expect((await unterschriftTinte(bytesVon(b))).ok, `${o}=${w}`).toBe(false);
+    }
+  });
+});
+
+describe('Versandter Beleg wird nie überschrieben (Einwand E-4)', () => {
+  it('nie versendet → rapporte/<id>.pdf (gibt es ihn schon: Fassung); danach immer eine neue Datei', () => {
+    expect(pdfZiel('r1', { status: 'entwurf', versendet_am: null }, 'k')).toEqual({ pfad: 'rapporte/r1.pdf', ausweichen: 'rapporte/r1/fassung-k.pdf' });
+    expect(pdfZiel('r1', { status: 'versendet', versendet_am: '2026-12-01T08:00:00Z' }, 'k')).toEqual({ pfad: fassungPdfPfad('r1', 'k'), ausweichen: null });
+    // «Korrigieren» setzt auf Entwurf zurück, versendet_am bleibt — der erste Beleg bleibt trotzdem unangetastet
+    expect(pdfZiel('r1', { status: 'entwurf', versendet_am: '2026-12-01T08:00:00Z' }, 'k').pfad).toBe('rapporte/r1/fassung-k.pdf');
+    expect(pdfZiel('r1', { status: 'rueckfrage', versendet_am: '2026-12-01T08:00:00Z' }, 'k').pfad).toBe('rapporte/r1/fassung-k.pdf');
+    expect(pdfZiel('r1', { status: 'bestaetigt', versendet_am: '2026-12-01T08:00:00Z' }, 'k')).toEqual({ pfad: bestaetigtPdfPfad('r1', 'k'), ausweichen: null });
   });
 });

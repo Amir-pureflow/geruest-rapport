@@ -346,9 +346,8 @@
   .chip-on:hover {
     background: #fbe2de;
   }
-  /* Kontonummern-Pille auf dem roten Hauch: weiss, damit sie sich abhebt */
+  /* Kontonummer auf dem roten Hauch: etwas dunkler, damit sie lesbar bleibt */
   .chip-on .knr {
-    background: #ffffff;
     color: var(--color-ink2);
   }
 
@@ -542,17 +541,24 @@
     padding: 1.125rem 1.25rem;
   }
 
-  /* Kontonummer: leise Pille, gleich breite Ziffern */
+  /* Kontonummer (03.12.2026 Konzept B «Ohne Kästchen», Amir: die dunkelgraue Pille «sieht eher alt aus»):
+     keine Fläche, nur die Zahl leise mit heller Raute davor — die Baustelle steht im Vordergrund.
+     Gleich breite Ziffern. Die Raute ist Schmuck und wird nicht vorgelesen (alt-Text leer). */
   .knr {
     display: inline-block;
-    border-radius: 6px;
-    background: var(--color-surface-2);
-    padding: 0.1rem 0.4rem;
+    white-space: nowrap;
     font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
-    font-size: 0.75rem;
+    font-size: 0.78rem;
     font-weight: 500;
-    color: var(--color-ink2);
+    letter-spacing: 0.01em;
+    color: var(--color-ink3);
+  }
+  .knr::before {
+    content: "#";
+    content: "#" / "";
+    margin-right: 1px;
+    color: #c4bfb5;
   }
 }
 

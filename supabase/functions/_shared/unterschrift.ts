@@ -91,6 +91,111 @@ export function unterschriftPruefen(roh: unknown): UnterschriftErgebnis {
   return { ok: true, bytes, breite, hoehe };
 }
 
+/** Mindestens so viele deckende Pixel («Tinte») braucht eine Unterschrift — ein Strich von 90 px × 2.4 px hat ~200. */
+export const MIN_TINTE_PX = 100;
+/** … und die Tinte muss sich über mindestens so viele Pixel erstrecken (Breite oder Höhe) — kein Punkt, kein Fleck. */
+export const MIN_TINTE_AUSDEHNUNG_PX = 30;
+/** Obergrenze der entpackten Bilddaten (Schutz gegen «Zip-Bomben»): 4000 × 4000 × 4 wäre 64 MB. */
+const MAX_ROHDATEN = 16 * 1024 * 1024;
+
+/** zlib-Daten entpacken (DecompressionStream gibt es in Deno und Node ≥ 18), höchstens `max` Bytes. */
+async function entpacken(daten: Uint8Array, max: number): Promise<Uint8Array | null> {
+  try {
+    const strom = new Blob([daten as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate'));
+    const leser = strom.getReader();
+    const teile: Uint8Array[] = [];
+    let n = 0;
+    for (;;) {
+      const { done, value } = await leser.read();
+      if (done) break;
+      n += value.length;
+      if (n > max) { await leser.cancel(); return null; }
+      teile.push(value);
+    }
+    const out = new Uint8Array(n);
+    let o = 0;
+    for (const t of teile) { out.set(t, o); o += t.length; }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ist auf dem Bild wirklich etwas unterschrieben? (Härtung nach der Prüfung T-8) Das PNG wird entpackt und die «Tinte»
+ * gezählt: bei Bildern mit Durchsichtigkeit (Farbtyp 4/6 — so liefert es das Unterschriftsfeld) jedes Pixel mit
+ * Alpha ≥ 64, sonst (Farbtyp 0/2) jedes dunkle Pixel. Geprüft wird das Bild selbst, weil genau das gespeichert und im
+ * PDF gezeigt wird — mitgeschickte Strichlängen könnte jeder ebenso erfinden wie ein Bild.
+ * Nur 8 Bit, nicht verschachtelt (Interlace 0); anderes liefert kein Browser-Canvas.
+ */
+export async function unterschriftTinte(bytes: Uint8Array): Promise<{ ok: true; tinte: number } | { ok: false; fehler: string }> {
+  const nein = (fehler: string) => ({ ok: false as const, fehler });
+  const breite = u32(bytes, 16);
+  const hoehe = u32(bytes, 20);
+  const tiefe = bytes[24], farbe = bytes[25], interlace = bytes[28];
+  const kanaele = ({ 0: 1, 2: 3, 4: 2, 6: 4 } as Record<number, number>)[farbe];
+  if (tiefe !== 8 || interlace !== 0 || !kanaele) return nein('Die Unterschrift hat ein ungültiges Format.');
+  // IDAT-Blöcke einsammeln
+  const idat: Uint8Array[] = [];
+  let o = 8;
+  while (o + 12 <= bytes.length) {
+    const len = u32(bytes, o);
+    const typ = String.fromCharCode(bytes[o + 4], bytes[o + 5], bytes[o + 6], bytes[o + 7]);
+    if (o + 12 + len > bytes.length) return nein('Die Unterschrift ist beschädigt.');
+    if (typ === 'IDAT') idat.push(bytes.subarray(o + 8, o + 8 + len));
+    o += 12 + len;
+  }
+  if (!idat.length) return nein('Die Unterschrift ist leer.');
+  const gepackt = new Uint8Array(idat.reduce((n, t) => n + t.length, 0));
+  let p = 0;
+  for (const t of idat) { gepackt.set(t, p); p += t.length; }
+  const zeile = breite * kanaele;
+  const erwartet = hoehe * (1 + zeile);
+  if (erwartet > MAX_ROHDATEN) return nein('Die Unterschrift hat ein ungültiges Format.');
+  const roh = await entpacken(gepackt, erwartet);
+  if (!roh || roh.length !== erwartet) return nein('Die Unterschrift ist beschädigt.');
+  // Filter rückgängig machen (PNG-Spezifikation, Abschnitt 9) und Tinte zählen
+  let vorher = new Uint8Array(zeile);
+  let tinte = 0, x0 = breite, x1 = -1, y0 = hoehe, y1 = -1;
+  for (let y = 0; y < hoehe; y++) {
+    const f = roh[y * (1 + zeile)];
+    const z = roh.subarray(y * (1 + zeile) + 1, (y + 1) * (1 + zeile));
+    const akt = new Uint8Array(zeile);
+    for (let i = 0; i < zeile; i++) {
+      const a = i >= kanaele ? akt[i - kanaele] : 0;
+      const b = vorher[i];
+      const c = i >= kanaele ? vorher[i - kanaele] : 0;
+      let w: number;
+      if (f === 0) w = z[i];
+      else if (f === 1) w = z[i] + a;
+      else if (f === 2) w = z[i] + b;
+      else if (f === 3) w = z[i] + ((a + b) >> 1);
+      else if (f === 4) {
+        const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
+        w = z[i] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c);
+      } else return nein('Die Unterschrift ist beschädigt.');
+      akt[i] = w & 0xff;
+    }
+    for (let x = 0; x < breite; x++) {
+      const q = x * kanaele;
+      const deckend = farbe === 4 || farbe === 6
+        ? akt[q + kanaele - 1] >= 64
+        : (farbe === 0 ? akt[q] : (akt[q] * 299 + akt[q + 1] * 587 + akt[q + 2] * 114) / 1000) < 128;
+      if (!deckend) continue;
+      tinte++;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+    vorher = akt;
+  }
+  if (tinte < MIN_TINTE_PX || Math.max(x1 - x0 + 1, y1 - y0 + 1) < MIN_TINTE_AUSDEHNUNG_PX) {
+    return nein('Die Unterschrift ist leer oder zu kurz — bitte richtig unterschreiben.');
+  }
+  return { ok: true, tinte };
+}
+
 /** Ablageort der Unterschrift — immer im Ordner des Rapports, eindeutig je Versuch (nie überschreiben, Regel #8). */
 export function unterschriftPfad(rapportId: string, kennung: string): string {
   return `rapporte/${rapportId}/unterschrift-${kennung.replace(/[^A-Za-z0-9-]/g, '')}.png`;
