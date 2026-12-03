@@ -15,7 +15,7 @@ import { navFuer } from '../ui/Shell';
 import { DiagrammKarte, WochenTeams, ZusatzStufen } from '../ui/Diagramm';
 import { TeamBoard } from '../ui/TeamBoard';
 import { regieStart, teamStand, wochenTeams, type TeamStand, type WochenTag } from '../lib/kennzahlen';
-import type { RegieKachel, ZusatzUebersicht } from '../lib/zusatzuebersicht';
+import { regieZustand, type RegieKachel, type ZusatzUebersicht } from '../lib/zusatzuebersicht';
 import { useAnsicht } from '../lib/ansicht';
 import { einstellungen, gelbePersonen } from '../lib/einstellungen';
 import { formatChf } from '../lib/tarif';
@@ -131,6 +131,8 @@ function StartBauf() {
   const [rz, setRz] = useState<RegieZahlen | null>(vorher?.rz ?? null);
   const [wartend, setWartend] = useState<{ anzahl: number; grund?: string } | null>(null);
   const [fehler, setFehler] = useState('');
+  /** Regie-Teil konnte nicht laden (Einwand E-2): sichtbar machen statt still den alten Stand oder einen Platzhalter */
+  const [regieFehler, setRegieFehler] = useState('');
   const [woche, setWoche] = useState<WochenTag[] | null>(vorher?.woche ?? null);
   const [stand, setStand] = useState<TeamStand[] | null>(vorher?.stand ?? null);
   const [frei, setFrei] = useState<FreierTag | null>(vorher?.frei ?? null);
@@ -259,9 +261,12 @@ function StartBauf() {
     // Regie-Teil: eigener Block, eigene Fehlerbehandlung — stolpert er, bleibt der Rest der Seite stehen
     try {
       const r = await regieStart(c, heuteIso);
-      if (aktuell()) setRz(r);
-    } catch {
-      /* Regie-Zahlen bleiben, wie sie waren */
+      if (!aktuell()) return;
+      setRz(r);
+      setRegieFehler('');
+    } catch (e: unknown) {
+      // Ein früherer Stand bleibt stehen, aber mit Hinweis (regieZustand → «veraltet»); ohne Stand «–» und Meldung
+      if (aktuell()) setRegieFehler(e instanceof Error ? e.message : String(e));
     }
   }, [regie, anfrage]);
   useEffect(() => { void laden(); }, [laden]);
@@ -362,14 +367,14 @@ function StartBauf() {
               />
               {regie && (
                 <div className="col-span-2 md:col-span-1">
-                  {rz ? (
+                  {rz || regieFehler ? (
                     <Kachel
                       zu="/regie"
                       icon={Mail}
                       titel="Regie"
-                      wert={formatChf(rz.kachel.rappen)}
-                      label={`${rz.kachel.anzahl} ${rz.kachel.anzahl === 1 ? 'Rapport' : 'Rapporte'} beim Kunden`}
-                      hinweis={rz.kachel.fristAbgelaufen > 0 ? `${rz.kachel.fristAbgelaufen} ${rz.kachel.fristAbgelaufen === 1 ? 'Frist' : 'Fristen'} abgelaufen` : undefined}
+                      wert={rz ? formatChf(rz.kachel.rappen) : '–'}
+                      label={rz ? `${rz.kachel.anzahl} ${rz.kachel.anzahl === 1 ? 'Rapport' : 'Rapporte'} beim Kunden` : 'Konnte nicht laden'}
+                      hinweis={rz && rz.kachel.fristAbgelaufen > 0 ? `${rz.kachel.fristAbgelaufen} ${rz.kachel.fristAbgelaufen === 1 ? 'Frist' : 'Fristen'} abgelaufen` : undefined}
                       farbe="neutral"
                     />
                   ) : (
@@ -389,7 +394,7 @@ function StartBauf() {
         )}
 
         {/* Seit 20.09. auch am Handy: die Säulen haben feste Höhe und passen in die schmale Spalte */}
-        <div className={'grid gap-4 ' + (rz ? 'lg:grid-cols-2' : '')}>
+        <div className={'grid gap-4 ' + (regie && (rz || regieFehler) ? 'lg:grid-cols-2' : '')}>
           {woche && (
             <DiagrammKarte
               titel={iso(freigabeMo) === iso(montag(heute)) ? 'Freigabe diese Woche' : iso(freigabeMo) === vorwoche ? 'Freigabe Vorwoche' : `Freigabe Woche ${kw(freigabeMo)}`}
@@ -399,13 +404,26 @@ function StartBauf() {
               <WochenTeams tage={woche} woche={iso(freigabeMo)} teamNamen={new Map((stand ?? []).map((t) => [t.id, t.bezeichnung]))} />
             </DiagrammKarte>
           )}
-          {rz && (
+          {regie && (rz || regieFehler) && (
             <DiagrammKarte
-              titel="Zusatzaufträge"
-              unter="Was der Kunde zusätzlich bestellt hat — und was zu tun ist"
-              aktion={<Link to="/zusatzauftrag" className="shrink-0 text-xs font-semibold text-steel">Alle ansehen ›</Link>}
+              titel="Regie und Zusatzaufträge"
+              unter="Von der Bestellung bis zur Bestätigung"
+              aktion={<Link to="/regie" className="shrink-0 text-xs font-semibold text-steel">Alle ansehen ›</Link>}
             >
-              <ZusatzStufen stufen={rz.zusatz.stufen} schritte={rz.zusatz.schritte} />
+              {regieZustand(!!rz, regieFehler) === 'veraltet' && (
+                <p className="mb-3 rounded-[10px] bg-surface-2 px-3 py-2 text-xs text-ink2">
+                  Stand von vorhin — konnte nicht neu laden.{' '}
+                  <button type="button" className="font-semibold text-steel underline" onClick={() => void laden()}>Erneut versuchen</button>
+                </p>
+              )}
+              {rz ? (
+                <ZusatzStufen stufen={rz.zusatz.stufen} schritte={rz.zusatz.schritte} />
+              ) : (
+                <div className="py-6 text-center text-sm text-ink3">
+                  <p>Konnte nicht laden: {regieFehler}</p>
+                  <button type="button" className="mt-2 font-semibold text-steel underline" onClick={() => void laden()}>Erneut versuchen</button>
+                </div>
+              )}
             </DiagrammKarte>
           )}
         </div>

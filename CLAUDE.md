@@ -613,7 +613,7 @@ Lesende Prüfung genauso, mit SQL statt `-f` (z. B. `select … from information
 
 ```
 src/seiten/Ansicht.tsx            Erste Seite: Welche Ansicht? (vier Knöpfe, kein Login)
-src/seiten/Start.tsx              Verteiler je Ansicht; Bauführer-Dashboard: Kacheln Teams heute, Freigabe, Überstunden (+ im Regie-Modus «Regie»: Betrag beim Kunden, Hinweis bei abgelaufener Frist — Konzept A 03.12.2026), «Freigabe diese Woche», im Regie-Modus Karte «Zusatzaufträge» (3 Stufen nur aus Zusatzaufträgen, letzte 60 Tage + höchstens 3 nächste Schritte, auch Regierapporte ohne Auftrag mit Frist/Rückfrage), Team-Board
+src/seiten/Start.tsx              Verteiler je Ansicht; Bauführer-Dashboard: Kacheln Teams heute, Freigabe, Überstunden (+ im Regie-Modus «Regie»: Betrag beim Kunden, Hinweis bei abgelaufener Frist — Konzept A 03.12.2026), «Freigabe diese Woche», im Regie-Modus Karte «Regie und Zusatzaufträge» (Offen = Aufträge ohne Rapport, 60 Tage, + Entwürfe · Beim Kunden = alle Rapporte beim Kunden, gleiche Zahl wie Kachel und /regie · Bestätigt = letzte 60 Tage; höchstens 3 nächste Schritte, auch Rapporte ohne Auftrag; Ladefehler sichtbar), Team-Board
 src/seiten/StartChef.tsx          Chefmonteur: Team, heute, laufende Woche
 src/seiten/StartMonteur.tsx       Monteur: «Meine Woche» — eigene Stunden (mit Zeiten), nur lesen
 src/seiten/StartSekretariat.tsx   Sekretariat: Stunden je Mitarbeiter, Temporärbüros, Export, Verwaltung
@@ -638,7 +638,7 @@ src/lib/kennzahlen.ts             Diagramm «Freigabe Vorwoche» und Team-Board
 src/lib/demo.ts                   Deterministischer Demo-Betrieb (Meldungen mit Überstunden + Notizen) + Tests
 src/lib/demo_regie.ts             Demodaten für den Regie-Modus: Zusatzaufträge, Regierapporte in allen Stadien, Zustellnachweise
 src/lib/regie.ts                  Regierapport: Stand ableiten, Fristen, Nummern + Tests
-src/lib/zusatzuebersicht.ts       Startseite Regie: Stand aus zusatzauftrag_stand → Offen/Beim Kunden/Bestätigt, nächste Schritte, Kachel «Regie» (+ Tests)
+src/lib/zusatzuebersicht.ts       Startseite Regie: Aufträge (zusatzauftrag_stand) + Regierapporte → Offen/Beim Kunden/Bestätigt, nächste Schritte, Kachel «Regie», Anzeige bei Ladefehler (+ Tests)
 src/lib/funktionsfehler.ts        Fehler aus Edge Functions lesbar machen (Grund der Function statt «non-2xx») + Tests
 src/lib/kundenlink.ts             Kundenlink: Antwort der Function deuten (404/409/410, schon bestätigt) + Tests
 src/lib/tarif.ts                  SGUV-Tarife, Materialmiete, Etappenzuschlag + Tests (Modellfall Fr. 955.93)

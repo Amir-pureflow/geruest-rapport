@@ -29,7 +29,7 @@ import { ArrowRight, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { addTage, ausIso, iso, stunden } from '../lib/datum';
 import { formatChf } from '../lib/tarif';
-import type { NaechsterSchritt, StufeKey } from '../lib/zusatzuebersicht';
+import type { NaechsterSchritt, StufeKey, Stufen } from '../lib/zusatzuebersicht';
 
 export const DATENFARBE = {
   normal: '#3f3f46',
@@ -362,27 +362,28 @@ export function RegieMonate({
 
 /** Die drei Stufen der Karte «Zusatzaufträge»: Farbe aus index.css — Bernstein wartet aufs Büro, Stahlblau beim Kunden, Grün bestätigt. */
 const ZUSATZ_STUFEN: { key: StufeKey; titel: string; zu: string; flaeche: string; zahl: string }[] = [
+  // «Offen» führt zu den Zusatzaufträgen; sind es nur Entwürfe, zur Regie-Liste
   { key: 'offen', titel: 'Offen', zu: '/zusatzauftrag', flaeche: 'bg-amber-soft hover:shadow-[inset_0_0_0_1.5px_var(--color-amber)]', zahl: 'text-amber-deep' },
   { key: 'beim_kunden', titel: 'Beim Kunden', zu: '/regie', flaeche: 'bg-steel-soft hover:shadow-[inset_0_0_0_1.5px_var(--color-steel)]', zahl: 'text-steel' },
   { key: 'bestaetigt', titel: 'Bestätigt', zu: '/regie', flaeche: 'bg-good-soft hover:shadow-[inset_0_0_0_1.5px_var(--color-good)]', zahl: 'text-good-deep' },
 ];
 
 /**
- * Zusatzaufträge (Konzept A, Amir 03.12.2026 — ersetzt den Trichter mit fünf Balken: «sieht sehr komisch aus»).
+ * Regie und Zusatzaufträge (Konzept A, Amir 03.12.2026 — ersetzt den Trichter mit fünf Balken: «sieht sehr komisch aus»).
  * Oben drei Stufen als Felder mit grosser Zahl, je ein Link zur passenden Liste; darunter höchstens drei nächste
- * Schritte (Fristen und Rückfragen zuerst, auch von Regierapporten ohne Auftrag). Stufen (nur Zusatzaufträge) und
- * Schritte rechnet `lib/zusatzuebersicht.ts`.
+ * Schritte (Fristen und Rückfragen zuerst, auch von Regierapporten ohne Auftrag). Stufen (Aufträge ohne Rapport +
+ * Regierapporte, gleich gezählt wie Kachel und Regie-Liste) und Schritte rechnet `lib/zusatzuebersicht.ts`.
  */
-export function ZusatzStufen({ stufen, schritte }: { stufen: Record<StufeKey, number>; schritte: NaechsterSchritt[] }) {
+export function ZusatzStufen({ stufen, schritte }: { stufen: Stufen; schritte: NaechsterSchritt[] }) {
   const gesamt = stufen.offen + stufen.beim_kunden + stufen.bestaetigt;
-  if (gesamt === 0 && schritte.length === 0) return <LeerHinweis text="Keine offenen Zusatzaufträge" />;
+  if (gesamt === 0 && schritte.length === 0) return <LeerHinweis text="Keine offenen Zusatzaufträge oder Regierapporte" />;
   return (
     <div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1 sm:gap-2">
         {ZUSATZ_STUFEN.map((s, i) => (
           <Fragment key={s.key}>
             {i > 0 && <ArrowRight size={14} strokeWidth={2} className="self-center text-ink3" aria-hidden="true" />}
-            <Link to={s.zu} className={'min-w-0 rounded-[14px] px-2.5 py-3 transition-shadow sm:px-3.5 sm:py-3.5 ' + s.flaeche}>
+            <Link to={s.key === 'offen' && stufen.offenAuftraege === 0 && stufen.offen > 0 ? '/regie' : s.zu} className={'min-w-0 rounded-[14px] px-2.5 py-3 transition-shadow sm:px-3.5 sm:py-3.5 ' + s.flaeche}>
               <span className={'block text-[26px] font-bold leading-none tabular-nums tracking-tight sm:text-[30px] ' + s.zahl}>{stufen[s.key]}</span>
               <span className="mt-1.5 block text-[12.5px] font-semibold leading-tight text-ink2 sm:text-[13px]">{s.titel}</span>
             </Link>
@@ -391,7 +392,7 @@ export function ZusatzStufen({ stufen, schritte }: { stufen: Record<StufeKey, nu
       </div>
       {schritte.length === 0 ? (
         <p className="mt-4 border-t border-line pt-4 text-[13px] text-ink3">
-          {stufen.offen + stufen.beim_kunden === 0 ? 'Keine offenen Zusatzaufträge' : 'Gerade nichts zu tun.'}
+          {stufen.offen + stufen.beim_kunden === 0 ? 'Keine offenen Zusatzaufträge oder Regierapporte' : 'Gerade nichts zu tun.'}
         </p>
       ) : (
         <ul className="mt-4 divide-y divide-line border-t border-line">

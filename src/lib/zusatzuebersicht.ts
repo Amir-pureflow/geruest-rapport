@@ -1,12 +1,20 @@
 /**
- * Karte «Zusatzaufträge» und Kachel «Regie» der Bauführer-Startseite (Konzept A, Amir 03.12.2026: «zu verwirrend,
- * vor allem die Zusatzaufträge … Zusatzaufträge cleaner»).
+ * Kachel «Regie» und Karte «Regie und Zusatzaufträge» der Bauführer-Startseite (Konzept A, Amir 03.12.2026: «zu
+ * verwirrend, vor allem die Zusatzaufträge … Zusatzaufträge cleaner»).
  *
- * Statt fünf Balken drei Stufen und höchstens drei nächste Schritte. Der Stand selbst wird nicht neu erfunden: er kommt
- * aus der Sicht `zusatzauftrag_stand` (bestellt → gemeldet → im Regierapport → beim Kunden → bestätigt, abgeleitet,
- * nie geklickt). Hier wird er nur zu drei Stufen zusammengefasst. Reine Funktionen — die Abfragen stehen in Start.tsx.
+ * Statt fünf Balken drei Stufen und höchstens drei nächste Schritte. Der Stand wird nicht neu erfunden: Aufträge kommen
+ * aus der Sicht `zusatzauftrag_stand` (abgeleitet, nie geklickt), Rapporte mit ihrem Status aus `regierapport`.
  *
- * Nur im Regie-Modus (Firmen-Schalter `modus_erfassung = regie`); die Gerüst GmbH sieht nichts davon.
+ * **Die Zahlen stimmen überein** (Entscheid Lead 03.12.2026): «Beim Kunden» in der Karte = Kachel «Regie» = Spalte
+ * «Beim Kunden» der Regie-Liste — alle Rapporte beim Kunden, auch ohne Auftrag, ohne Zeitgrenze. Darum zählen die Stufen
+ * Rapporte, und Aufträge nur, solange es noch keinen Rapport gibt:
+ *  - Offen = Zusatzaufträge der letzten 60 Tage ohne Rapport (bestellt, gemeldet) + Regierapporte im Entwurf
+ *  - Beim Kunden = Regierapporte versendet / Rückfrage / Frist abgelaufen
+ *  - Bestätigt = Regierapporte, die in den letzten 60 Tagen bestätigt wurden (die Abfrage begrenzt)
+ * Ein Auftrag «im Regierapport» zählt über seinen Entwurf — nie doppelt.
+ *
+ * Reine Funktionen — die Abfragen stehen in kennzahlen.ts (`regieStart`). Nur im Regie-Modus; die Gerüst GmbH sieht
+ * nichts davon.
  */
 import { taetigkeitText } from './zusatzauftrag';
 
@@ -27,8 +35,8 @@ export interface AuftragStand {
 /** Spalten für die Abfrage von `zusatzauftrag_stand` — passend zu `AuftragStand`. */
 export const AUFTRAG_SPALTEN = 'id,stand,bestellt_am,taetigkeit,baustelle_bezeichnung,konto_nr,kunde_name,gemeldet_am,regierapport_id,regierapport_status';
 
-/** Rapport beim Kunden (versendet, Rückfrage, Frist abgelaufen) — aus `regierapport`, liest nur das Büro. */
-export interface RapportBeimKunden {
+/** Regierapport — aus `regierapport`, liest nur das Büro. */
+export interface RapportZeile {
   id: string;
   status: string;
   betrag_rappen: number | null;
@@ -37,13 +45,15 @@ export interface RapportBeimKunden {
   zusatzauftrag_id?: string | null;
   versendet_am?: string | null;
   erstellt_am?: string | null;
+  bestaetigt_am?: string | null;
   baustelle?: { bezeichnung: string | null; konto_nr: string | null } | null;
 }
 
-/** Spalten für die Abfrage der Rapporte beim Kunden — passend zu `RapportBeimKunden`. */
-export const RAPPORT_SPALTEN = 'id,status,betrag_rappen,frist_bis,nummer,zusatzauftrag_id,versendet_am,erstellt_am,baustelle:baustelle_id(bezeichnung,konto_nr)';
+/** Spalten für die Abfrage der Regierapporte — passend zu `RapportZeile`. */
+export const RAPPORT_SPALTEN = 'id,status,betrag_rappen,frist_bis,nummer,zusatzauftrag_id,versendet_am,erstellt_am,bestaetigt_am,baustelle:baustelle_id(bezeichnung,konto_nr)';
 
 export const BEIM_KUNDEN_STATUS = ['versendet', 'rueckfrage', 'frist_abgelaufen'] as const;
+const beimKunden = (status: string) => (BEIM_KUNDEN_STATUS as readonly string[]).includes(status);
 
 /**
  * Frist abgelaufen: entweder hat die Datenbank den Stand schon gesetzt, oder der Rapport ist versendet und die Frist
@@ -61,8 +71,8 @@ export interface RegieKachel {
   fristAbgelaufen: number;
 }
 
-export function regieKachel(rapporte: RapportBeimKunden[], heuteIso: string): RegieKachel {
-  const beim = rapporte.filter((r) => (BEIM_KUNDEN_STATUS as readonly string[]).includes(r.status));
+export function regieKachel(rapporte: RapportZeile[], heuteIso: string): RegieKachel {
+  const beim = rapporte.filter((r) => beimKunden(r.status));
   return {
     anzahl: beim.length,
     rappen: beim.reduce((s, r) => s + (r.betrag_rappen ?? 0), 0),
@@ -72,24 +82,23 @@ export function regieKachel(rapporte: RapportBeimKunden[], heuteIso: string): Re
 
 export type StufeKey = 'offen' | 'beim_kunden' | 'bestaetigt';
 
-/**
- * Drei Stufen statt fünf: Offen = bestellt, gemeldet oder Rapport im Entwurf (das Büro ist dran); Beim Kunden =
- * versendet, Rückfrage, Frist abgelaufen; Bestätigt. «Erledigt ohne Regie» zählt nirgends — dort ist nichts mehr zu tun.
- */
-export function stufeVon(stand: string): StufeKey | null {
-  if (stand === 'bestellt' || stand === 'gemeldet' || stand === 'im_regierapport') return 'offen';
-  if (stand === 'beim_kunden') return 'beim_kunden';
-  if (stand === 'bestaetigt') return 'bestaetigt';
-  return null;
+export interface Stufen extends Record<StufeKey, number> {
+  /** davon in «Offen»: Aufträge ohne Rapport — die übrigen sind Entwürfe. Bestimmt, wohin «Offen» führt. */
+  offenAuftraege: number;
 }
 
-export function stufenZaehlen(auftraege: AuftragStand[]): Record<StufeKey, number> {
-  const n: Record<StufeKey, number> = { offen: 0, beim_kunden: 0, bestaetigt: 0 };
-  for (const a of auftraege) {
-    const s = stufeVon(a.stand);
-    if (s) n[s] += 1;
-  }
-  return n;
+/**
+ * Drei Stufen (siehe oben). `rapporte` = alle offenen Rapporte + die in den letzten 60 Tagen bestätigten;
+ * «Erledigt ohne Regie» zählt nirgends — dort ist nichts mehr zu tun.
+ */
+export function stufenZaehlen(auftraege: AuftragStand[], rapporte: RapportZeile[]): Stufen {
+  const offenAuftraege = auftraege.filter((a) => a.stand === 'bestellt' || a.stand === 'gemeldet').length;
+  return {
+    offen: offenAuftraege + rapporte.filter((r) => r.status === 'entwurf').length,
+    beim_kunden: rapporte.filter((r) => beimKunden(r.status)).length,
+    bestaetigt: rapporte.filter((r) => r.status === 'bestaetigt').length,
+    offenAuftraege,
+  };
 }
 
 export interface NaechsterSchritt {
@@ -124,19 +133,21 @@ export function schrittVon(a: AuftragStand, fristen: ReadonlyMap<string, string 
 }
 
 /**
- * Regierapporte beim Kunden, die zu keinem der gezeigten Zusatzaufträge gehören (ohne Auftrag, z. B. aus «War das
- * Regie?» bei Überstunden, oder Auftrag älter als der Zeitraum), aber eine abgelaufene Frist oder eine Rückfrage haben.
- * Entscheid Lead 03.12.2026: jeder Hinweis der Kachel «Regie» braucht eine passende Zeile in der Karte.
+ * Regierapporte, die zu keinem gezeigten Auftrag gehören (ohne Auftrag, z. B. aus «War das Regie?» bei Überstunden,
+ * oder Auftrag älter als der Zeitraum): Frist abgelaufen, Rückfrage, Entwurf. Entscheid Lead 03.12.2026: jeder Hinweis
+ * der Kachel «Regie» und jede Zahl der Stufen braucht eine passende Zeile.
  */
-function rapportSchritte(rapporte: RapportBeimKunden[], auftraege: AuftragStand[], heuteIso: string): { datum: string; schritt: NaechsterSchritt }[] {
+function rapportSchritte(rapporte: RapportZeile[], auftraege: AuftragStand[], heuteIso: string): { datum: string; schritt: NaechsterSchritt }[] {
   const auftragIds = new Set(auftraege.map((a) => a.id));
   const rapportIds = new Set(auftraege.map((a) => a.regierapport_id).filter(Boolean));
   const out: { datum: string; schritt: NaechsterSchritt }[] = [];
   for (const r of rapporte) {
     // steht schon beim Auftrag
     if ((r.zusatzauftrag_id && auftragIds.has(r.zusatzauftrag_id)) || rapportIds.has(r.id)) continue;
+    const dringend = r.status === 'rueckfrage' || fristAbgelaufen(r.status, r.frist_bis, heuteIso);
     const was = r.status === 'rueckfrage' ? 'Rückfrage des Kunden — beantworten'
-      : fristAbgelaufen(r.status, r.frist_bis, heuteIso) ? 'Frist abgelaufen — beim Kunden nachfragen' : null;
+      : dringend ? 'Frist abgelaufen — beim Kunden nachfragen'
+        : r.status === 'entwurf' ? 'Rapport senden' : null;
     if (!was) continue;
     out.push({
       datum: r.versendet_am ?? r.erstellt_am ?? '',
@@ -145,7 +156,7 @@ function rapportSchritte(rapporte: RapportBeimKunden[], auftraege: AuftragStand[
         titel: r.baustelle?.bezeichnung || r.baustelle?.konto_nr || 'Baustelle',
         text: `${r.nummer ? `Regierapport ${r.nummer}` : 'Regierapport'} · ${was}`,
         zu: `/regie/${r.id}`,
-        dringend: true,
+        dringend,
       },
     });
   }
@@ -154,9 +165,9 @@ function rapportSchritte(rapporte: RapportBeimKunden[], auftraege: AuftragStand[
 
 /**
  * Höchstens `max` nächste Schritte: Fristen und Rückfragen zuerst, dann die ältesten (Auftrag: bestellt am; Rapport
- * ohne Auftrag: versendet am). `rapporte` = alle Rapporte beim Kunden — liefern die Fristen und die Zeilen ohne Auftrag.
+ * ohne Auftrag: versendet am, sonst erstellt am). `rapporte` liefern die Fristen und die Zeilen ohne Auftrag.
  */
-export function naechsteSchritte(auftraege: AuftragStand[], rapporte: RapportBeimKunden[], heuteIso: string, max = 3): NaechsterSchritt[] {
+export function naechsteSchritte(auftraege: AuftragStand[], rapporte: RapportZeile[], heuteIso: string, max = 3): NaechsterSchritt[] {
   const fristen = new Map(rapporte.map((r) => [r.id, r.frist_bis]));
   const ausAuftraegen = auftraege.flatMap((a) => {
     const s = schrittVon(a, fristen, heuteIso);
@@ -164,19 +175,32 @@ export function naechsteSchritte(auftraege: AuftragStand[], rapporte: RapportBei
     const titel = a.baustelle_bezeichnung || a.kunde_name || a.konto_nr || 'Baustelle';
     return [{ datum: a.bestellt_am, schritt: { id: a.id, titel, ...s } }];
   });
-  const ausRapporten = rapportSchritte(rapporte, auftraege, heuteIso);
-  return [...ausAuftraegen, ...ausRapporten]
+  return [...ausAuftraegen, ...rapportSchritte(rapporte, auftraege, heuteIso)]
     .sort((x, y) => Number(y.schritt.dringend) - Number(x.schritt.dringend) || x.datum.localeCompare(y.datum) || x.schritt.id.localeCompare(y.schritt.id))
     .slice(0, max)
     .map((x) => x.schritt);
 }
 
-/** Alles, was die Karte «Zusatzaufträge» zeigt. */
+/** Alles, was die Karte «Regie und Zusatzaufträge» zeigt. */
 export interface ZusatzUebersicht {
-  stufen: Record<StufeKey, number>;
+  stufen: Stufen;
   schritte: NaechsterSchritt[];
 }
 
-export function zusatzUebersicht(auftraege: AuftragStand[], rapporte: RapportBeimKunden[], heuteIso: string): ZusatzUebersicht {
-  return { stufen: stufenZaehlen(auftraege), schritte: naechsteSchritte(auftraege, rapporte, heuteIso) };
+export function zusatzUebersicht(auftraege: AuftragStand[], rapporte: RapportZeile[], heuteIso: string): ZusatzUebersicht {
+  return { stufen: stufenZaehlen(auftraege, rapporte), schritte: naechsteSchritte(auftraege, rapporte, heuteIso) };
+}
+
+/**
+ * Was Kachel und Karte zeigen (Einwand E-2, 03.12.2026: vorher blieb bei einem Fehler die Kachel still ein Platzhalter):
+ * - `laedt`: noch nichts da, kein Fehler — Platzhalter
+ * - `daten`: frisch geladen
+ * - `veraltet`: Laden fehlgeschlagen, aber ein früherer Stand ist da — den zeigen, mit dezentem Hinweis
+ * - `fehler`: Laden fehlgeschlagen, nichts da — «–» in der Kachel, «Konnte nicht laden» in der Karte
+ */
+export type RegieZustand = 'laedt' | 'daten' | 'veraltet' | 'fehler';
+
+export function regieZustand(hatDaten: boolean, fehler: string): RegieZustand {
+  if (fehler) return hatDaten ? 'veraltet' : 'fehler';
+  return hatDaten ? 'daten' : 'laedt';
 }

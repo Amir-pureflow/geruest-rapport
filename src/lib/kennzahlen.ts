@@ -11,7 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addTage, iso, montag, WOCHENTAGE, kurz } from './datum';
 import { gelbePersonen } from './einstellungen';
 import { alle } from './abfrage';
-import { AUFTRAG_SPALTEN, BEIM_KUNDEN_STATUS, RAPPORT_SPALTEN, regieKachel, zusatzUebersicht, type AuftragStand, type RapportBeimKunden, type RegieKachel, type ZusatzUebersicht } from './zusatzuebersicht';
+import { AUFTRAG_SPALTEN, RAPPORT_SPALTEN, regieKachel, zusatzUebersicht, type AuftragStand, type RapportZeile, type RegieKachel, type ZusatzUebersicht } from './zusatzuebersicht';
 
 export interface WochenTag {
   label: string;
@@ -178,17 +178,20 @@ export async function teamStand(c: SupabaseClient, datum: Date): Promise<TeamSta
 /* ───────────────────────────── Regie (nur mit MODUS_ERFASSUNG = regie) ───────────────────────────── */
 
 /**
- * Kachel «Regie» und Karte «Zusatzaufträge» der Bauführer-Startseite (Konzept A, 03.12.2026). Die Stufen kommen aus
- * der Sicht `zusatzauftrag_stand` (Stand abgeleitet, nie geklickt — Entscheid 06.09.), Aufträge der letzten
- * `tageZurueck` Tage wie beim früheren Trichter; Betrag und Fristen aus allen Rapporten beim Kunden, egal wie alt.
+ * Kachel «Regie» und Karte «Regie und Zusatzaufträge» der Bauführer-Startseite (Konzept A, 03.12.2026). Aufträge aus
+ * der Sicht `zusatzauftrag_stand` (Stand abgeleitet, nie geklickt — Entscheid 06.09.) der letzten `tageZurueck` Tage;
+ * Regierapporte: alle offenen (Entwurf, beim Kunden — ohne Zeitgrenze, damit «Beim Kunden» überall gleich zählt) und
+ * die in den letzten `tageZurueck` Tagen bestätigten. Ein Fehler wirft — die Startseite zeigt ihn.
  */
 export async function regieStart(c: SupabaseClient, heuteIso: string, tageZurueck = 60): Promise<{ kachel: RegieKachel; zusatz: ZusatzUebersicht }> {
   const seit = new Date();
   seit.setDate(seit.getDate() - tageZurueck);
-  const [auftraege, rapporte] = await Promise.all([
+  const [auftraege, offen, bestaetigt] = await Promise.all([
     alle<AuftragStand>((von, bis) => c.from('zusatzauftrag_stand').select(AUFTRAG_SPALTEN).gte('bestellt_am', seit.toISOString()).order('id').range(von, bis)),
-    alle<RapportBeimKunden>((von, bis) => c.from('regierapport').select(RAPPORT_SPALTEN).in('status', [...BEIM_KUNDEN_STATUS]).order('id').range(von, bis)),
+    alle<RapportZeile>((von, bis) => c.from('regierapport').select(RAPPORT_SPALTEN).neq('status', 'bestaetigt').order('id').range(von, bis)),
+    alle<RapportZeile>((von, bis) => c.from('regierapport').select(RAPPORT_SPALTEN).eq('status', 'bestaetigt').gte('bestaetigt_am', seit.toISOString()).order('id').range(von, bis)),
   ]);
+  const rapporte = [...offen, ...bestaetigt];
   return { kachel: regieKachel(rapporte, heuteIso), zusatz: zusatzUebersicht(auftraege, rapporte, heuteIso) };
 }
 
