@@ -3,7 +3,7 @@
  *
  * Alles rechnet in Minuten als Integer (CLAUDE.md #6) — umgerechnet wird erst bei der Ausgabe.
  * Was über 1000 Zeilen werden kann, kommt seitenweise (lib/abfrage.ts); ein Fehler wirft — die Startseite zeigt ihn.
- * Die Regie-Abfragen (Trichter der Zusatzaufträge, Regie je Monat, Fristen) stehen unten. Sie werden
+ * Die Regie-Abfragen (Kachel «Regie» und Zusatzaufträge, Regie je Monat, Fristen) stehen unten. Sie werden
  * nur aufgerufen, wenn die Firma den Schalter `MODUS_ERFASSUNG = regie` hat (02.10.2026) — ohne Regie
  * gibt es die Tabellen zwar, aber niemand fragt sie.
  */
@@ -11,6 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addTage, iso, montag, WOCHENTAGE, kurz } from './datum';
 import { gelbePersonen } from './einstellungen';
 import { alle } from './abfrage';
+import { AUFTRAG_SPALTEN, RAPPORT_SPALTEN, regieKachel, zusatzUebersicht, type AuftragStand, type RapportZeile, type RegieKachel, type ZusatzUebersicht } from './zusatzuebersicht';
 
 export interface WochenTag {
   label: string;
@@ -176,39 +177,22 @@ export async function teamStand(c: SupabaseClient, datum: Date): Promise<TeamSta
 
 /* ───────────────────────────── Regie (nur mit MODUS_ERFASSUNG = regie) ───────────────────────────── */
 
-const STUFEN: { key: string; titel: string; zu: string }[] = [
-  { key: 'bestellt', titel: 'bestellt', zu: '/zusatzauftrag' },
-  { key: 'gemeldet', titel: 'gemeldet', zu: '/heute' },
-  { key: 'im_regierapport', titel: 'im Regierapport', zu: '/regie' },
-  { key: 'beim_kunden', titel: 'beim Kunden', zu: '/regie' },
-  { key: 'bestaetigt', titel: 'bestätigt', zu: '/regie' },
-];
-
-export interface Stufe { key: string; titel: string; anzahl: number; zu: string }
-
-export interface TrichterDaten {
-  stufen: Stufe[];
-  ohneMeldung: number;
-  erledigtOhneRegie: number;
-}
-
 /**
- * Wo stehen die Zusatzaufträge? Liest die Sicht `zusatzauftrag_stand` — der Stand
- * wird abgeleitet, nie geklickt (CLAUDE.md, Entscheid 06.09.).
+ * Kachel «Regie» und Karte «Regie und Zusatzaufträge» der Bauführer-Startseite (Konzept A, 03.12.2026). Aufträge aus
+ * der Sicht `zusatzauftrag_stand` (Stand abgeleitet, nie geklickt — Entscheid 06.09.) der letzten `tageZurueck` Tage;
+ * Regierapporte: alle offenen (Entwurf, beim Kunden — ohne Zeitgrenze, damit «Beim Kunden» überall gleich zählt) und
+ * die in den letzten `tageZurueck` Tagen bestätigten. Ein Fehler wirft — die Startseite zeigt ihn.
  */
-export async function trichter(c: SupabaseClient, tageZurueck = 60): Promise<TrichterDaten> {
+export async function regieStart(c: SupabaseClient, heuteIso: string, tageZurueck = 60): Promise<{ kachel: RegieKachel; zusatz: ZusatzUebersicht }> {
   const seit = new Date();
   seit.setDate(seit.getDate() - tageZurueck);
-  const zeilen = await alle<{ stand: string; ohne_meldung: boolean }>((von, bis) =>
-    c.from('zusatzauftrag_stand').select('stand,ohne_meldung').gte('bestellt_am', seit.toISOString()).order('id').range(von, bis));
-  const zaehler = new Map<string, number>();
-  for (const z of zeilen) zaehler.set(z.stand, (zaehler.get(z.stand) ?? 0) + 1);
-
-  return {
-    stufen: STUFEN.map((s) => ({ ...s, anzahl: zaehler.get(s.key) ?? 0 })),
-    ohneMeldung: zeilen.filter((z) => z.ohne_meldung).length,
-    erledigtOhneRegie: zaehler.get('erledigt_ohne_regie') ?? 0,
-  };
+  const [auftraege, offen, bestaetigt] = await Promise.all([
+    alle<AuftragStand>((von, bis) => c.from('zusatzauftrag_stand').select(AUFTRAG_SPALTEN).gte('bestellt_am', seit.toISOString()).order('id').range(von, bis)),
+    alle<RapportZeile>((von, bis) => c.from('regierapport').select(RAPPORT_SPALTEN).neq('status', 'bestaetigt').order('id').range(von, bis)),
+    alle<RapportZeile>((von, bis) => c.from('regierapport').select(RAPPORT_SPALTEN).eq('status', 'bestaetigt').gte('bestaetigt_am', seit.toISOString()).order('id').range(von, bis)),
+  ]);
+  const rapporte = [...offen, ...bestaetigt];
+  return { kachel: regieKachel(rapporte, heuteIso), zusatz: zusatzUebersicht(auftraege, rapporte, heuteIso) };
 }
 
 export interface RegieMonat {

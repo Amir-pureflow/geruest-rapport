@@ -17,26 +17,25 @@
  * Regel aus CLAUDE.md «Nicht bauen»: keine Mitarbeiter-Bewertung. Darum zeigen
  * die Diagramme Arbeit, Geld und Abläufe — nie eine Rangliste von Personen.
  *
- * Die Regie-Diagramme (Trichter, Regie je Monat, Fristen) stehen unten. Sie werden nur
+ * Die Regie-Teile (Zusatzaufträge in drei Stufen, Regie je Monat, Fristen) stehen unten. Sie werden nur
  * gezeichnet, wenn die Firma den Schalter `MODUS_ERFASSUNG = regie` hat (02.10.2026) —
  * und sind seit 20.09. im gleichen Flächen-Stil wie die Wochenbalken, nicht mehr als SVG.
  *
  * Farben: eigene Datenfarben statt der Text-Tokens (die sind zu dunkel und zu
  * grau, um als Flächen unterscheidbar zu sein). Auf Farbfehlsichtigkeit geprüft.
  */
-import type { ReactNode } from 'react';
-import { Check } from 'lucide-react';
+import { Fragment, type ReactNode } from 'react';
+import { ArrowRight, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { addTage, ausIso, iso, stunden } from '../lib/datum';
 import { formatChf } from '../lib/tarif';
+import type { NaechsterSchritt, StufeKey, Stufen } from '../lib/zusatzuebersicht';
 
 export const DATENFARBE = {
   normal: '#3f3f46',
   ueber: '#111113',
   offen: '#9a9aa3',
   bestaetigt: '#178a4c',
-  /** Trichterstufen hell → dunkel: je weiter fortgeschritten, desto kräftiger. */
-  stufe: ['#e4e4e7', '#c4c4cb', '#9a9aa3', '#5e5e66', '#111113'],
 } as const;
 
 /** Fr. 1'711 — ohne Rappen, für knappe Beschriftungen im Diagramm. */
@@ -361,46 +360,55 @@ export function RegieMonate({
   );
 }
 
-export interface Stufe {
-  key: string;
-  titel: string;
-  anzahl: number;
-  zu: string;
-}
+/** Die drei Stufen der Karte «Zusatzaufträge»: Farbe aus index.css — Bernstein wartet aufs Büro, Stahlblau beim Kunden, Grün bestätigt. */
+const ZUSATZ_STUFEN: { key: StufeKey; titel: string; zu: string; flaeche: string; zahl: string }[] = [
+  // «Offen» führt zu den Zusatzaufträgen; sind es nur Entwürfe, zur Regie-Liste
+  { key: 'offen', titel: 'Offen', zu: '/zusatzauftrag', flaeche: 'bg-amber-soft hover:shadow-[inset_0_0_0_1.5px_var(--color-amber)]', zahl: 'text-amber-deep' },
+  { key: 'beim_kunden', titel: 'Beim Kunden', zu: '/regie', flaeche: 'bg-steel-soft hover:shadow-[inset_0_0_0_1.5px_var(--color-steel)]', zahl: 'text-steel' },
+  { key: 'bestaetigt', titel: 'Bestätigt', zu: '/regie', flaeche: 'bg-good-soft hover:shadow-[inset_0_0_0_1.5px_var(--color-good)]', zahl: 'text-good-deep' },
+];
 
 /**
- * Trichter: wo stehen die Zusatzaufträge gerade? Die Stufen kommen aus der Sicht
- * `zusatzauftrag_stand` — bestellt → gemeldet → im Regierapport → beim Kunden → bestätigt.
- * Waagrechte Balken, weil die Stufennamen Platz brauchen.
+ * Regie und Zusatzaufträge (Konzept A, Amir 03.12.2026 — ersetzt den Trichter mit fünf Balken: «sieht sehr komisch aus»).
+ * Oben drei Stufen als Felder mit grosser Zahl, je ein Link zur passenden Liste; darunter höchstens drei nächste
+ * Schritte (Fristen und Rückfragen zuerst, auch von Regierapporten ohne Auftrag). Stufen (Aufträge ohne Rapport +
+ * Regierapporte, gleich gezählt wie Kachel und Regie-Liste) und Schritte rechnet `lib/zusatzuebersicht.ts`.
  */
-export function Trichter({ stufen, ohneMeldung }: { stufen: Stufe[]; ohneMeldung: number }) {
-  const max = Math.max(...stufen.map((s) => s.anzahl), 1);
-  const gesamt = stufen.reduce((s, x) => s + x.anzahl, 0);
-  if (gesamt === 0) return <LeerHinweis text="Keine Zusatzaufträge in diesem Zeitraum." />;
-
+export function ZusatzStufen({ stufen, schritte }: { stufen: Stufen; schritte: NaechsterSchritt[] }) {
+  const gesamt = stufen.offen + stufen.beim_kunden + stufen.bestaetigt;
+  if (gesamt === 0 && schritte.length === 0) return <LeerHinweis text="Keine offenen Zusatzaufträge oder Regierapporte" />;
   return (
     <div>
-      <ul className="space-y-1.5">
-        {stufen.map((s, i) => (
-          <li key={s.key}>
-            <Link to={s.zu} className="group flex items-center gap-3 rounded-[8px] px-1 py-1 transition hover:bg-ground/70">
-              <span className="w-[8.5rem] shrink-0 text-[13px] text-ink2">{s.titel}</span>
-              <span className="flex h-4 flex-1 items-center">
-                <span
-                  className="h-full rounded-[4px] transition-[width]"
-                  style={{ width: `${Math.max((s.anzahl / max) * 100, s.anzahl > 0 ? 3 : 0)}%`, background: DATENFARBE.stufe[i] }}
-                />
-              </span>
-              <span className="w-6 shrink-0 text-right font-mono text-[13px] tabular-nums text-ink">{s.anzahl}</span>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1 sm:gap-2">
+        {ZUSATZ_STUFEN.map((s, i) => (
+          <Fragment key={s.key}>
+            {i > 0 && <ArrowRight size={14} strokeWidth={2} className="self-center text-ink3" aria-hidden="true" />}
+            <Link to={s.key === 'offen' && stufen.offenAuftraege === 0 && stufen.offen > 0 ? '/regie' : s.zu} className={'min-w-0 rounded-[14px] px-2.5 py-3 transition-shadow sm:px-3.5 sm:py-3.5 ' + s.flaeche}>
+              <span className={'block text-[26px] font-bold leading-none tabular-nums tracking-tight sm:text-[30px] ' + s.zahl}>{stufen[s.key]}</span>
+              <span className="mt-1.5 block text-[12.5px] font-semibold leading-tight text-ink2 sm:text-[13px]">{s.titel}</span>
             </Link>
-          </li>
+          </Fragment>
         ))}
-      </ul>
-      {ohneMeldung > 0 && (
-        <p className="mt-3 border-t border-line pt-2.5 text-xs text-ink3">
-          <strong className="font-semibold text-accent-deep">{ohneMeldung}</strong> davon: geplanter Tag vorbei, noch keine
-          Meldung — nachfragen.
+      </div>
+      {schritte.length === 0 ? (
+        <p className="mt-4 border-t border-line pt-4 text-[13px] text-ink3">
+          {stufen.offen + stufen.beim_kunden === 0 ? 'Keine offenen Zusatzaufträge oder Regierapporte' : 'Gerade nichts zu tun.'}
         </p>
+      ) : (
+        <ul className="mt-4 divide-y divide-line border-t border-line">
+          {schritte.map((n) => (
+            <li key={n.id}>
+              <Link to={n.zu} className="group flex items-center gap-3 py-3 transition-colors hover:bg-ground/70">
+                <span className={'h-2 w-2 flex-none rounded-full ' + (n.dringend ? 'bg-amber' : 'bg-ink3/70')} aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-[14px] font-semibold leading-snug text-ink">{n.titel}</span>
+                  <span className={'block text-[12.5px] leading-snug ' + (n.dringend ? 'text-amber-deep' : 'text-ink3')}>{n.text}</span>
+                </span>
+                <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-steel">Öffnen ›</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

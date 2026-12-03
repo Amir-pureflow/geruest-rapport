@@ -212,7 +212,7 @@ export function erzeugeDemoRegie(d: DemoBetrieb, opts: { heute: Date; userId: st
     }
   }
 
-  // Offene Zusatzaufträge: heute und die nächsten Tage — damit der Trichter die Stufe «bestellt» zeigt
+  // Offene Zusatzaufträge: heute und die nächsten Tage — damit die Startseite offene Zusatzaufträge zeigt
   const aktive = d.baustellen.filter((b) => b.status === 'aktiv');
   const fertige = d.baustellen.filter((b) => b.status === 'fertig_gemeldet');
   if (aktive.length > 0) {

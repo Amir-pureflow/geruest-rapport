@@ -77,6 +77,7 @@ export function Kachel({
   warn,
   farbe,
   fortschritt,
+  hinweis,
   icon: Icon,
 }: {
   zu: string;
@@ -87,6 +88,11 @@ export function Kachel({
   warn?: boolean;
   farbe?: KachelFarbe;
   fortschritt?: { von: number; bis: number };
+  /**
+   * Kleiner Bernstein-Hinweis unter dem Text, nur wenn etwas nicht stimmt («1 Frist abgelaufen», Konzept A 03.12.2026).
+   * Ohne `hinweis` sieht die Kachel aus wie immer.
+   */
+  hinweis?: string;
   icon?: LucideIcon;
 }) {
   const gewaehlt = farbe ?? (warn ? 'gelb' : 'neutral');
@@ -119,6 +125,12 @@ export function Kachel({
           </span>
         )}
         {label && <span className="mt-1.5 block text-xs leading-snug text-ink2 lg:text-[13px]">{label}</span>}
+        {hinweis && (
+          <span className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-amber-soft px-2.5 py-0.5 text-[11.5px] font-bold leading-snug text-amber-deep">
+            <span className="h-1.5 w-1.5 flex-none rounded-full bg-amber" aria-hidden="true" />
+            {hinweis}
+          </span>
+        )}
       </span>
     </Link>
   );
