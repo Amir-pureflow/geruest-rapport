@@ -613,7 +613,7 @@ Lesende Prüfung genauso, mit SQL statt `-f` (z. B. `select … from information
 
 ```
 src/seiten/Ansicht.tsx            Erste Seite: Welche Ansicht? (vier Knöpfe, kein Login)
-src/seiten/Start.tsx              Verteiler je Ansicht; Bauführer-Dashboard: Teams heute, Vorwoche zu prüfen, Überstunden offen, Diagramm, Team-Board
+src/seiten/Start.tsx              Verteiler je Ansicht; Bauführer-Dashboard: Kacheln Teams heute, Freigabe, Überstunden (+ im Regie-Modus «Regie»: Betrag beim Kunden, Hinweis bei abgelaufener Frist — Konzept A 03.12.2026), «Freigabe diese Woche», im Regie-Modus Karte «Zusatzaufträge» (3 Stufen + höchstens 3 nächste Schritte, letzte 60 Tage), Team-Board
 src/seiten/StartChef.tsx          Chefmonteur: Team, heute, laufende Woche
 src/seiten/StartMonteur.tsx       Monteur: «Meine Woche» — eigene Stunden (mit Zeiten), nur lesen
 src/seiten/StartSekretariat.tsx   Sekretariat: Stunden je Mitarbeiter, Temporärbüros, Export, Verwaltung
@@ -624,7 +624,7 @@ src/seiten/Anmelden.tsx           Anmeldung der Firma — die erste Seite
 src/seiten/verwaltung/Konto.tsx   Im Mitarbeiter-Dialog: Benutzerkonto anlegen, Passwort neu, löschen (RPCs aus 0034)
 src/lib/benutzername.ts           vorname.nachname, Adresse mit Firmen-Domain, Passwortvorschlag (+ Tests)
 src/seiten/verwaltung/Einstellungen.tsx  Die drei Schalter umlegen (lädt die App danach neu)
-src/ui/Karten.tsx                 NavKarte, Kachel, MONATE — gemeinsam für alle Startseiten
+src/ui/Karten.tsx                 NavKarte, Kachel (optional `hinweis` = Bernstein-Pille), MONATE — gemeinsam für alle Startseiten
 src/seiten/Tag.tsx                Tagesübersicht: welche Teams haben gemeldet, welche nicht
 src/seiten/Erfassung.tsx          Teamgerät: Kacheln, Anwesenheit (+ Gäste), Stundenzahl oder Zeiten von–bis, Sprachnotiz als Bemerkung zum Tag, Fotos
 src/seiten/Cockpit.tsx            Wochenübersicht: Raster Team × Tag (Farbe = Stand), Tag öffnen = Personen mit Stunden/Zeiten, Korrektur, Überstunden-Karte, Bemerkung, Freigabe
@@ -638,6 +638,7 @@ src/lib/kennzahlen.ts             Diagramm «Freigabe Vorwoche» und Team-Board
 src/lib/demo.ts                   Deterministischer Demo-Betrieb (Meldungen mit Überstunden + Notizen) + Tests
 src/lib/demo_regie.ts             Demodaten für den Regie-Modus: Zusatzaufträge, Regierapporte in allen Stadien, Zustellnachweise
 src/lib/regie.ts                  Regierapport: Stand ableiten, Fristen, Nummern + Tests
+src/lib/zusatzuebersicht.ts       Startseite Regie: Stand aus zusatzauftrag_stand → Offen/Beim Kunden/Bestätigt, nächste Schritte, Kachel «Regie» (+ Tests)
 src/lib/funktionsfehler.ts        Fehler aus Edge Functions lesbar machen (Grund der Function statt «non-2xx») + Tests
 src/lib/kundenlink.ts             Kundenlink: Antwort der Function deuten (404/409/410, schon bestätigt) + Tests
 src/lib/tarif.ts                  SGUV-Tarife, Materialmiete, Etappenzuschlag + Tests (Modellfall Fr. 955.93)
@@ -671,7 +672,7 @@ src/ui/AdressSuche.tsx            Adresssuche mit Trefferliste (Baustellen, Werk
 src/seiten/Bestaetigung.tsx       Kundenlink ohne Login (/b/:token) — nur im Regie-Modus
 src/lib/datum.ts                  Wochen-/Datumshelfer, NORMALTAG_MIN
 src/lib/foto.ts                   Fotos verkleinern (1600 px, JPEG) vor Queue/Upload
-src/ui/Diagramm.tsx               DiagrammKarte, WochenTeams — je Tag eine Zeile mit Spur (Flächen, keine Bibliothek, kein SVG)
+src/ui/Diagramm.tsx               DiagrammKarte, WochenTeams — je Tag eine Zeile mit Spur (Flächen, keine Bibliothek, kein SVG); ZusatzStufen (ersetzt 03.12.2026 den Trichter), RegieMonate, Fristen
 src/lib/wetter.ts                 Wetter: Piktogramm → Art, Warnungen (Sturm, Regen, Schnee, Frost), Text (+ Tests)
 src/ui/WetterZeichen.tsx          Wetter im Kopf der Planung, Warnzeichen der Tageszeile, Zeile im Tag
 src/seiten/verwaltung/AdressenNachtragen.tsx  Adressen gesammelt aus den Bezeichnungen (sicher / prüfen / nicht gefunden)

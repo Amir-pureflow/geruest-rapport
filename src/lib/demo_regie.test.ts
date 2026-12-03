@@ -73,7 +73,7 @@ describe('Demodaten Regie — nur für Firmen mit MODUS_ERFASSUNG = regie', () =
     for (const rap of r.regierapporte) {
       expect(r.zusatzauftraege.some((za) => za.id === rap.zusatzauftrag_id)).toBe(true);
     }
-    // Die sechs Planungs-Aufträge sind heute oder später — sie füllen die Trichterstufe «bestellt»
+    // Die sechs Planungs-Aufträge sind heute oder später — sie füllen die Stufe «Offen» der Startseite
     const kuenftig = r.zusatzauftraege.filter((za) => za.geplant_fuer >= '2026-09-03');
     expect(kuenftig.length).toBeGreaterThanOrEqual(6);
     // Genau einer wurde nie Regie, mit Grund und Zeitpunkt

@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlarmClock, Banknote, CalendarCheck, PhoneCall, Send, Users } from 'lucide-react';
+import { AlarmClock, CalendarCheck, Mail, Users } from 'lucide-react';
 import { freiGrund, naechsterArbeitstag } from '../lib/feiertage';
 import { gemerkt, merken } from '../lib/merker';
 import { initialen, teamFarbe, teamKuerzel } from '../lib/teamStil';
 import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
-import { alle, alleOderFehler } from '../lib/abfrage';
+import { alle } from '../lib/abfrage';
 import { useAuffrischen, useNeuesteAnfrage } from '../lib/auffrischen';
 import { addTage, iso, kurz, kw, lang, montag } from '../lib/datum';
 import { flushNachSupabase, offeneAnzahl } from '../lib/db';
-import { Kachel, MONATE, NavKarte } from '../ui/Karten';
+import { Kachel, NavKarte } from '../ui/Karten';
 import { navFuer } from '../ui/Shell';
-import { DiagrammKarte, Trichter, WochenTeams } from '../ui/Diagramm';
+import { DiagrammKarte, WochenTeams, ZusatzStufen } from '../ui/Diagramm';
 import { TeamBoard } from '../ui/TeamBoard';
-import { teamStand, trichter, wochenTeams, type TeamStand, type TrichterDaten, type WochenTag } from '../lib/kennzahlen';
+import { regieStart, teamStand, wochenTeams, type TeamStand, type WochenTag } from '../lib/kennzahlen';
+import type { RegieKachel, ZusatzUebersicht } from '../lib/zusatzuebersicht';
 import { useAnsicht } from '../lib/ansicht';
 import { einstellungen, gelbePersonen } from '../lib/einstellungen';
 import { formatChf } from '../lib/tarif';
@@ -60,7 +61,7 @@ interface FreierTag {
 }
 /** Was die Startseite im Zwischenspeicher hält */
 interface StartDaten {
-  k: Kennzahlen; rz: RegieZahlen | null; tr: TrichterDaten | null; woche: WochenTag[] | null;
+  k: Kennzahlen; rz: RegieZahlen | null; woche: WochenTag[] | null;
   stand: TeamStand[] | null; frei: FreierTag | null; freigabeMo: Date;
 }
 const WOCHENTAG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -85,22 +86,11 @@ function ueberTage(zeilen: UeberZeile[], regie: boolean): number {
 /**
  * Nur im Regie-Modus (Firmen-Schalter `MODUS_ERFASSUNG`, 02.10.2026). Steht getrennt, damit die
  * Grundabfrage ohne Regie keine Tabelle anfasst, die diese Firma nicht benutzt.
+ * Seit Konzept A (03.12.2026) eine Kachel «Regie» und die Karte «Zusatzaufträge» statt vier Kacheln und Trichter.
  */
 interface RegieZahlen {
-  /** offene Zusatzaufträge (bestellt oder gemeldet) */
-  offeneAuftraege: number;
-  /** davon heute geplant */
-  heuteGeplant: number;
-  /** bestellt, geplanter Tag vorbei, keine Meldung — der Moment zum Nachfragen */
-  ohneMeldung: number;
-  /** Regie in Arbeit (alles ausser bestätigt), davon älter als 30 Tage */
-  inArbeitRappen: number;
-  inArbeitAltRappen: number;
-  /** Rapporte beim Kunden, und wie viele davon über der Frist sind */
-  beimKunden: number;
-  ueberfaellig: number;
-  /** diesen Monat verschickt */
-  monatRappen: number;
+  kachel: RegieKachel;
+  zusatz: ZusatzUebersicht;
 }
 
 /** Ein Satz pro Bereich fürs Handy-Menü — die Reihenfolge kommt aus der Seitenleiste (eine Ordnung für beide). */
@@ -128,17 +118,17 @@ export function Start() {
 /**
  * Bauführer: Kennzahlen, Tagesstand der Teams, alle Bereiche.
  *
- * Regie, Zusatzaufträge und der Trichter kommen nur, wenn die Firma `MODUS_ERFASSUNG = regie`
+ * Regie und Zusatzaufträge kommen nur, wenn die Firma `MODUS_ERFASSUNG = regie`
  * gesetzt hat (Verwaltung → Einstellungen, 02.10.2026). Bei der Gerüst GmbH macht SORBA die Regie.
  */
 function StartBauf() {
   const regie = einstellungen().erfassung === 'regie';
   // Zwischenspeicher (15.11.2026): zurück auf die Startseite = sofort der letzte Stand, geladen wird still dahinter
-  const schluessel = `start|${iso(new Date())}|${regie ? 'r' : 'w'}`;
+  // «start2» seit Konzept A (03.12.2026): die Regie-Zahlen haben eine neue Form, ein alter Stand passt nicht mehr
+  const schluessel = `start2|${iso(new Date())}|${regie ? 'r' : 'w'}`;
   const [vorher] = useState(() => gemerkt<StartDaten>(schluessel));
   const [k, setK] = useState<Kennzahlen | null>(vorher?.k ?? null);
   const [rz, setRz] = useState<RegieZahlen | null>(vorher?.rz ?? null);
-  const [tr, setTr] = useState<TrichterDaten | null>(vorher?.tr ?? null);
   const [wartend, setWartend] = useState<{ anzahl: number; grund?: string } | null>(null);
   const [fehler, setFehler] = useState('');
   const [woche, setWoche] = useState<WochenTag[] | null>(vorher?.woche ?? null);
@@ -150,8 +140,8 @@ function StartBauf() {
   const [freigabeMo, setFreigabeMo] = useState<Date>(() => vorher?.freigabeMo ?? montag(new Date()));
   // Jeden neuen Stand merken
   useEffect(() => {
-    if (k) merken<StartDaten>(schluessel, { k, rz, tr, woche, stand, frei, freigabeMo });
-  }, [schluessel, k, rz, tr, woche, stand, frei, freigabeMo]);
+    if (k) merken<StartDaten>(schluessel, { k, rz, woche, stand, frei, freigabeMo });
+  }, [schluessel, k, rz, woche, stand, frei, freigabeMo]);
   const anfrage = useNeuesteAnfrage();
 
   /**
@@ -267,38 +257,11 @@ function StartBauf() {
 
     if (!regie) return;
     // Regie-Teil: eigener Block, eigene Fehlerbehandlung — stolpert er, bleibt der Rest der Seite stehen
-    // Monatsanfang 00:00 Ortszeit als Zeitpunkt — ein Datum allein hiesse 00:00 UTC, also 02:00 bei uns
-    const monatsStart = new Date(heute.getFullYear(), heute.getMonth(), 1).toISOString();
-    const [za, zaHeute, om, ia, bk, uf, rm] = await Promise.all([
-      c.from('zusatzauftrag_stand').select('id', { count: 'exact', head: true }).in('stand', ['bestellt', 'gemeldet']),
-      c.from('zusatzauftrag_stand').select('id', { count: 'exact', head: true }).eq('stand', 'bestellt').eq('geplant_fuer', heuteIso),
-      c.from('zusatzauftrag_stand').select('id', { count: 'exact', head: true }).eq('ohne_meldung', true),
-      alleOderFehler<{ betrag_rappen: number | null; versendet_am: string | null; erstellt_am: string }>((a, b) => c.from('regierapport').select('betrag_rappen,versendet_am,erstellt_am').neq('status', 'bestaetigt').order('id').range(a, b)),
-      c.from('regierapport').select('id', { count: 'exact', head: true }).in('status', ['versendet', 'rueckfrage']),
-      c.from('regierapport').select('id', { count: 'exact', head: true }).or(`status.eq.frist_abgelaufen,and(status.eq.versendet,frist_bis.lt.${heuteIso})`),
-      // Verschickt = Versanddatum zählt, nicht das Anlegen des Entwurfs
-      alleOderFehler<{ betrag_rappen: number | null }>((a, b) => c.from('regierapport').select('betrag_rappen').gte('versendet_am', monatsStart).neq('status', 'entwurf').order('id').range(a, b)),
-    ]);
-    if (!aktuell() || [za, zaHeute, om, ia, bk, uf, rm].some((r) => r.error)) return;
-    const dreissigTage = Date.now() - 30 * 86400000;
-    const inArbeit = ia.data ?? [];
-    setRz({
-      offeneAuftraege: za.count ?? 0,
-      heuteGeplant: zaHeute.count ?? 0,
-      ohneMeldung: om.count ?? 0,
-      inArbeitRappen: inArbeit.reduce((s, r) => s + (r.betrag_rappen ?? 0), 0),
-      inArbeitAltRappen: inArbeit
-        .filter((r) => new Date(r.versendet_am ?? r.erstellt_am).getTime() < dreissigTage)
-        .reduce((s, r) => s + (r.betrag_rappen ?? 0), 0),
-      beimKunden: bk.count ?? 0,
-      ueberfaellig: uf.count ?? 0,
-      monatRappen: (rm.data ?? []).reduce((s, r) => s + (r.betrag_rappen ?? 0), 0),
-    });
     try {
-      const t = await trichter(c);
-      if (aktuell()) setTr(t);
+      const r = await regieStart(c, heuteIso);
+      if (aktuell()) setRz(r);
     } catch {
-      /* Trichter bleibt, wie er war */
+      /* Regie-Zahlen bleiben, wie sie waren */
     }
   }, [regie, anfrage]);
   useEffect(() => { void laden(); }, [laden]);
@@ -344,16 +307,17 @@ function StartBauf() {
           </p>
         )}
         {!k && !fehler && supabase && (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3" aria-busy="true">
-            {Array.from({ length: 3 }, (_, i) => (
-              <div key={i} className={'card h-[104px] animate-pulse bg-surface-2 md:h-[116px] ' + (i === 0 ? 'col-span-2 md:col-span-1' : '')} />
+          <div className={'grid grid-cols-2 gap-3 ' + (regie ? 'lg:grid-cols-4' : 'md:grid-cols-3')} aria-busy="true">
+            {Array.from({ length: regie ? 4 : 3 }, (_, i) => (
+              <div key={i} className={'card h-[104px] animate-pulse bg-surface-2 md:h-[116px] ' + (i === 0 || i === 3 ? 'col-span-2 md:col-span-1' : '')} />
             ))}
           </div>
         )}
         {k && (
           <>
-            {/* Handy: der Tagesstand steht oben über die ganze Breite, die zwei Zahlen zur Vorwoche darunter */}
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            {/* Handy: der Tagesstand steht oben über die ganze Breite, die zwei Zahlen zur Vorwoche darunter.
+                Regie-Modus (Konzept A, 03.12.2026): eine Reihe mit vier Kacheln — «Regie» als vierte; iPad hochkant 2 × 2. */}
+            <div className={'grid grid-cols-2 gap-3 ' + (regie ? 'lg:grid-cols-4' : 'md:grid-cols-3')}>
               <div className="col-span-2 md:col-span-1">
                 {frei ? (
                   <Kachel
@@ -396,41 +360,24 @@ function StartBauf() {
                 icon={AlarmClock}
                 farbe="gelb"
               />
+              {regie && (
+                <div className="col-span-2 md:col-span-1">
+                  {rz ? (
+                    <Kachel
+                      zu="/regie"
+                      icon={Mail}
+                      titel="Regie"
+                      wert={formatChf(rz.kachel.rappen)}
+                      label={`${rz.kachel.anzahl} ${rz.kachel.anzahl === 1 ? 'Rapport' : 'Rapporte'} beim Kunden`}
+                      hinweis={rz.kachel.fristAbgelaufen > 0 ? `${rz.kachel.fristAbgelaufen} ${rz.kachel.fristAbgelaufen === 1 ? 'Frist' : 'Fristen'} abgelaufen` : undefined}
+                      farbe="neutral"
+                    />
+                  ) : (
+                    <div className="card h-full min-h-[104px] animate-pulse bg-surface-2 md:min-h-[116px]" aria-busy="true" />
+                  )}
+                </div>
+              )}
             </div>
-
-            {/* Regie: eigene Reihe, damit die Stunden oben ungestört bleiben */}
-            {rz && (
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <Kachel
-                  zu="/zusatzauftrag"
-                  icon={PhoneCall}
-                  titel="Zusatzaufträge"
-                  wert={String(rz.offeneAuftraege)}
-                  label={
-                    rz.ohneMeldung > 0
-                      ? `offen · ${rz.ohneMeldung} ohne Meldung vom Team`
-                      : rz.heuteGeplant > 0
-                        ? `offen · ${rz.heuteGeplant} heute geplant`
-                        : 'offen'
-                  }
-                  farbe="blau"
-                />
-                <Kachel
-                  zu="/regie"
-                  icon={Banknote}
-                  titel="Regie in Arbeit"
-                  wert={formatChf(rz.inArbeitRappen)}
-                  label={
-                    rz.inArbeitAltRappen > 0
-                      ? `${formatChf(rz.inArbeitAltRappen)} älter als 30 Tage`
-                      : `${rz.beimKunden} beim Kunden`
-                  }
-                  farbe="gelb"
-                />
-                <Kachel zu="/regie" icon={AlarmClock} titel="Fristen" wert={String(rz.ueberfaellig)} label="abgelaufen — nachfassen" farbe="rot" />
-                <Kachel zu="/auswertung" icon={Send} titel="Verschickt" wert={formatChf(rz.monatRappen)} label={`Regie im ${MONATE[heute.getMonth()]}`} farbe="gruen" />
-              </div>
-            )}
 
             {/* Handy: derselbe Knopf wie oben am PC — dort ist er in der Kopfzeile */}
             {k.aelterOffen > 0 && (
@@ -442,7 +389,7 @@ function StartBauf() {
         )}
 
         {/* Seit 20.09. auch am Handy: die Säulen haben feste Höhe und passen in die schmale Spalte */}
-        <div className={'grid gap-4 ' + (tr ? 'lg:grid-cols-2' : '')}>
+        <div className={'grid gap-4 ' + (rz ? 'lg:grid-cols-2' : '')}>
           {woche && (
             <DiagrammKarte
               titel={iso(freigabeMo) === iso(montag(heute)) ? 'Freigabe diese Woche' : iso(freigabeMo) === vorwoche ? 'Freigabe Vorwoche' : `Freigabe Woche ${kw(freigabeMo)}`}
@@ -452,13 +399,13 @@ function StartBauf() {
               <WochenTeams tage={woche} woche={iso(freigabeMo)} teamNamen={new Map((stand ?? []).map((t) => [t.id, t.bezeichnung]))} />
             </DiagrammKarte>
           )}
-          {tr && (
+          {rz && (
             <DiagrammKarte
               titel="Zusatzaufträge"
-              unter="Wo sie stehen — letzte 60 Tage, Stand abgeleitet"
-              aktion={<Link to="/auswertung" className="shrink-0 text-xs font-semibold text-steel">Auswertung ›</Link>}
+              unter="Was der Kunde zusätzlich bestellt hat"
+              aktion={<Link to="/zusatzauftrag" className="shrink-0 text-xs font-semibold text-steel">Alle ansehen ›</Link>}
             >
-              <Trichter stufen={tr.stufen} ohneMeldung={tr.ohneMeldung} />
+              <ZusatzStufen stufen={rz.zusatz.stufen} schritte={rz.zusatz.schritte} />
             </DiagrammKarte>
           )}
         </div>
