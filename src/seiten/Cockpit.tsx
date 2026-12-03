@@ -145,14 +145,15 @@ function gelbAbText(): string {
  * mit kräftiger Zahl und Status-Punkt, leere Tage treten zurück (vorher eine Reihe grauer Kästen, in der
  * der eine offene Tag unterging). «Offen» ist blau wie «gemeldet» beim Vorarbeiter.
  */
-// 10.11.2026 Konzept A (Amir: «nicht clean, Kontrast nicht gut»): gefüllte Kacheln in der Farbe des Stands, Zahl und
-// Schrift in der dunklen Stufe derselben Farbe — klarer Kontrast; leere Werktage schraffiert statt gestrichelter Kästen.
-const ZELLE: Record<ZellStatus, { kachel: string; rand: string; punkt: string; wort: string; zeichen: string }> = {
-  leer: { kachel: 'bg-[repeating-linear-gradient(-45deg,#fbfaf8,#fbfaf8_6px,#f5f3ef_6px,#f5f3ef_12px)]', rand: '', punkt: '', wort: '', zeichen: '' },
-  gruen: { kachel: 'bg-steel-soft text-steel', rand: 'ring-1 ring-steel/15 hover:ring-steel/50', punkt: 'bg-steel', wort: 'text-steel', zeichen: '●' },
-  frei: { kachel: 'bg-good-soft text-good-deep', rand: 'ring-1 ring-good/15 hover:ring-good/50', punkt: 'bg-good', wort: 'text-good-deep', zeichen: '✓' },
-  gelb: { kachel: 'bg-amber-soft text-amber-deep', rand: 'ring-1 ring-amber/25 hover:ring-amber/60', punkt: 'bg-amber', wort: 'text-amber-deep', zeichen: '▲' },
-  rot: { kachel: 'bg-accent-soft text-accent-deep', rand: 'ring-1 ring-accent/20 hover:ring-accent/60', punkt: 'bg-accent', wort: 'text-accent-deep', zeichen: '!' },
+// 03.12.2026 Konzept A «Weiss mit Farbstrich» (Amir: «dieses Blau sieht nicht so clean aus — moderner»): weisse Kacheln,
+// Zahl dunkel, der Stand nur als feiner Strich links und im Wort darunter. Nur «gelb»/«rot» bekommen eine zarte Fläche,
+// damit die Entscheidungen auffallen. Leere Werktage gestrichelt umrandet. (Vorher, 10.11.: gefüllte Farbkacheln.)
+const ZELLE: Record<ZellStatus, { kachel: string; rand: string; strich: string; wort: string; zeichen: string }> = {
+  leer: { kachel: 'border border-dashed border-line-strong/70 bg-transparent', rand: '', strich: '', wort: '', zeichen: '' },
+  gruen: { kachel: 'border border-line bg-surface text-ink shadow-[0_1px_2px_rgb(17_17_19/0.04)]', rand: 'hover:border-steel/40', strich: 'bg-steel', wort: 'text-ink3', zeichen: '' },
+  frei: { kachel: 'border border-line bg-surface text-ink shadow-[0_1px_2px_rgb(17_17_19/0.04)]', rand: 'hover:border-good/40', strich: 'bg-good', wort: 'text-good-deep', zeichen: '✓' },
+  gelb: { kachel: 'border border-amber/30 bg-[#fffbf0] text-ink shadow-[0_1px_2px_rgb(17_17_19/0.04)]', rand: 'hover:border-amber/60', strich: 'bg-amber', wort: 'text-amber-deep', zeichen: '' },
+  rot: { kachel: 'border border-accent/25 bg-accent-soft/50 text-ink shadow-[0_1px_2px_rgb(17_17_19/0.04)]', rand: 'hover:border-accent/50', strich: 'bg-accent', wort: 'text-accent-deep', zeichen: '' },
 };
 
 export function Cockpit() {
@@ -985,16 +986,18 @@ export function Cockpit() {
                             disabled={t.status === 'leer'}
                             onClick={() => tagUmschalten(z.team.id, t.datum)}
                             aria-label={`${tagName(t.datum)}: ${t.status === 'leer' ? 'keine Meldung' : stunden(t.min) + ' h'}`}
-                            className={'@container flex min-h-[56px] flex-col justify-center rounded-[12px] px-1 py-1.5 text-center leading-tight transition sm:items-start sm:px-2.5 sm:text-left ' + (leiseLeer ? 'bg-transparent' : ZELLE[t.status].kachel) + ' ' + (aktiv ? 'ring-2 ring-accent' : markiert ? 'ring-2 ring-steel/70' : ZELLE[t.status].rand)}
+                            className={'@container relative flex min-h-[56px] flex-col justify-center rounded-[12px] px-1 py-1.5 text-center leading-tight transition sm:items-start sm:pl-3.5 sm:pr-2.5 sm:text-left ' + (leiseLeer ? 'bg-transparent' : ZELLE[t.status].kachel) + ' ' + (aktiv ? 'ring-2 ring-accent' : markiert ? 'ring-2 ring-steel/70' : ZELLE[t.status].rand)}
                           >
+                            {/* Konzept A (03.12.2026): Stand als feiner Strich links */}
+                            {t.status !== 'leer' && <span className={'absolute inset-x-3 bottom-0 h-[3px] rounded-t-full sm:inset-x-auto sm:left-0 sm:top-2.5 sm:bottom-2.5 sm:h-auto sm:w-[3px] sm:rounded-t-none sm:rounded-r-full ' + ZELLE[t.status].strich} aria-hidden="true" />}
                             {t.status === 'leer' ? (
                               <span className="w-full text-center text-[13px] text-ink3/50" aria-hidden="true">–</span>
                             ) : (
                               <>
-                                <span className="font-mono text-[14px] font-bold tabular-nums sm:text-[15px]">{stunden(t.min)}</span>
+                                <span className="font-mono text-[13px] font-bold tabular-nums sm:text-[15px]">{stunden(t.min)}</span>
                                 {/* Das Wort zum Stand steht in der Zelle; am Handy (schmale Zellen) nur die Kurzform */}
                                 <span className={'mt-0.5 hidden items-center gap-1 font-sans text-[10.5px] font-semibold whitespace-nowrap @[84px]:flex ' + ZELLE[t.status].wort}>
-                                  <span aria-hidden="true">{ZELLE[t.status].zeichen}</span>
+                                  {ZELLE[t.status].zeichen && <span aria-hidden="true">{ZELLE[t.status].zeichen}</span>}
                                   {zellWort(t.status, regie)}
                                 </span>
                                 <span className={'mt-0.5 block font-sans text-[10px] font-semibold @[84px]:hidden ' + ZELLE[t.status].wort}>{t.status === 'frei' ? '✓ frei' : t.status === 'gelb' || t.status === 'rot' ? (regie ? 'Regie?' : `>${gelbAbText()} h`) : 'offen'}</span>
