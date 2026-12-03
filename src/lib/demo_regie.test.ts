@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { erzeugeDemoBetrieb } from './demo';
 import { erzeugeDemoRegie } from './demo_regie';
 import { rund5 } from './tarif';
+import { linkAbgelaufen } from '../../supabase/functions/_shared/linkfrist';
 
 const baustellen = Array.from({ length: 217 }, (_, i) => ({
   id: `b${i}`,
@@ -116,4 +117,19 @@ describe('Demodaten Regie «klein» — nur echte Kundenaufträge (08.10.2026)',
     expect(rk.zusatzauftraege.filter((za) => za.status === 'erledigt_ohne_regie')).toHaveLength(1);
     for (const za of rk.zusatzauftraege) expect(za.besteller_rolle).toBe('Bauleitung');
   });
+});
+
+describe('Demo-Rapporte über den Kundenlink (T-4, 03.12.2026: Vorführung mit Regie)', () => {
+  // Der Link gilt 60 Tage nach Versand, 30 nach Bestätigung (_shared/linkfrist.ts). Die Demo rechnet relativ zu «heute»,
+  // also darf am Tag des Ladens kein Demo-Rapport schon «abgelaufen» (410) zeigen — für jeden Wochentag, beide Umfänge.
+  for (const umfang of ['klein', 'gross'] as const) {
+    it(`«${umfang}»: kein Rapport ist am Ladetag abgelaufen`, () => {
+      for (let t = 0; t < 14; t++) {
+        const tag = new Date(2026, 11, 1 + t, 7);
+        const b = erzeugeDemoBetrieb({ baustellen, heute: tag, userId, umfang });
+        const rr = erzeugeDemoRegie(b, { heute: tag, userId });
+        for (const x of rr.regierapporte) expect(linkAbgelaufen(x, tag.getTime())).toBe(false);
+      }
+    });
+  }
 });
