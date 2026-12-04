@@ -47,7 +47,7 @@ interface Zeile {
   firma: { name: string; briefkopf_name: string | null; briefkopf_mail: string | null; modus_erfassung: string | null; funk_nachtrag: boolean | null } | null;
   auftrag: {
     besteller_name: string | null; besteller_rolle: string | null; bestellt_am: string | null; kanal: string | null;
-    taetigkeit: string | null; geplant_fuer: string | null; notiz: string | null;
+    taetigkeit: string | null; geplant_fuer: string | null; geplant_bis?: string | null; notiz: string | null;
     baustelle: {
       bezeichnung: string | null; konto_nr: string | null; strasse: string | null; plz: string | null; ort: string | null;
       kunde: { name: string | null; email: string | null; weitere_emails: string | null; ansprechperson: string | null } | null;
@@ -68,11 +68,11 @@ Deno.serve(async (req) => {
     if (wer.rolle !== 'buero') return antwort(403, { fehler: 'Nachträge verschickt das Büro.' });
 
     const supa = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    const { data: roh } = await supa
-      .from('nachtrag')
-      .select('zusatzauftrag_id, firma_id, token, kunde_email, versendet_am, unterschrieben_am, abgelehnt_am, verlauf, firma:firma_id(name, briefkopf_name, briefkopf_mail, modus_erfassung, funk_nachtrag), auftrag:zusatzauftrag_id(besteller_name, besteller_rolle, bestellt_am, kanal, taetigkeit, geplant_fuer, notiz, baustelle:baustelle_id(bezeichnung, konto_nr, strasse, plz, ort, kunde:kunde_id(name, email, weitere_emails, ansprechperson)))')
-      .eq('zusatzauftrag_id', id)
-      .maybeSingle();
+    // T-25 (0069): mit dem letzten Tag (`geplant_bis`); fehlt die Spalte (0069 nicht eingespielt) → wie bisher ohne
+    const spalten = (bis: string) => `zusatzauftrag_id, firma_id, token, kunde_email, versendet_am, unterschrieben_am, abgelehnt_am, verlauf, firma:firma_id(name, briefkopf_name, briefkopf_mail, modus_erfassung, funk_nachtrag), auftrag:zusatzauftrag_id(besteller_name, besteller_rolle, bestellt_am, kanal, taetigkeit, geplant_fuer${bis}, notiz, baustelle:baustelle_id(bezeichnung, konto_nr, strasse, plz, ort, kunde:kunde_id(name, email, weitere_emails, ansprechperson)))`;
+    const abfrage = (bis: string) => supa.from('nachtrag').select(spalten(bis)).eq('zusatzauftrag_id', id).maybeSingle();
+    const mitBis = await abfrage(', geplant_bis');
+    const { data: roh } = mitBis.error && /geplant_bis/.test(mitBis.error.message ?? '') ? await abfrage('') : mitBis;
     const n = roh as unknown as Zeile | null;
     // Fremde Firma: wie «gibt es nicht» — nichts verraten
     if (!n || n.firma_id !== wer.firma) return antwort(404, { fehler: 'Nachtrag nicht gefunden.' });
@@ -127,6 +127,7 @@ Deno.serve(async (req) => {
       kanal: a?.kanal ?? null,
       bestellt_am: a?.bestellt_am ?? null,
       geplant_fuer: a?.geplant_fuer ?? null,
+      geplant_bis: a?.geplant_bis ?? null,
       firma: firmaName,
       kunde: kunde?.name ?? null,
     };

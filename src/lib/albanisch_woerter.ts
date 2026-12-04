@@ -455,6 +455,17 @@ const NEU_IN_RAPPORTO: Record<string, string> = {
 };
 for (const [de, sq] of Object.entries(NEU_IN_RAPPORTO)) if (!WOERTER.has(de)) WOERTER.set(de, sq);
 
+/** Zusatzauftrag über mehrere Tage (T-25, 0069): Umschalter und Hinweise im Feld «Wann?». Nur ergänzt, was fehlt. */
+const MEHRERE_TAGE: Record<string, string> = {
+  'Ein Tag': 'Një ditë',
+  'Mehrere Tage': 'Disa ditë',
+  'Erster Tag': 'Dita e parë',
+  'Letzter Tag': 'Dita e fundit',
+  'Zuerst den ersten Tag wählen.': 'Zgjidh fillimisht ditën e parë.',
+  'Der letzte Tag liegt vor dem ersten.': 'Dita e fundit është para së parës.',
+};
+for (const [de, sq] of Object.entries(MEHRERE_TAGE)) if (!WOERTER.has(de)) WOERTER.set(de, sq);
+
 export const MUSTER: Muster[] = [
   // Baustellen-Chat (T-19): Posteingang, Karte, Liste — Baustelle und Text bleiben, wie sie dastehen
   [/^Neue Nachricht · (.+)$/, 'Mesazh i ri · $1'],
@@ -574,6 +585,8 @@ export const MUSTER: Muster[] = [
   [/^Bei (.+):$/, 'Te $1:'],
   [/^(\d+(?:\.\d+)?) h (.+) \((\d+) Pers\., unterschiedlich\)$/, '$1 orë $2 ($3 pers., të ndryshme)'],
   [/^für (\d{1,2}\.\d{1,2}\.)$/, 'për $1'],
+  // Mehrere Tage (T-25): «für 7.12.–11.12.»
+  [/^für (\d{1,2}\.\d{1,2}\.)–(\d{1,2}\.\d{1,2}\.)$/, 'për $1–$2'],
   // «Plan geändert» ohne Posteingang (ältere Datenbank): «Montag (morgen):», «Marco ist in Team 3», «… — statt Eigerplatz»
   [/^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) \(morgen\):$/, (_m, t) => `${TAG_LANG[t]} (nesër):`],
   [/^(.+) ist in (.+)$/, '$1 është në $2'],

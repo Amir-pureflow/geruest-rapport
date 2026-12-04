@@ -10,6 +10,7 @@ import { ausIso, iso, lang, stunden } from '../lib/datum';
 import { taetigkeitText } from '../lib/zusatzauftrag';
 import { funktionsFehlerText } from '../lib/funktionsfehler';
 import { zeitCh } from '../lib/unterschrift';
+import { terminText } from '../lib/termin';
 
 /**
  * Phase 4 — der einzelne Regierapport:
@@ -50,7 +51,7 @@ interface Rapport {
   } | null;
   /** Vom Bauführer nachgereichte Bilder direkt am Rapport */
   foto: { id: string; pfad: string }[];
-  zusatzauftrag: { besteller_name: string; kanal: string; taetigkeit: string; geplant_fuer: string | null; bestellt_am: string; notiz: string | null } | null;
+  zusatzauftrag: { besteller_name: string; kanal: string; taetigkeit: string; geplant_fuer: string | null; geplant_bis?: string | null; bestellt_am: string; notiz: string | null } | null;
 }
 
 /** Status als feines Etikett: weiss, Haarlinie, farbiger Punkt (04.12.2026, Amir: «cleaner») */
@@ -298,13 +299,16 @@ export function RegieDetail() {
     if (!supabase || !id) return;
     const c = supabase;
     // Transkript-Spalten kommen mit Migration 0009 — fehlen sie noch, ohne sie laden
-    const auswahl = (mitTranskript: boolean) =>
+    // `geplant_bis` (mehrere Tage) kommt mit 0069 — fehlt es noch, ohne laden
+    const auswahl = (mitTranskript: boolean, mitBis = true) =>
       'id,status,nummer,betrag_rappen,frist_bis,versendet_am,bestaetigt_am,empfaenger_email,anhang_pfad,link_token,beschrieb,beschrieb_quelle,baustelle:baustelle_id(bezeichnung,konto_nr,kunde:kunde_id(email,ansprechperson)),tagesmeldung:tagesmeldung_id(id,datum,abweichung_typ,wer_hats_gewollt,transkript,' +
       (mitTranskript ? 'transkript_quelle,transkript_sprache,' : '') +
-      'audio_pfad,audio_sekunden,team:team_id(id,bezeichnung,chefmonteur:chefmonteur_id(name)),zeiteintrag(normal_min,ueber_min,status,mitarbeiter:mitarbeiter_id(name)),foto(id,pfad)),foto(id,pfad),zusatzauftrag:zusatzauftrag_id(besteller_name,kanal,taetigkeit,geplant_fuer,bestellt_am,notiz)';
+      'audio_pfad,audio_sekunden,team:team_id(id,bezeichnung,chefmonteur:chefmonteur_id(name)),zeiteintrag(normal_min,ueber_min,status,mitarbeiter:mitarbeiter_id(name)),foto(id,pfad)),foto(id,pfad),zusatzauftrag:zusatzauftrag_id(besteller_name,kanal,taetigkeit,geplant_fuer,' + (mitBis ? 'geplant_bis,' : '') + 'bestellt_am,notiz)';
     const rapportLaden = async () => {
-      const erst = await c.from('regierapport').select(auswahl(true)).eq('id', id).single();
-      if (erst.error && /transkript_\w+ does not exist/.test(erst.error.message)) return c.from('regierapport').select(auswahl(false)).eq('id', id).single();
+      let mitBis = true;
+      let erst = await c.from('regierapport').select(auswahl(true)).eq('id', id).single();
+      if (erst.error && /geplant_bis/.test(erst.error.message)) { mitBis = false; erst = await c.from('regierapport').select(auswahl(true, false)).eq('id', id).single(); }
+      if (erst.error && /transkript_\w+ does not exist/.test(erst.error.message)) return c.from('regierapport').select(auswahl(false, mitBis)).eq('id', id).single();
       return erst;
     };
     const [r, p, l] = await Promise.all([
@@ -986,7 +990,7 @@ export function RegieDetail() {
                     </p>
                     <p className="text-ink2">
                       {taetigkeitText(rapport.zusatzauftrag.taetigkeit)}
-                      {rapport.zusatzauftrag.geplant_fuer && <> · geplant für {tagKurz(rapport.zusatzauftrag.geplant_fuer)}</>}
+                      {rapport.zusatzauftrag.geplant_fuer && <> · geplant für {terminText(rapport.zusatzauftrag.geplant_fuer, rapport.zusatzauftrag.geplant_bis)}</>}
                       {rapport.zusatzauftrag.notiz && <> · {rapport.zusatzauftrag.notiz}</>}
                     </p>
                     <Link to="/zusatzauftrag" className="mt-1 inline-block text-xs font-semibold text-steel">Zu den Zusatzaufträgen ›</Link>
