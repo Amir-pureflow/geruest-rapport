@@ -1,3 +1,5 @@
+import { istZeitraum, terminText } from './termin';
+
 /** Tätigkeiten eines Zusatzauftrags: Code in der Datenbank → Wort in der App. Eine Quelle für alle Seiten. */
 export const TAETIGKEITEN = [
   ['versetzen', 'versetzen'],
@@ -20,17 +22,21 @@ export function taetigkeitText(code: string | null | undefined): string {
 const WOCHENTAG = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
 /**
- * Termin eines Auftrags, wie er in der Tabelle steht: «heute», «Mo 7.12.», im anderen Jahr «Mo 7.12.2027», ohne Tag
- * «ohne Termin». Die EINZIGE Stelle für Termine in der Liste — mit «mehrere Tage» (T-25, `geplant_bis`) ruft sie
- * `terminText(von, bis)` auf, ohne dass die Seite sich ändert.
+ * Termin eines Auftrags, wie er in der Tabelle steht — die EINZIGE Stelle dafür: «heute», «Mo 7.12.», mehrere Tage
+ * (T-25, `geplant_bis`) «Di 8.12. – Fr 11.12.», ohne Tag «ohne Termin». Im laufenden Jahr ohne Jahreszahl (die Spalte
+ * «Wer · Wann» bricht nicht um); sonst und für die ausführliche Anzeige `terminText(von, bis)` aus lib/termin.
  */
-export function auftragTermin(von: string | null | undefined, heuteIso: string): string {
+export function auftragTermin(von: string | null | undefined, bis: string | null | undefined, heuteIso: string): string {
   if (!von) return 'ohne Termin';
-  if (von === heuteIso) return 'heute';
-  const [j, m, t] = von.split('-').map(Number);
-  const d = new Date(j, m - 1, t, 12);
-  const jahr = j !== Number(heuteIso.slice(0, 4)) ? String(j) : '';
-  return `${WOCHENTAG[d.getDay()]} ${t}.${m}.${jahr}`;
+  const jahr = heuteIso.slice(0, 4);
+  const zeitraum = istZeitraum(von, bis);
+  if (von.slice(0, 4) !== jahr || (zeitraum && (bis as string).slice(0, 4) !== jahr)) return terminText(von, bis);
+  const tag = (t: string) => {
+    const [j, m, d] = t.split('-').map(Number);
+    return `${WOCHENTAG[new Date(j, m - 1, d, 12).getDay()]} ${d}.${m}.`;
+  };
+  if (!zeitraum) return von === heuteIso ? 'heute' : tag(von);
+  return `${tag(von)} – ${tag(bis as string)}`;
 }
 
 export type StandPunkt = 'amber' | 'steel' | 'good' | 'grau';

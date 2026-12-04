@@ -8,7 +8,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from 'np
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { pfadPasst } from './zugang.ts';
 import { zeitCh } from './unterschrift.ts';
-import { KANAL_TEXT, datumCh, nachtragPdfPfad, taetigkeitText, type NachtragInhalt } from './nachtrag.ts';
+import { KANAL_TEXT, datumCh, wunschTermin, nachtragPdfPfad, taetigkeitText, type NachtragInhalt } from './nachtrag.ts';
 
 export interface NachtragPdfDaten {
   inhalt: NachtragInhalt;
@@ -120,7 +120,7 @@ export async function nachtragPdfBauen(d: NachtragPdfDaten): Promise<Uint8Array>
     }
     y -= 6;
   }
-  if (i.geplant_fuer) { t('Gewünschter Termin:', L, y); t(datumCh(i.geplant_fuer), L + 130, y); y -= 16; }
+  if (i.geplant_fuer) { t('Gewünschter Termin:', L, y); t(wunschTermin(i), L + 130, y); y -= 16; }
   y -= 26;
 
   // ── Unterschrieben durch ────────────────────────────────────────────────────

@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronDown, ChevronUp, CloudOff, Ellipsis, FileSignature, Phone, X } from 'lucide-react';
-import { DatumWahl } from '../ui/DatumWahl';
+import { TerminWahl } from '../ui/TerminWahl';
+import { istZeitraum, terminText } from '../lib/termin';
 import { ausIso, iso as isoDatum, kurz, montag } from '../lib/datum';
 import {
   TAETIGKEITEN, TAETIGKEIT_LABEL, auftragTermin, auftragTitel, auftragUnterzeile, kurzName, standAnzeige, type StandPunkt,
@@ -26,6 +27,8 @@ export interface PcFormular {
   kanal: string; setKanal: (s: string) => void;
   taetigkeit: string; setTaetigkeit: (s: string) => void;
   geplant: string; setGeplant: (s: string) => void;
+  /** T-25 (0069): mehrere Tage — `bisDa` = die Datenbank kennt `geplant_bis` */
+  geplantBis: string; setGeplantBis: (s: string) => void; mehrereTage: boolean; setMehrereTage: (b: boolean) => void; bisDa: boolean;
   notiz: string; setNotiz: (s: string) => void;
   alsNachtrag: boolean; setAlsNachtrag: (b: boolean) => void;
   nachtragText: string; setNachtragText: (s: string) => void;
@@ -139,11 +142,28 @@ function TaetigkeitWahl({ wert, aendern }: { wert: string; aendern: (w: string) 
 }
 
 /**
- * «Wann?» — bewusst ein eigener Block: «mehrere Tage» (T-25, Zeitraum von–bis) setzt hier seine Zeitraum-Wahl ein,
- * ohne dass die Formularzeile sich ändert.
+ * «Wann?» — ein eigener Block mit der Termin-Wahl aus T-25 (ein Tag oder mehrere Tage). Der Umschalter «mehrere Tage»
+ * sitzt klein neben der Beschriftung, damit die Formularzeile schlank bleibt; bei mehreren Tagen wird die Spalte breiter.
  */
-function WannFeld({ wert, aendern, nachtrag }: { wert: string; aendern: (iso: string) => void; nachtrag: boolean }) {
-  return <DatumWahl wert={wert} aendern={aendern} label={nachtrag ? 'Gewünschter Termin (freiwillig)' : 'Geplant für'} platzhalter="Tag wählen" />;
+function WannFeld({ f, nachtrag }: { f: PcFormular; nachtrag: boolean }) {
+  const zeitraum = f.bisDa && f.mehrereTage;
+  return (
+    <div className="min-w-0">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className={FL}>Wann?</span>
+        {f.bisDa && (
+          <button type="button" aria-pressed={zeitraum}
+            onClick={() => { f.setMehrereTage(!zeitraum); if (zeitraum) f.setGeplantBis(''); f.setFehler(''); }}
+            className="mb-1.5 whitespace-nowrap text-xs font-semibold text-steel hover:underline">
+            {zeitraum ? 'ein Tag' : 'mehrere Tage'}
+          </button>
+        )}
+      </div>
+      <TerminWahl von={f.geplant} bis={f.geplantBis} aendernVon={(t) => { f.setGeplant(t); f.setFehler(''); }} aendernBis={(t) => { f.setGeplantBis(t); f.setFehler(''); }}
+        mehrere={f.mehrereTage} setMehrere={f.setMehrereTage} mitBis={f.bisDa} ohneSchalter
+        label={nachtrag ? 'Gewünschter Termin (freiwillig)' : 'Geplant für'} />
+    </div>
+  );
 }
 
 export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f, liste: l, teile: t }: {
@@ -180,7 +200,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
 
       {/* ── Formular als schlanke Zeile ─────────────────────────────────────── */}
       <section className="card mb-[18px] p-0 [&_.field]:py-[10px] [&_.field]:text-[13.5px]" aria-label="Neuer Auftrag">
-        <div className="grid grid-cols-[1.3fr_1fr_1.2fr_.9fr_auto] items-end gap-3 px-5 py-[18px]">
+        <div className={'grid items-start gap-3 px-5 py-[18px] ' + (f.bisDa && f.mehrereTage ? 'grid-cols-[1fr_.8fr_1fr_1.9fr_auto]' : 'grid-cols-[1.3fr_1fr_1.2fr_.9fr_auto]')}>
           <div className="min-w-0">
             <label className={FL} htmlFor="baustelle-suche">Baustelle</label>
             {f.gewaehlt ? (
@@ -230,20 +250,21 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
             </div>
           </div>
 
-          <div className="min-w-0">
-            <span className={FL}>Wann?</span>
-            <WannFeld wert={f.geplant} aendern={f.setGeplant} nachtrag={nachtragJetzt} />
-          </div>
+          <WannFeld f={f} nachtrag={nachtragJetzt} />
 
-          {aufgeklappt ? (
-            <button type="button" onClick={() => setAufgeklappt(false)} className={GH + ' min-w-[104px] justify-center py-[11px]'} aria-expanded="true" aria-controls="auftrag-rest">
-              <ChevronUp size={14} strokeWidth={2.4} aria-hidden="true" />Weniger
-            </button>
-          ) : (
-            <button type="button" onClick={() => setAufgeklappt(true)} className={KNOPF_ROT + ROT + ' min-w-[104px]'} aria-expanded="false" aria-controls="auftrag-rest">
-              Weiter ›
-            </button>
-          )}
+          <div>
+            {/* Platzhalter in Höhe der Beschriftung: der Knopf steht auf der Linie der Felder */}
+            <span className={FL + ' invisible'} aria-hidden="true">&nbsp;</span>
+            {aufgeklappt ? (
+              <button type="button" onClick={() => setAufgeklappt(false)} className={GH + ' min-w-[104px] justify-center py-[11px]'} aria-expanded="true" aria-controls="auftrag-rest">
+                <ChevronUp size={14} strokeWidth={2.4} aria-hidden="true" />Weniger
+              </button>
+            ) : (
+              <button type="button" onClick={() => setAufgeklappt(true)} className={KNOPF_ROT + ROT + ' min-w-[104px]'} aria-expanded="false" aria-controls="auftrag-rest">
+                Weiter ›
+              </button>
+            )}
+          </div>
         </div>
 
         {!aufgeklappt && f.fehler && <p className="-mt-2 px-5 pb-4 text-sm font-semibold text-accent-deep" role="alert">{f.fehler}</p>}
@@ -383,7 +404,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
               const auf = offenId === a.id;
               const unter = auftragUnterzeile(a.notiz, a.taetigkeit, !!a.nachtrag_stand);
               const baustelle = a.baustelle_bezeichnung ?? a.konto_nr;
-              const termin = auftragTermin(a.geplant_fuer, l.heuteIso);
+              const termin = auftragTermin(a.geplant_fuer, a.geplant_bis, l.heuteIso);
               const unterschrift = unterschrieben && n?.unterschrieben_von ? (
                 <span className="inline-flex flex-col items-start">
                   <span className="inline-flex max-w-full items-center gap-1 whitespace-nowrap text-[13px] text-good-deep" title={`Unterschrieben von ${n.unterschrieben_von}`}>
@@ -413,7 +434,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
                     <td className={TD}>
                       <div className="truncate whitespace-nowrap" title={a.besteller_name}>{a.besteller_name}</div>
                       <div className={'whitespace-nowrap text-[12.5px] ' + (a.ohne_meldung ? 'font-semibold text-amber-deep' : 'text-ink3')}
-                        title={a.ohne_meldung ? 'Geplanter Tag vorbei, noch keine Meldung vom Team' : undefined}>
+                        title={a.ohne_meldung ? `${istZeitraum(a.geplant_fuer, a.geplant_bis) ? 'Geplante Tage' : 'Geplanter Tag'} vorbei, noch keine Meldung vom Team` : undefined}>
                         {termin}{a.ohne_meldung ? ' · keine Meldung' : ''}
                       </div>
                     </td>
@@ -479,7 +500,7 @@ function AuftragMehr({ a, regie, vorUnterschrift, n, heuteIso, t }: {
 }) {
   const KanalIcon = KANAL_ICON[a.kanal] ?? Phone;
   const kanalText = KANAELE.find(([w]) => w === a.kanal)?.[1] ?? a.kanal;
-  const termin = auftragTermin(a.geplant_fuer, heuteIso);
+  const termin = a.geplant_fuer ? terminText(a.geplant_fuer, a.geplant_bis) : 'ohne Termin';
   // Einplanen: in die Planungswoche des Termins (wie der Schritt «Nachtrag unterschrieben — einplanen» auf der Startseite)
   const planungWoche = isoDatum(montag(ausIso(a.geplant_fuer ?? heuteIso)));
   return (

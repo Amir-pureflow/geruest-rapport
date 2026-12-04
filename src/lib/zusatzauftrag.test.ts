@@ -4,12 +4,18 @@ import { auftragTermin, auftragTitel, auftragUnterzeile, kurzName, standAnzeige 
 describe('auftragTermin (eine Stelle für Termine in der Tabelle)', () => {
   const heute = '2026-12-04';
   it('heute, Wochentag mit Datum, anderes Jahr, ohne Termin', () => {
-    expect(auftragTermin('2026-12-04', heute)).toBe('heute');
-    expect(auftragTermin('2026-12-07', heute)).toBe('Mo 7.12.');
-    expect(auftragTermin('2026-12-03', heute)).toBe('Do 3.12.');
-    expect(auftragTermin('2027-01-05', heute)).toBe('Di 5.1.2027');
-    expect(auftragTermin(null, heute)).toBe('ohne Termin');
-    expect(auftragTermin('', heute)).toBe('ohne Termin');
+    expect(auftragTermin('2026-12-04', null, heute)).toBe('heute');
+    expect(auftragTermin('2026-12-07', undefined, heute)).toBe('Mo 7.12.');
+    expect(auftragTermin('2026-12-03', null, heute)).toBe('Do 3.12.');
+    expect(auftragTermin('2027-01-05', null, heute)).toBe('Di 5.1.2027');
+    expect(auftragTermin(null, null, heute)).toBe('ohne Termin');
+    expect(auftragTermin('', null, heute)).toBe('ohne Termin');
+  });
+  it('mehrere Tage (T-25): von – bis, über den Jahreswechsel wie terminText', () => {
+    expect(auftragTermin('2026-12-08', '2026-12-11', heute)).toBe('Di 8.12. – Fr 11.12.');
+    expect(auftragTermin('2026-12-04', '2026-12-09', heute)).toBe('Fr 4.12. – Mi 9.12.');
+    expect(auftragTermin('2026-12-28', '2027-01-08', heute)).toBe('Mo 28.12.2026 – Fr 8.1.2027');
+    expect(auftragTermin('2026-12-08', '2026-12-08', heute)).toBe('Di 8.12.');
   });
 });
 

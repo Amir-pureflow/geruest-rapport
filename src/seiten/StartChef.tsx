@@ -13,6 +13,7 @@ import { BellRing, CheckCircle2, ChevronLeft, ChevronRight, Clock, Flag, Message
 import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
 import { addTage, iso, kurz, kw, montag, stunden, WOCHENTAGE } from '../lib/datum';
+import { terminKurz } from '../lib/termin';
 import { kennzeichen } from '../lib/fahrzeug';
 import { arbeitstag, einstellungen, funktion } from '../lib/einstellungen';
 import { ChatKarte } from '../ui/ChatKarte';
@@ -51,7 +52,7 @@ interface Plan { von: string; bis: string; baustelle: { id: string; konto_nr: st
 /** Eine Korrektur des Bauführers an den Stunden (freigabe_log, Felder normal_min / ueber_min). */
 interface Korrektur { zeiteintrag_id: string; feld: 'normal_min' | 'ueber_min'; alt: string | null; neu: string | null; begruendung: string | null; wann: string }
 /** Nur im Regie-Modus: was der Kunde für die Baustellen dieses Teams bestellt hat. */
-interface Auftrag { id: string; baustelle_id: string; taetigkeit: string; besteller_name: string; geplant_fuer: string | null; stand: string }
+interface Auftrag { id: string; baustelle_id: string; taetigkeit: string; besteller_name: string; geplant_fuer: string | null; geplant_bis?: string | null; stand: string }
 
 const ABWEICHUNG: Record<string, string> = { zusaetzlich: 'Regie', warten: 'gewartet', kaputt: 'kaputt' };
 
@@ -435,13 +436,16 @@ export function StartChef() {
       if (regie) {
         const baustellen = [...new Set(planRows.map((x) => x.baustelle?.id).filter((x): x is string => !!x))];
         if (baustellen.length > 0) {
-          const { data: a } = await c
+          // Mit dem letzten Tag bei mehreren Tagen (0069); fehlt die Spalte, wie bisher ohne
+          const abfrage = (bis: string) => c
             .from('zusatzauftrag_stand')
-            .select('id,baustelle_id,taetigkeit,besteller_name,geplant_fuer,stand')
+            .select('id,baustelle_id,taetigkeit,besteller_name,geplant_fuer,stand' + bis)
             .in('baustelle_id', baustellen)
             .in('stand', ['bestellt', 'gemeldet'])
             .order('geplant_fuer');
-          setAuftraege((a ?? []) as Auftrag[]);
+          const mitBis = await abfrage(',geplant_bis');
+          const { data: a } = mitBis.error ? await abfrage('') : mitBis;
+          setAuftraege((a ?? []) as unknown as Auftrag[]);
         } else setAuftraege([]);
       }
     } catch (err) {
@@ -977,7 +981,7 @@ export function StartChef() {
                 <div key={a.id} className="card space-y-0.5 py-3">
                   <p className="flex items-baseline justify-between gap-2">
                     <span className="min-w-0 truncate text-sm"><b className="font-semibold">{taetigkeitText(a.taetigkeit)}</b><span className="text-ink3"> · {a.besteller_name}</span></span>
-                    <span className="shrink-0 text-xs text-ink3">{a.stand === 'gemeldet' ? 'schon gemeldet' : a.geplant_fuer ? `für ${kurz(new Date(a.geplant_fuer + 'T12:00:00'))}` : ''}</span>
+                    <span className="shrink-0 text-xs text-ink3">{a.stand === 'gemeldet' ? 'schon gemeldet' : a.geplant_fuer ? `für ${terminKurz(a.geplant_fuer, a.geplant_bis)}` : ''}</span>
                   </p>
                   {b && <p className="truncate text-xs text-ink3"><span className="knr">{b.konto_nr}</span> {b.bezeichnung ?? ''}</p>}
                 </div>

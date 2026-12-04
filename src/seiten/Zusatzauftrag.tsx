@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarCheck, Check, Trash2, ClipboardList, ClipboardPlus, CloudOff, Ellipsis, FileSignature, Mail, MapPin, MoveHorizontal, Phone, Search, Sparkles, SquareMinus, SquarePlus, TriangleAlert, Wrench, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, CalendarRange, Check, Trash2, ClipboardList, ClipboardPlus, CloudOff, Ellipsis, FileSignature, Mail, MapPin, MoveHorizontal, Phone, Search, Sparkles, SquareMinus, SquarePlus, TriangleAlert, Wrench, type LucideIcon } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { KennzahlPille } from '../ui/Karten';
-import { DatumWahl } from '../ui/DatumWahl';
+import { TerminWahl } from '../ui/TerminWahl';
+import { imTermin, istZeitraum, terminFehler, terminText } from '../lib/termin';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { alle, stuecke } from '../lib/abfrage';
@@ -50,6 +51,8 @@ export interface Auftrag {
   kanal: string;
   taetigkeit: string;
   geplant_fuer: string | null;
+  /** 0069 (T-25): letzter Tag bei mehreren Tagen, null = ein Tag; fehlt ohne 0069 */
+  geplant_bis?: string | null;
   bestellt_am: string;
   status: 'offen' | 'erledigt_ohne_regie';
   notiz: string | null;
@@ -129,6 +132,16 @@ export type Rueckmeldung = { art: 'gesendet' | 'wartet'; text: string };
 const SPALTEN_OHNE_NACHTRAG = 'id,besteller_name,kanal,taetigkeit,geplant_fuer,bestellt_am,status,notiz,konto_nr,baustelle_id,baustelle_bezeichnung,stand,gemeldet_am,gemeldet_von_team,regierapport_id,regierapport_nummer,regierapport_status,ohne_meldung,erledigt_grund,erledigt_am,kunde_name,kunde_email,kunde_ansprechperson';
 /** 0063: mit dem Stand des Nachtrags */
 const SPALTEN = SPALTEN_OHNE_NACHTRAG + ',nachtrag_stand';
+/** 0069 (T-25): mit dem letzten Tag bei mehreren Tagen */
+const SPALTEN_MIT_BIS = SPALTEN + ',geplant_bis';
+/** Kennt die Datenbank `geplant_bis`? Gemerkt fürs Formular ohne Netz (Stand des letzten Ladens). */
+const BIS_KEY = 'zusatzauftrag-bis-v1';
+function bisGemerkt(): boolean {
+  try { return localStorage.getItem(BIS_KEY) === '1'; } catch { return false; }
+}
+function bisMerken(da: boolean) {
+  try { localStorage.setItem(BIS_KEY, da ? '1' : '0'); } catch { /* unkritisch */ }
+}
 /** Offen = fürs Team (bestellt, gemeldet) und Nachträge, die noch auf den Kunden warten oder abgelehnt sind */
 const OFFEN_STAENDE: readonly Auftrag['stand'][] = ['wartet_unterschrift', 'abgelehnt', 'bestellt', 'gemeldet'];
 const istOffen = (a: Auftrag) => OFFEN_STAENDE.includes(a.stand);
@@ -196,6 +209,12 @@ export function Zusatzauftrag() {
   const [kanal, setKanal] = useState<string>('telefon');
   const [taetigkeit, setTaetigkeit] = useState<string>('versetzen');
   const [geplant, setGeplant] = useState('');
+  // T-25 (0069): mehrere Tage — nur, wenn die Datenbank `geplant_bis` kennt; sonst wie bisher ein Tag
+  const [geplantBis, setGeplantBis] = useState('');
+  const [mehrereTage, setMehrereTage] = useState(false);
+  const [bisDa, setBisDa] = useState(bisGemerkt);
+  /** Letzter Tag fürs Speichern: nur bei «Mehrere Tage», nach dem ersten — sonst null (= ein Tag) */
+  const bisWert = bisDa && mehrereTage && geplant && geplantBis > geplant ? geplantBis : null;
   const [notiz, setNotiz] = useState('');
   const [rueckmeldung, setRueckmeldung] = useState<Rueckmeldung | null>(null);
   const [fehler, setFehler] = useState('');
@@ -269,8 +288,15 @@ export function Zusatzauftrag() {
     if (!supabase) return;
     const c = supabase;
     try {
-      // Sicht noch ohne 0063 (Nachtrag)? Dann ohne `nachtrag_stand`.
-      const auftraege = await auftraegeLaden(c, SPALTEN).catch(() => auftraegeLaden(c, SPALTEN_OHNE_NACHTRAG));
+      // Sicht noch ohne 0069 (mehrere Tage)? Dann ohne `geplant_bis` und ohne Bis-Feld. Ohne 0063 (Nachtrag) auch ohne
+      // `nachtrag_stand`.
+      const auftraege = await auftraegeLaden(c, SPALTEN_MIT_BIS)
+        .then((x) => { setBisDa(true); bisMerken(true); return x; })
+        .catch(async () => {
+          const x = await auftraegeLaden(c, SPALTEN).catch(() => auftraegeLaden(c, SPALTEN_OHNE_NACHTRAG));
+          setBisDa(false); bisMerken(false);
+          return x;
+        });
       setListe(auftraege);
       setListeFehler('');
       void meldungLinksLaden(auftraege);
@@ -393,6 +419,8 @@ export function Zusatzauftrag() {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(kundeMail.trim())) { setFehler('E-Mail des Kunden eintragen — dorthin geht der Link zum Unterschreiben.'); return; }
       if (!supabase || !navigator.onLine) { setFehler('Für den Nachtrag braucht es Netz — sonst bekommt der Kunde keinen Link.'); return; }
     }
+    const terminProblem = bisDa && mehrereTage ? terminFehler(geplant, geplantBis) : null;
+    if (terminProblem) { setFehler(terminProblem); return; }
     setSpeichert(true);
     try {
       if (nachtragJetzt) await nachtragAnlegen(gewaehlt);
@@ -411,6 +439,7 @@ export function Zusatzauftrag() {
       kanal,
       taetigkeit,
       geplant_fuer: geplant || null,
+      ...(bisWert ? { geplant_bis: bisWert } : {}),
       notiz: notiz.trim() || null,
       status: 'offen',
     });
@@ -431,6 +460,8 @@ export function Zusatzauftrag() {
     setSuche('');
     setBesteller('');
     setGeplant('');
+    setGeplantBis('');
+    setMehrereTage(false);
     setNotiz('');
     setTaetigkeit('versetzen');
     setKanal('telefon');
@@ -456,7 +487,13 @@ export function Zusatzauftrag() {
       p_geplant: geplant || null,
       p_text: nachtragText.trim(),
       p_email: kundeMail.trim(),
+      ...(bisWert ? { p_geplant_bis: bisWert } : {}),
     });
+    if (error && bisWert && /nachtrag_anlegen|schema cache/i.test(error.message)) {
+      // Datenbank ohne 0069: nicht still auf einen Tag kürzen — sagen und das Bis-Feld wegnehmen
+      setBisDa(false); bisMerken(false);
+      throw new Error('Die Datenbank kennt mehrere Tage noch nicht (Migration 0069 fehlt) — bitte einen Tag wählen.');
+    }
     if (error) throw new Error(/nachtrag_anlegen|schema cache/i.test(error.message) ? 'Die Datenbank kennt den Nachtrag noch nicht (Migration 0063 fehlt).' : error.message);
     const versand = await nachtragSenden(id as string, kundeMail.trim());
     setNachtragUuid(null);
@@ -464,6 +501,8 @@ export function Zusatzauftrag() {
     setSuche('');
     setBesteller('');
     setGeplant('');
+    setGeplantBis('');
+    setMehrereTage(false);
     setNotiz('');
     setNachtragText('');
     setKundeMail('');
@@ -568,7 +607,7 @@ export function Zusatzauftrag() {
   }
 
   const heuteIso = isoDatum(new Date());
-  const heuteGeplant = offene.filter((a) => a.geplant_fuer === heuteIso).length;
+  const heuteGeplant = offene.filter((a) => imTermin(heuteIso, a.geplant_fuer, a.geplant_bis)).length;
   const ohneMeldung = offene.filter((a) => a.ohne_meldung).length;
   const sichtbar = zeigeErledigte ? erledigte : offene;
 
@@ -604,7 +643,7 @@ export function Zusatzauftrag() {
           </>
         )}
         {a.stand === 'bestellt' && !normalGemeldet[a.id] && a.ohne_meldung && (
-          <span className="font-semibold text-amber-deep">Geplanter Tag vorbei, noch keine Meldung vom Team — nachfragen?</span>
+          <span className="font-semibold text-amber-deep">{istZeitraum(a.geplant_fuer, a.geplant_bis) ? 'Geplante Tage vorbei' : 'Geplanter Tag vorbei'}, noch keine Meldung vom Team — nachfragen?</span>
         )}
         {a.stand === 'bestellt' && !normalGemeldet[a.id] && !a.ohne_meldung && <>wartet auf die Meldung des Teams</>}
         {a.stand === 'erledigt_ohne_regie' && (
@@ -723,7 +762,7 @@ export function Zusatzauftrag() {
           regie={regie} mitNachtrag={mitNachtrag} nachtragJetzt={nachtragJetzt}
           formular={{
             suche, setSuche, treffer, gewaehlt, setGewaehlt, besteller, setBesteller, kanal, setKanal, taetigkeit, setTaetigkeit,
-            geplant, setGeplant, notiz, setNotiz, alsNachtrag, setAlsNachtrag, nachtragText, setNachtragText, kundeMail, setKundeMail,
+            geplant, setGeplant, geplantBis, setGeplantBis, mehrereTage, setMehrereTage, bisDa, notiz, setNotiz, alsNachtrag, setAlsNachtrag, nachtragText, setNachtragText, kundeMail, setKundeMail,
             setKundeMailBeruehrt, mailVorschlaege, fehler, setFehler, rueckmeldung, speichert, speichern,
           }}
           liste={{
@@ -843,14 +882,10 @@ export function Zusatzauftrag() {
             </Schritt>
 
             <Schritt nr={4} titel="Wann?">
-              {nachtragJetzt ? (
-                <DatumWahl wert={geplant} aendern={setGeplant} label="Gewünschter Termin (freiwillig)" platzhalter="Tag wählen" />
-              ) : (
-                <div className="grid grid-cols-2 gap-3">
-                  <DatumWahl wert={geplant} aendern={setGeplant} label="Geplant für" platzhalter="Tag wählen" />
-                  <input value={notiz} onChange={(e) => setNotiz(e.target.value)} placeholder="Notiz (freiwillig)" className="field" aria-label="Notiz (optional)" />
-                </div>
-              )}
+              <TerminWahl von={geplant} bis={geplantBis} aendernVon={(t) => { setGeplant(t); setFehler(''); }} aendernBis={(t) => { setGeplantBis(t); setFehler(''); }}
+                mehrere={mehrereTage} setMehrere={setMehrereTage} mitBis={bisDa}
+                label={nachtragJetzt ? 'Gewünschter Termin (freiwillig)' : 'Geplant für'}
+                daneben={nachtragJetzt ? undefined : <input value={notiz} onChange={(e) => setNotiz(e.target.value)} placeholder="Notiz (freiwillig)" className="field" aria-label="Notiz (optional)" />} />
             </Schritt>
 
             {/* Nachtrag (0063): der Kunde unterschreibt, bevor gearbeitet wird — kein Preis */}
@@ -981,6 +1016,9 @@ export function Zusatzauftrag() {
                         <span className="knr">{a.konto_nr}</span>
                         <span className="font-semibold text-ink">{TAETIGKEIT_LABEL[a.taetigkeit] ?? a.taetigkeit}</span>
                         <span className="inline-flex items-center gap-1"><KanalIcon size={12} className="text-ink3" aria-hidden="true" />{a.besteller_name}</span>
+                        {istZeitraum(a.geplant_fuer, a.geplant_bis) && (
+                          <span className="inline-flex items-center gap-1 font-semibold text-ink"><CalendarRange size={12} className="text-ink3" aria-hidden="true" />{terminText(a.geplant_fuer, a.geplant_bis)}</span>
+                        )}
                         {a.notiz && !a.nachtrag_stand && <span className="text-ink3">«{a.notiz}»</span>}
                         {a.nachtrag_stand && (
                           <span className="inline-flex items-center gap-1 font-semibold text-steel"><FileSignature size={12} aria-hidden="true" />Nachtrag</span>

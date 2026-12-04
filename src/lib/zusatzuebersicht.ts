@@ -23,6 +23,7 @@
  */
 import { taetigkeitText } from './zusatzauftrag';
 import { ausIso, iso, montag } from './datum';
+import { istZeitraum, letzterTag, terminKurz } from './termin';
 
 /** Zeile aus `zusatzauftrag_stand` — nur die Spalten, die die Startseite braucht. */
 export interface AuftragStand {
@@ -38,12 +39,16 @@ export interface AuftragStand {
   regierapport_status: string | null;
   /** 0063: Tag, für den der Auftrag geplant ist (gewünschter Termin) */
   geplant_fuer?: string | null;
+  /** 0069 (T-25): letzter Tag bei mehreren Tagen — null = ein Tag, fehlt ohne 0069 */
+  geplant_bis?: string | null;
   /** 0063: 'entwurf' | 'wartet' | 'unterschrieben' | 'abgelehnt' — null ohne Nachtrag */
   nachtrag_stand?: string | null;
 }
 
 /** Spalten für die Abfrage von `zusatzauftrag_stand` — passend zu `AuftragStand`. */
 export const AUFTRAG_SPALTEN = 'id,stand,bestellt_am,taetigkeit,baustelle_bezeichnung,konto_nr,kunde_name,gemeldet_am,regierapport_id,regierapport_status,geplant_fuer,nachtrag_stand';
+/** 0069 (T-25): dazu der letzte Tag bei mehreren Tagen */
+export const AUFTRAG_SPALTEN_MIT_BIS = 'id,stand,bestellt_am,taetigkeit,baustelle_bezeichnung,konto_nr,kunde_name,gemeldet_am,regierapport_id,regierapport_status,geplant_fuer,nachtrag_stand,geplant_bis';
 /** Sicht noch ohne 0063 (kein `nachtrag_stand`) — dann eben ohne Nachträge */
 export const AUFTRAG_SPALTEN_OHNE_NACHTRAG = 'id,stand,bestellt_am,taetigkeit,baustelle_bezeichnung,konto_nr,kunde_name,gemeldet_am,regierapport_id,regierapport_status,geplant_fuer';
 
@@ -142,9 +147,12 @@ export function schrittVon(a: AuftragStand, fristen: ReadonlyMap<string, string 
   if (a.stand === 'im_regierapport') return { text: 'Rapport senden', zu: rapport, dringend: false };
   // Nachtrag (0063): «Nicht so» vom Kunden — anrufen; unterschrieben — einplanen (bis der Tag vorbei ist)
   if (a.stand === 'abgelehnt') return { text: 'Nachtrag abgelehnt — Kunde anrufen', zu: `/zusatzauftrag?auftrag=${a.id}`, dringend: true };
-  if (a.stand === 'bestellt' && a.nachtrag_stand === 'unterschrieben' && (!a.geplant_fuer || a.geplant_fuer >= heuteIso)) {
-    const tag = a.geplant_fuer ?? heuteIso;
-    return { text: 'Nachtrag unterschrieben — einplanen', zu: `/planung?woche=${iso(montag(ausIso(tag)))}`, dringend: false };
+  // Mehrere Tage (0069): bis der LETZTE Tag vorbei ist; läuft der Zeitraum schon, die Woche von heute
+  const ende = letzterTag(a.geplant_fuer, a.geplant_bis);
+  if (a.stand === 'bestellt' && a.nachtrag_stand === 'unterschrieben' && (!ende || ende >= heuteIso)) {
+    const tag = a.geplant_fuer && a.geplant_fuer > heuteIso ? a.geplant_fuer : heuteIso;
+    const zeitraum = istZeitraum(a.geplant_fuer, a.geplant_bis) ? ` · ${terminKurz(a.geplant_fuer, a.geplant_bis)}` : '';
+    return { text: `Nachtrag unterschrieben — einplanen${zeitraum}`, zu: `/planung?woche=${iso(montag(ausIso(tag)))}`, dringend: false };
   }
   if (a.stand === 'gemeldet' && a.gemeldet_am) {
     // Der Rapport entsteht in der Wochenübersicht am gemeldeten Tag (wie «in der Wochenübersicht ansehen» in Zusatzauftrag.tsx)

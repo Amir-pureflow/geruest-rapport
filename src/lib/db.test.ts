@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   db, enqueueMeldung, aktualisiereMeldung, flushNachSupabase, lokaleWarteschlangeLeeren, offeneMeldungen, offeneAnzahl, warteStand,
-  zeilenAuslassen, nochmalsVersuchen, meldungBeiseitelegen, firmaWarteschlangeLeeren, warteschlangeZuordnen, problemText, type MeldungPayload,
+  zeilenAuslassen, nochmalsVersuchen, meldungBeiseitelegen, ohneBis, firmaWarteschlangeLeeren, warteschlangeZuordnen, problemText, type MeldungPayload,
   enqueueChat, wartendeChat, chatNochmals, chatUploadDeuten, type ChatPayload,
 } from './db';
 import { gehoertZu, zugangMerken, zugangVergessen } from './zugang';
@@ -498,5 +498,15 @@ describe('Dexie-Versionen', () => {
   it('6 = Materialliste (ausgeliefert), 7 = Baustellen-Chat dazu', () => {
     expect(db.verno).toBe(7);
     expect(db.tables.map((t) => t.name).sort()).toEqual(['audio', 'auftraege', 'chat', 'chatDateien', 'fotos', 'material', 'meldungen']);
+  });
+});
+
+describe('Zusatzauftrag ohne 0069 (T-25): letzter Tag in die Notiz', () => {
+  it('ohneBis nimmt geplant_bis heraus und hängt den Tag an die Notiz', () => {
+    expect(ohneBis({ geplant_fuer: '2026-12-07', geplant_bis: '2026-12-11', notiz: 'Ostseite' }))
+      .toEqual({ geplant_fuer: '2026-12-07', notiz: 'Ostseite · bis Fr 11.12.2026' });
+    expect(ohneBis({ geplant_fuer: '2026-12-07', geplant_bis: '2026-12-11', notiz: null }))
+      .toEqual({ geplant_fuer: '2026-12-07', notiz: 'bis Fr 11.12.2026' });
+    expect(ohneBis({ geplant_fuer: '2026-12-07', notiz: 'x' })).toEqual({ geplant_fuer: '2026-12-07', notiz: 'x' });
   });
 });
