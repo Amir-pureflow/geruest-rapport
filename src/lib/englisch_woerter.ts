@@ -54,7 +54,7 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Auftrag speichern': 'Save order', 'Gespeichert ✓ und gesendet': 'Saved ✓ and sent', 'Gespeichert ✓': 'Saved ✓', 'Gespeichert und gesendet': 'Saved and sent',
   'Der Stand ergibt sich aus Meldung und Regierapport.': 'Status follows from the report and the extra-work report.',
   'Meldung ansehen ›': 'View report ›', 'erledigt ohne Regie …': 'done without extra work …',
-  'Bestellt': 'Ordered', 'Gemeldet': 'Reported', 'Rapport': 'Report', 'Bestätigt': 'Confirmed', 'Erledigt': 'Done', 'erledigt': 'done', 'Erledigt ✓': 'Done ✓',
+  'Bestellt': 'Ordered', 'Gemeldet': 'Reported', 'Rapport': 'Report', 'Bestätigt': 'Confirmed', 'Erledigt': 'Done', 'erledigt': 'done', 'Offen': 'Open', 'Erledigt ✓': 'Done ✓',
   'gemeldet am': 'reported on', 'hat am': 'on',
   'Fenstermontage braucht Platz': 'Window fitting needs space', 'Maurer blockiert': 'Mason blocked', 'Sturmschaden Ostseite': 'Storm damage east side',
   'Konsolen 3. OG, Hofseite': 'Brackets 3rd floor, courtyard side', 'Treppenturm Nordseite': 'Stair tower north side',

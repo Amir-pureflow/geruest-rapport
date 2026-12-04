@@ -270,10 +270,10 @@ export function Karte() {
                 {wege.length > 3 && <p className="text-[11.5px] text-ink3">und {wege.length - 3} weitere Teams auf mehreren Baustellen</p>}
               </div>
             )}
-            <div className="absolute right-3 top-3 z-[500] flex schiene schiene-weiss shadow-[0_2px_8px_-2px_rgb(17_17_19/0.25)]" role="group" aria-label="Kartenart">
+            <div className="absolute right-3 top-3 z-[500] flex schiene schiene-weiss" role="group" aria-label="Kartenart">
               {([false, true] as const).map((lb) => (
                 <button key={String(lb)} type="button" aria-pressed={luftbild === lb} onClick={() => setLuftbild(lb)}
-                  className={'rounded-full px-3 py-1 text-xs font-semibold transition ' + (luftbild === lb ? 'schiene-an' : '')}>
+                  className={'text-xs ' + (luftbild === lb ? 'schiene-an' : '')}>
                   {lb ? 'Luftbild' : 'Karte'}
                 </button>
               ))}

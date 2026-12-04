@@ -86,18 +86,17 @@ function abonnierenXl(cb: () => void) {
 }
 const istXl = () => typeof window !== 'undefined' && !!window.matchMedia?.(XL).matches;
 
-/** Umschalter wie im Konzept (.seg): helles Band, Auswahl als weisses Feld. */
+/** Umschalter wie überall (T-28, Konzept C): Reiter mit rotem Strich, Klasse `schiene` in index.css. */
 function Segment<T extends string | boolean>({ werte, wert, aendern, label }: {
   werte: readonly (readonly [T, ReactNode])[]; wert: T; aendern: (w: T) => void; label: string;
 }) {
   return (
-    <div className="inline-flex gap-0.5 rounded-[12px] bg-surface-2 p-[3px]" role="group" aria-label={label}>
+    <div className="inline-flex max-w-full overflow-x-auto schiene" role="group" aria-label={label}>
       {werte.map(([w, inhalt]) => {
         const an = w === wert;
         return (
           <button key={String(w)} type="button" onClick={() => aendern(w)} aria-pressed={an}
-            className={'inline-flex items-center gap-1.5 whitespace-nowrap rounded-[9px] px-3 py-1.5 text-[13px] font-semibold transition '
-              + (an ? 'bg-white text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]' : 'text-ink3 hover:text-ink')}>
+            className={'text-[13.5px] ' + (an ? 'schiene-an' : '')}>
             {inhalt}
           </button>
         );
@@ -226,7 +225,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
           <h1 className="mt-0.5 text-[26px] font-bold leading-[1.15] tracking-[-0.02em]">Zusatzaufträge</h1>
         </div>
         <Segment label="Auswahl" wert={l.zeigeErledigte} aendern={l.setZeigeErledigte}
-          werte={[[false, `Offen · ${anzahlOffen}`], [true, `Erledigt · ${l.erledigte.length}`]] as const} />
+          werte={[[false, <>Offen <span className="zahl">{anzahlOffen}</span></>], [true, <>Erledigt <span className="zahl">{l.erledigte.length}</span></>]] as const} />
       </header>
 
       {/* ── Formular als schlanke Zeile ─────────────────────────────────────── */}

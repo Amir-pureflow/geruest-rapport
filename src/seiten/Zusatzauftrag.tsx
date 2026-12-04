@@ -976,10 +976,10 @@ export function Zusatzauftrag() {
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex schiene" role="group" aria-label="Auswahl">
-                {([[false, `Offen · ${offene.length + lokal.length}`], [true, `Erledigt · ${erledigte.length}`]] as const).map(([erl, label]) => (
+                {([[false, 'Offen', offene.length + lokal.length], [true, 'Erledigt', erledigte.length]] as const).map(([erl, label, n]) => (
                   <button key={label} type="button" onClick={() => setZeigeErledigte(erl)} aria-pressed={zeigeErledigte === erl}
-                    className={'rounded-full px-3.5 py-1.5 text-xs font-semibold transition ' + (zeigeErledigte === erl ? 'schiene-an' : '')}>
-                    {label}
+                    className={'text-[13.5px] ' + (zeigeErledigte === erl ? 'schiene-an' : '')}>
+                    {label} <span className="zahl">{n}</span>
                   </button>
                 ))}
               </div>

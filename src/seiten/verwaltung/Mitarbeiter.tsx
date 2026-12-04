@@ -183,8 +183,8 @@ export function Mitarbeiter() {
         <div className="flex schiene" role="group" aria-label="Filter">
           {(['alle', 'intern', 'temporaer', 'inaktiv'] as const).map((k) => (
             <button key={k} type="button" onClick={() => setFilter(k)} aria-pressed={filter === k}
-              className={'rounded-full px-3 py-1.5 text-xs font-semibold transition ' + (filter === k ? 'schiene-an' : '')}>
-              {k === 'alle' ? 'Alle' : k === 'intern' ? 'Fest' : k === 'temporaer' ? 'Temporär' : 'Inaktiv'} <span className="zahl opacity-60">{anzahl[k]}</span>
+              className={'text-[13.5px] ' + (filter === k ? 'schiene-an' : '')}>
+              {k === 'alle' ? 'Alle' : k === 'intern' ? 'Fest' : k === 'temporaer' ? 'Temporär' : 'Inaktiv'} <span className="zahl">{anzahl[k]}</span>
             </button>
           ))}
         </div>
