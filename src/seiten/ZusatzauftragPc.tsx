@@ -143,12 +143,13 @@ function TaetigkeitWahl({ wert, aendern }: { wert: string; aendern: (w: string) 
 
 /**
  * «Wann?» — ein eigener Block mit der Termin-Wahl aus T-25 (ein Tag oder mehrere Tage). Der Umschalter «mehrere Tage»
- * sitzt klein neben der Beschriftung, damit die Formularzeile schlank bleibt; bei mehreren Tagen wird die Spalte breiter.
+ * sitzt klein neben der Beschriftung, damit die Formularzeile schlank bleibt; bei mehreren Tagen steht der Block in einer
+ * zweiten Zeile (von und bis nebeneinander).
  */
 function WannFeld({ f, nachtrag }: { f: PcFormular; nachtrag: boolean }) {
   const zeitraum = f.bisDa && f.mehrereTage;
   return (
-    <div className="min-w-0">
+    <div className={'min-w-0 ' + (zeitraum ? 'order-last col-span-3 w-full max-w-[560px]' : '')}>
       <div className="flex items-baseline justify-between gap-2">
         <span className={FL}>Wann?</span>
         {f.bisDa && (
@@ -200,7 +201,8 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
 
       {/* ── Formular als schlanke Zeile ─────────────────────────────────────── */}
       <section className="card mb-[18px] p-0 [&_.field]:py-[10px] [&_.field]:text-[13.5px]" aria-label="Neuer Auftrag">
-        <div className={'grid items-start gap-3 px-5 py-[18px] ' + (f.bisDa && f.mehrereTage ? 'grid-cols-[1fr_.8fr_1fr_1.9fr_auto]' : 'grid-cols-[1.3fr_1fr_1.2fr_.9fr_auto]')}>
+        {/* Mehrere Tage: zwei Datumsfelder passen nicht in die schlanke Zeile — «Wann?» rutscht in eine zweite Zeile */}
+        <div className={'grid items-start gap-3 px-5 py-[18px] ' + (f.bisDa && f.mehrereTage ? 'grid-cols-[1.3fr_1fr_1.2fr_auto]' : 'grid-cols-[1.3fr_1fr_1.2fr_.9fr_auto]')}>
           <div className="min-w-0">
             <label className={FL} htmlFor="baustelle-suche">Baustelle</label>
             {f.gewaehlt ? (
