@@ -14,7 +14,8 @@ import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
 import { addTage, iso, kurz, kw, montag, stunden, WOCHENTAGE } from '../lib/datum';
 import { kennzeichen } from '../lib/fahrzeug';
-import { arbeitstag, einstellungen } from '../lib/einstellungen';
+import { arbeitstag, einstellungen, funktion } from '../lib/einstellungen';
+import { ChatKarte } from '../ui/ChatKarte';
 import { adresseText, hatKoordinaten, istApple, navigationsLink } from '../lib/adresse';
 import { leuteAm, tagTitel, teilenText, type KartenEinsatz, type KartenPerson, type TagesKarte } from '../lib/tageskarte';
 import { uhrzeit } from '../lib/zeiten';
@@ -868,6 +869,9 @@ export function StartChef() {
             {geteilt === 'fehler' && <p className="text-[11px] text-accent-deep">Teilen ging nicht — der Browser erlaubt es hier nicht.</p>}
           </section>
         )}
+
+        {/* Baustellen-Chat (T-19, nur mit funk_chat): Nachrichten und Unterlagen vom Büro */}
+        {funktion('chat') && teamId && <ChatKarte team={teamId} />}
 
         {/* Woche: ein Tag = eine Zeile, Stunden je Person, Stand als Zeichen statt Wort */}
         <section className="space-y-2">

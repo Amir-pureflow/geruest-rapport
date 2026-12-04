@@ -43,6 +43,13 @@ export async function testdatenAnlegen() {
     delete from regierapport where firma_id in ('${F.A.firma}','${F.B.firma}');
     do $$ begin if to_regclass('public.nachtrag') is not null then
       delete from nachtrag where firma_id in ('${F.A.firma}','${F.B.firma}'); end if; end $$;
+    do $$ begin if to_regclass('public.chat_nachricht') is not null then
+      delete from chat_gelesen where baustelle_id in (select id from baustelle where firma_id in ('${F.A.firma}','${F.B.firma}'));
+      delete from baustelle_unterlage where firma_id in ('${F.A.firma}','${F.B.firma}');
+      delete from chat_nachricht where firma_id in ('${F.A.firma}','${F.B.firma}'); end if; end $$;
+    do $$ begin
+      delete from storage.objects where bucket_id = 'anhaenge' and (name like 'baustellen/${F.A.baustelle}/%' or name like 'baustellen/${F.B.baustelle}/%');
+    exception when others then null; end $$;
     delete from posteingang where firma_id in ('${F.A.firma}','${F.B.firma}');
     delete from zusatzauftrag where firma_id in ('${F.A.firma}','${F.B.firma}');
     delete from zeiteintrag where firma_id in ('${F.A.firma}','${F.B.firma}');

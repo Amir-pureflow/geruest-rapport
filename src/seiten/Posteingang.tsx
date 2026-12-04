@@ -4,14 +4,14 @@
  * Regierapport, Wochenübersicht). Texte aus `eintragText()` (lib/posteingang.ts).
  */
 import { useNavigate } from 'react-router-dom';
-import { AlarmClock, CalendarClock, CheckCircle2, ClipboardPen, FileSignature, Inbox, MessageCircleQuestion, TriangleAlert, UserRound, UserX, type LucideIcon } from 'lucide-react';
+import { AlarmClock, CalendarClock, CheckCircle2, ClipboardPen, FileSignature, Inbox, MessageCircleQuestion, MessagesSquare, TriangleAlert, UserRound, UserX, type LucideIcon } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { useAnsicht } from '../lib/ansicht';
 import { iso } from '../lib/datum';
 import { alsGelesen, eintragText, istNeu, usePosteingang, wannText, type Eintrag } from '../lib/posteingang';
 
 const ICON: Record<Eintrag['art'], LucideIcon> = {
-  plan: CalendarClock, korrektur: ClipboardPen, rueckfrage: MessageCircleQuestion, bestaetigt: CheckCircle2, frist: AlarmClock, abweichung: TriangleAlert, fehlt: UserX, nachtrag: FileSignature,
+  plan: CalendarClock, korrektur: ClipboardPen, rueckfrage: MessageCircleQuestion, bestaetigt: CheckCircle2, frist: AlarmClock, abweichung: TriangleAlert, fehlt: UserX, nachtrag: FileSignature, chat: MessagesSquare,
 };
 
 /** Bernstein für Hinweise (Plan, Abweichung, Frist), Rot nur, wo jemand handeln muss (Rückfrage), Grün für erledigt */
@@ -22,6 +22,8 @@ const TON: Record<Eintrag['art'], string> = {
   fehlt: 'bg-accent-soft text-accent-deep',
   // Nachtrag (0063): unterschrieben = einplanen (Grün), abgelehnt = anrufen (Rot) — siehe tonVon()
   nachtrag: 'bg-good-soft text-good-deep',
+  // Baustellen-Chat (0066): Information, Stahlblau
+  chat: 'bg-steel-soft text-steel',
 };
 
 function tonVon(e: Eintrag): string {
@@ -49,7 +51,8 @@ function Zeile({ e, heuteIso, jetzt, onWahl }: { e: Eintrag; heuteIso: string; j
             <span className="shrink-0 text-[11.5px] text-ink3">{wannText(e.geaendert_am, jetzt)}</span>
           </span>
           {t.zeilen.length > 0 && (
-            <span className="mt-0.5 block space-y-0.5">
+            // Chat: Nachricht bleibt wie geschrieben (auch in der albanischen Oberfläche)
+            <span className="mt-0.5 block space-y-0.5" {...(e.art === 'chat' ? { 'data-bleibt-deutsch': '' } : {})}>
               {t.zeilen.map((z, i) => <span key={i} className={'block text-[13.5px] leading-snug ' + (neu ? 'text-ink2' : 'text-ink3')}>{z}</span>)}
             </span>
           )}

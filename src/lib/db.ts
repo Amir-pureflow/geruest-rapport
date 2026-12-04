@@ -4,7 +4,8 @@
  * Gesendet wird, sobald Verbindung da ist; der Server dedupliziert
  * über client_uuid bzw. clientseitig vergebene ids — mehrfaches Senden ist harmlos.
  *
- * Eine Warteschlange: Tagesmeldungen (Teamgerät, inkl. Zeiteinträge, Sprachnotiz, Fotos).
+ * Eine Warteschlange: Tagesmeldungen (Teamgerät, inkl. Zeiteinträge, Sprachnotiz, Fotos). Seit 04.12.2026 (T-19) dazu
+ * die Nachrichten im Baustellen-Chat (`enqueueChat`, eigene Tabelle `chat`, Dexie-Version 6).
  * Die zweite (Zusatzaufträge des Bauführers) ist seit 20.09. weg — mit der ganzen Regie; Dexie-Version 4
  * räumt die Tabelle auf Altgeräten ab.
  *
@@ -218,8 +219,38 @@ export interface MeldungPayload {
   }[];
 }
 
+/**
+ * Nachricht im Baustellen-Chat (T-19, Migration 0066) — `id` ist zugleich die client_uuid der Warteschlange und die
+ * Kennung auf dem Server (on conflict do nothing: mehrfaches Senden harmlos). Absender und Zeit setzt der Server.
+ */
+export interface ChatPayload {
+  id: string;
+  baustelle_id: string;
+  seite: 'buero' | 'team';
+  team_id: string | null;
+  art: 'text' | 'foto' | 'datei';
+  text: string | null;
+  datei_pfad: string | null;
+  datei_name: string | null;
+  datei_typ: string | null;
+  datei_groesse: number | null;
+  /** Wann auf dem Gerät geschrieben (offline: Stunden vor der Ankunft) */
+  geschrieben_am: string;
+}
+
+/** Datei einer wartenden Chat-Nachricht — als Bytes, nicht als Blob (Safari, siehe LokalesAudio). */
+export interface LokaleChatDatei {
+  client_uuid: string;
+  bytes?: ArrayBuffer;
+  typ?: string;
+  blob?: Blob;
+}
+
 class LokaleDb extends Dexie {
   meldungen!: Table<LokaleMeldung, string>;
+  /** Baustellen-Chat (0066): wartende Nachrichten und ihre Dateien */
+  chat!: Table<QueueEintrag, string>;
+  chatDateien!: Table<LokaleChatDatei, string>;
   audio!: Table<LokalesAudio, string>;
   fotos!: Table<LokalesFoto, string>;
   /** Zusatzaufträge — nur im Regie-Modus benutzt, die Tabelle existiert aber immer (ein Code, zwei Modi). */
@@ -257,6 +288,15 @@ class LokaleDb extends Dexie {
       audio: 'client_uuid',
       auftraege: 'client_uuid, status, erstellt',
       fotos: 'id, client_uuid',
+    });
+    // 04.12.2026 (T-19): Baustellen-Chat — Nachrichten offline vormerken wie Meldungen
+    this.version(6).stores({
+      meldungen: 'client_uuid, status, erstellt',
+      audio: 'client_uuid',
+      auftraege: 'client_uuid, status, erstellt',
+      fotos: 'id, client_uuid',
+      chat: 'client_uuid, status, erstellt',
+      chatDateien: 'client_uuid',
     });
   }
 }
@@ -417,14 +457,101 @@ export function aktualisiereMeldung(clientUuid: string, payload: MeldungPayload,
   });
 }
 
-/** Noch nicht gesendet — nur, was zur aktuellen Anmeldung gehört (Meldungen und Zusatzaufträge). */
+/** Noch nicht gesendet — nur, was zur aktuellen Anmeldung gehört (Meldungen, Zusatzaufträge, Chat-Nachrichten). */
 export async function offeneAnzahl(): Promise<number> {
   const z = zugangJetzt();
-  const [m, a] = await Promise.all([
+  const [m, a, c] = await Promise.all([
     db.meldungen.where('status').equals('lokal').toArray(),
     db.auftraege.where('status').equals('lokal').toArray(),
+    db.chat.where('status').equals('lokal').toArray(),
   ]);
-  return m.filter((e) => gehoertZu(e, z)).length + a.filter((e) => gehoertZu(e, z)).length;
+  return m.filter((e) => gehoertZu(e, z)).length + a.filter((e) => gehoertZu(e, z)).length + c.filter((e) => gehoertZu(e, z)).length;
+}
+
+// ── Baustellen-Chat (T-19, 0066) ──────────────────────────────────────────────────────────────
+
+/**
+ * Chat-Nachricht vormerken — geht hinaus wie eine Meldung (sofort, bei Netz, beim Zurückholen der App, jede Minute).
+ * Eine Datei (Foto schon verkleinert) liegt bis dahin als Bytes auf dem Gerät. Gibt die Kennung zurück.
+ */
+export async function enqueueChat(payload: ChatPayload, datei?: Blob): Promise<string> {
+  const e = neuerEintrag(payload as unknown as Record<string, unknown>);
+  e.client_uuid = payload.id;
+  if (datei) await db.chatDateien.put({ client_uuid: payload.id, ...(await alsBytes(datei)) });
+  await db.chat.add(e);
+  warteschlangeGeaendert();
+  return payload.id;
+}
+
+/** Was im Chat dieser Baustelle noch auf dem Gerät wartet (mit Grund, wenn es nie durchkommt). */
+export async function wartendeChat(baustelle: string): Promise<{ payload: ChatPayload; erstellt: number; fehler?: string }[]> {
+  const z = zugangJetzt();
+  const liste = (await db.chat.where('status').equals('lokal').sortBy('erstellt'))
+    .filter((e) => gehoertZu(e, z) && (e.payload as unknown as ChatPayload).baustelle_id === baustelle);
+  return liste.map((e) => ({ payload: e.payload as unknown as ChatPayload, erstellt: e.erstellt, fehler: e.kopfFehler }));
+}
+
+/** Datei einer wartenden Nachricht (für die Vorschau am Gerät). */
+export async function chatDateiLesen(id: string): Promise<Blob | null> {
+  const d = await db.chatDateien.get(id);
+  return d ? alsBlob(d) : null;
+}
+
+/** Fehler beim Senden einer Chat-Nachricht deuten: kommt sie je durch? */
+function chatFehlerDeuten(err: { code?: string; message: string }): { text: string; endgueltig: boolean } {
+  if (err.code === 'RPC10') return { text: 'Der Baustellen-Chat ist ausgeschaltet — die Nachricht bleibt auf dem Gerät.', endgueltig: true };
+  if (err.code === '23503') return { text: 'Die Baustelle gibt es auf dem Server nicht mehr — die Nachricht bleibt auf dem Gerät.', endgueltig: true };
+  if (err.code === '42501' && /Team/.test(err.message)) return { text: 'Euer Team ist auf dieser Baustelle nicht (mehr) eingeplant — bitte Büro anrufen.', endgueltig: true };
+  if (err.code === '23514') return { text: 'Die Nachricht ist zu lang oder unvollständig.', endgueltig: true };
+  return fehlerDeuten(err);
+}
+
+/** Chat-Nachrichten senden: zuerst die Datei (fester Pfad, schon da = gut), dann die Zeile. */
+async function flushChat(client: SupabaseClient, z: { user: string | null; firma: string | null }): Promise<FlushErgebnis> {
+  const offene = (await db.chat.where('status').equals('lokal').sortBy('erstellt')).filter((e) => gehoertZu(e, z));
+  let gesendet = 0;
+  let fehler = 0;
+  let haengend = 0;
+  let fehlerText: string | undefined;
+  for (const e of offene) {
+    // Kommt nie durch — bleibt mit Grund liegen, bis jemand «Nochmals» tippt (nichts wird verworfen)
+    if (e.kopfFehler) { haengend += 1; continue; }
+    const p = e.payload as unknown as ChatPayload;
+    try {
+      const datei = await db.chatDateien.get(e.client_uuid);
+      if (datei && p.datei_pfad) {
+        const blob = alsBlob(datei);
+        const f = await belegHochladen(client, p.datei_pfad, blob, p.datei_typ || blob.type || 'application/octet-stream');
+        if (f) { fehler += 1; fehlerText = 'Datei im Chat konnte nicht hochgeladen werden: ' + f; await db.chat.update(e.client_uuid, { fehlerText, fehlerZeit: Date.now() }); continue; }
+      }
+      const { error } = await client.from('chat_nachricht').upsert(p, { onConflict: 'id', ignoreDuplicates: true });
+      if (error) {
+        const d = chatFehlerDeuten(error);
+        fehlerText = d.text;
+        if (d.endgueltig) { haengend += 1; await db.chat.update(e.client_uuid, { kopfFehler: d.text }); }
+        else { fehler += 1; await db.chat.update(e.client_uuid, { fehlerText: d.text, fehlerZeit: Date.now() }); }
+        continue;
+      }
+      await db.chat.update(e.client_uuid, { status: 'gesendet', fehlerText: undefined, fehlerZeit: undefined });
+      await db.chatDateien.delete(e.client_uuid);
+      gesendet += 1;
+    } catch (err) {
+      fehler += 1;
+      const text = err instanceof Error ? err.message : String(err);
+      fehlerText = istVerbindungsfehler(text) ? VERBINDUNG_TEXT : text;
+    }
+  }
+  return { gesendet, fehler, verworfen: 0, haengend, fehlerText };
+}
+
+/** «Nochmals versuchen» für eine Chat-Nachricht, die hängen blieb (z. B. Team wieder eingeplant). */
+export function chatNochmals(id: string): Promise<void> {
+  return exklusiv(async () => {
+    const e = await db.chat.get(id);
+    if (!e || e.status !== 'lokal') return;
+    await db.chat.update(id, { kopfFehler: undefined, rev: (e.rev ?? 0) + 1 });
+    warteschlangeGeaendert();
+  });
 }
 
 /** Zusatzauftrag lokal ablegen (Bauführer am Telefon — muss auch ohne Netz klappen). Nur Regie-Modus. */
@@ -603,7 +730,7 @@ async function flushMeldungen(client: SupabaseClient, z: { user: string | null; 
 
 /** Lokale Warteschlange komplett leeren — nur noch für Tests. Die App leert höchstens die Demo-Firma (`firmaWarteschlangeLeeren`). */
 export async function lokaleWarteschlangeLeeren(): Promise<void> {
-  await Promise.all([db.meldungen.clear(), db.audio.clear(), db.auftraege.clear(), db.fotos.clear()]);
+  await Promise.all([db.meldungen.clear(), db.audio.clear(), db.auftraege.clear(), db.fotos.clear(), db.chat.clear(), db.chatDateien.clear()]);
 }
 
 /**
@@ -621,8 +748,10 @@ export function firmaWarteschlangeLeeren(firmaId: string): Promise<number> {
       await db.meldungen.delete(e.client_uuid);
     }
     for (const e of a) await db.auftraege.delete(e.client_uuid);
+    const c = await db.chat.filter((e) => e.firma_id === firmaId).toArray();
+    for (const e of c) { await db.chatDateien.delete(e.client_uuid); await db.chat.delete(e.client_uuid); }
     warteschlangeGeaendert();
-    return m.length + a.length;
+    return m.length + a.length + c.length;
   });
 }
 
@@ -635,6 +764,7 @@ export async function warteschlangeZuordnen(user: string, firma: string, name: s
   const ohne = (e: QueueEintrag) => e.auth_user_id === user && !e.firma_id;
   await db.meldungen.filter(ohne).modify({ firma_id: firma, firma_name: name });
   await db.auftraege.filter(ohne).modify({ firma_id: firma, firma_name: name });
+  await db.chat.filter(ohne).modify({ firma_id: firma, firma_name: name });
 }
 
 /** Zusatzaufträge senden — im Wochenblatt-Modus ist die Warteschlange leer, die Schleife läuft nicht. */
@@ -674,12 +804,14 @@ async function durchgang(client: SupabaseClient): Promise<FlushErgebnis> {
   const z = await zugangZumSenden(client);
   const m = await flushMeldungen(client, z);
   const a = await flushAuftraege(client, z);
+  const c = await flushChat(client, z);
   return {
-    gesendet: m.gesendet + a.gesendet,
-    fehler: m.fehler + a.fehler,
+    gesendet: m.gesendet + a.gesendet + c.gesendet,
+    fehler: m.fehler + a.fehler + c.fehler,
     verworfen: m.verworfen + a.verworfen,
+    // Hängende Chat-Nachrichten zeigt der Chat selbst — die Karte «Warteschlange» bleibt bei den Meldungen
     haengend: m.haengend ?? 0,
-    fehlerText: m.fehlerText ?? a.fehlerText,
+    fehlerText: m.fehlerText ?? a.fehlerText ?? c.fehlerText,
   };
 }
 

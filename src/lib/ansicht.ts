@@ -10,7 +10,7 @@
  * (Firmen-Schalter `MODUS_ERFASSUNG`, Verwaltung → Einstellungen, 02.10.2026).
  */
 import { useSyncExternalStore } from 'react';
-import { einstellungen } from './einstellungen';
+import { einstellungen, funktion } from './einstellungen';
 
 export type Ansicht = 'bauf' | 'chef' | 'monteur' | 'sekretariat' | 'kunde';
 
@@ -93,6 +93,12 @@ const SEITEN_BASIS: Record<Ansicht, string[]> = {
  * MODUS_SEKRETARIAT = voll  → das Sekretariat sieht dasselbe wie der Bauführer (ohne Teamgerät).
  */
 export function seitenFuer(a: Ansicht): string[] {
+  // Baustellen-Chat (T-19, 0066): Büro und Chefmonteur, nie der Monteur — nur mit Schalter `funk_chat`
+  const chat = funktion('chat') && (a === 'bauf' || a === 'chef' || (a === 'sekretariat' && einstellungen().sekretariat === 'voll'));
+  return chat ? [...seitenOhneChat(a), 'chat'] : seitenOhneChat(a);
+}
+
+function seitenOhneChat(a: Ansicht): string[] {
   const e = einstellungen();
   const regie = e.erfassung === 'regie';
   if (a === 'bauf') return regie ? ['zusatzauftrag', 'erfassung', 'heute', 'cockpit', 'regie', 'auswertung', 'planung', 'verwaltung'] : SEITEN_BASIS.bauf;

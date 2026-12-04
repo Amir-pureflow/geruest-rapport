@@ -56,6 +56,7 @@ const SEKRETARIAT_TEXT: Record<string, string> = {
   '/regie': 'Versand, Zustellnachweis und Fristen',
   '/auswertung': 'Regie pro Baustelle und Kunde, pro Monat',
   '/board': 'Jahresplan — welches Team wann wo',
+  '/chat': 'Nachrichten, Fotos und Pläne mit den Chefmonteuren',
 };
 
 export function StartSekretariat() {

@@ -102,6 +102,7 @@ const BEREICH_TEXT: Record<string, string> = {
   '/heute': 'Wer hat heute gemeldet, wer nicht',
   '/cockpit': 'Prüfen und freigeben, statt telefonieren',
   '/verwaltung': 'Mitarbeitende, Teams, Kunden, Baustellen',
+  '/chat': 'Nachrichten, Fotos und Pläne mit den Chefmonteuren',
   '/erfassung?wahl': 'Teamgerät — ein Knopf für den normalen Tag',
 };
 

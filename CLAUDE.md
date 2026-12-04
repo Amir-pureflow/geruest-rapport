@@ -457,6 +457,52 @@ will. Der Bauführer macht das dann.» Kein Preis. Nur mit Regie + `funk_nachtra
 - Nach Änderungen: `nachtrag` (**--no-verify-jwt**) und `nachtrag-senden` ausliefern; beide bündeln `_shared/nachtrag.ts`,
   `nachtrag` auch `nachtrag_pdf.ts`, `unterschrift.ts`, `linkfrist.ts`, `zugang.ts`.
 
+## Baustellen-Chat mit Fotos und Unterlagen (T-19, 0066, 04.12.2026)
+
+Nur mit `funk_chat` (0061, `funktion('chat')`) — ohne Schalter kein Menüpunkt, keine Route, keine Karte, und die DB
+nimmt keine neue Nachricht/Unterlage/Datei an (`RPC10`, auch in der Demo-Firma). Alte Nachrichten bleiben lesbar (Belege).
+- **Wer:** je Baustelle ein Chat zwischen Büro (Bauführer, Sekretariat voll, Firmen-Zugang/Teamgerät) und dem
+  Chefmonteur der Teams, die dort eingeplant sind oder waren (`jahresplan`) oder gemeldet haben (`tagesmeldung`).
+  **Monteur: bewusst nicht** (Leitung Büro ↔ Chefmonteur, kein Gruppenchat aller Leute). **Lagerist (0064): nichts** —
+  alle Regeln in 0066 lassen nur `aktuelle_rolle() in ('buero','chef')` zu (Liste, kein Ausschluss), auch die Dateien.
+  Der Chefmonteur schreibt immer als eines seiner Teams (`seite='team'`); das Teamgerät (Rolle Büro) darf als Team
+  schreiben, aber nur für ein Team, das auf der Baustelle ist oder war.
+- **Chat ≠ Erfassung (Regel #2):** freier Text ist hier erlaubt — es ist eine Nachricht, keine Zeit/Meldung. Für die
+  Baustelle trotzdem Schnellantworten («Verstanden», «Erledigt», «Wir sind unterwegs», «Bitte zurückrufen», «Material
+  fehlt»): die Taste zeigt die Sprache des Geräts (Albanisch), geschickt wird der deutsche Text. Inhalte bleiben, wie sie
+  geschrieben wurden (`data-bleibt-deutsch`).
+- **Nachrichten** (`chat_nachricht`): Text (≤ 4000), Foto (`fotoVerkleinern`), Datei (PDF/Plan ≤ 20 MB; keine
+  ausführbaren/HTML/SVG). Neueste unten, Tagestrenner, Zeit und Absender. Absender, Konto, Person, Team-Name und
+  `erstellt_am` setzt der Auslöser `chat_nachricht_pruefen` aus der Sitzung (`geschrieben_am` vom Gerät, höchstens 7 Tage
+  zurück — «geschrieben 7:40», wenn offline geschrieben). Der Auslöser ist **security invoker** (sonst wäre
+  `current_user` immer der Eigentümer und der Schutz griffe nie). **Nichts löschen, nichts ändern** (keine Rechte für
+  update/delete); nur **zurückziehen** durch den Absender innert 5 Minuten (`chat_zurueckziehen`, `RPC11` danach) — der
+  Inhalt bleibt, die App zeigt «Nachricht zurückgezogen».
+- **Unterlagen** (`baustelle_unterlage`): nur das Büro legt ab (Titel, Datei), das Team sieht sie am Handy (Tab
+  «Unterlagen», `/chat/<id>?tab=unterlagen`, Link auch aus Verwaltung → Baustellen). Alte Fassungen **ausblenden**
+  (`ausgeblendet_am`) statt löschen — das Team sieht ausgeblendete nicht mehr, das Büro schon (wieder einblenden geht).
+- **Dateien** im Eimer `anhaenge`: `baustellen/<baustelle>/chat/<nachricht>/<datei>` und
+  `baustellen/<baustelle>/unterlagen/<id>.<endung>`. `anhang_gehoert_firma` (Fassung 0063 + Ordner `baustellen`): lesen,
+  wer den Chat sehen darf. Einschränkende Regel `anhaenge_baustellen_schreiben`: nur mit Schalter, Unterlagen nur Büro,
+  Chat nur im Ordner einer Nachricht. Die 20 MB prüft die Spalte und die App (nicht die Speicher-Regel).
+- **Ungelesen:** `chat_gelesen` (je Zugang, Baustelle, Leser 'buero' oder Team) über `chat_gelesen_setzen`; Liste über
+  `chat_uebersicht(p_team)` (Büro: Baustellen mit Nachrichten/Unterlagen und ±14 Tage eingeplante; Team: eingeplant ±30
+  Tage, gemeldet in 30 Tagen oder mit Nachrichten). Zähler auf der Startkarte des Chefmonteurs (`ChatKarte`).
+- **Posteingang/Push** (wie 0051/0052): Auslöser `chat_nach_neu` bündelt je Baustelle und Empfänger («3 neue
+  Nachrichten · <Baustelle>», Art `chat`, Ziel `/chat/<id>`); Team schreibt → Büro; Büro oder anderes Team schreibt →
+  die **aktuellen** Teams (eingeplant ±14 Tage oder in 30 Tagen geschrieben) + Push (`push_ausgang` Art `chat`, höchstens
+  eine pro Minute, Team und Baustelle, nicht für nachträglich eingefügte). Gelesen im Chat schliesst das Bündel.
+  Live-Aktualisierung: beide Tabellen in `supabase_realtime` (0055), `useChatLive`.
+- **Offline** (`db.ts`, Dexie v6 `chat` + `chatDateien`): Nachricht und Datei gehen in die Warteschlange (`enqueueChat`),
+  `flushChat` lädt die Datei hoch und fügt mit `on conflict do nothing` ein (id vom Gerät). Liste und Verlauf aus dem
+  Vorrat (`chatliste:<team|buero>`, `chat:<baustelle>`). Unterlagen ablegen braucht Netz.
+- **Löschen einer Baustelle:** Nachrichten und Unterlagen zählen als Belege (`entfernen.ts`) → nur «inaktiv».
+- **Demo** (`demo_chat.ts`): mit Schalter drei Gespräche auf heute eingeplanten Baustellen (eine Nachricht vom Team ist
+  für das Büro neu) und ein gezeichneter Gerüstplan als PDF (ohne Bibliothek). Absender und Zeit darf nur die Demo-Firma
+  setzen; «Alles leeren» ruft `chat_demo_leeren()` (Dateien bleiben im Speicher, an keiner Zeile, niemand liest sie).
+- Seiten: `src/seiten/Chat.tsx` (`/chat`, `/chat/:id`), `src/lib/chat.ts`, `src/ui/ChatKarte.tsx`. Edge Function
+  `push-senden` unverändert (nimmt `ziel` und `bezug_id` schon mit).
+
 ## Regie-Mails: Postfach statt Spam (20.10.2026)
 
 Amir: «Sie dürfen nicht im Spam landen.» Regeln in `supabase/functions/regierapport-senden`:
@@ -770,7 +816,7 @@ src/seiten/Cockpit.tsx            Wochenübersicht: Raster Team × Tag (Farbe = 
 src/seiten/Export.tsx             Bauführer: SORBA-Raster. Sekretariat: dazu Lohn, Überstunden, je Temporärbüro und je Subunternehmer eigenes Excel
 src/seiten/verwaltung/*           Mitarbeitende, Teams, Kunden, Baustellen, Demo (auf Amirs PC nur Demo.tsx und Kunden.tsx, Rest nur auf GitHub)
 src/lib/excel.ts                  Excel-Ausgabe mit ExcelJS: Blätter Lohn, Überstunden, je Büro, SORBA-Raster — Layout, Formeln, Druck
-src/lib/db.ts                     Dexie-Queue: Meldungen + Zeiteinträge + Audio + Fotos + Zusatzaufträge (Version 5)
+src/lib/db.ts                     Dexie-Queue: Meldungen + Zeiteinträge + Audio + Fotos + Zusatzaufträge + Chat-Nachrichten/Dateien (Version 6)
 src/lib/zeiten.ts                 Zeiten von–bis: Uhrzeit ↔ Minuten, Spannen summieren (ohne Pausenrechnung), Mittag-Hinweis, Normal/Über aufteilen + Tests
 src/lib/lohn.ts                   Lohn-/Temporärbüro-/Subunternehmer-/Überstunden-Aggregation (reine Funktionen) + Tests
 src/lib/kennzahlen.ts             Diagramm «Freigabe Vorwoche» und Team-Board
@@ -789,6 +835,10 @@ supabase/functions/_shared/nachtrag.ts      Nachtrag: Linkfrist, Schalter, Empf�
 supabase/functions/_shared/nachtrag_pdf.ts  PDF «Nachtrag» mit Unterschrift (Briefkopf wie Regie)
 supabase/functions/nachtrag/      Kundenlink: GET Inhalt, POST unterschreiben/ablehnen, PDF + Mail (--no-verify-jwt)
 supabase/functions/nachtrag-senden/  Büro: Link an den Kunden senden (Inhalt festhalten, Empfänger prüfen)
+src/seiten/Chat.tsx               Baustellen-Chat (funk_chat, 0066): Liste /chat, Verlauf /chat/:id mit Fotos/Dateien, Zurückziehen, Schnellantworten, Tab Unterlagen
+src/lib/chat.ts                   Chat: Dateien prüfen, Pfade, Anzeige (Absender, Tage, ungelesen), Laden mit Vorrat, Unterlagen, Live (+ Tests chat.test.ts)
+src/ui/ChatKarte.tsx              Startseite Chefmonteur: Baustellen-Chat mit Ungelesenen (funk_chat)
+src/lib/demo_chat.ts              Demo: Beispiel-Chat + Gerüstplan als PDF (ohne Bibliothek) (+ Tests in chat.test.ts)
 src/seiten/RegieListe.tsx         Regie-Modus: Entwurf → beim Kunden → bestätigt, offene Rückfragen zuoberst
 src/seiten/RegieVorschau.tsx      Regie-Modus: Rapport vorrechnen (Positionen aus den Stunden)
 src/seiten/RegieDetail.tsx        Regie-Modus: senden, Zustellnachweis, Rückfrage, PDF, Unterschrift der Bauleitung (0062)
@@ -829,7 +879,7 @@ src/ui/FotoGalerie.tsx            Vorschau aus dem Bucket «anhaenge» (signiert
 src/ui/Sprachnotiz.tsx            Pegelbalken während der Aufnahme, Text-Enthüllung nach dem Speichern
 src/ui/Shell.tsx                  Rahmen: Büro-Ansichten mit Bereichsleiste (md) / Seitenleiste (lg), Baustellen-Ansichten Handy-Spalte
 supabase/functions/transkribieren Sprachnotiz → Text (Mistral)
-supabase/migrations/              0001–0015 historisch (inkl. Regie-Tabellen) · 0016 Zeiten von–bis · 0017 Firmen-Schalter (durch 0019 abgelöst) · 0019 mehrere Firmen, Rechte je Firma · 0020 Dateien und Rapportnummern je Firma · 0021 Briefkopf je Firma · 0026 normaler Arbeitstag je Firma · 0027 Zusatzauftrag «erledigt» ohne Regie · 0028 «Gelb markieren ab» je Firma · 0029 dritte Zeitspanne (Znüni-Pause abziehen) · 0030 absichtlich leer · 0031 Korrekturen nach normalem Arbeitstag der Firma · 0032 Einladung und Gerät (verworfen) · 0033 persönliche Zugänge, entfernt 0032 wieder · 0034 Konten aus der Verwaltung, Mail-Domain je Firma, inaktiv = kein Zugang · 0035 Funktionen nie ohne Anmeldung · 0036 Wünsche Arbnor/Mehmeti 10.10. (Pause je Firma, Lieferwagen, Abwesenheiten, Einsatz je Person) · 0037 Spanisch (es, Azure es-ES) · 0038 Verlauf der Planung (plan_verlauf + Auslöser) · 0039 Demo: Verlauf nach «Demo laden» leeren · 0040 Firma der Subunternehmer · 0041 Rechte je Rolle · 0042 Dateien am Regierapport · 0043 Meldung ersetzen in einer Transaktion · 0044 Pause am Morgen frei einstellbar · 0045 Sprachnotiz Pflicht ab (Grenze je Firma) · 0046 dieselbe Grenze als Tagestotal · 0047 Arbeitsbeginn und Mittag je Firma (Pause im Vormittag der Firma) · 0048 Regie-Beträge liest nur das Büro · 0049 Einsatzfelder (Leute nötig, Beginn, Treffpunkt, Hinweis) · 0050 Ort der Baustelle (Koordinaten) und Werkhof · 0051 Posteingang (Auslöser, Bündel, gelesen je Zugang, Feiertage Bern in SQL) · 0052 Benachrichtigungen (push_abo, push_ausgang, 16:00 und Änderungen) · 0053 Fehlt melden (fehlmeldung, Posteingang, Ersatz in der Planung) · 0054 Wetter in der Planung (MeteoSchweiz, wetter_ort + wetter, `wetter_tage(von, bis)`) · 0055 Live-Aktualisierung (Tabellen in der Publikation supabase_realtime) · 0056 Regie-Betrag aus den Zeilen, auf 5 Rappen, beim Bestätigen eingefroren (bestaetigt_betrag_rappen) · 0057 eine normale Meldung je Team, Tag und Baustelle (Trigger, Fehlercode RPD01) · 0058 «gemeldet um» = getippt_am vom Teamgerät (von der DB begrenzt) · 0059 Nachtarbeit (Enden bis 2880 Min., zählt zum Starttag) · 0060 Regie-Sperren aus 0056 gelten nicht für Demo-Firmen (`ist_demo`) · 0061 Zusatzfunktionen je Firma (`funk_*`, nur PureFlow, ausser Demo) · 0062 Unterschrift im Kundenlink (`unterschrieben_von`, `unterschrift_pfad`, `versendet_von`, Schutz-Auslöser für Unterschrift und Beleg, keine «unterschrift…»/«bestaetigt-…»/«fassung-…»-Datei vom Büro) · 0063 Nachtrag (Tabelle `nachtrag`, `nachtrag_anlegen`, Stände `wartet_unterschrift`/`abgelehnt` + `nachtrag_stand` in `zusatzauftrag_stand`, Ordner `nachtraege/`, Posteingang-Art `nachtrag`, kein Regierapport auf einen Nachtrag ohne Unterschrift) — **nächste freie Nummer: 0066** (0064 = Material T-17, 0065 = Serien T-18 sind vergeben; vor dem Anlegen `git pull`, damit nicht zwei dieselbe Nummer nehmen)
+supabase/migrations/              0001–0015 historisch (inkl. Regie-Tabellen) · 0016 Zeiten von–bis · 0017 Firmen-Schalter (durch 0019 abgelöst) · 0019 mehrere Firmen, Rechte je Firma · 0020 Dateien und Rapportnummern je Firma · 0021 Briefkopf je Firma · 0026 normaler Arbeitstag je Firma · 0027 Zusatzauftrag «erledigt» ohne Regie · 0028 «Gelb markieren ab» je Firma · 0029 dritte Zeitspanne (Znüni-Pause abziehen) · 0030 absichtlich leer · 0031 Korrekturen nach normalem Arbeitstag der Firma · 0032 Einladung und Gerät (verworfen) · 0033 persönliche Zugänge, entfernt 0032 wieder · 0034 Konten aus der Verwaltung, Mail-Domain je Firma, inaktiv = kein Zugang · 0035 Funktionen nie ohne Anmeldung · 0036 Wünsche Arbnor/Mehmeti 10.10. (Pause je Firma, Lieferwagen, Abwesenheiten, Einsatz je Person) · 0037 Spanisch (es, Azure es-ES) · 0038 Verlauf der Planung (plan_verlauf + Auslöser) · 0039 Demo: Verlauf nach «Demo laden» leeren · 0040 Firma der Subunternehmer · 0041 Rechte je Rolle · 0042 Dateien am Regierapport · 0043 Meldung ersetzen in einer Transaktion · 0044 Pause am Morgen frei einstellbar · 0045 Sprachnotiz Pflicht ab (Grenze je Firma) · 0046 dieselbe Grenze als Tagestotal · 0047 Arbeitsbeginn und Mittag je Firma (Pause im Vormittag der Firma) · 0048 Regie-Beträge liest nur das Büro · 0049 Einsatzfelder (Leute nötig, Beginn, Treffpunkt, Hinweis) · 0050 Ort der Baustelle (Koordinaten) und Werkhof · 0051 Posteingang (Auslöser, Bündel, gelesen je Zugang, Feiertage Bern in SQL) · 0052 Benachrichtigungen (push_abo, push_ausgang, 16:00 und Änderungen) · 0053 Fehlt melden (fehlmeldung, Posteingang, Ersatz in der Planung) · 0054 Wetter in der Planung (MeteoSchweiz, wetter_ort + wetter, `wetter_tage(von, bis)`) · 0055 Live-Aktualisierung (Tabellen in der Publikation supabase_realtime) · 0056 Regie-Betrag aus den Zeilen, auf 5 Rappen, beim Bestätigen eingefroren (bestaetigt_betrag_rappen) · 0057 eine normale Meldung je Team, Tag und Baustelle (Trigger, Fehlercode RPD01) · 0058 «gemeldet um» = getippt_am vom Teamgerät (von der DB begrenzt) · 0059 Nachtarbeit (Enden bis 2880 Min., zählt zum Starttag) · 0060 Regie-Sperren aus 0056 gelten nicht für Demo-Firmen (`ist_demo`) · 0061 Zusatzfunktionen je Firma (`funk_*`, nur PureFlow, ausser Demo) · 0062 Unterschrift im Kundenlink (`unterschrieben_von`, `unterschrift_pfad`, `versendet_von`, Schutz-Auslöser für Unterschrift und Beleg, keine «unterschrift…»/«bestaetigt-…»/«fassung-…»-Datei vom Büro) · 0063 Nachtrag (Tabelle `nachtrag`, `nachtrag_anlegen`, Stände `wartet_unterschrift`/`abgelehnt` + `nachtrag_stand` in `zusatzauftrag_stand`, Ordner `nachtraege/`, Posteingang-Art `nachtrag`, kein Regierapport auf einen Nachtrag ohne Unterschrift) · 0066 Baustellen-Chat und Unterlagen (`chat_nachricht`, `baustelle_unterlage`, `chat_gelesen`, `chat_uebersicht`/`chat_gelesen_setzen`/`chat_zurueckziehen`/`chat_demo_leeren`, Ordner `baustellen/`, Posteingang- und Push-Art `chat`) — **nächste freie Nummer: 0067** (0064 = Material T-17, 0065 = Serien T-18 sind vergeben, 0067 nimmt Live-Standort T-20 — dann 0068; vor dem Anlegen `git pull`, damit nicht zwei dieselbe Nummer nehmen)
 archiv/regie-und-board/           Stand vom 20.09. als Nachschlagewerk — nicht mehr die Quelle (Regie ist zurück, hinter Schaltern)
 ```
 

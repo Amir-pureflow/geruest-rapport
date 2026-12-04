@@ -7,6 +7,7 @@
  *   Monteur mit eigenem Zugang: in einem anderen Team eingeteilt, eigene Stunden korrigiert.
  *   Büro: Rückfrage des Kunden, Regierapport bestätigt, Frist abgelaufen, Meldung mit Abweichung, «fehlt» vom Team (0053),
  *   Nachtrag vom Kunden unterschrieben oder «Nicht so» (0063).
+ *   Büro und Team: neue Nachricht im Baustellen-Chat (0066, gebündelt je Baustelle — «3 neue Nachrichten»).
  *
  * Die Bündel tragen den Stand vorher und nachher (`inhalt.posten`); den Satz dazu baut `eintragText()` hier — so
  * bleibt die Sprache in der App und die Datenbank speichert nur Daten. Ohne Netz zeigt die Glocke den letzten Stand
@@ -22,7 +23,7 @@ import { festeAnsicht, seitenFuer, type Ansicht } from './ansicht';
 import { useAuffrischen } from './auffrischen';
 import { TAETIGKEIT_LABEL } from './zusatzauftrag';
 
-export type PostArt = 'plan' | 'korrektur' | 'rueckfrage' | 'bestaetigt' | 'frist' | 'abweichung' | 'fehlt' | 'nachtrag';
+export type PostArt = 'plan' | 'korrektur' | 'rueckfrage' | 'bestaetigt' | 'frist' | 'abweichung' | 'fehlt' | 'nachtrag' | 'chat';
 
 /** Ein Posten eines Bündels: Stand vor der ersten Änderung und jetzt (null = gab es nicht / gibt es nicht mehr). */
 export interface Posten {
@@ -227,6 +228,18 @@ export function eintragText(e: Eintrag, heuteIso: string): EintragText {
       }
       const z = [kopf, text(i.von) ? `unterschrieben von ${text(i.von)}` : null, 'Jetzt einplanen →'];
       return { titel: 'Nachtrag unterschrieben', zeilen: z.filter((x): x is string => !!x), ziel };
+    }
+    case 'chat': {
+      // Baustellen-Chat (0066): je Baustelle ein Bündel, die letzte Nachricht mit Absender — Inhalt wie geschrieben
+      const n = zahl(i.anzahl) ?? 1;
+      const kopf = [text(i.konto_nr), baustelle].filter(Boolean).join(' ') || 'Baustelle';
+      const von = text(i.von);
+      const was = text(i.text);
+      return {
+        titel: n > 1 ? `${n} neue Nachrichten · ${kopf}` : `Neue Nachricht · ${kopf}`,
+        zeilen: was ? [von ? `${von}: ${was}` : was] : [],
+        ziel: e.bezug_id ? `/chat/${e.bezug_id}` : '/chat',
+      };
     }
     case 'abweichung': {
       const typ = ABWEICHUNG[String(i.typ)] ?? 'Abweichung';

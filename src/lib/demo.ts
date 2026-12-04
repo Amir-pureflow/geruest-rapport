@@ -24,7 +24,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addTage, iso, montag } from './datum';
 import { aufteilen } from './zeiten';
-import { eigeneFirma, einstellungen, normaltagMin } from './einstellungen';
+import { eigeneFirma, einstellungen, funktion, normaltagMin } from './einstellungen';
 
 /**
  * Nur diese Firmen dürfen den Demo-Betrieb laden oder leeren. Er ersetzt ALLE Bewegungsdaten —
@@ -668,6 +668,11 @@ function nurDemoFirma(): void {
  *  Rapporten — sie gehen zuerst. */
 export async function demoZuruecksetzen(client: SupabaseClient, log: Protokoll): Promise<void> {
   nurDemoFirma();
+  // Baustellen-Chat (0066) zuerst: er zeigt auf Teams und Personen. Immer leeren, auch mit Schalter aus.
+  {
+    const { demoChatLeeren } = await import('./demo_chat');
+    await demoChatLeeren(client, log);
+  }
   const alles = async (tabelle: string, spalte = 'id') => {
     const { error } = await client.from(tabelle).delete().not(spalte, 'is', null);
     if (error) throw new Error(`${tabelle} löschen: ${error.message}`);
@@ -723,6 +728,12 @@ export async function demoLaden(client: SupabaseClient, userId: string, log: Pro
     const { demoRegieLaden } = await import('./demo_regie');
     const r = await demoRegieLaden(client, d, userId, log);
     regierapporte = r.rapporte;
+  }
+
+  // Beispiel-Chat nur mit Schalter (T-19)
+  if (funktion('chat')) {
+    const { demoChatLaden } = await import('./demo_chat');
+    await demoChatLaden(client, d, bs, log);
   }
 
   await verlaufLeeren(client, log);
