@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarCheck, CalendarRange, Check, Trash2, ClipboardList, ClipboardPlus, CloudOff, Ellipsis, FileSignature, Mail, MapPin, MoveHorizontal, Phone, Search, Sparkles, SquareMinus, SquarePlus, TriangleAlert, Wrench, type LucideIcon } from 'lucide-react';
 import { Shell } from '../ui/Shell';
@@ -265,12 +265,18 @@ export function Zusatzauftrag() {
   const [normalGemeldet, setNormalGemeldet] = useState<Record<string, { datum: string; team: string; link: string }>>({});
   /** E-28: Meldungen geladen? Vorher zeigt die PC-Tabelle keinen Meldungshinweis (sonst blitzte «keine Meldung» falsch auf). */
   const [meldungenGeladen, setMeldungenGeladen] = useState(false);
+  // Jede Ladung bekommt eine Nummer: nur die jüngste darf den Hinweis setzen (überholte Antworten fallen weg)
+  const meldungenLauf = useRef(0);
   async function normalGemeldetLaden(auftraege: Auftrag[]) {
     if (!supabase) return;
+    // E-29: auch beim NEU-Laden (wieder öffnen, nach dem Erfassen) zuerst «nicht geladen» — sonst stand mit den alten
+    // Meldungen kurz «keine Meldung», obwohl das Team gemeldet hat
+    const lauf = ++meldungenLauf.current;
+    setMeldungenGeladen(false);
     const heute = isoDatum(new Date());
     const ab = (a: Auftrag) => a.geplant_fuer ?? a.bestellt_am.slice(0, 10);
     const bestellt = auftraege.filter((a) => a.stand === 'bestellt' && a.baustelle_id && ab(a) <= heute);
-    if (bestellt.length === 0) { setNormalGemeldet({}); setMeldungenGeladen(true); return; }
+    if (bestellt.length === 0) { if (lauf === meldungenLauf.current) { setNormalGemeldet({}); setMeldungenGeladen(true); } return; }
     let data: { id: string; team_id: string; datum: string; baustelle_id: string; team: { bezeichnung: string } | null }[];
     try {
       data = await meldungenZu(supabase, [...new Set(bestellt.map((a) => a.baustelle_id as string))], 'id,team_id,datum,baustelle_id,team:team_id(bezeichnung)', bestellt.map(ab).sort()[0], heute);
@@ -282,6 +288,7 @@ export function Zusatzauftrag() {
       const m = data.find((x) => x.baustelle_id === a.baustelle_id && x.datum >= ab(a));
       if (m) treffer[a.id] = { datum: m.datum, team: m.team?.bezeichnung ?? 'Das Team', link: `/cockpit?woche=${m.datum}&tag=${m.datum}&team=${m.team_id}&meldung=${m.id}` };
     }
+    if (lauf !== meldungenLauf.current) return;
     setNormalGemeldet(treffer);
     setMeldungenGeladen(true);
   }
