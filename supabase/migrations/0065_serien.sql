@@ -13,6 +13,9 @@
 --   * Vergangene Serien-Einsätze werden nie verändert: die Funktionen fassen nur Tage ab heute an, ein Auslöser sperrt
 --     ändern/löschen vergangener Serien-Tage für die App. Ausnahme wie 0060/0061: die Demo-Firma (`ist_demo`), dort
 --     leeren «Demo laden»/«Alles leeren» alles und legen die Beispiel-Serie auch rückwirkend an.
+--   * Team oder Baustelle löschen (nur ohne Belege) läuft über `team_loeschen`/`baustelle_loeschen`: alles oder nichts,
+--     vergangene Serien-Tage inklusive.
+--   * Der Lagerist (0064) liest keine Serien — wie die übrige Planung.
 --   * `plan_verlauf` (0038) bekommt `anlass`: was eine Serien-Funktion schreibt, trägt {art, serie_id, umfang, ab} —
 --     so lässt sich im Verlauf eine Serie als ein Vorgang lesen statt als 40 einzelne Änderungen.
 --
@@ -49,11 +52,13 @@ alter table jahresplan add column if not exists serie_id uuid references plan_se
 create index if not exists jahresplan_serie_idx on jahresplan (serie_id, von) where serie_id is not null;
 comment on column jahresplan.serie_id is 'Teil einer Serie (0065, funk_serien) — sonst ein gewöhnlicher Einsatz.';
 
--- Rechte: lesen die eigene Firma; geschrieben wird nur über die Funktionen unten. Löschen nur beim Zurücksetzen der
--- Demo-Firma (wie freigabe_log in 0041).
+-- Rechte: lesen die eigene Firma — ausser dem Lageristen (0064 sperrt ihm die Planung, `jahresplan_nicht_lager`; die
+-- Bedingung läuft auch ohne 0064, dort gibt es die Rolle 'lager' einfach nicht). Geschrieben wird nur über die
+-- Funktionen unten. Löschen nur beim Zurücksetzen der Demo-Firma (wie freigabe_log in 0041).
 alter table plan_serie enable row level security;
 drop policy if exists plan_serie_lesen on plan_serie;
-create policy plan_serie_lesen on plan_serie for select to authenticated using (firma_id = aktuelle_firma());
+create policy plan_serie_lesen on plan_serie for select to authenticated
+  using (firma_id = aktuelle_firma() and aktuelle_rolle() is distinct from 'lager');
 drop policy if exists plan_serie_demo_loeschen on plan_serie;
 create policy plan_serie_demo_loeschen on plan_serie for delete to authenticated
   using (firma_id = aktuelle_firma() and ist_buero() and ist_demo_firma());
@@ -105,6 +110,8 @@ create trigger jahresplan_firma_bezuege before insert or update on jahresplan
 -- 3. Vergangene Serien-Tage bleiben, wie sie waren
 -- ────────────────────────────────────────────────────────────────────────────────────────────
 -- Gilt für die App (authenticated/anon). Die Funktionen unten fassen ohnehin nur Tage ab heute an. Demo-Firma ausgenommen.
+-- Team oder Baustelle ganz löschen (nur ohne Belege) nimmt auch vergangene Serien-Tage mit — das geht nur über
+-- `team_loeschen`/`baustelle_loeschen` (Abschnitt 8), nie direkt über die Tabelle.
 -- Ohne «security definer»: sonst wäre current_user der Besitzer und die Prüfung auf die App griffe nie.
 create or replace function serie_vergangen_schutz()
 returns trigger
@@ -369,6 +376,73 @@ begin
   return n;
 end;
 $$;
+
+-- ────────────────────────────────────────────────────────────────────────────────────────────
+-- 8. Team oder Baustelle löschen — samt allen Einsätzen, in EINER Transaktion
+-- ────────────────────────────────────────────────────────────────────────────────────────────
+-- Löschen geht nur ohne Belege (Verwaltung prüft vorher; hängt inzwischen doch eine Meldung daran, hält der
+-- Fremdschlüssel das Löschen auf — 23503 — und ALLES bleibt stehen, auch Einsätze und Terminhistorie).
+-- Vorher löschte die App Einsätze, Historie, Mitglieder und Team in einzelnen Anfragen: an einem vergangenen
+-- Serien-Tag sperrte `serie_vergangen_schutz` (42501), das Team blieb stehen, die Terminhistorie war schon weg.
+-- Als Funktion (security definer) greift der Schutz für die App hier nicht — gewollt: wer das Team löscht, löscht
+-- seine ganze Planung. Nur das Büro der eigenen Firma. Rückgabe: 1 = gelöscht, 0 = gibt es nicht (mehr).
+create or replace function team_loeschen(p_team uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  f uuid := aktuelle_firma();
+  n integer;
+begin
+  if f is null or not ist_buero() then
+    raise exception 'Teams verwaltet das Büro.' using errcode = '42501';
+  end if;
+  if not exists (select 1 from team where id = p_team and firma_id = f) then
+    return 0;
+  end if;
+  perform set_config('rapporto.plan_anlass', jsonb_build_object('art', 'team_loeschen', 'team_id', p_team)::text, true);
+  delete from planaenderung where jahresplan_id in (select id from jahresplan where team_id = p_team and firma_id = f);
+  delete from jahresplan where team_id = p_team and firma_id = f;
+  delete from team_mitglied where team_id = p_team;
+  delete from team where id = p_team and firma_id = f;
+  get diagnostics n = row_count;
+  perform set_config('rapporto.plan_anlass', '', true);
+  return n;
+end;
+$$;
+
+create or replace function baustelle_loeschen(p_baustelle uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  f uuid := aktuelle_firma();
+  n integer;
+begin
+  if f is null or not ist_buero() then
+    raise exception 'Baustellen verwaltet das Büro.' using errcode = '42501';
+  end if;
+  if not exists (select 1 from baustelle where id = p_baustelle and firma_id = f) then
+    return 0;
+  end if;
+  perform set_config('rapporto.plan_anlass', jsonb_build_object('art', 'baustelle_loeschen', 'baustelle_id', p_baustelle)::text, true);
+  delete from planaenderung where jahresplan_id in (select id from jahresplan where baustelle_id = p_baustelle and firma_id = f);
+  delete from jahresplan where baustelle_id = p_baustelle and firma_id = f;
+  delete from baustelle where id = p_baustelle and firma_id = f;
+  get diagnostics n = row_count;
+  perform set_config('rapporto.plan_anlass', '', true);
+  return n;
+end;
+$$;
+
+revoke all on function team_loeschen(uuid) from public, anon;
+revoke all on function baustelle_loeschen(uuid) from public, anon;
+grant execute on function team_loeschen(uuid) to authenticated;
+grant execute on function baustelle_loeschen(uuid) to authenticated;
 
 revoke all on function serie_anlegen(uuid, uuid, smallint[], smallint, date, date, date[], smallint, text, text) from public, anon;
 revoke all on function serie_aendern(uuid, text, uuid, uuid, uuid, uuid, smallint, text, text, text) from public, anon;

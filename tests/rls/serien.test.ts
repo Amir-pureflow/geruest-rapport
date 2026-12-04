@@ -7,6 +7,8 @@
  *  - Tage in SQL = Tage in der App (serie_tage ↔ serienTage), Feiertage nur auf Wunsch ausgelassen
  *  - «dieser und alle folgenden» in einer Transaktion, Terminhistorie, Verlauf mit Anlass, Überschreibschutz
  *  - vergangene Serien-Tage bleiben, wie sie waren — ausser beim Zurücksetzen der Demo-Firma
+ *  - Team/Baustelle ohne Belege lässt sich trotz vergangener Serien-Tage löschen, alles oder nichts (E-9)
+ *  - der Lagerist (0064) liest keine Serie (E-10)
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -320,5 +322,126 @@ describe('Vergangene Serien-Tage', () => {
     const r = await c['A.buero'].from('plan_serie').delete().eq('id', s).select('id');
     expect(r.error).toBeNull();
     expect(r.data).toHaveLength(1);
+  });
+});
+
+describe('Team oder Baustelle löschen mit vergangenen Serien-Tagen (E-9)', () => {
+  const TEAM_NEU = 'aaaaaaaa-0000-4000-8000-0000000000a3';
+  const BAU_NEU = 'aaaaaaaa-0000-4000-8000-0000000000b3';
+  const weg = () => sql(`set session_replication_role = replica;
+    delete from planaenderung where jahresplan_id in (select id from jahresplan where team_id='${TEAM_NEU}' or baustelle_id='${BAU_NEU}');
+    delete from jahresplan where team_id='${TEAM_NEU}' or baustelle_id='${BAU_NEU}';
+    delete from team_mitglied where team_id='${TEAM_NEU}';
+    delete from team where id='${TEAM_NEU}'; delete from baustelle where id='${BAU_NEU}';
+    set session_replication_role = origin;`);
+
+  /** Jeden Freitag, der erste vor drei Wochen — dazu eine Zeile Terminhistorie an einem vergangenen und einem künftigen Tag */
+  function serieMitHistorie(team: string, baustelle: string): string {
+    const von = plus(freitag, -21);
+    const s = sql(`insert into plan_serie (firma_id, wochentage, von, bis) values ('${F.A.firma}', '{5}', '${von}', '${plus(freitag, 14)}') returning id;`).split('\n')[0];
+    sql(`insert into jahresplan (team_id, baustelle_id, von, bis, firma_id, serie_id)
+         select '${team}', '${baustelle}', t, t, '${F.A.firma}', '${s}' from serie_tage('{5}', 1::smallint, '${von}', '${plus(freitag, 14)}') t;
+         insert into planaenderung (jahresplan_id, feld, alt, neu, grund)
+         select id, 'beginn_min', '—', '07:00', 'Test' from jahresplan where serie_id='${s}' and von in ('${plus(freitag, -14)}', '${plus(freitag, 7)}');`);
+    return s;
+  }
+  const anzahl = (s: string) => sql(`select (select count(*) from jahresplan where serie_id='${s}') || '|' ||
+    (select count(*) from planaenderung p join jahresplan j on j.id = p.jahresplan_id where j.serie_id='${s}');`);
+
+  beforeEach(() => {
+    weg();
+    sql(`insert into team (id, bezeichnung, aktiv, firma_id) values ('${TEAM_NEU}', 'Team neu', true, '${F.A.firma}');
+         insert into team_mitglied (team_id, mitarbeiter_id) values ('${TEAM_NEU}', '${F.A.monteur2}');
+         insert into baustelle (id, konto_nr, bezeichnung, status, firma_id) values ('${BAU_NEU}', '900003', 'Baustelle neu', 'aktiv', '${F.A.firma}');`);
+  });
+  afterAll(weg);
+
+  it('der nachgestellte Fall: neues Team ohne Meldungen, Serie jeden Freitag, erster Freitag vorbei → Team samt Planung weg', async () => {
+    const s = serieMitHistorie(TEAM_NEU, F.A.baustelle);
+    expect(anzahl(s)).toBe('6|2');
+    // So löscht die Verwaltung (teamEntfernen)
+    const r = await c['A.buero'].rpc('team_loeschen', { p_team: TEAM_NEU });
+    expect(r.error).toBeNull();
+    expect(r.data).toBe(1);
+    expect(sql(`select count(*) from team where id='${TEAM_NEU}';`)).toBe('0');
+    expect(sql(`select count(*) from team_mitglied where team_id='${TEAM_NEU}';`)).toBe('0');
+    expect(anzahl(s)).toBe('0|0');
+    expect(sql(`select count(*) from plan_verlauf where firma_id='${F.A.firma}' and aktion='geloescht' and anlass->>'art'='team_loeschen';`)).toBe('6');
+  });
+
+  it('der Schutz über die Planung bleibt: vergangene Serien-Tage direkt löschen geht weiterhin nicht', async () => {
+    const s = serieMitHistorie(TEAM_NEU, F.A.baustelle);
+    const d = await c['A.buero'].from('jahresplan').delete().eq('team_id', TEAM_NEU).select('id');
+    expect(d.error?.code).toBe('42501');
+    expect(anzahl(s)).toBe('6|2');
+  });
+
+  it('Baustelle ohne Belege mit vergangenen Serien-Tagen → samt Planung weg', async () => {
+    const s = serieMitHistorie(F.A.team, BAU_NEU);
+    const r = await c['A.buero'].rpc('baustelle_loeschen', { p_baustelle: BAU_NEU });
+    expect(r.error).toBeNull();
+    expect(r.data).toBe(1);
+    expect(sql(`select count(*) from baustelle where id='${BAU_NEU}';`)).toBe('0');
+    expect(anzahl(s)).toBe('0|0');
+  });
+
+  it('nichts halb gelöscht: hängt eine Meldung am Team bzw. an der Baustelle (23503), bleibt alles stehen', async () => {
+    // Team A1 und Baustelle A1 haben Meldungen aus den Testdaten
+    const s = serieMitHistorie(F.A.team, F.A.baustelle);
+    const t = await c['A.buero'].rpc('team_loeschen', { p_team: F.A.team });
+    expect(t.error?.code).toBe('23503');
+    const b = await c['A.buero'].rpc('baustelle_loeschen', { p_baustelle: F.A.baustelle });
+    expect(b.error?.code).toBe('23503');
+    expect(anzahl(s)).toBe('6|2');
+    expect(sql(`select count(*) from team_mitglied where team_id='${F.A.team}';`)).toBe('3');
+    expect(sql(`select count(*) from team where id='${F.A.team}';`)).toBe('1');
+    expect(sql(`select count(*) from baustelle where id='${F.A.baustelle}';`)).toBe('1');
+  });
+
+  it('nur das Büro der eigenen Firma: Chefmonteur, Monteur, fremde Firma löschen nichts', async () => {
+    const s = serieMitHistorie(TEAM_NEU, BAU_NEU);
+    for (const k of ['A.chef', 'A.monteur'] as const) {
+      expect((await c[k].rpc('team_loeschen', { p_team: TEAM_NEU })).error?.code, k).toBe('42501');
+      expect((await c[k].rpc('baustelle_loeschen', { p_baustelle: BAU_NEU })).error?.code, k).toBe('42501');
+    }
+    expect((await c['B.buero'].rpc('team_loeschen', { p_team: TEAM_NEU })).data).toBe(0);
+    expect((await c['B.buero'].rpc('baustelle_loeschen', { p_baustelle: BAU_NEU })).data).toBe(0);
+    expect(anzahl(s)).toBe('6|2');
+    expect(sql(`select count(*) from team where id='${TEAM_NEU}';`)).toBe('1');
+    expect(sql(`select count(*) from baustelle where id='${BAU_NEU}';`)).toBe('1');
+  });
+});
+
+describe('Lagerist (0064) liest keine Serie (E-10)', () => {
+  const LAGER = 'aaaaaaaa-0000-4000-8000-0000000000f9';
+  let lager: SupabaseClient;
+  const weg = () => sql(`delete from auth.users where id in (select auth_user_id from benutzer where mitarbeiter_id='${LAGER}');
+    delete from mitarbeiter where id='${LAGER}';`);
+
+  beforeAll(async () => {
+    weg();
+    sql(`update firma set funk_material=true where id='${F.A.firma}';
+      insert into mitarbeiter (id, name, typ, funktion, sprache, aktiv, oev_standard, km_standard, firma_id)
+      values ('${LAGER}', 'Lager Serie Test', 'intern', 'monteur', 'de', true, false, 0, '${F.A.firma}');`);
+    const { data: email, error } = await c['A.buero'].rpc('konto_anlegen', { p_mitarbeiter: LAGER, p_benutzername: 'lager.serie.test', p_passwort: 'Lager-Test-1234', p_ansicht: 'lager' });
+    if (error) throw error;
+    lager = createClient(URL_LOKAL, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
+    const a = await lager.auth.signInWithPassword({ email: email as string, password: 'Lager-Test-1234' });
+    if (a.error) throw a.error;
+  }, 60_000);
+  afterAll(() => {
+    weg();
+    sql(`update firma set funk_material=false where id='${F.A.firma}';`);
+  });
+
+  it('Büro sieht die Serie, der Lagerist 0 Zeilen (Regel und Einsätze)', async () => {
+    const { data } = await anlegen(c['A.buero'], 'A');
+    const s = (data as { serie_id: string }).serie_id;
+    expect((await lager.rpc('aktuelle_rolle')).data).toBe('lager');
+    expect((await c['A.buero'].from('plan_serie').select('id').eq('id', s)).data).toHaveLength(1);
+    const r = await lager.from('plan_serie').select('*');
+    expect(r.error).toBeNull();
+    expect(r.data).toEqual([]);
+    expect((await lager.from('jahresplan').select('id').eq('serie_id', s)).data ?? []).toEqual([]);
   });
 });
