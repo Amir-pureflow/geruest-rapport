@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ImagePlus, Minus, Plus } from 'lucide-react';
+import { ImagePlus, MessageSquareText, Minus, Plus } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { FotoGalerie } from '../ui/FotoGalerie';
 import { fotoVerkleinern } from '../lib/foto';
@@ -53,12 +53,13 @@ interface Rapport {
   zusatzauftrag: { besteller_name: string; kanal: string; taetigkeit: string; geplant_fuer: string | null; bestellt_am: string; notiz: string | null } | null;
 }
 
-const STATUS_STIL: Record<string, string> = {
-  entwurf: 'bg-surface-2 text-ink2',
-  versendet: 'bg-amber-soft text-amber-deep',
-  rueckfrage: 'bg-amber-soft text-amber-deep',
-  frist_abgelaufen: 'bg-accent-soft text-accent-deep',
-  bestaetigt: 'bg-good-soft text-good-deep',
+/** Status als feines Etikett: weiss, Haarlinie, farbiger Punkt (04.12.2026, Amir: «cleaner») */
+const STATUS_PUNKT: Record<string, string> = {
+  entwurf: 'bg-ink3',
+  versendet: 'bg-amber',
+  rueckfrage: 'bg-amber',
+  frist_abgelaufen: 'bg-accent',
+  bestaetigt: 'bg-good',
 };
 const STATUS_TEXT: Record<string, string> = {
   entwurf: 'Entwurf',
@@ -601,7 +602,8 @@ export function RegieDetail() {
               )}
             </p>
           </div>
-          <span className={'shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ' + (STATUS_STIL[rapport.status] ?? 'bg-surface-2 text-ink2')}>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink2 shadow-[0_1px_1px_rgb(17_17_19/.03)]">
+            <span aria-hidden className={'h-1.5 w-1.5 rounded-full ' + (STATUS_PUNKT[rapport.status] ?? 'bg-ink3')} />
             {STATUS_TEXT[rapport.status] ?? rapport.status}
           </span>
         </header>
@@ -614,21 +616,34 @@ export function RegieDetail() {
           const offen = !!rf && rapport.status !== 'bestaetigt' && !(letzteSendung && letzteSendung.zeitpunkt > rf.zeitpunkt);
           if (!offen) return null;
           return (
-            <section className="rounded-[14px] border border-amber/40 bg-amber-soft/60 px-4 py-3 space-y-1.5">
-              <p className="text-sm font-semibold text-amber-deep">Rückfrage der Bauleitung · {zeitstempel(rf!.zeitpunkt)}</p>
-              {rf!.detail?.kommentar
-                ? <p className="rounded-[10px] bg-surface px-3 py-2 text-sm italic">«{rf!.detail.kommentar}»</p>
-                : <p className="text-sm text-ink2">Ohne Text.</p>}
-              {rapport.status === 'entwurf' ? (
-                <p className="text-xs text-ink2">Der Rapport ist zurück auf Entwurf. Positionen anpassen und unten nochmals senden — damit ist die Rückfrage beantwortet. Nummer und Kundenlink bleiben gleich.</p>
-              ) : (
-                <>
-                  <p className="text-xs text-ink2">
-                    Antworten per Mail oder Telefon{rapport.empfaenger_email ? ` (${rapport.empfaenger_email})` : ''}. Stimmt alles, reicht die Antwort — der Kunde bestätigt über seinen Link. Stimmt etwas nicht: korrigieren und nochmals senden, Nummer und Link bleiben gleich.
-                  </p>
-                  <button type="button" className="btn-ghost" onClick={() => void korrigieren()}>Korrigieren — zurück auf Entwurf</button>
-                </>
-              )}
+            <section className="card relative overflow-hidden !p-0">
+              <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-amber" />
+              <div className="flex gap-3.5 px-5 py-4">
+                <span aria-hidden className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-amber-soft text-amber-deep">
+                  <MessageSquareText size={17} strokeWidth={2} />
+                </span>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <p className="text-sm font-semibold text-ink">Rückfrage der Bauleitung</p>
+                    <p className="text-xs tabular-nums text-ink3">{zeitstempel(rf!.zeitpunkt)}</p>
+                  </div>
+                  {rf!.detail?.kommentar
+                    ? <p className="text-[15px] leading-relaxed text-ink">«{rf!.detail.kommentar}»</p>
+                    : <p className="text-sm text-ink3">Ohne Text.</p>}
+                  {rapport.status === 'entwurf' ? (
+                    <p className="border-t border-line pt-2.5 text-xs leading-relaxed text-ink3">
+                      Zurück auf Entwurf. Positionen anpassen und unten nochmals senden, damit ist die Rückfrage beantwortet. Nummer und Kundenlink bleiben gleich.
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5 border-t border-line pt-2.5">
+                      <p className="text-xs leading-relaxed text-ink3">
+                        Antworten per Mail oder Telefon{rapport.empfaenger_email ? ` (${rapport.empfaenger_email})` : ''}. Stimmt alles, reicht die Antwort: der Kunde bestätigt über seinen Link. Stimmt etwas nicht: korrigieren und nochmals senden, Nummer und Link bleiben gleich.
+                      </p>
+                      <button type="button" className="btn-ghost" onClick={() => void korrigieren()}>Korrigieren — zurück auf Entwurf</button>
+                    </div>
+                  )}
+                </div>
+              </div>
             </section>
           );
         })()}
