@@ -378,30 +378,9 @@ export function Shell({
   const wechselLeiste = ansicht && <Konto ansicht={ansicht} platz="leiste" />;
 
   return (
-    <div className={'min-h-screen ' + (buero ? (vollbild ? 'lg:grid lg:grid-cols-[64px_minmax(0,1fr)]' : 'lg:grid lg:grid-cols-[236px_minmax(0,1fr)]') : '')}>
-      {/* Vollbild (Baustellen-Chat, Konzept B): schmale Leiste nur mit Zeichen — die Breite gehört Liste, Gespräch, Infos */}
-      {buero && nav && vollbild && (
-        // z-30: das Konto-Menü geht aus der Leiste über Liste und Gespräch auf (E-21) — sonst läge es darunter
-        <aside className="hidden lg:sticky lg:top-0 lg:z-30 lg:flex lg:h-screen lg:flex-col lg:items-center lg:gap-3.5 lg:border-r lg:border-line lg:bg-surface lg:py-4">
-          <Link to="/" className="mb-2" aria-label="Zur Übersicht" title="Übersicht">
-            <Marke className="h-[30px] w-[30px]" />
-          </Link>
-          <nav className="flex flex-col items-center gap-3.5" aria-label="Bereiche">
-            {(leiste ?? nav).flatMap((g) => g.eintraege).map((e) => {
-              const an = istAktiv(e.zu);
-              return (
-                <Link key={e.zu} to={e.zu} aria-current={an ? 'page' : undefined} aria-label={e.label} title={e.label}
-                  className={'relative grid h-[34px] w-[34px] place-items-center rounded-[10px] transition-colors ' + (an ? 'bg-accent-soft text-accent shadow-[inset_0_0_0_1px_#f6c9c3]' : 'bg-surface-2 text-ink3 hover:text-ink')}>
-                  {e.icon && <e.icon size={17} strokeWidth={1.8} aria-hidden="true" />}
-                  {!!e.zahl && <Zahl n={e.zahl} className="absolute -right-1.5 -top-1.5" />}
-                </Link>
-              );
-            })}
-          </nav>
-          <div className="mt-auto">{ansicht && <Konto ansicht={ansicht} platz="leiste" schmal />}</div>
-        </aside>
-      )}
-      {buero && nav && !vollbild && (
+    <div className={'min-h-screen ' + (buero ? 'lg:grid lg:grid-cols-[236px_minmax(0,1fr)]' : '')}>
+      {/* Auch im Vollbild (Baustellen-Chat) die normale Seitenleiste mit Text — wie auf allen Seiten (04.12.2026, Amir) */}
+      {buero && nav && (
         <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-line lg:bg-ground lg:px-4 lg:py-6">
           <Link to="/" className="flex items-center gap-2.5 px-2" aria-label="Zur Übersicht">
             <Marke />

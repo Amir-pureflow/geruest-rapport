@@ -552,6 +552,27 @@ function Gross({ src, onZu }: { src: string; onZu: () => void }) {
   );
 }
 
+/**
+ * Chefmonteur je Team — Ersatz für den Absender, wenn das Teamgerät mit dem Firmen-Zugang schreibt und die Datenbank
+ * keine Person kennt (sonst stand nur «Team 1», 04.12.2026, Amir: «man soll wissen, welche Person es ist»).
+ */
+let chefCache: Record<string, string> | null = null;
+function useChefJeTeam(): Record<string, string> {
+  const [m, setM] = useState<Record<string, string>>(chefCache ?? {});
+  useEffect(() => {
+    if (chefCache || !supabase) return;
+    void supabase.from('team').select('id,chefmonteur:chefmonteur_id(name)').then(({ data }) => {
+      const r: Record<string, string> = {};
+      for (const t of (data ?? []) as unknown as { id: string; chefmonteur: { name: string | null } | null }[]) {
+        if (t.chefmonteur?.name) r[t.id] = t.chefmonteur.name;
+      }
+      chefCache = r;
+      setM(r);
+    });
+  }, []);
+  return m;
+}
+
 function Blase({ n, eigen, ich, konto, jetzt, bild, mitKopf, onZurueck, onNochmals, onGross }: {
   n: ChatNachricht; eigen: boolean; ich: Ich; konto: string | null; jetzt: Date; bild?: string; mitKopf: boolean;
   onZurueck: (n: ChatNachricht) => void; onNochmals: (n: ChatNachricht) => void; onGross: (src: string) => void;
@@ -561,9 +582,11 @@ function Blase({ n, eigen, ich, konto, jetzt, bild, mitKopf, onZurueck, onNochma
   const zeit = uhr(n.lokal ? n.geschrieben_am : n.erstellt_am);
   // Eigene Nachricht im Büro: «Sie»; Team: fett der Team-Name, dahinter der Vorname; Büro: fett der Name
   const sie = eigen && ich.seite === 'buero' && !!konto && (n.absender_konto === konto || !!n.lokal);
-  const vorname = n.absender_name?.trim().split(/\s+/)[0] ?? null;
+  const chefJeTeam = useChefJeTeam();
+  // Person: wer geschrieben hat; schrieb das Teamgerät ohne persönliches Konto, der Chefmonteur des Teams
+  const person = n.absender_name?.trim() || (n.seite === 'team' && n.team_id ? chefJeTeam[n.team_id] ?? null : null);
   const fett = n.seite === 'team' ? (n.team_name ?? 'Team') : (n.absender_name?.trim() || 'Büro');
-  const zusatz = n.seite === 'team' && vorname ? ` · ${vorname}` : '';
+  const zusatz = n.seite === 'team' && person ? ` · ${person}` : '';
   return (
     <div className={'flex max-w-[85%] flex-col gap-1 sm:max-w-[62%] ' + (eigen ? 'items-end self-end ' : 'items-start self-start ') + (mitKopf ? 'mt-[10px] first:mt-0' : 'mt-1')}>
       {mitKopf && (
