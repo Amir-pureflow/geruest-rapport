@@ -501,9 +501,17 @@ export function Zusatzauftrag() {
   /** Unterschriebenes PDF öffnen (Signatur-Link, eine Stunde gültig). */
   async function pdfOeffnen(pfad: string) {
     if (!supabase) return;
+    // Fenster SOFORT beim Klick öffnen: nach dem await gilt es nicht mehr als Klick, Safari/Handy blockierten es und es
+    // passierte nichts (04.12.2026, Amir: «sehe das PDF nicht»). Der Link kommt danach ins schon offene Fenster.
+    const fenster = window.open('', '_blank');
     const { data, error } = await supabase.storage.from('anhaenge').createSignedUrl(pfad, 3600);
-    if (error || !data?.signedUrl) { setFehler('PDF nicht gefunden: ' + (error?.message ?? '')); return; }
-    window.open(data.signedUrl, '_blank', 'noopener');
+    if (error || !data?.signedUrl) {
+      fenster?.close();
+      setFehler('PDF nicht gefunden: ' + (error?.message ?? ''));
+      return;
+    }
+    if (fenster) { fenster.opener = null; fenster.location.href = data.signedUrl; }
+    else window.location.assign(data.signedUrl); // Fenster ganz gesperrt (z. B. installierte App): im selben Fenster
   }
 
   /** Der einzige Handgriff: bestellt, aber es gibt keine Regie — mit Pflichtgrund, wer, wann. */
