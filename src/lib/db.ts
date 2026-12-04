@@ -23,6 +23,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { firmaVon, gehoertZu, zugang } from './zugang';
+import { terminText } from './termin';
 
 /** Eine Zeile, die der Server endgültig ablehnt — mit Grund in einfachen Worten. */
 export interface ZeilenFehler { id: string; mitarbeiter_id: string; grund: string }
@@ -852,6 +853,15 @@ export async function warteschlangeZuordnen(user: string, firma: string, name: s
   await db.material.filter(ohne).modify({ firma_id: firma, firma_name: name });
 }
 
+/** Auftrag ohne `geplant_bis` (Datenbank ohne 0069): der letzte Tag kommt in die Notiz, damit er nicht verloren geht. */
+export function ohneBis(payload: Record<string, unknown>): Record<string, unknown> {
+  const { geplant_bis: bis, ...rest } = payload;
+  if (typeof bis !== 'string' || !bis) return rest;
+  const zusatz = `bis ${terminText(bis)}`;
+  const notiz = typeof rest.notiz === 'string' && rest.notiz.trim() ? `${rest.notiz.trim()} · ${zusatz}` : zusatz;
+  return { ...rest, notiz };
+}
+
 /** Zusatzaufträge senden — im Wochenblatt-Modus ist die Warteschlange leer, die Schleife läuft nicht. */
 async function flushAuftraege(client: SupabaseClient, z: { user: string | null; firma: string | null }): Promise<FlushErgebnis> {
   const offene = (await db.auftraege.where('status').equals('lokal').sortBy('erstellt')).filter((e) => gehoertZu(e, z));
@@ -861,9 +871,14 @@ async function flushAuftraege(client: SupabaseClient, z: { user: string | null; 
   let fehlerText: string | undefined;
   for (const e of offene) {
     try {
-      const { error } = await client
+      const senden = (p: Record<string, unknown>) => client
         .from('zusatzauftrag')
-        .upsert({ ...e.payload, client_uuid: e.client_uuid }, { onConflict: 'client_uuid', ignoreDuplicates: true });
+        .upsert({ ...p, client_uuid: e.client_uuid }, { onConflict: 'client_uuid', ignoreDuplicates: true });
+      let { error } = await senden(e.payload);
+      // T-25: Datenbank ohne `geplant_bis` (0069 fehlt) — den letzten Tag in die Notiz statt den Auftrag hängen lassen
+      if (error && 'geplant_bis' in e.payload && /geplant_bis/.test(error.message ?? '')) {
+        ({ error } = await senden(ohneBis(e.payload)));
+      }
       if (error) {
         const d = fehlerDeuten(error);
         if (d.endgueltig) {

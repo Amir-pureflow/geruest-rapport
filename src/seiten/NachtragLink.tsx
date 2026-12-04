@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Marke, Wortmarke } from '../ui/Shell';
 import { supabaseUrl } from '../lib/supabase';
-import { ausIso, lang } from '../lib/datum';
+import { lang } from '../lib/datum';
+import { terminText } from '../lib/termin';
 import { nachtragAntwort, type NachtragAktion } from '../lib/nachtraglink';
 import { Unterschrift } from '../ui/Unterschrift';
 import { NAME_MAX, fehltNoch, nameBereinigen, namePruefen, zeitCh } from '../lib/unterschrift';
@@ -30,6 +31,8 @@ interface Daten {
   kanal: string | null;
   bestellt_am: string | null;
   geplant_fuer: string | null;
+  /** T-25 (0069): letzter Tag bei mehreren Tagen — fehlt bei älterem Server */
+  geplant_bis?: string | null;
   unterschrieben_von: string | null;
   unterschrieben_am: string | null;
   abgelehnt_am: string | null;
@@ -156,7 +159,7 @@ export function NachtragLink() {
               </div>
               {daten.text && <p className="whitespace-pre-line text-sm text-ink2">{daten.text}</p>}
               {daten.geplant_fuer && (
-                <p className="text-sm text-ink2"><span className="text-ink3">Gewünschter Termin:</span> {lang(ausIso(daten.geplant_fuer))}</p>
+                <p className="text-sm text-ink2"><span className="text-ink3">Gewünschter Termin:</span> {terminText(daten.geplant_fuer, daten.geplant_bis)}</p>
               )}
             </section>
 

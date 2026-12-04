@@ -90,6 +90,8 @@ function ansicht(n: Zeile, pdfUrl: string | null) {
     kanal: i.kanal ?? null,
     bestellt_am: i.bestellt_am ?? null,
     geplant_fuer: i.geplant_fuer ?? null,
+    // T-25 (0069): letzter Tag bei mehreren — fehlt in älteren Inhalten (dann ein Tag)
+    geplant_bis: i.geplant_bis ?? null,
     unterschrieben_von: n.unterschrieben_von,
     unterschrieben_am: n.unterschrieben_am,
     abgelehnt_am: n.abgelehnt_am,

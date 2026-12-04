@@ -12,6 +12,7 @@
 // Beim Deploy über die CLI (`--use-api`) wird diese Datei mitgebündelt; über den MCP neben index.ts als `./nachtrag.ts`.
 import { LINK_TAGE_NACH_BESTAETIGUNG, LINK_TAGE_NACH_VERSAND } from './linkfrist.ts';
 import { html as h } from './zugang.ts';
+import { istZeitraum, terminText } from './termin.ts';
 
 const TAG_MS = 86_400_000;
 
@@ -27,6 +28,8 @@ export interface NachtragInhalt {
   kanal: string | null;
   bestellt_am: string | null;
   geplant_fuer: string | null;
+  /** T-25 (0069): letzter Tag, wenn es mehrere sind — fehlt in Inhalten von vorher und ohne 0069 */
+  geplant_bis?: string | null;
   firma: string | null;
   kunde: string | null;
 }
@@ -154,6 +157,15 @@ export function datumCh(iso: string | null | undefined): string {
   return d.toLocaleDateString('de-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
+/**
+ * Gewünschter Termin für Mail und PDF: ein Tag wie bisher («07.12.2026»), mehrere Tage «Mo 7.12. – Fr 11.12.2026»
+ * (T-25). Ohne Termin ''.
+ */
+export function wunschTermin(i: Pick<NachtragInhalt, 'geplant_fuer' | 'geplant_bis'>): string {
+  if (!i.geplant_fuer) return '';
+  return istZeitraum(i.geplant_fuer, i.geplant_bis) ? terminText(i.geplant_fuer, i.geplant_bis) : datumCh(i.geplant_fuer);
+}
+
 export interface MailTeile { betreff: string; html: string; text: string }
 
 interface MailRahmen {
@@ -190,7 +202,7 @@ export function linkMail(r: MailRahmen & { link: string }): MailTeile {
   const g = gruss(r);
   const anrede = r.anrede ? `Guten Tag ${r.anrede}` : 'Guten Tag';
   const bestellt = i.bestellt_am ? ` vom ${datumCh(i.bestellt_am)}` : '';
-  const wunsch = i.geplant_fuer ? `Gewünschter Termin: ${datumCh(i.geplant_fuer)}.` : '';
+  const wunsch = i.geplant_fuer ? `Gewünschter Termin: ${wunschTermin(i)}.` : '';
   const html = dokument(h(betreff), `
     <div style="${STIL}">
     <p>${h(anrede)}</p>

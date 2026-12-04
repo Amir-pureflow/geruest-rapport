@@ -241,6 +241,13 @@ describe('Nachtrag (T-9, 0063): erst mit Unterschrift freigegeben', () => {
     expect(naechsteSchritte([auftrag({ id: 'n1', stand: 'bestellt', nachtrag_stand: 'unterschrieben', geplant_fuer: '2026-12-01' })], [], HEUTE)).toEqual([]);
     expect(naechsteSchritte([auftrag({ id: 'n1', stand: 'gemeldet', nachtrag_stand: 'unterschrieben', gemeldet_am: '2026-12-02' })], [], HEUTE)[0].text).toMatch(/Rapport erstellen/);
   });
+  it('mehrere Tage (0069): Schritt bis zum letzten Tag, mit Zeitraum; läuft er schon, Woche von heute', () => {
+    const vorbeiErster = naechsteSchritte([auftrag({ id: 'n1', stand: 'bestellt', nachtrag_stand: 'unterschrieben', geplant_fuer: '2026-12-01', geplant_bis: '2026-12-08' })], [], HEUTE);
+    expect(vorbeiErster[0]).toMatchObject({ text: 'Nachtrag unterschrieben — einplanen · 1.12.–8.12.', zu: '/planung?woche=2026-11-30' });
+    const spaeter = naechsteSchritte([auftrag({ id: 'n1', stand: 'bestellt', nachtrag_stand: 'unterschrieben', geplant_fuer: '2026-12-07', geplant_bis: '2026-12-11' })], [], HEUTE);
+    expect(spaeter[0].zu).toBe('/planung?woche=2026-12-07');
+    expect(naechsteSchritte([auftrag({ id: 'n1', stand: 'bestellt', nachtrag_stand: 'unterschrieben', geplant_fuer: '2026-11-25', geplant_bis: '2026-12-02' })], [], HEUTE)).toEqual([]);
+  });
   it('abgelehnt: dringend «Kunde anrufen», zuerst', () => {
     const s = naechsteSchritte([
       auftrag({ id: 'a', stand: 'im_regierapport', regierapport_id: 'r', bestellt_am: '2026-11-01T08:00:00Z' }),

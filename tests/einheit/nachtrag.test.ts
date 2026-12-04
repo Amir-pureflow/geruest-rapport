@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ABLEHNUNG_MAX, ablehnungPruefen, empfaengerErlaubt, fantasieAdresse, linkMail, nachtragBetreff, nachtragEingeschaltet,
-  nachtragLinkAbgelaufen, nachtragPdfPfad, nachtragStand, nachtragUnterschriftPfad, taetigkeitText, unterschriebenMail,
+  nachtragLinkAbgelaufen, nachtragPdfPfad, nachtragStand, nachtragUnterschriftPfad, taetigkeitText, unterschriebenMail, wunschTermin,
   type NachtragInhalt, fassungPasst, versandAenderung, versenden,
 } from '../../supabase/functions/_shared/nachtrag';
 import { nachtragPdfBauen } from '../../supabase/functions/_shared/nachtrag_pdf';
@@ -172,5 +172,29 @@ describe('Versand: erst die Mail, dann alles zusammen (E-8)', () => {
     expect(fassungPasst('', '2026-12-04T10:00:00Z')).toBe(false);
     expect(fassungPasst('Unsinn', '2026-12-04T10:00:00Z')).toBe(false);
     expect(fassungPasst('2026-12-04T10:00:00Z', null)).toBe(false);
+  });
+});
+
+describe('Mehrere Tage (T-25, 0069)', () => {
+  const rahmen = { inhalt: INHALT, anrede: null, absenderName: null, fuss: 'Testbau A AG' };
+  it('gewünschter Termin: ein Tag wie bisher, mehrere Tage als Zeitraum, alte Inhalte ohne geplant_bis', () => {
+    expect(wunschTermin(INHALT)).toBe('10.12.2026');
+    expect(wunschTermin({ geplant_fuer: '2026-12-07', geplant_bis: '2026-12-11' })).toBe('Mo 7.12. – Fr 11.12.2026');
+    expect(wunschTermin({ geplant_fuer: '2026-12-07', geplant_bis: '2026-12-07' })).toBe('07.12.2026');
+    expect(wunschTermin({ geplant_fuer: null, geplant_bis: '2026-12-11' })).toBe('');
+  });
+  it('Link-Mail nennt den Zeitraum', () => {
+    const m = linkMail({ ...rahmen, inhalt: { ...INHALT, geplant_fuer: '2026-12-07', geplant_bis: '2026-12-11' }, link: 'https://app.example/n/1' });
+    expect(m.text).toContain('Gewünschter Termin: Mo 7.12. – Fr 11.12.2026.');
+    expect(m.html).toContain('Mo 7.12. – Fr 11.12.2026');
+    expect(linkMail({ ...rahmen, link: 'https://app.example/n/1' }).text).toContain('Gewünschter Termin: 10.12.2026.');
+  });
+  it('PDF nennt den Zeitraum', async () => {
+    await nachtragPdfBauen({
+      inhalt: { ...INHALT, geplant_fuer: '2026-12-07', geplant_bis: '2026-12-11' }, firma: {}, kunde: null, sachbearbeiter: null, datum: null,
+      unterschrift: { name: 'Max Muster', zeit: '2026-12-03T13:32:00Z', png: null },
+    });
+    // Die Standardschrift des PDF kennt den Halbgeviertstrich nicht — er wird zu «-» (wie überall im PDF)
+    expect(protokoll.map((p) => p.text)).toContain('Mo 7.12. - Fr 11.12.2026');
   });
 });

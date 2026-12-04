@@ -11,7 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addTage, iso, montag, WOCHENTAGE, kurz } from './datum';
 import { gelbePersonen } from './einstellungen';
 import { alle } from './abfrage';
-import { AUFTRAG_SPALTEN, AUFTRAG_SPALTEN_OHNE_NACHTRAG, RAPPORT_SPALTEN, regieKachel, zusatzUebersicht, type AuftragStand, type RapportZeile, type RegieKachel, type ZusatzUebersicht } from './zusatzuebersicht';
+import { AUFTRAG_SPALTEN, AUFTRAG_SPALTEN_MIT_BIS, AUFTRAG_SPALTEN_OHNE_NACHTRAG, RAPPORT_SPALTEN, regieKachel, zusatzUebersicht, type AuftragStand, type RapportZeile, type RegieKachel, type ZusatzUebersicht } from './zusatzuebersicht';
 
 export interface WochenTag {
   label: string;
@@ -189,7 +189,8 @@ export async function regieStart(c: SupabaseClient, heuteIso: string, tageZuruec
   // Sicht noch ohne 0063 (Nachtrag): dieselbe Abfrage ohne `nachtrag_stand`, statt die ganze Karte zu verlieren
   const auftraegeLaden = (spalten: string) => alle<AuftragStand>((von, bis) => c.from('zusatzauftrag_stand').select(spalten).gte('bestellt_am', seit.toISOString()).order('id').range(von, bis));
   const [auftraege, offen, bestaetigt] = await Promise.all([
-    auftraegeLaden(AUFTRAG_SPALTEN).catch(() => auftraegeLaden(AUFTRAG_SPALTEN_OHNE_NACHTRAG)),
+    // ohne 0069 (mehrere Tage) ohne `geplant_bis`, ohne 0063 auch ohne `nachtrag_stand`
+    auftraegeLaden(AUFTRAG_SPALTEN_MIT_BIS).catch(() => auftraegeLaden(AUFTRAG_SPALTEN)).catch(() => auftraegeLaden(AUFTRAG_SPALTEN_OHNE_NACHTRAG)),
     alle<RapportZeile>((von, bis) => c.from('regierapport').select(RAPPORT_SPALTEN).neq('status', 'bestaetigt').order('id').range(von, bis)),
     alle<RapportZeile>((von, bis) => c.from('regierapport').select(RAPPORT_SPALTEN).eq('status', 'bestaetigt').gte('bestaetigt_am', seit.toISOString()).order('id').range(von, bis)),
   ]);
