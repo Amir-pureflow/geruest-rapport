@@ -307,3 +307,47 @@ describe('Als erledigt markieren (T-24, 0068)', () => {
     expect(offeneAnwenden(l, {})).toBe(l);
   });
 });
+
+describe('Erledigt genau einmal, keine falsche Systemhandlung (E-23, E-24)', () => {
+  const ERL = '2026-10-23T15:00:00Z';
+  const abgelehnt = (t: Partial<Eintrag>) => eintrag({ an: 'buero', art: 'nachtrag', bezug_id: 'z1', inhalt: { baustelle: 'Kramgasse 41', taetigkeit: 'ergaenzen', ergebnis: 'abgelehnt', text: 'Zu teuer' }, ...t });
+
+  it('Nachtrag abgelehnt, von Hand erledigt: kein «Neu gesendet» (nichts gesendet)', () => {
+    const e = abgelehnt({ erledigt_am: ERL, erledigt_von: 'u1' });
+    const t = eintragText(e, HEUTE);
+    expect(t.zeilen).not.toContain('Neu gesendet');
+    expect(t.zeilen.some((z) => z.endsWith('→'))).toBe(false);
+    expect(einzeiler(e, t)).toBe('Kramgasse 41 · ergänzen · «Zu teuer»');
+    expect(vorschau(e, t).zeilen).not.toContain('Neu gesendet');
+  });
+
+  it('Nachtrag abgelehnt, von der Datenbank erledigt (neu gesendet): «Neu gesendet» bleibt', () => {
+    const e = abgelehnt({ erledigt_am: ERL, erledigt_von: null });
+    expect(eintragText(e, HEUTE).zeilen.at(-1)).toBe('Neu gesendet');
+  });
+
+  it('fehlt erledigt: keine Zeile «Erledigt» (der Zustand steht schon in Liste und Vorschau)', () => {
+    for (const von of [null, 'u1']) {
+      const e = eintrag({ an: 'buero', art: 'fehlt', tag: HEUTE, erledigt_am: ERL, erledigt_von: von, inhalt: { team: 'Team 2', name: 'Luan Berisha' } });
+      const t = eintragText(e, HEUTE);
+      expect(t.zeilen).toEqual(['Vom Team gemeldet']);
+      expect(einzeiler(e, t)).toBe('Vom Team gemeldet');
+      expect(vorschau(e, t).zeilen).toEqual(['Vom Team gemeldet']);
+    }
+  });
+
+  it('Frist erledigt: nicht mehr «noch nicht bestätigt»', () => {
+    for (const von of [null, 'u1']) {
+      const e = eintrag({ an: 'buero', art: 'frist', erledigt_am: ERL, erledigt_von: von, inhalt: { nummer: 'RR-2026-0028', frist_bis: '2026-10-20' } });
+      expect(eintragText(e, HEUTE).zeilen).toEqual(['Frist bis Di 20.10.']);
+    }
+  });
+
+  it('keine Art schreibt «Erledigt» als Zeile — der Zustand steht nur einmal', () => {
+    const arten: PostArt[] = ['plan', 'korrektur', 'rueckfrage', 'bestaetigt', 'frist', 'abweichung', 'fehlt', 'nachtrag', 'chat'];
+    for (const art of arten) for (const von of [null, 'u1']) {
+      const t = eintragText(eintrag({ an: 'buero', art, tag: HEUTE, erledigt_am: ERL, erledigt_von: von, inhalt: { ergebnis: 'abgelehnt' } }), HEUTE);
+      expect(t.zeilen.map((z) => z.toLowerCase())).not.toContain('erledigt');
+    }
+  });
+});

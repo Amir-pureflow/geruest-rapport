@@ -805,6 +805,10 @@ mit diesen Grenzen (revDSG, alle auch in der Datenbank geprüft):
   über `posteingang_erledigen(p_ids)` / `posteingang_wieder_offen(p_id)` (Rechte wie `posteingang_lesen`); ohne Netz liegt
   der Wunsch in `vorrat:posteingang-erledigt` und geht beim nächsten Laden raus. Ohne 0068 (Spalte fehlt) kein Knopf.
   Rechte-Test: `tests/lokal/rechte_0068_posteingang.sql` (zurückgerollt, 28 Fälle).
+  Erledigt steht genau **einmal** (Zustand in Liste/Vorschau, nie zusätzlich als Zeile); «Neu gesendet» nur, wenn die
+  Datenbank erledigt hat (`erledigt_von` null) — von Hand erledigt behauptet keine Systemhandlung (E-23/E-24).
+  **Achtung vor einer Ausweitung auf Chefmonteur/Handy:** Wird ein Plan-Bündel an ein Team erledigt, bevor der Push
+  verschickt ist, geht der Push nie raus (Skeptiker T-24) — erst lösen, dann den Knopf dort zeigen.
 - **Chat-Einträge**: Titel ohne Konto-Nr. («3 neue Nachrichten · Kramgasse 41»), die Nummer steht im Fuss der Vorschau.
 - **Benachrichtigungen (0052, 25.10.2026, Amir: «es soll eine Benachrichtigung kommen, mehr nicht — oder bei einer
   Änderung»):** keine Quittung, kein «gesehen», keine Erinnerung. An Teamgerät/Chefmonteur (nicht Monteur): **16:00** an

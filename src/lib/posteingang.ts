@@ -206,7 +206,10 @@ export function eintragText(e: Eintrag, heuteIso: string): EintragText {
     }
     case 'frist': {
       const frist = text(i.frist_bis);
-      const z = [baustelle, frist ? `Frist bis ${tagKurz(frist)} — noch nicht bestätigt` : 'Noch nicht bestätigt'];
+      // Erledigt (bestätigt oder von Hand): «noch nicht bestätigt» wäre dann vielleicht falsch — nur die Frist
+      const z = e.erledigt_am
+        ? [baustelle, frist ? `Frist bis ${tagKurz(frist)}` : null]
+        : [baustelle, frist ? `Frist bis ${tagKurz(frist)} — noch nicht bestätigt` : 'Noch nicht bestätigt'];
       return { titel: `Frist abgelaufen: ${nummer}`, zeilen: z.filter((x): x is string => !!x), ziel: regie };
     }
     case 'fehlt': {
@@ -215,7 +218,8 @@ export function eintragText(e: Eintrag, heuteIso: string): EintragText {
       const um = text(i.gemeldet_am) ? (() => { const d = new Date(String(i.gemeldet_am)); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; })() : null;
       return {
         titel: `${text(i.team) ?? 'Ein Team'}: ${text(i.name) ?? 'Jemand'} fehlt ${tag ? tagWort(tag, heuteIso) : ''}`.trim(),
-        zeilen: [um ? `Vom Team gemeldet um ${um}` : 'Vom Team gemeldet', e.erledigt_am ? 'Erledigt' : 'Ersatz vorschlagen und eintragen →'],
+        // Erledigt steht genau einmal — als Zustand in Liste und Vorschau, nicht nochmals als Zeile (E-24)
+        zeilen: [um ? `Vom Team gemeldet um ${um}` : 'Vom Team gemeldet', ...(e.erledigt_am ? [] : ['Ersatz vorschlagen und eintragen →'])],
         ziel: tag ? `/planung?woche=${iso(montag(ausIso(tag)))}` : '/planung',
       };
     }
@@ -225,7 +229,10 @@ export function eintragText(e: Eintrag, heuteIso: string): EintragText {
       const kopf = [baustelle, arbeit].filter(Boolean).join(' · ') || null;
       const ziel = e.bezug_id ? `/zusatzauftrag?auftrag=${e.bezug_id}` : '/zusatzauftrag';
       if (i.ergebnis === 'abgelehnt') {
-        const z = [kopf, text(i.text) ? `«${text(i.text)}»` : null, e.erledigt_am ? 'Neu gesendet' : 'Kunde anrufen, anpassen und neu senden →'];
+        // «Neu gesendet» nur, wenn die Datenbank erledigt hat (neuer Nachtrag gesendet); von Hand erledigt (E-23) ist nichts
+        // gesendet — dann keine Zeile, der Zustand «Erledigt» steht in Liste und Vorschau
+        const schritt = !e.erledigt_am ? 'Kunde anrufen, anpassen und neu senden →' : e.erledigt_von ? null : 'Neu gesendet';
+        const z = [kopf, text(i.text) ? `«${text(i.text)}»` : null, schritt];
         return { titel: 'Nachtrag abgelehnt', zeilen: z.filter((x): x is string => !!x), ziel };
       }
       const z = [kopf, text(i.von) ? `unterschrieben von ${text(i.von)}` : null, 'Jetzt einplanen →'];
