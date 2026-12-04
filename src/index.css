@@ -724,6 +724,17 @@
 .seite-rein {
   animation: seite-rein 0.18s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
+/* Kleiner Kartenausschnitt im Chat (T-22): «© swisstopo» bleibt lesbar, aber dezent (nicht kompakt, kein «i») */
+.ort-vorschau .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { font-size: 9.5px; line-height: 1.4; padding: 0 5px; margin: 0; background: rgb(255 255 255 / 0.8); border-radius: 6px 0 0 0; }
+
+/* Schublade von rechts (Baustellen-Chat: «Infos» unter 1280 px, T-22) */
+@keyframes schublade-rein {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.schublade-rein {
+  animation: schublade-rein 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
 @media (prefers-reduced-motion: reduce) {
-  .seite-rein { animation: none; }
+  .seite-rein, .schublade-rein { animation: none; }
 }

@@ -149,10 +149,10 @@ export function vorschauText(art: NachrichtArt | null, text: string | null, date
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
-/** «14:05» (Ortszeit des Geräts) */
+/** «07:12», «14:05» (Ortszeit des Geräts; zweistellig wie im Konzept B, T-22) */
 export function uhr(zeit: string): string {
   const d = new Date(zeit);
-  return `${d.getHours()}:${pad(d.getMinutes())}`;
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 const TAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -164,11 +164,11 @@ export function tagText(zeit: string, jetzt: Date): string {
   return `${TAGE[d.getDay()]} ${kurz(d)}`;
 }
 
-/** Zeit in der Liste: heute die Uhrzeit, gestern «gestern», sonst der Tag */
+/** Zeit in der Liste: heute die Uhrzeit, gestern «Gestern», sonst der Tag */
 export function listenZeit(zeit: string, jetzt: Date): string {
   const d = new Date(zeit);
   if (iso(d) === iso(jetzt)) return uhr(zeit);
-  if (iso(d) === iso(addTage(jetzt, -1))) return 'gestern';
+  if (iso(d) === iso(addTage(jetzt, -1))) return 'Gestern';
   return `${TAGE[d.getDay()]} ${kurz(d)}`;
 }
 
@@ -206,9 +206,128 @@ export function zusammenfuehren(server: ChatNachricht[], lokal: ChatNachricht[])
 /** Schnellantworten für den Chefmonteur — ein Tipp statt Tippen auf der Baustelle (Handschuhe, Regen). */
 export const SCHNELL_ANTWORTEN = ['Verstanden', 'Erledigt', 'Wir sind unterwegs', 'Bitte zurückrufen', 'Material fehlt'] as const;
 
+/** Schnellantworten für das Büro am Bildschirm (T-22) — kurze Bestätigungen ohne Tippen. */
+export const SCHNELL_ANTWORTEN_BUERO = ['Verstanden', 'Danke', 'Bitte zurückrufen', 'Ich kläre das'] as const;
+
 /** Summe der Ungelesenen über alle Baustellen — für die Karte auf der Startseite. */
 export function ungelesenSumme(liste: Pick<ChatZeile, 'ungelesen'>[]): number {
   return liste.reduce((s, z) => s + Math.max(0, z.ungelesen || 0), 0);
+}
+
+// ── Liste: Gruppen, Filter, Suche (T-22) ─────────────────────────────────────────────────────
+
+/** Filter-Pillen über der Liste: alle, nur mit Ungelesenem, nur heute eingeplante Baustellen. */
+export type ListenFilter = 'alle' | 'ungelesen' | 'heute';
+
+const zeitVon = (s: string | null) => (s ? Date.parse(s) || 0 : 0);
+
+/** Passt die Zeile zur Suche (Konto-Nr., Bezeichnung, Adresse; Gross/Klein egal)? */
+export function passtSuche(z: Pick<ChatZeile, 'konto_nr' | 'bezeichnung' | 'adresse'>, suche: string): boolean {
+  const q = suche.trim().toLowerCase();
+  if (!q) return true;
+  return [z.konto_nr, z.bezeichnung, z.adresse].some((s) => (s ?? '').toLowerCase().includes(q));
+}
+
+/**
+ * Liste in zwei Gruppen statt endlos «Noch keine Nachricht» (Amir 04.12.2026):
+ *   aktiv — Baustellen mit Gespräch, neueste Nachricht zuoberst;
+ *   ohne  — noch kein Gespräch (nur Name + Konto-Nr.), heute eingeplante zuerst, dann nach Konto-Nr.
+ * Filter «ungelesen» lässt nur Gespräche mit Neuem, «heute» nur heute eingeplante Baustellen.
+ */
+export function listeGruppieren(liste: ChatZeile[], filter: ListenFilter = 'alle', suche = ''): { aktiv: ChatZeile[]; ohne: ChatZeile[] } {
+  const passt = (z: ChatZeile) => passtSuche(z, suche)
+    && (filter === 'alle' || (filter === 'ungelesen' ? z.ungelesen > 0 : z.eingeplant));
+  const gefiltert = liste.filter(passt);
+  const aktiv = gefiltert.filter((z) => !!z.letzte_am)
+    .sort((a, b) => zeitVon(b.letzte_am) - zeitVon(a.letzte_am) || a.konto_nr.localeCompare(b.konto_nr));
+  const ohne = gefiltert.filter((z) => !z.letzte_am)
+    .sort((a, b) => Number(b.eingeplant) - Number(a.eingeplant) || a.konto_nr.localeCompare(b.konto_nr));
+  return { aktiv, ohne };
+}
+
+/** Zahlen an den Filter-Pillen (wie Konzept B): ungelesene Nachrichten gesamt, heute eingeplante Baustellen. */
+export function filterZahlen(liste: ChatZeile[]): { ungelesen: number; heute: number } {
+  return { ungelesen: ungelesenSumme(liste), heute: liste.filter((z) => z.eingeplant).length };
+}
+
+/** «Noch kein Gespräch» gekürzt: so viele zeigen, dahinter «+ n weitere». Bei einer Suche nie kürzen. */
+export function gekuerzt<T>(liste: T[], max: number, offen: boolean): { zeigen: T[]; weitere: number } {
+  if (offen || liste.length <= max + 1) return { zeigen: liste, weitere: 0 };
+  return { zeigen: liste.slice(0, max), weitere: liste.length - max };
+}
+
+/** Kürzel für den runden Platz vor der Baustelle: «Dachsanierung Kramgasse 41» → «DK», «Lagerhalle» → «LA». */
+export function kuerzelVon(name: string | null | undefined, kontoNr = ''): string {
+  const woerter = (name ?? '').split(/[\s,/()–-]+/).filter((w) => /^\p{L}/u.test(w));
+  if (woerter.length >= 2) return (woerter[0][0] + woerter[1][0]).toUpperCase();
+  if (woerter.length === 1) return woerter[0].slice(0, 2).toUpperCase();
+  return kontoNr.slice(-2) || '?';
+}
+
+/** Feste Farbe je Baustelle (0–5), damit dieselbe Baustelle immer gleich aussieht. */
+export function tonVon(schluessel: string): number {
+  let h = 0;
+  for (const c of schluessel) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h % 6;
+}
+
+/** Alle Fotos aus dem Verlauf für das Raster rechts — neueste zuerst, zurückgezogene nicht. */
+export function fotosAus(liste: ChatNachricht[]): ChatNachricht[] {
+  return liste.filter((n) => n.art === 'foto' && !n.zurueckgezogen_am && (n.datei_pfad || n.lokal))
+    .sort((a, b) => b.erstellt_am.localeCompare(a.erstellt_am));
+}
+
+// ── Eingeplant (Infospalte, T-22) ────────────────────────────────────────────────────────────
+
+export interface PlanEinsatz {
+  team_id: string | null;
+  von: string;
+  bis: string;
+  soll_leute: number | null;
+  team: { bezeichnung: string | null; chefmonteur: { name: string | null } | null } | null;
+}
+
+export interface Eingeplant { team_id: string; team: string; chef: string | null; heute: boolean; morgen: boolean; leute: number | null }
+
+/** Einsätze → je Team einmal: heute und/oder morgen dort, Chefmonteur, Leute laut Plan (grösste Zahl). Heute zuerst. */
+export function eingeplantAus(einsaetze: PlanEinsatz[], heute: string, morgen: string): Eingeplant[] {
+  const je = new Map<string, Eingeplant>();
+  for (const e of einsaetze) {
+    if (!e.team_id) continue;
+    const x = je.get(e.team_id) ?? { team_id: e.team_id, team: e.team?.bezeichnung ?? 'Team', chef: e.team?.chefmonteur?.name ?? null, heute: false, morgen: false, leute: null };
+    if (e.von <= heute && e.bis >= heute) x.heute = true;
+    if (e.von <= morgen && e.bis >= morgen) x.morgen = true;
+    if (e.soll_leute != null) x.leute = Math.max(x.leute ?? 0, e.soll_leute);
+    je.set(e.team_id, x);
+  }
+  return [...je.values()].filter((x) => x.heute || x.morgen)
+    .sort((a, b) => Number(b.heute) - Number(a.heute) || a.team.localeCompare(b.team, 'de'));
+}
+
+/** «Heute und morgen · 4 Leute», «Morgen · Chefmonteur Arben» */
+export function eingeplantText(e: Eingeplant): string {
+  const wann = e.heute && e.morgen ? 'Heute und morgen' : e.heute ? 'Heute' : 'Morgen';
+  if (e.leute) return `${wann} · ${e.leute} ${e.leute === 1 ? 'Person' : 'Leute'}`;
+  return e.chef ? `${wann} · ${e.chef}` : wann;
+}
+
+/** Chip im Kopf: «Heute: Team 2, Team 5» — null, wenn heute niemand eingeplant ist. */
+export function heuteChip(liste: Eingeplant[]): string | null {
+  const t = liste.filter((e) => e.heute).map((e) => e.team);
+  return t.length ? `Heute: ${t.join(', ')}` : null;
+}
+
+/** Teams heute und morgen auf der Baustelle (aus der Planung). Ohne Netz: letzter Stand. */
+export async function eingeplantLaden(baustelle: string, heute: string, morgen: string): Promise<Eingeplant[] | null> {
+  const name = `eingeplant:${baustelle}`;
+  if (!supabase) return vorratLesen<Eingeplant[]>(name);
+  const { data, error } = await supabase.from('jahresplan')
+    .select('team_id,von,bis,soll_leute,team:team_id(bezeichnung,chefmonteur:chefmonteur_id(name))')
+    .eq('baustelle_id', baustelle).lte('von', morgen).gte('bis', heute).limit(200);
+  if (error) return vorratLesen<Eingeplant[]>(name);
+  const liste = eingeplantAus((data ?? []) as unknown as PlanEinsatz[], heute, morgen);
+  vorratSchreiben(name, liste);
+  return liste;
 }
 
 // ── Laden ────────────────────────────────────────────────────────────────────────────────────

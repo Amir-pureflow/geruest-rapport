@@ -53,7 +53,7 @@ function kuerzel(name: string): string {
  * `platz` sagt, wohin das Menü aufgeht: in der Kopfzeile nach unten und rechtsbündig, unten in
  * der Seitenleiste nach oben und linksbündig. Sonst läuft es aus dem Bild.
  */
-function Konto({ ansicht, platz = 'kopf' }: { ansicht: Ansicht; platz?: 'kopf' | 'leiste' }) {
+function Konto({ ansicht, platz = 'kopf', schmal = false }: { ansicht: Ansicht; platz?: 'kopf' | 'leiste'; schmal?: boolean }) {
   const [offen, setOffen] = useState(false);
   /** Noch nicht gesendete Meldungen beim Tipp auf «Abmelden» — dann erst nachfragen (13.10.2026) */
   const [wartet, setWartet] = useState<number | null>(null);
@@ -89,18 +89,18 @@ function Konto({ ansicht, platz = 'kopf' }: { ansicht: Ansicht; platz?: 'kopf' |
         aria-expanded={offen}
         aria-haspopup="menu"
         className={
-          'flex max-w-[13rem] items-center gap-2 rounded-[12px] border px-1.5 py-1 transition-colors ' +
+          'flex max-w-[13rem] items-center gap-2 rounded-[12px] border px-1.5 py-1 transition-colors ' + (schmal ? 'gap-0 ' : '') +
           (offen ? 'border-line-strong bg-surface-2' : 'border-line bg-surface hover:bg-surface-2')
         }
       >
         <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-soft text-[11px] font-semibold tracking-tight text-accent-deep">
           {kuerzel(name)}
         </span>
-        <span className="hidden min-w-0 text-left sm:block">
+        <span className={'hidden min-w-0 text-left ' + (schmal ? '' : 'sm:block')}>
           <span className="block truncate text-[12.5px] font-medium leading-tight text-ink">{name}</span>
           <span className="block truncate text-[11px] leading-tight text-ink3">{ANSICHT_LABEL[ansicht]}</span>
         </span>
-        <ChevronDown size={14} className={'shrink-0 text-ink3 transition-transform ' + (offen ? 'rotate-180' : '')} aria-hidden="true" />
+        {!schmal && <ChevronDown size={14} className={'shrink-0 text-ink3 transition-transform ' + (offen ? 'rotate-180' : '')} aria-hidden="true" />}
       </button>
 
       {offen && (
@@ -326,6 +326,8 @@ function Brotkrumen({ pathname, krume }: { pathname: string; krume?: string }) {
  * App-Rahmen. `schmal`: Formulare und Detailseiten bleiben auch am PC eine Lesespalte. `breit`: die ganze Breite neben der
  * Seitenleiste (Planung — Mehmeti 11.10.2026: «ein bisschen breiter»). `mittel`: breit, aber auf grossen Bildschirmen
  * höchstens 1200 px (Tagesübersicht — Amir 11.11.2026: «bisschen zu breit»). `krume`: Name der Detailseite im Pfad oben.
+ * `vollbild`: Büro am PC (ab lg) ohne Rand und ohne Pfad — die Seite füllt alles neben der Seitenleiste selbst aus
+ * (Baustellen-Chat, T-22: Liste, Gespräch und Infos nebeneinander; Amir 04.12.2026: «sieht aus wie Handyformat»).
  */
 export function Shell({
   children,
@@ -334,6 +336,7 @@ export function Shell({
   schmal = false,
   breit = false,
   mittel = false,
+  vollbild = false,
 }: {
   children: ReactNode;
   /** Früher der Knopf «‹ Übersicht» — heute zeigen alle Seiten ausser der Startseite die Brotkrumen. Bleibt für die Aufrufer. */
@@ -341,6 +344,7 @@ export function Shell({
   schmal?: boolean;
   breit?: boolean;
   mittel?: boolean;
+  vollbild?: boolean;
   krume?: string;
 }) {
   const ansicht = useAnsicht();
@@ -361,8 +365,30 @@ export function Shell({
   const wechselLeiste = ansicht && <Konto ansicht={ansicht} platz="leiste" />;
 
   return (
-    <div className={'min-h-screen ' + (buero ? 'lg:grid lg:grid-cols-[236px_minmax(0,1fr)]' : '')}>
-      {buero && nav && (
+    <div className={'min-h-screen ' + (buero ? (vollbild ? 'lg:grid lg:grid-cols-[64px_minmax(0,1fr)]' : 'lg:grid lg:grid-cols-[236px_minmax(0,1fr)]') : '')}>
+      {/* Vollbild (Baustellen-Chat, Konzept B): schmale Leiste nur mit Zeichen — die Breite gehört Liste, Gespräch, Infos */}
+      {buero && nav && vollbild && (
+        // z-30: das Konto-Menü geht aus der Leiste über Liste und Gespräch auf (E-21) — sonst läge es darunter
+        <aside className="hidden lg:sticky lg:top-0 lg:z-30 lg:flex lg:h-screen lg:flex-col lg:items-center lg:gap-3.5 lg:border-r lg:border-line lg:bg-surface lg:py-4">
+          <Link to="/" className="mb-2" aria-label="Zur Übersicht" title="Übersicht">
+            <Marke className="h-[30px] w-[30px]" />
+          </Link>
+          <nav className="flex flex-col items-center gap-3.5" aria-label="Bereiche">
+            {(leiste ?? nav).flatMap((g) => g.eintraege).map((e) => {
+              const an = istAktiv(e.zu);
+              return (
+                <Link key={e.zu} to={e.zu} aria-current={an ? 'page' : undefined} aria-label={e.label} title={e.label}
+                  className={'relative grid h-[34px] w-[34px] place-items-center rounded-[10px] transition-colors ' + (an ? 'bg-accent-soft text-accent shadow-[inset_0_0_0_1px_#f6c9c3]' : 'bg-surface-2 text-ink3 hover:text-ink')}>
+                  {e.icon && <e.icon size={17} strokeWidth={1.8} aria-hidden="true" />}
+                  {!!e.zahl && <Zahl n={e.zahl} className="absolute -right-1.5 -top-1.5" />}
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="mt-auto">{ansicht && <Konto ansicht={ansicht} platz="leiste" schmal />}</div>
+        </aside>
+      )}
+      {buero && nav && !vollbild && (
         <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-line lg:bg-ground lg:px-4 lg:py-6">
           <Link to="/" className="flex items-center gap-2.5 px-2" aria-label="Zur Übersicht">
             <Marke />
@@ -420,14 +446,17 @@ export function Shell({
           className={
             'seite-rein mx-auto w-full max-w-md px-5 py-6 ' +
             (buero
-              ? (schmal ? 'md:max-w-2xl md:px-8 md:py-8 lg:px-12 lg:py-12'
+              ? (vollbild ? 'md:max-w-3xl md:px-8 md:py-8 lg:max-w-none lg:p-0'
+                : schmal ? 'md:max-w-2xl md:px-8 md:py-8 lg:px-12 lg:py-12'
                 : breit ? 'md:max-w-none md:px-8 md:py-8 lg:px-10 lg:py-10 2xl:max-w-[1760px]'
                 : mittel ? 'md:max-w-none md:px-8 md:py-8 lg:px-10 lg:py-10 xl:max-w-[1200px]'
                 : 'md:max-w-3xl md:px-8 md:py-8 lg:max-w-5xl lg:px-12 lg:py-12')
               : '')
           }
         >
-          {(zurueck || pathname !== '/') && <Brotkrumen pathname={pathname} krume={krume} />}
+          {(zurueck || pathname !== '/') && (vollbild && buero
+            ? <div className="lg:hidden"><Brotkrumen pathname={pathname} krume={krume} /></div>
+            : <Brotkrumen pathname={pathname} krume={krume} />)}
           {children}
         </main>
       </div>

@@ -1,33 +1,48 @@
 /**
- * Baustellen-Chat und Unterlagen (T-19, Migration 0066, Schalter `funk_chat`).
+ * Baustellen-Chat und Unterlagen (T-19, Migration 0066, Schalter `funk_chat`; Bildschirm T-22).
  *
- *   /chat       Liste: je Baustelle die letzte Nachricht, ungelesen, Unterlagen. Büro: alle mit Chat oder heute ±2 Wochen
+ *   /chat       Liste: zuerst «Aktiv» (Gespräche, neueste Nachricht oben, Vorschau, ungelesen), darunter leise «Noch kein
+ *               Gespräch» (nur Name + Konto-Nr., gekürzt mit «+ n weitere»). Büro: alle mit Chat oder heute ±2 Wochen
  *               eingeplant, dazu Suche nach jeder Baustelle. Teamgerät/Chefmonteur: die Baustellen des Teams.
  *   /chat/:id   Eine Baustelle: «Nachrichten» (neueste unten, Zeit und Absender, Fotos, Dateien) und «Unterlagen»
  *               (Büro legt ab, Team öffnet).
+ *
+ * Büro am Bildschirm (ab 1024 px, T-22 — Amir 04.12.2026: «sieht nicht clean aus und wie Handyformat», Konzept B):
+ * eine Seite über die ganze Breite — links die Liste, in der Mitte das Gespräch mit festem Kopf und fester Eingabe,
+ * ab 1280 px rechts die Infospalte (Eingeplant, Unterlagen, Fotos, Ort); darunter «Infos» als Schublade und die
+ * Unterlagen als Reiter. `/chat` öffnet dort gleich die oberste aktive Baustelle (ersetzt den Verlauf, «Zurück» verlässt
+ * den Chat). Handy und Chefmonteur: wie bisher erst Liste, dann Gespräch.
  *
  * Senden geht immer über die Warteschlange (db.ts) — auch ohne Netz; die Nachricht steht sofort da mit «wartet» und
  * geht hinaus, sobald Netz da ist. Nachrichteninhalt, Baustelle und Dateinamen bleiben in der albanischen Oberfläche wie
  * geschrieben (`data-bleibt-deutsch`).
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowUp, Camera, CheckCheck, Clock, Eye, EyeOff, FileText, Image as BildIcon, MessagesSquare, Paperclip, Search, Undo2, Upload } from 'lucide-react';
+import {
+  ArrowUp, Camera, Clock, Eye, EyeOff, FileText, Image as BildIcon, Info, MapPin, MessagesSquare, Paperclip,
+  Search, Undo2, Upload, X,
+} from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { Segment } from '../ui/Segment';
 import { supabase } from '../lib/supabase';
 import { useAnsicht, type Ansicht } from '../lib/ansicht';
 import { zugang } from '../lib/zugang';
 import { fotoVerkleinern } from '../lib/foto';
+import { addTage, iso } from '../lib/datum';
 import { chatDateiLesen, chatNochmals, enqueueChat, flushNachSupabase, wartendeChat, warteschlangeBeobachten, type ChatPayload } from '../lib/db';
 import { posteingangLaden } from '../lib/posteingang';
 import { vorratLesen, vorratSchreiben } from '../lib/vorrat';
 import {
-  absenderText, bildLinks, chatPfad, dateiPruefen, endung, gelesenSetzen, groesseText, istEigene, listenZeit, nachTagen,
-  nachrichtenLaden, SCHNELL_ANTWORTEN, spaeterGesendet, titelAusName, uebersichtLaden, uhr, unterlageAblegen,
-  unterlageAusblenden, unterlagenLaden, useChatLive, vorschauText, zurueckziehbar, zurueckziehen, zusammenfuehren,
-  MAX_BYTES, type ChatNachricht, type ChatZeile, type Ich, type Unterlage,
+  absenderText, bildLinks, chatPfad, dateiPruefen, eingeplantLaden, eingeplantText, endung, filterZahlen, fotosAus, gekuerzt,
+  gelesenSetzen, groesseText, heuteChip, tagText, istBild, istEigene, kuerzelVon, listeGruppieren, listenZeit, nachTagen,
+  nachrichtenLaden, SCHNELL_ANTWORTEN, SCHNELL_ANTWORTEN_BUERO, spaeterGesendet, titelAusName, tonVon, uebersichtLaden,
+  uhr, unterlageAblegen, unterlageAusblenden, unterlagenLaden, useChatLive, vorschauText, zurueckziehbar, zurueckziehen,
+  zusammenfuehren, MAX_BYTES, type ChatNachricht, type ChatZeile, type Eingeplant, type Ich, type ListenFilter, type Unterlage,
 } from '../lib/chat';
+
+// Kartenausschnitt nur am Bildschirm und erst, wenn er gebraucht wird (MapLibre ist gross)
+const OrtVorschau = lazy(() => import('../ui/OrtVorschau').then((m) => ({ default: m.OrtVorschau })));
 
 const TEAM_KEY = 'teamgeraet-team-id';
 
@@ -42,6 +57,21 @@ function ichFuer(ansicht: Ansicht | null): Ich | null {
   return null;
 }
 const teamVon = (ich: Ich | null) => (ich?.seite === 'team' ? ich.team : null);
+
+/** Bildschirm mindestens so breit (Tailwind lg = 1024, xl = 1280) — für Dinge, die nicht nur CSS sind. */
+function useBreite(px: number): boolean {
+  const q = `(min-width: ${px}px)`;
+  const [an, setAn] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia?.(q);
+    if (!m) return;
+    const neu = () => setAn(m.matches);
+    neu();
+    m.addEventListener('change', neu);
+    return () => m.removeEventListener('change', neu);
+  }, [q]);
+  return an;
+}
 
 function Hinweis({ ton = 'amber', children }: { ton?: 'amber' | 'grau'; children: ReactNode }) {
   return (
@@ -63,63 +93,51 @@ function OhneTeam() {
   );
 }
 
-// ── Liste ────────────────────────────────────────────────────────────────────────────────────
+/** Kleine Überschrift in Liste und Infospalte («AKTIV», «UNTERLAGEN · 3») */
+function Titelchen({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <h2 className={'text-[11px] font-semibold uppercase leading-[1.5] tracking-[0.06em] text-ink3 ' + className}>{children}</h2>;
+}
 
-function ZeileChat({ z, jetzt }: { z: ChatZeile; jetzt: Date }) {
-  const neu = z.ungelesen > 0;
-  const vorschau = z.letzte_am ? vorschauText(z.letzte_art, z.letzte_art === 'foto' ? null : z.letzte_text, z.letzte_text) : null;
+// Farben wie im Konzept B (Amir 04.12.2026: «genau gleich wie das Konzept») — dieselbe Baustelle sieht immer gleich aus
+const TOENE = ['#2b6cb0', '#1f9d55', '#d9930f', '#7c5cc4', '#e0301e', '#0e8a8a'];
+
+function Kuerzel({ text, schluessel, leise = false, klein = false }: { text: string; schluessel: string; leise?: boolean; klein?: boolean }) {
   return (
-    <li>
-      <Link to={`/chat/${z.baustelle_id}`} className="flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-surface-2">
-        <span className={'mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full ' + (neu ? 'bg-accent-soft text-accent-deep' : 'bg-surface-2 text-ink3')}>
-          <MessagesSquare size={17} strokeWidth={1.8} aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 truncate" data-bleibt-deutsch>
-              <span className="knr mr-1.5">{z.konto_nr}</span>
-              <span className={'text-[15px] ' + (neu ? 'font-semibold text-ink' : 'font-medium text-ink')}>{z.bezeichnung ?? z.adresse ?? 'Baustelle'}</span>
-            </span>
-            {z.letzte_am && <span className={'shrink-0 text-[11.5px] ' + (neu ? 'font-semibold text-accent-deep' : 'text-ink3')}>{listenZeit(z.letzte_am, jetzt)}</span>}
-          </span>
-          <span className="mt-0.5 flex items-center gap-2">
-            <span className={'min-w-0 flex-1 truncate text-[13.5px] ' + (neu ? 'text-ink2' : 'text-ink3')}>
-              {z.letzte_am
-                ? (z.letzte_zurueck
-                  ? <span className="italic">Nachricht zurückgezogen</span>
-                  : <><span>{z.letzte_von}: </span><span data-bleibt-deutsch>{vorschau}</span></>)
-                : <span>{z.eingeplant ? 'Heute eingeplant — noch keine Nachricht' : 'Noch keine Nachricht'}</span>}
-            </span>
-            {z.unterlagen > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-0.5 text-[11.5px] text-ink3" title="Unterlagen">
-                <Paperclip size={12} aria-hidden="true" />{z.unterlagen}
-              </span>
-            )}
-            {neu && (
-              <span className="grid h-[20px] min-w-[20px] shrink-0 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-semibold text-white" aria-label={`${z.ungelesen} ungelesen`}>
-                {z.ungelesen > 99 ? '99+' : z.ungelesen}
-              </span>
-            )}
-          </span>
-        </span>
-      </Link>
-    </li>
+    <span
+      className={'grid shrink-0 place-items-center rounded-[10px] font-bold text-white ' + (klein ? 'h-[30px] w-[30px] text-[11px]' : 'h-9 w-9 text-[12px]')}
+      style={{ background: leise ? '#cfcac1' : TOENE[tonVon(schluessel) % TOENE.length] }}
+      aria-hidden="true"
+    >
+      {text}
+    </span>
   );
 }
+
+/** Ungelesen-Zahl: rot, weil jemand hinschauen muss */
+function Ungelesen({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return (
+    <span className="grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full bg-accent px-[5px] text-[11px] font-bold leading-none text-white" aria-label={`${n} ungelesen`}>
+      {n > 99 ? '99+' : n}
+    </span>
+  );
+}
+
+// ── Liste ────────────────────────────────────────────────────────────────────────────────────
 
 /** Suchtext für PostgREST: nur Buchstaben, Ziffern, Leerzeichen, Punkt und Bindestrich (Komma/Klammern brächen `.or()`). */
 const suchSicher = (s: string) => s.replace(/[^\p{L}\p{N}\s.-]/gu, '').trim().slice(0, 40);
 
-export function ChatListe() {
-  const ansicht = useAnsicht();
-  const ich = ichFuer(ansicht);
+type Weitere = { id: string; konto_nr: string; bezeichnung: string | null };
+
+/** Liste laden (mit Vorrat), live nachladen und — fürs Büro — jede Baustelle der Firma per Suche finden. */
+function useChatListe(ich: Ich | null) {
   const team = teamVon(ich);
   const [liste, setListe] = useState<ChatZeile[] | null>(() => vorratLesen<ChatZeile[]>(`chatliste:${team ?? 'buero'}`));
   const [offline, setOffline] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [suche, setSuche] = useState('');
-  const [weitere, setWeitere] = useState<{ id: string; konto_nr: string; bezeichnung: string | null }[]>([]);
-  const jetzt = new Date();
+  const [weitere, setWeitere] = useState<Weitere[]>([]);
 
   const laden = useCallback(async () => {
     if (!ich) return;
@@ -138,17 +156,200 @@ export function ChatListe() {
     let weg = false;
     const t = setTimeout(() => {
       void supabase!.from('baustelle').select('id,konto_nr,bezeichnung').or(`konto_nr.ilike.%${q}%,bezeichnung.ilike.%${q}%`).order('konto_nr').limit(8)
-        .then(({ data }) => { if (!weg) setWeitere((data ?? []) as typeof weitere); });
+        .then(({ data }) => { if (!weg) setWeitere((data ?? []) as Weitere[]); });
     }, 250);
     return () => { weg = true; clearTimeout(t); };
   }, [q, ich?.seite]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!ich) return <OhneTeam />;
-  const ql = q.toLowerCase();
-  const gefiltert = (liste ?? []).filter((z) => !ql || z.konto_nr.toLowerCase().includes(ql) || (z.bezeichnung ?? '').toLowerCase().includes(ql) || (z.adresse ?? '').toLowerCase().includes(ql));
   const zusaetzlich = weitere.filter((b) => !(liste ?? []).some((z) => z.baustelle_id === b.id));
-  const ungelesen = (liste ?? []).reduce((s, z) => s + z.ungelesen, 0);
+  return { liste, offline, fehler, suche, setSuche, q, zusaetzlich, laden };
+}
+type ListeStand = ReturnType<typeof useChatListe>;
 
+/** Eine Zeile mit Gespräch: Kürzel, Name, Zeit, Konto-Nr. · Absender: Vorschau, Ungelesen; gewählt mit rotem Strich. */
+function ZeileAktiv({ z, jetzt, an, ersetzen }: { z: ChatZeile; jetzt: Date; an: boolean; ersetzen: boolean }) {
+  const vorschau = vorschauText(z.letzte_art, z.letzte_art === 'foto' ? null : z.letzte_text, z.letzte_text);
+  return (
+    <li>
+      <Link
+        to={`/chat/${z.baustelle_id}`}
+        replace={ersetzen}
+        aria-current={an ? 'page' : undefined}
+        className={'relative flex items-start gap-[11px] px-[18px] py-[11px] transition-colors ' + (an ? 'bg-[#fbf3f1]' : 'hover:bg-[#faf9f6]')}
+      >
+        {an && <span className="absolute bottom-[10px] left-0 top-[10px] w-[3px] rounded-r-[3px] bg-accent" aria-hidden="true" />}
+        <Kuerzel text={kuerzelVon(z.bezeichnung, z.konto_nr)} schluessel={z.baustelle_id} />
+        <span className="min-w-0 flex-1 leading-[1.5]">
+          <span className="flex items-baseline gap-1.5">
+            <span className="min-w-0 truncate text-[13.5px] font-semibold text-ink" data-bleibt-deutsch>{z.bezeichnung ?? z.adresse ?? 'Baustelle'}</span>
+            {z.letzte_am && <span className="ml-auto shrink-0 text-[11.5px] text-ink3">{listenZeit(z.letzte_am, jetzt)}</span>}
+          </span>
+          <span className="mt-[3px] flex items-center gap-1.5">
+            <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink3">
+              <span className="knr text-[12px]" data-bleibt-deutsch>{z.konto_nr}</span>
+              {z.letzte_zurueck
+                ? <> · <span className="italic">Nachricht zurückgezogen</span></>
+                : <> · <span data-bleibt-deutsch>{z.letzte_von ? `${z.letzte_von}: ` : ''}{vorschau}</span></>}
+            </span>
+            <Ungelesen n={z.ungelesen} />
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** Noch kein Gespräch: leise, nur Name und Konto-Nr. (heute eingeplant und Unterlagen als kleine Zeichen) */
+function ZeileLeise({ z, an, ersetzen }: { z: ChatZeile; an: boolean; ersetzen: boolean }) {
+  return (
+    <li>
+      <Link
+        to={`/chat/${z.baustelle_id}`}
+        replace={ersetzen}
+        aria-current={an ? 'page' : undefined}
+        className={'relative flex items-start gap-[11px] px-[18px] py-[11px] transition-colors ' + (an ? 'bg-[#fbf3f1]' : 'hover:bg-[#faf9f6]')}
+        title={z.eingeplant ? 'Heute eingeplant' : undefined}
+      >
+        {an && <span className="absolute bottom-[10px] left-0 top-[10px] w-[3px] rounded-r-[3px] bg-accent" aria-hidden="true" />}
+        <Kuerzel text={kuerzelVon(z.bezeichnung, z.konto_nr)} schluessel={z.baustelle_id} leise />
+        <span className="min-w-0 flex-1 leading-[1.5]" data-bleibt-deutsch>
+          <span className="block truncate text-[13.5px] font-medium text-ink2">{z.bezeichnung ?? z.adresse ?? 'Baustelle'}</span>
+          <span className="mt-[3px] block text-[12.5px]"><span className="knr text-[12px]">{z.konto_nr}</span></span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function FilterPillen({ wert, aendern, liste }: { wert: ListenFilter; aendern: (f: ListenFilter) => void; liste: ChatZeile[] }) {
+  const zahl = filterZahlen(liste);
+  const pillen: { f: ListenFilter; text: string; n?: number }[] = [
+    { f: 'alle', text: 'Alle' },
+    { f: 'ungelesen', text: 'Ungelesen', n: zahl.ungelesen },
+    { f: 'heute', text: 'Heute eingeplant', n: zahl.heute },
+  ];
+  return (
+    <div className="flex flex-wrap gap-1" role="group" aria-label="Filter">
+      {pillen.map((p) => {
+        const an = wert === p.f;
+        return (
+          <button
+            key={p.f}
+            type="button"
+            aria-pressed={an}
+            onClick={() => aendern(p.f)}
+            className={'inline-flex items-center gap-1 rounded-full px-[10px] py-[5px] text-[12px] leading-[1.5] transition-colors ' + (an ? 'bg-ink text-white' : 'text-ink2 hover:bg-surface-2')}
+          >
+            <span>{p.text}</span>
+            {!!p.n && <span>{p.n}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Inhalt der Liste in zwei Gruppen. `pc`: flach in der Spalte (Bildschirm), sonst je Gruppe eine Karte (Handy).
+ * `ersetzen`: am Bildschirm ersetzt die Wahl den Eintrag im Verlauf — «Zurück» verlässt den Chat statt durch alle
+ * angeklickten Baustellen zu springen.
+ */
+function ListenInhalt({ l, ich, filter, aktivId, pc }: { l: ListeStand; ich: Ich; filter: ListenFilter; aktivId: string | null; pc: boolean }) {
+  const [offen, setOffen] = useState(false);
+  const jetzt = new Date();
+  const { aktiv, ohne } = listeGruppieren(l.liste ?? [], filter, l.q);
+  // Wenige zeigen, wenn es Gespräche gibt — sonst ist «Noch kein Gespräch» die ganze Liste. Die gewählte nie verstecken.
+  const max = aktiv.length ? (pc ? 4 : 3) : 8;
+  const gewaehltDahinter = ohne.findIndex((z) => z.baustelle_id === aktivId) >= max;
+  const kurz = gekuerzt(ohne, max, offen || !!l.q || gewaehltDahinter);
+  const gruppe = (titel: string, zeilen: ReactNode, fuss?: ReactNode) => pc ? (
+    <section>
+      <Titelchen className="px-[18px] pb-1.5 pt-[14px]">{titel}</Titelchen>
+      <ul>{zeilen}</ul>
+      {fuss}
+    </section>
+  ) : (
+    <section>
+      <Titelchen className="mb-1.5 px-1">{titel}</Titelchen>
+      <ul className="card divide-y divide-line overflow-hidden p-0">{zeilen}</ul>
+      {fuss}
+    </section>
+  );
+
+  if (l.liste === null) return <p className={pc ? 'px-4 py-6 text-sm text-ink3' : 'card text-sm text-ink3'}>Lädt …</p>;
+  if (aktiv.length === 0 && ohne.length === 0 && l.zusaetzlich.length === 0) {
+    const text = l.q ? 'Keine Baustelle gefunden.'
+      : filter === 'ungelesen' ? 'Alles gelesen.'
+      : filter === 'heute' ? 'Heute ist keine dieser Baustellen eingeplant.'
+      : ich.seite === 'buero'
+        ? 'Noch kein Chat. Eine Baustelle suchen und die erste Nachricht schreiben — der Chefmonteur des eingeplanten Teams sieht sie am Handy.'
+        : 'Hier erscheinen die Baustellen, auf denen euer Team eingeplant ist.';
+    return pc
+      ? <p className="px-5 py-8 text-center text-[13px] leading-relaxed text-ink3">{text}</p>
+      : <div className="card flex items-start gap-3"><MessagesSquare size={20} className="mt-0.5 shrink-0 text-ink3" aria-hidden="true" /><p className="text-sm text-ink2">{text}</p></div>;
+  }
+  return (
+    <div className={pc ? '' : 'space-y-5'}>
+      {aktiv.length > 0 && gruppe('Aktiv', aktiv.map((z) => <ZeileAktiv key={z.baustelle_id} z={z} jetzt={jetzt} an={z.baustelle_id === aktivId} ersetzen={pc} />))}
+      {ohne.length > 0 && gruppe(
+        'Noch kein Gespräch',
+        kurz.zeigen.map((z) => <ZeileLeise key={z.baustelle_id} z={z} an={z.baustelle_id === aktivId} ersetzen={pc} />),
+        (kurz.weitere > 0 || (offen && !l.q && ohne.length > max + 1)) && (
+          <button type="button" onClick={() => setOffen((o) => !o)} className={'block text-left text-[12px] leading-[1.5] text-ink3 hover:text-ink ' + (pc ? 'px-[18px] pb-[14px] pt-1' : 'mt-1.5 px-1 py-1')}>
+            {kurz.weitere > 0 ? `+ ${kurz.weitere} weitere Baustellen` : 'Weniger zeigen'}
+          </button>
+        ),
+      )}
+      {l.zusaetzlich.length > 0 && gruppe(
+        'Weitere Baustellen — Chat beginnen',
+        l.zusaetzlich.map((b) => (
+          <li key={b.id}>
+            <Link to={`/chat/${b.id}`} replace={pc} className="flex items-start gap-[11px] px-[18px] py-[11px] transition-colors hover:bg-[#faf9f6]">
+              <Kuerzel text={kuerzelVon(b.bezeichnung, b.konto_nr)} schluessel={b.id} leise />
+              <span className="min-w-0 flex-1 leading-[1.5]" data-bleibt-deutsch>
+                <span className="block truncate text-[13.5px] font-medium text-ink2">{b.bezeichnung ?? ''}</span>
+                <span className="mt-[3px] block text-[12.5px]"><span className="knr text-[12px]">{b.konto_nr}</span></span>
+              </span>
+            </Link>
+          </li>
+        )),
+      )}
+    </div>
+  );
+}
+
+function SuchFeld({ l, pc }: { l: ListeStand; pc: boolean }) {
+  return (
+    <label className="relative block">
+      <Search size={pc ? 14 : 15} className={'pointer-events-none absolute top-1/2 -translate-y-1/2 text-ink3 ' + (pc ? 'left-3' : 'left-3.5')} aria-hidden="true" />
+      <input
+        className={pc
+          ? 'h-[38px] w-full rounded-[10px] border border-transparent bg-surface-2 pl-[34px] pr-3 text-[13px] text-ink outline-none transition placeholder:text-ink3 focus:border-line-strong focus:bg-surface'
+          : 'field pl-10'}
+        type="search"
+        value={l.suche}
+        onChange={(e) => l.setSuche(e.target.value)}
+        placeholder="Baustelle oder Konto-Nr."
+        aria-label="Baustelle suchen"
+      />
+    </label>
+  );
+}
+
+export function ChatListe() {
+  const ansicht = useAnsicht();
+  const ich = ichFuer(ansicht);
+  const pc = useBreite(1024) && ich?.seite === 'buero';
+  if (!ich) return <OhneTeam />;
+  if (pc) return <ChatBildschirm id={null} />;
+  return <ChatListeHandy ich={ich} />;
+}
+
+/** Handy, iPad hochkant und Chefmonteur: die Liste als eigene Seite (wie bisher), mit Gruppen und Filtern. */
+function ChatListeHandy({ ich }: { ich: Ich }) {
+  const l = useChatListe(ich);
+  const [filter, setFilter] = useState<ListenFilter>('alle');
+  const ungelesen = (l.liste ?? []).reduce((s, z) => s + z.ungelesen, 0);
   return (
     <Shell schmal>
       <div className="space-y-5">
@@ -161,245 +362,26 @@ export function ChatListe() {
           </p>
         </header>
 
-        {offline && <Hinweis>Ohne Netz — gezeigt wird der letzte Stand.</Hinweis>}
-        {fehler && !offline && <Hinweis><span>Liste konnte nicht geladen werden.</span> {fehler}</Hinweis>}
+        {l.offline && <Hinweis>Ohne Netz — gezeigt wird der letzte Stand.</Hinweis>}
+        {l.fehler && !l.offline && <Hinweis><span>Liste konnte nicht geladen werden.</span> {l.fehler}</Hinweis>}
 
-        {ich.seite === 'buero' && (
-          <label className="relative block">
-            <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink3" aria-hidden="true" />
-            <input className="field pl-10" type="search" value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Baustelle oder Konto-Nr. suchen" aria-label="Baustelle suchen" />
-          </label>
-        )}
+        <div className="space-y-3">
+          {ich.seite === 'buero' && <SuchFeld l={l} pc={false} />}
+          {(l.liste?.length ?? 0) > 0 && <FilterPillen wert={filter} aendern={setFilter} liste={l.liste ?? []} />}
+        </div>
 
-        {liste === null ? (
-          <p className="card text-sm text-ink3">Lädt …</p>
-        ) : gefiltert.length === 0 && zusaetzlich.length === 0 ? (
-          <div className="card flex items-start gap-3">
-            <MessagesSquare size={20} className="mt-0.5 shrink-0 text-ink3" aria-hidden="true" />
-            <p className="text-sm text-ink2">
-              {q ? 'Keine Baustelle gefunden.' : ich.seite === 'buero'
-                ? 'Noch kein Chat. Eine Baustelle suchen und die erste Nachricht schreiben — der Chefmonteur des eingeplanten Teams sieht sie am Handy.'
-                : 'Hier erscheinen die Baustellen, auf denen euer Team eingeplant ist.'}
-            </p>
-          </div>
-        ) : (
-          <ul className="card divide-y divide-line overflow-hidden p-0">
-            {gefiltert.map((z) => <ZeileChat key={z.baustelle_id} z={z} jetzt={jetzt} />)}
-          </ul>
-        )}
-
-        {zusaetzlich.length > 0 && (
-          <section aria-label="Weitere Baustellen">
-            <h2 className="mb-1.5 px-1 text-xs font-medium text-ink3">Weitere Baustellen — Chat beginnen</h2>
-            <ul className="card divide-y divide-line overflow-hidden p-0">
-              {zusaetzlich.map((b) => (
-                <li key={b.id}>
-                  <Link to={`/chat/${b.id}`} className="flex items-center gap-2 px-4 py-3 text-[14.5px] transition-colors hover:bg-surface-2">
-                    <span className="knr">{b.konto_nr}</span>
-                    <span className="min-w-0 flex-1 truncate">{b.bezeichnung ?? ''}</span>
-                    <span className="text-ink3" aria-hidden="true">›</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <ListenInhalt l={l} ich={ich} filter={filter} aktivId={null} pc={false} />
       </div>
     </Shell>
   );
 }
 
-// ── Eine Baustelle ───────────────────────────────────────────────────────────────────────────
+// ── Ein Gespräch: Laden, Senden (für Handy und Bildschirm gleich) ──────────────────────────────
 
-interface Kopf { id: string; konto_nr: string; bezeichnung: string | null; strasse: string | null; plz: string | null; ort: string | null }
+interface Kopf { id: string; konto_nr: string; bezeichnung: string | null; strasse: string | null; plz: string | null; ort: string | null; lat?: number | null; lon?: number | null }
 
-function Blase({ n, eigen, ich, konto, jetzt, bild, mitAbsender, onZurueck, onNochmals }: {
-  n: ChatNachricht; eigen: boolean; ich: Ich; konto: string | null; jetzt: Date; bild?: string; mitAbsender: boolean;
-  onZurueck: (n: ChatNachricht) => void; onNochmals: (n: ChatNachricht) => void;
-}) {
-  const weg = !!n.zurueckgezogen_am;
-  const andererTeam = ich.seite === 'team' && n.seite === 'team' && !eigen;
-  return (
-    <div className={'flex flex-col ' + (eigen ? 'items-end' : 'items-start')}>
-      {mitAbsender && !eigen && (
-        <span className={'mb-1 px-1 text-[11.5px] font-semibold ' + (n.seite === 'buero' ? 'text-steel' : 'text-ink2')}>
-          {absenderText(n)}{andererTeam ? ' · anderes Team' : ''}
-        </span>
-      )}
-      <div
-        className={
-          'max-w-[85%] rounded-[16px] border px-3.5 py-2 shadow-[0_1px_2px_rgb(17_17_19/0.04)] sm:max-w-[75%] ' +
-          (eigen ? 'rounded-tr-[6px] border-steel/15 bg-steel-soft' : 'rounded-tl-[6px] border-line bg-surface') +
-          (weg ? ' opacity-70' : '')
-        }
-      >
-        {n.art === 'foto' && (bild
-          ? <a href={bild} target="_blank" rel="noreferrer" className="-mx-1.5 mb-1 mt-0.5 block overflow-hidden rounded-[11px] bg-ground">
-              <img src={bild} alt="Foto im Chat" className={'max-h-72 w-full object-cover ' + (weg ? 'grayscale' : '')} loading="lazy" />
-            </a>
-          : <span className="-mx-1.5 mb-1 mt-0.5 grid h-32 w-48 place-items-center rounded-[11px] bg-ground text-ink3"><BildIcon size={22} aria-hidden="true" /></span>)}
-        {n.art === 'datei' && (
-          <a href={bild ?? undefined} target="_blank" rel="noreferrer" className={'-mx-0.5 my-0.5 flex items-center gap-2.5 rounded-[11px] bg-surface/70 py-1 pr-1 ' + (bild ? '' : 'pointer-events-none')}>
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent-deep"><FileText size={18} aria-hidden="true" /></span>
-            <span className="min-w-0">
-              <span className={'block truncate text-[14px] font-medium ' + (weg ? 'line-through' : '')} data-bleibt-deutsch>{n.datei_name}</span>
-              <span className="block text-[11.5px] text-ink3">{groesseText(n.datei_groesse)}{bild ? ' · öffnen' : ''}</span>
-            </span>
-          </a>
-        )}
-        {n.text && (
-          <p className={'whitespace-pre-wrap break-words text-[15px] leading-snug text-ink ' + (weg ? 'line-through decoration-ink3' : '')} dir="auto" data-bleibt-deutsch>{n.text}</p>
-        )}
-        <span className="mt-0.5 flex items-center justify-end gap-1.5 text-[10.5px] text-ink3">
-          {weg && <span className="font-medium">zurückgezogen</span>}
-          {!n.lokal && spaeterGesendet(n) && <span>{`geschrieben ${uhr(n.geschrieben_am)} ·`}</span>}
-          <span className="tabular-nums">{uhr(n.lokal ? n.geschrieben_am : n.erstellt_am)}</span>
-          {n.lokal
-            ? (n.lokal.fehler ? null : <Clock size={11} className="text-amber-deep" aria-label="wartet" />)
-            : eigen && <CheckCheck size={12} className="text-steel" aria-label="gesendet" />}
-        </span>
-      </div>
-      {n.lokal?.fehler && (
-        <p className="mt-1 max-w-[85%] text-right text-[11.5px] text-amber-deep">
-          <span>Nicht gesendet:</span> {n.lokal.fehler}{' '}
-          <button type="button" className="font-semibold underline" onClick={() => onNochmals(n)}>Nochmals</button>
-        </p>
-      )}
-      {n.lokal && !n.lokal.fehler && <span className="mt-0.5 px-1 text-[11px] text-amber-deep">wartet — geht raus, sobald Netz da ist</span>}
-      {zurueckziehbar(n, konto, jetzt) && (
-        <button type="button" onClick={() => onZurueck(n)} className="mt-0.5 inline-flex items-center gap-1 px-1 text-[11px] font-semibold text-ink3 hover:text-ink">
-          <Undo2 size={11} aria-hidden="true" /> Zurückziehen
-        </button>
-      )}
-    </div>
-  );
-}
-
-function Unterlagen({ baustelle, buero, liste, links, offline, onNeu }: {
-  baustelle: string; buero: boolean; liste: Unterlage[] | null; links: Record<string, string>; offline: boolean; onNeu: () => void;
-}) {
-  const [datei, setDatei] = useState<File | null>(null);
-  const [titel, setTitel] = useState('');
-  const [laeuft, setLaeuft] = useState(false);
-  const [meldung, setMeldung] = useState<{ text: string; ok: boolean } | null>(null);
-  const [alteZeigen, setAlteZeigen] = useState(false);
-  const eingabe = useRef<HTMLInputElement | null>(null);
-
-  function waehlen(f: File | null) {
-    setMeldung(null);
-    if (!f) { setDatei(null); return; }
-    const p = dateiPruefen(f);
-    if (!p.ok) { setMeldung({ text: p.fehler, ok: false }); return; }
-    if (f.size > MAX_BYTES) { setMeldung({ text: `Zu gross (${groesseText(f.size)}) — höchstens 20 MB.`, ok: false }); return; }
-    setDatei(f);
-    setTitel(titelAusName(f.name));
-  }
-
-  async function ablegen() {
-    if (!datei) return;
-    setLaeuft(true);
-    const f = await unterlageAblegen(baustelle, datei, titel);
-    setLaeuft(false);
-    if (f) { setMeldung({ text: f, ok: false }); return; }
-    setMeldung({ text: `«${titel || datei.name}» ist abgelegt — das Team sieht es am Handy.`, ok: true });
-    setDatei(null);
-    setTitel('');
-    if (eingabe.current) eingabe.current.value = '';
-    onNeu();
-  }
-
-  async function umschalten(u: Unterlage) {
-    const f = await unterlageAusblenden(u.id, !u.ausgeblendet_am);
-    if (f) setMeldung({ text: f, ok: false });
-    onNeu();
-  }
-
-  const sichtbar = (liste ?? []).filter((u) => !u.ausgeblendet_am);
-  const ausgeblendet = (liste ?? []).filter((u) => u.ausgeblendet_am);
-  const zeile = (u: Unterlage) => {
-    const link = links[u.datei_pfad];
-    const pdf = /pdf/i.test(u.datei_typ ?? '') || /\.pdf$/i.test(u.datei_name);
-    return (
-      <li key={u.id} className={'flex items-center gap-3 px-4 py-3 ' + (u.ausgeblendet_am ? 'opacity-60' : '')}>
-        <span className={'grid h-10 w-10 shrink-0 place-items-center rounded-[10px] ' + (pdf ? 'bg-accent-soft text-accent-deep' : 'bg-steel-soft text-steel')}>
-          {pdf ? <FileText size={18} aria-hidden="true" /> : <BildIcon size={18} aria-hidden="true" />}
-        </span>
-        <a href={link} target="_blank" rel="noreferrer" className={'min-w-0 flex-1 ' + (link ? '' : 'pointer-events-none')}>
-          <span className="block truncate text-[14.5px] font-medium text-ink" data-bleibt-deutsch>{u.titel}</span>
-          <span className="block truncate text-[11.5px] text-ink3">
-            <span data-bleibt-deutsch>{u.datei_name}</span> · {groesseText(u.datei_groesse)} · {listenZeit(u.erstellt_am, new Date())}{u.von_name ? ` · ${u.von_name}` : ''}
-          </span>
-        </a>
-        {buero
-          ? <button type="button" onClick={() => void umschalten(u)} className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-surface-2 text-ink2 hover:text-ink" aria-label={u.ausgeblendet_am ? 'Wieder einblenden' : 'Ausblenden'} title={u.ausgeblendet_am ? 'Wieder einblenden' : 'Ausblenden — das Team sieht sie nicht mehr, gelöscht wird nichts'}>
-              {u.ausgeblendet_am ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}
-            </button>
-          : link && <span className="shrink-0 text-[12px] font-semibold text-steel">Öffnen</span>}
-      </li>
-    );
-  };
-
-  return (
-    <div className="space-y-4">
-      {buero && (
-        <section className="card space-y-3">
-          <p className="text-[15px] font-semibold">Unterlage ablegen</p>
-          <p className="text-[13px] text-ink3">Pläne, PDFs, Fotos — bis 20 MB. Der Chefmonteur des eingeplanten Teams öffnet sie am Handy.</p>
-          {offline ? <Hinweis>Zum Ablegen braucht es Netz.</Hinweis> : (
-            <>
-              <input ref={eingabe} type="file" className="block w-full text-[13px] text-ink2 file:mr-3 file:rounded-full file:border-0 file:bg-surface-2 file:px-4 file:py-2 file:text-[13px] file:font-semibold file:text-ink"
-                accept="application/pdf,image/*,.dwg,.dxf,.doc,.docx,.xls,.xlsx,.txt" onChange={(e) => waehlen(e.target.files?.[0] ?? null)} aria-label="Datei wählen" />
-              {datei && (
-                <>
-                  <label className="block">
-                    <span className="lbl">Titel</span>
-                    <input className="field" value={titel} maxLength={120} onChange={(e) => setTitel(e.target.value)} />
-                  </label>
-                  <button type="button" className="cta flex items-center justify-center gap-2" disabled={laeuft || !titel.trim()} onClick={() => void ablegen()}>
-                    <Upload size={17} aria-hidden="true" /> {laeuft ? 'Wird abgelegt …' : `Ablegen (${groesseText(datei.size)})`}
-                  </button>
-                </>
-              )}
-            </>
-          )}
-          {meldung && <p className={'text-[13px] ' + (meldung.ok ? 'text-good-deep' : 'text-accent-deep')} role="status">{meldung.text}</p>}
-        </section>
-      )}
-
-      {liste === null ? <p className="card text-sm text-ink3">Lädt …</p>
-        : sichtbar.length === 0 && ausgeblendet.length === 0 ? (
-          <div className="card flex items-start gap-3">
-            <FileText size={20} className="mt-0.5 shrink-0 text-ink3" aria-hidden="true" />
-            <p className="text-sm text-ink2">{buero ? 'Noch keine Unterlagen zu dieser Baustelle.' : 'Das Büro hat noch keine Unterlagen abgelegt.'}</p>
-          </div>
-        ) : (
-          <>
-            {sichtbar.length > 0 && <ul className="card divide-y divide-line overflow-hidden p-0">{sichtbar.map(zeile)}</ul>}
-            {buero && ausgeblendet.length > 0 && (
-              <div>
-                <button type="button" className="px-1 text-xs font-semibold text-ink3 hover:text-ink" onClick={() => setAlteZeigen((x) => !x)}>
-                  {alteZeigen ? 'Ausgeblendete verbergen' : `${ausgeblendet.length} ausgeblendet — zeigen`}
-                </button>
-                {alteZeigen && <ul className="card mt-2 divide-y divide-line overflow-hidden p-0">{ausgeblendet.map(zeile)}</ul>}
-              </div>
-            )}
-          </>
-        )}
-      {!buero && offline && (liste?.length ?? 0) > 0 && <p className="px-1 text-[12px] text-ink3">Ohne Netz — zum Öffnen braucht es Netz.</p>}
-    </div>
-  );
-}
-
-export function ChatBaustelle() {
-  const { id = '' } = useParams();
-  const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
-  const ansicht = useAnsicht();
-  const ich = ichFuer(ansicht);
+function useGespraech(id: string, ich: Ich | null, ansicht: Ansicht | null, onGelesen?: () => void) {
   const team = teamVon(ich);
-  const konto = zugang()?.user ?? null;
-  const tab: 'nachrichten' | 'unterlagen' = params.get('tab') === 'unterlagen' ? 'unterlagen' : 'nachrichten';
-
   const [kopf, setKopf] = useState<Kopf | null>(() => vorratLesen<Kopf>(`baustelle:${id}`));
   const [server, setServer] = useState<ChatNachricht[] | null>(() => vorratLesen<ChatNachricht[]>(`chat:${id}`));
   const [lokal, setLokal] = useState<ChatNachricht[]>([]);
@@ -410,20 +392,16 @@ export function ChatBaustelle() {
   const [fehler, setFehler] = useState<string | null>(null);
   const [anzahl, setAnzahl] = useState(200);
   const [mehr, setMehr] = useState(false);
-  const [text, setText] = useState('');
   const [sendFehler, setSendFehler] = useState<string | null>(null);
   const [frage, setFrage] = useState<ChatNachricht | null>(null);
   const [jetzt, setJetzt] = useState(() => new Date());
-  const ende = useRef<HTMLDivElement | null>(null);
-  const erstesMal = useRef(true);
-  const kamera = useRef<HTMLInputElement | null>(null);
-  const anhang = useRef<HTMLInputElement | null>(null);
-  const feld = useRef<HTMLTextAreaElement | null>(null);
+  const gelesenRef = useRef(onGelesen);
+  useEffect(() => { gelesenRef.current = onGelesen; });
 
   // Kopf der Baustelle (jede Rolle der Firma liest Baustellen)
   useEffect(() => {
     if (!supabase || !id) return;
-    void supabase.from('baustelle').select('id,konto_nr,bezeichnung,strasse,plz,ort').eq('id', id).maybeSingle().then(({ data }) => {
+    void supabase.from('baustelle').select('id,konto_nr,bezeichnung,strasse,plz,ort,lat,lon').eq('id', id).maybeSingle().then(({ data }) => {
       if (data) { setKopf(data as Kopf); vorratSchreiben(`baustelle:${id}`, data); }
     });
   }, [id]);
@@ -465,7 +443,7 @@ export function ChatBaustelle() {
       setLinks(await bildLinks(pfade));
     }
     if (!r.offline && !r.fehler && document.visibilityState === 'visible') {
-      void gelesenSetzen(id, team).then(() => posteingangLaden(ansicht));
+      void gelesenSetzen(id, team).then(() => { gelesenRef.current?.(); return posteingangLaden(ansicht); });
     }
   }, [id, anzahl, team, ansicht, lokalLaden]);
 
@@ -479,20 +457,11 @@ export function ChatBaustelle() {
   const alle = useMemo(() => zusammenfuehren(server ?? [], lokal), [server, lokal]);
   const tage = useMemo(() => nachTagen(alle, jetzt), [alle, jetzt]);
 
-  // Nach unten: beim ersten Laden und wenn eine neue Nachricht dazukommt
-  const letzte = alle.length ? alle.reduce((a, b) => (a.erstellt_am > b.erstellt_am ? a : b)).id : '';
-  useEffect(() => {
-    if (tab !== 'nachrichten' || !letzte) return;
-    ende.current?.scrollIntoView({ block: 'end', behavior: erstesMal.current ? 'auto' : 'smooth' });
-    erstesMal.current = false;
-  }, [letzte, tab]);
-
-  if (!ich) return <OhneTeam />;
-
   async function senden(p: Omit<ChatPayload, 'id' | 'baustelle_id' | 'seite' | 'team_id' | 'geschrieben_am'> & { id?: string }, datei?: Blob) {
+    if (!ich) return;
     setSendFehler(null);
     const payload: ChatPayload = {
-      id: p.id ?? crypto.randomUUID(), baustelle_id: id, seite: ich!.seite, team_id: teamVon(ich),
+      id: p.id ?? crypto.randomUUID(), baustelle_id: id, seite: ich.seite, team_id: teamVon(ich),
       art: p.art, text: p.text, datei_pfad: p.datei_pfad, datei_name: p.datei_name, datei_typ: p.datei_typ, datei_groesse: p.datei_groesse,
       geschrieben_am: new Date().toISOString(),
     };
@@ -509,8 +478,6 @@ export function ChatBaustelle() {
   async function textSenden(t: string) {
     const s = t.trim();
     if (!s) return;
-    setText('');
-    if (feld.current) feld.current.style.height = '';
     await senden({ art: 'text', text: s.slice(0, 4000), datei_pfad: null, datei_name: null, datei_typ: null, datei_groesse: null });
   }
 
@@ -537,16 +504,716 @@ export function ChatBaustelle() {
     void laden();
   }
 
-  const titel = kopf?.bezeichnung ?? kopf?.konto_nr ?? 'Baustelle';
-  const adresse = kopf ? [kopf.strasse, [kopf.plz, kopf.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '';
-  const sichtbareUnterlagen = (unterlagen ?? []).filter((u) => ich.seite === 'buero' || !u.ausgeblendet_am).length;
+  function nochmals(n: ChatNachricht) {
+    void chatNochmals(n.id).then(() => supabase && flushNachSupabase(supabase)).then(() => lokalLaden());
+  }
+
+  const bildVon = (n: ChatNachricht) => (n.lokal ? lokalBilder[n.id] : n.datei_pfad ? links[n.datei_pfad] : undefined);
+
+  return {
+    kopf, server, lokal, alle, tage, links, unterlagen, offline, fehler, mehr, setAnzahl, sendFehler, frage, setFrage, jetzt,
+    laden, textSenden, dateiSenden, zurueckBestaetigt, nochmals, bildVon,
+  };
+}
+type Gespraech = ReturnType<typeof useGespraech>;
+
+const titelVon = (k: Kopf | null) => k?.bezeichnung ?? k?.konto_nr ?? 'Baustelle';
+const adresseVon = (k: Kopf | null) => (k ? [k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '');
+
+// ── Bausteine des Gesprächs ──────────────────────────────────────────────────────────────────
+
+/** Dateizeichen: PDF in Firmenrot, Bilder blau, sonst die Endung */
+function DateiMarke({ name, typ }: { name: string | null; typ?: string | null }) {
+  const pdf = /pdf/i.test(typ ?? '') || /\.pdf$/i.test(name ?? '');
+  if (pdf) return <span className="grid h-10 w-[34px] shrink-0 place-items-center rounded-[6px] bg-accent-soft text-[9px] font-extrabold text-accent" aria-hidden="true">PDF</span>;
+  if (istBild(typ, name ?? '')) return <span className="grid h-10 w-[34px] shrink-0 place-items-center rounded-[6px] bg-steel-soft text-steel" aria-hidden="true"><BildIcon size={16} /></span>;
+  const e = endung(name ?? '');
+  return (
+    <span className="grid h-10 w-[34px] shrink-0 place-items-center rounded-[6px] bg-surface-2 text-[9px] font-extrabold uppercase text-ink2" aria-hidden="true">
+      {e === 'bin' ? <FileText size={16} /> : e.slice(0, 4)}
+    </span>
+  );
+}
+
+/** Foto gross über der Seite — Klick daneben, × oder Esc schliesst. */
+function Gross({ src, onZu }: { src: string; onZu: () => void }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onZu(); };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [onZu]);
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/80 p-4 sm:p-10" role="dialog" aria-label="Foto" onClick={onZu}>
+      <img src={src} alt="Foto im Chat" className="max-h-full max-w-full rounded-[12px] object-contain shadow-[0_30px_80px_-20px_rgb(0_0_0/0.6)]" onClick={(e) => e.stopPropagation()} />
+      <button type="button" onClick={onZu} className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/90 text-ink hover:bg-white" aria-label="Schliessen">
+        <X size={18} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+function Blase({ n, eigen, ich, konto, jetzt, bild, mitKopf, onZurueck, onNochmals, onGross }: {
+  n: ChatNachricht; eigen: boolean; ich: Ich; konto: string | null; jetzt: Date; bild?: string; mitKopf: boolean;
+  onZurueck: (n: ChatNachricht) => void; onNochmals: (n: ChatNachricht) => void; onGross: (src: string) => void;
+}) {
+  const weg = !!n.zurueckgezogen_am;
+  const andererTeam = ich.seite === 'team' && n.seite === 'team' && !eigen;
+  const zeit = uhr(n.lokal ? n.geschrieben_am : n.erstellt_am);
+  // Eigene Nachricht im Büro: «Sie»; Team: fett der Team-Name, dahinter der Vorname; Büro: fett der Name
+  const sie = eigen && ich.seite === 'buero' && !!konto && (n.absender_konto === konto || !!n.lokal);
+  const vorname = n.absender_name?.trim().split(/\s+/)[0] ?? null;
+  const fett = n.seite === 'team' ? (n.team_name ?? 'Team') : (n.absender_name?.trim() || 'Büro');
+  const zusatz = n.seite === 'team' && vorname ? ` · ${vorname}` : '';
+  return (
+    <div className={'flex max-w-[85%] flex-col gap-1 sm:max-w-[62%] ' + (eigen ? 'items-end self-end ' : 'items-start self-start ') + (mitKopf ? 'mt-[10px] first:mt-0' : 'mt-1')}>
+      {mitKopf && (
+        <span className="flex items-center gap-1 px-1 text-[11.5px] leading-[1.5] text-ink3">
+          {sie ? <span>Sie</span> : <><span className="font-semibold text-ink2" data-bleibt-deutsch>{fett}</span>{zusatz && <span data-bleibt-deutsch>{zusatz}</span>}</>}
+          {andererTeam && <span>{' · anderes Team'}</span>}
+          <span aria-hidden="true">·</span>
+          {!n.lokal && spaeterGesendet(n) && <span>{`geschrieben ${uhr(n.geschrieben_am)} ·`}</span>}
+          <span className="tabular-nums">{zeit}</span>
+          {weg && <span className="font-medium">· zurückgezogen</span>}
+          {n.lokal && !n.lokal.fehler && <Clock size={11} className="text-amber-deep" aria-label="wartet" />}
+        </span>
+      )}
+
+      {n.art === 'foto' && (bild
+        ? <button type="button" onClick={() => onGross(bild)} className="block h-[150px] w-[240px] max-w-full overflow-hidden rounded-[14px] bg-surface-2" title={zeit}>
+            <img src={bild} alt="Foto im Chat" className={'h-full w-full object-cover ' + (weg ? 'opacity-60 grayscale' : '')} loading="lazy" />
+          </button>
+        : <span className="grid h-[150px] w-[240px] place-items-center rounded-[14px] bg-surface-2 text-ink3"><BildIcon size={22} aria-hidden="true" /></span>)}
+
+      {n.art === 'datei' && (
+        <a href={bild ?? undefined} target="_blank" rel="noreferrer" title={zeit}
+          className={'flex w-[280px] max-w-full items-center gap-2.5 rounded-[14px] border border-line bg-surface px-3 py-2.5 transition-colors hover:border-line-strong ' + (bild ? '' : 'pointer-events-none ') + (weg ? 'opacity-60' : '')}>
+          <DateiMarke name={n.datei_name} typ={n.datei_typ} />
+          <span className="min-w-0 leading-[1.5]">
+            <span className={'block truncate text-[13px] font-semibold text-ink ' + (weg ? 'line-through' : '')} data-bleibt-deutsch>{titelAusName(n.datei_name ?? 'Datei')}</span>
+            <span className="block text-[11.5px] text-ink3">{endung(n.datei_name ?? '').toUpperCase()} · {groesseText(n.datei_groesse)}</span>
+          </span>
+        </a>
+      )}
+
+      {n.text && (
+        <p
+          title={zeit}
+          dir="auto"
+          data-bleibt-deutsch
+          className={
+            'max-w-full whitespace-pre-wrap break-words border px-[13px] py-[10px] text-[13.5px] leading-[1.45] ' +
+            (eigen ? 'rounded-[16px_16px_6px_16px] border-ink bg-ink text-[#f5f3ef]' : 'rounded-[16px_16px_16px_6px] border-line bg-surface text-ink') +
+            (weg ? ' line-through opacity-60' : '')
+          }
+        >
+          {n.text}
+        </p>
+      )}
+
+      {n.lokal?.fehler && (
+        <p className="text-right text-[11.5px] text-amber-deep">
+          <span>Nicht gesendet:</span> {n.lokal.fehler}{' '}
+          <button type="button" className="font-semibold underline" onClick={() => onNochmals(n)}>Nochmals</button>
+        </p>
+      )}
+      {n.lokal && !n.lokal.fehler && <span className="px-1 text-[11px] text-amber-deep">wartet — geht raus, sobald Netz da ist</span>}
+      {zurueckziehbar(n, konto, jetzt) && (
+        <button type="button" onClick={() => onZurueck(n)} className="inline-flex items-center gap-1 px-1 text-[11px] font-semibold text-ink3 hover:text-ink">
+          <Undo2 size={11} aria-hidden="true" /> Zurückziehen
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Der Verlauf mit Tagestrennern. `trennerOben`: am Handy kleben die Trenner unter der Kopfzeile; am Bildschirm stehen sie fest wie im Konzept. */
+function Verlauf({ g, ich, trennerOben }: { g: Gespraech; ich: Ich; trennerOben: string }) {
+  const konto = zugang()?.user ?? null;
+  const ende = useRef<HTMLDivElement | null>(null);
+  const erstesMal = useRef(true);
+  const [gross, setGross] = useState<string | null>(null);
+  const zu = useCallback(() => setGross(null), []);
+
+  // Nach unten: beim ersten Laden und wenn eine neue Nachricht dazukommt
+  const letzte = g.alle.length ? g.alle.reduce((a, b) => (a.erstellt_am > b.erstellt_am ? a : b)).id : '';
+  useEffect(() => {
+    if (!letzte) return;
+    ende.current?.scrollIntoView({ block: 'end', behavior: erstesMal.current ? 'auto' : 'smooth' });
+    erstesMal.current = false;
+  }, [letzte]);
+
+  return (
+    <section aria-label="Nachrichten" className="flex flex-col">
+      {g.mehr && (
+        <div className="pb-2 text-center">
+          <button type="button" className="btn-ghost text-xs" onClick={() => g.setAnzahl((a) => a + 200)}>Ältere Nachrichten laden</button>
+        </div>
+      )}
+      {g.server === null && g.lokal.length === 0 ? <p className="py-10 text-center text-sm text-ink3">Lädt …</p>
+        : g.alle.length === 0 ? (
+          <div className="mx-auto flex max-w-sm flex-col items-center py-14 text-center">
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-surface text-ink3 ring-1 ring-line"><MessagesSquare size={20} aria-hidden="true" /></span>
+            <p className="mt-3 text-[14px] font-semibold text-ink">Noch keine Nachricht</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-ink3">
+              {ich.seite === 'buero'
+                ? 'Was hier steht, sieht der Chefmonteur jedes Teams, das auf dieser Baustelle eingeplant ist — am Handy, mit Benachrichtigung.'
+                : 'Was hier steht, sieht das Büro sofort.'}
+            </p>
+          </div>
+        ) : g.tage.map((t) => (
+          <div key={t.tag} className="flex flex-col">
+            <div className={'z-10 flex justify-center pb-[10px] pt-1.5 first:pt-0 ' + trennerOben}>
+              <span className="rounded-full border border-line bg-surface px-[10px] py-[3px] text-[11.5px] leading-[1.5] text-ink3">{t.tag}</span>
+            </div>
+            {t.nachrichten.map((n, i) => {
+              const vor = t.nachrichten[i - 1];
+              const eigen = istEigene(n, ich);
+              // Wie im Konzept: jede Nachricht mit Absender und Zeit — ausser sie folgt in derselben Minute vom selben Absender
+              const mitKopf = !vor || vor.seite !== n.seite || vor.team_id !== n.team_id || vor.absender_name !== n.absender_name
+                || uhr(vor.erstellt_am) !== uhr(n.erstellt_am) || vor.art !== 'text';
+              return (
+                <Blase key={n.id} n={n} eigen={eigen} ich={ich} konto={konto} jetzt={g.jetzt} bild={g.bildVon(n)} mitKopf={mitKopf}
+                  onZurueck={g.setFrage} onNochmals={g.nochmals} onGross={setGross} />
+              );
+            })}
+          </div>
+        ))}
+      <div ref={ende} className="h-1" />
+      {gross && <Gross src={gross} onZu={zu} />}
+    </section>
+  );
+}
+
+function ZurueckFrage({ g }: { g: Gespraech }) {
+  if (!g.frage) return null;
+  const n = g.frage;
+  return (
+    <div className="card mb-3 space-y-2 border-line-strong" role="alertdialog" aria-label="Zurückziehen?">
+      <p className="text-[14px] font-semibold">Nachricht zurückziehen?</p>
+      <p className="text-[13px] text-ink3">Sie bleibt durchgestrichen sichtbar — gelöscht wird nichts.</p>
+      <div className="flex gap-2">
+        <button type="button" className="btn-ghost flex-1" onClick={() => g.setFrage(null)}>Abbrechen</button>
+        <button type="button" className="btn-ghost flex-1 text-accent-deep" onClick={() => void g.zurueckBestaetigt(n)}>Zurückziehen</button>
+      </div>
+    </div>
+  );
+}
+
+/** Schreiben: Schnellantworten darüber, dann ein Feld mit Kamera, Anhang und Senden (Masse wie Konzept B). */
+function Eingabe({ g, schnell, platzhalter, gross, pc = false }: { g: Gespraech; schnell: readonly string[]; platzhalter: string; gross: boolean; pc?: boolean }) {
+  const [text, setText] = useState('');
+  const kamera = useRef<HTMLInputElement | null>(null);
+  const anhang = useRef<HTMLInputElement | null>(null);
+  const feld = useRef<HTMLTextAreaElement | null>(null);
+  // Am Handy grössere Tasten (Daumen, Handschuhe), am Bildschirm wie im Konzept
+  const ik = gross ? 'h-11 w-11' : 'h-[34px] w-[34px]';
+  const senden = gross ? 'h-11 w-11' : 'h-9 w-9';
+
+  function schicken(t: string) {
+    if (!t.trim()) return;
+    setText('');
+    if (feld.current) feld.current.style.height = '';
+    void g.textSenden(t);
+  }
+
+  return (
+    <div>
+      {schnell.length > 0 && (
+        <div className={'flex gap-1.5 overflow-x-auto pb-[10px] [scrollbar-width:none] ' + (pc ? 'px-7' : '')}>
+          {schnell.map((s) => (
+            <button key={s} type="button" className="shrink-0 rounded-full border border-line bg-surface px-[11px] py-1.5 text-[12px] leading-[1.5] text-ink2 transition-colors hover:border-line-strong hover:text-ink" onClick={() => schicken(s)}>{s}</button>
+          ))}
+        </div>
+      )}
+      {g.sendFehler && <p className={'mb-2 text-[12.5px] text-accent-deep ' + (pc ? 'px-7' : '')} role="alert">{g.sendFehler}</p>}
+      <div className={'flex items-center gap-2 rounded-[16px] ' + (pc ? 'mx-6 mb-5 ' : '') + ' border border-line bg-surface py-2 pl-3.5 pr-2 shadow-[0_8px_24px_-16px_rgb(17_17_19/0.25)] focus-within:border-line-strong'}>
+        <input ref={kamera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void g.dateiSenden(e.target.files?.[0] ?? null); e.target.value = ''; }} />
+        <input ref={anhang} type="file" accept="image/*,application/pdf,.dwg,.dxf,.doc,.docx,.xls,.xlsx,.txt" className="hidden" onChange={(e) => { void g.dateiSenden(e.target.files?.[0] ?? null); e.target.value = ''; }} />
+        <button type="button" onClick={() => kamera.current?.click()} className={'grid shrink-0 place-items-center self-end rounded-[10px] text-ink3 transition-colors hover:bg-surface-2 hover:text-ink ' + ik} aria-label="Foto aufnehmen" title="Foto">
+          <Camera size={18} strokeWidth={1.7} aria-hidden="true" />
+        </button>
+        <button type="button" onClick={() => anhang.current?.click()} className={'grid shrink-0 place-items-center self-end rounded-[10px] text-ink3 transition-colors hover:bg-surface-2 hover:text-ink ' + ik} aria-label="Datei anhängen" title="Datei oder Plan (bis 20 MB)">
+          <Paperclip size={18} strokeWidth={1.7} aria-hidden="true" />
+        </button>
+        <textarea
+          ref={feld}
+          rows={1}
+          value={text}
+          maxLength={4000}
+          onChange={(e) => { setText(e.target.value); e.target.style.height = ''; e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px'; }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(pointer: fine)').matches) { e.preventDefault(); schicken(text); } }}
+          placeholder={platzhalter}
+          aria-label="Nachricht schreiben"
+          className={'min-w-0 flex-1 resize-none bg-transparent py-1.5 text-ink outline-none placeholder:text-ink3 ' + (gross ? 'text-[15px] leading-snug' : 'text-[13.5px] leading-[1.5]')}
+        />
+        <button type="button" onClick={() => schicken(text)} disabled={!text.trim()} className={'grid shrink-0 place-items-center self-end rounded-[11px] bg-accent text-white transition disabled:cursor-default ' + senden} aria-label="Senden">
+          <ArrowUp size={18} strokeWidth={2.4} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Unterlagen ───────────────────────────────────────────────────────────────────────────────
+
+/** Unterlage ablegen und aus-/einblenden — gemeinsam für den Reiter und die Infospalte. */
+function useAblegen(baustelle: string, onNeu: () => void) {
+  const [datei, setDatei] = useState<File | null>(null);
+  const [titel, setTitel] = useState('');
+  const [laeuft, setLaeuft] = useState(false);
+  const [meldung, setMeldung] = useState<{ text: string; ok: boolean } | null>(null);
+  const eingabe = useRef<HTMLInputElement | null>(null);
+
+  function waehlen(f: File | null) {
+    setMeldung(null);
+    if (!f) { setDatei(null); return; }
+    const p = dateiPruefen(f);
+    if (!p.ok) { setMeldung({ text: p.fehler, ok: false }); return; }
+    if (f.size > MAX_BYTES) { setMeldung({ text: `Zu gross (${groesseText(f.size)}) — höchstens 20 MB.`, ok: false }); return; }
+    setDatei(f);
+    setTitel(titelAusName(f.name));
+  }
+  function abbrechen() {
+    setDatei(null);
+    setTitel('');
+    if (eingabe.current) eingabe.current.value = '';
+  }
+  async function ablegen() {
+    if (!datei) return;
+    setLaeuft(true);
+    const f = await unterlageAblegen(baustelle, datei, titel);
+    setLaeuft(false);
+    if (f) { setMeldung({ text: f, ok: false }); return; }
+    setMeldung({ text: `«${titel || datei.name}» ist abgelegt — das Team sieht es am Handy.`, ok: true });
+    abbrechen();
+    onNeu();
+  }
+  async function umschalten(u: Unterlage) {
+    const f = await unterlageAusblenden(u.id, !u.ausgeblendet_am);
+    if (f) setMeldung({ text: f, ok: false });
+    onNeu();
+  }
+  return { datei, titel, setTitel, laeuft, meldung, eingabe, waehlen, abbrechen, ablegen, umschalten };
+}
+
+const DATEI_ARTEN = 'application/pdf,image/*,.dwg,.dxf,.doc,.docx,.xls,.xlsx,.txt';
+
+function AusblendenKnopf({ u, onKlick, klein = false }: { u: Unterlage; onKlick: () => void; klein?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onKlick}
+      className={'grid shrink-0 place-items-center rounded-[10px] text-ink3 transition-colors hover:bg-surface-2 hover:text-ink ' + (klein ? 'h-8 w-8' : 'h-9 w-9 bg-surface-2 text-ink2')}
+      aria-label={u.ausgeblendet_am ? 'Wieder einblenden' : 'Ausblenden'}
+      title={u.ausgeblendet_am ? 'Wieder einblenden' : 'Ausblenden — das Team sieht sie nicht mehr, gelöscht wird nichts'}
+    >
+      {u.ausgeblendet_am ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />}
+    </button>
+  );
+}
+
+/** Reiter «Unterlagen» (Handy, und am Bildschirm unter 1280 px) */
+function Unterlagen({ baustelle, buero, liste, links, offline, onNeu }: {
+  baustelle: string; buero: boolean; liste: Unterlage[] | null; links: Record<string, string>; offline: boolean; onNeu: () => void;
+}) {
+  const a = useAblegen(baustelle, onNeu);
+  const [alteZeigen, setAlteZeigen] = useState(false);
+  const sichtbar = (liste ?? []).filter((u) => !u.ausgeblendet_am);
+  const ausgeblendet = (liste ?? []).filter((u) => u.ausgeblendet_am);
+  const zeile = (u: Unterlage) => {
+    const link = links[u.datei_pfad];
+    return (
+      <li key={u.id} className={'flex items-center gap-3 px-4 py-3 ' + (u.ausgeblendet_am ? 'opacity-60' : '')}>
+        <DateiMarke name={u.datei_name} typ={u.datei_typ} />
+        <a href={link} target="_blank" rel="noreferrer" className={'min-w-0 flex-1 ' + (link ? '' : 'pointer-events-none')}>
+          <span className="block truncate text-[14.5px] font-medium text-ink" data-bleibt-deutsch>{u.titel}</span>
+          <span className="block truncate text-[11.5px] text-ink3">
+            <span data-bleibt-deutsch>{u.datei_name}</span> · {groesseText(u.datei_groesse)} · {listenZeit(u.erstellt_am, new Date())}{u.von_name ? ` · ${u.von_name}` : ''}
+          </span>
+        </a>
+        {buero
+          ? <AusblendenKnopf u={u} onKlick={() => void a.umschalten(u)} />
+          : link && <span className="shrink-0 text-[12px] font-semibold text-steel">Öffnen</span>}
+      </li>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      {buero && (
+        <section className="card space-y-3">
+          <p className="text-[15px] font-semibold">Unterlage ablegen</p>
+          <p className="text-[13px] text-ink3">Pläne, PDFs, Fotos — bis 20 MB. Der Chefmonteur des eingeplanten Teams öffnet sie am Handy.</p>
+          {offline ? <Hinweis>Zum Ablegen braucht es Netz.</Hinweis> : (
+            <>
+              <input ref={a.eingabe} type="file" className="block w-full text-[13px] text-ink2 file:mr-3 file:rounded-full file:border-0 file:bg-surface-2 file:px-4 file:py-2 file:text-[13px] file:font-semibold file:text-ink"
+                accept={DATEI_ARTEN} onChange={(e) => a.waehlen(e.target.files?.[0] ?? null)} aria-label="Datei wählen" />
+              {a.datei && (
+                <>
+                  <label className="block">
+                    <span className="lbl">Titel</span>
+                    <input className="field" value={a.titel} maxLength={120} onChange={(e) => a.setTitel(e.target.value)} />
+                  </label>
+                  <button type="button" className="cta flex items-center justify-center gap-2" disabled={a.laeuft || !a.titel.trim()} onClick={() => void a.ablegen()}>
+                    <Upload size={17} aria-hidden="true" /> {a.laeuft ? 'Wird abgelegt …' : `Ablegen (${groesseText(a.datei.size)})`}
+                  </button>
+                </>
+              )}
+            </>
+          )}
+          {a.meldung && <p className={'text-[13px] ' + (a.meldung.ok ? 'text-good-deep' : 'text-accent-deep')} role="status">{a.meldung.text}</p>}
+        </section>
+      )}
+
+      {liste === null ? <p className="card text-sm text-ink3">Lädt …</p>
+        : sichtbar.length === 0 && ausgeblendet.length === 0 ? (
+          <div className="card flex items-start gap-3">
+            <FileText size={20} className="mt-0.5 shrink-0 text-ink3" aria-hidden="true" />
+            <p className="text-sm text-ink2">{buero ? 'Noch keine Unterlagen zu dieser Baustelle.' : 'Das Büro hat noch keine Unterlagen abgelegt.'}</p>
+          </div>
+        ) : (
+          <>
+            {sichtbar.length > 0 && <ul className="card divide-y divide-line overflow-hidden p-0">{sichtbar.map(zeile)}</ul>}
+            {buero && ausgeblendet.length > 0 && (
+              <div>
+                <button type="button" className="px-1 text-xs font-semibold text-ink3 hover:text-ink" onClick={() => setAlteZeigen((x) => !x)}>
+                  {alteZeigen ? 'Ausgeblendete verbergen' : `${ausgeblendet.length} ausgeblendet — zeigen`}
+                </button>
+                {alteZeigen && <ul className="card mt-2 divide-y divide-line overflow-hidden p-0">{ausgeblendet.map(zeile)}</ul>}
+              </div>
+            )}
+          </>
+        )}
+      {!buero && offline && (liste?.length ?? 0) > 0 && <p className="px-1 text-[12px] text-ink3">Ohne Netz — zum Öffnen braucht es Netz.</p>}
+    </div>
+  );
+}
+
+// ── Infospalte (Bildschirm) ──────────────────────────────────────────────────────────────────
+
+function InfoInhalt({ id, g, eingeplant }: { id: string; g: Gespraech; eingeplant: Eingeplant[] | null }) {
+  const a = useAblegen(id, () => void g.laden());
+  const [alteZeigen, setAlteZeigen] = useState(false);
+  const [alleFotos, setAlleFotos] = useState(false);
+  const [gross, setGross] = useState<string | null>(null);
+  const zu = useCallback(() => setGross(null), []);
+  const jetzt = new Date();
+  const sichtbar = (g.unterlagen ?? []).filter((u) => !u.ausgeblendet_am);
+  const ausgeblendet = (g.unterlagen ?? []).filter((u) => u.ausgeblendet_am);
+  const fotos = fotosAus(g.alle);
+  const zeigeFotos = alleFotos ? fotos : fotos.slice(0, 6);
+  const k = g.kopf;
+  const adresse = adresseVon(k);
+  const karte = 'flex items-center gap-2.5 rounded-[12px] border border-line bg-surface px-3 py-2.5';
+  const leer = 'text-[12px] leading-[1.5] text-ink3';
+
+  const karteU = (u: Unterlage) => {
+    const link = g.links[u.datei_pfad];
+    return (
+      <li key={u.id} className={'group ' + karte + ' transition-colors hover:border-line-strong ' + (u.ausgeblendet_am ? 'opacity-60' : '')}>
+        <DateiMarke name={u.datei_name} typ={u.datei_typ} />
+        <a href={link} target="_blank" rel="noreferrer" className={'min-w-0 flex-1 leading-[1.5] ' + (link ? '' : 'pointer-events-none')} title={`${u.datei_name} · ${groesseText(u.datei_groesse)}`}>
+          <span className="block truncate text-[13px] font-semibold text-ink" data-bleibt-deutsch>{u.titel}</span>
+          <span className="block truncate text-[11.5px] text-ink3">{tagText(u.erstellt_am, jetzt)}{u.von_name ? ` · ${u.von_name}` : ''}</span>
+        </a>
+        <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+          <AusblendenKnopf u={u} onKlick={() => void a.umschalten(u)} klein />
+        </span>
+      </li>
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-[18px]">
+      <section>
+        <Titelchen className="mb-2">Eingeplant</Titelchen>
+        {eingeplant === null ? <p className={leer}>Lädt …</p>
+          : eingeplant.length === 0 ? <p className={leer}>Heute und morgen ist niemand eingeplant.</p>
+          : (
+            <ul className="flex flex-col gap-1.5">
+              {eingeplant.map((e) => (
+                <li key={e.team_id} className={karte}>
+                  <Kuerzel text={kuerzelVon(e.team)} schluessel={e.team_id} klein />
+                  <span className="min-w-0 leading-[1.5]">
+                    <span className="block truncate text-[13px] font-semibold text-ink">{e.team}</span>
+                    <span className="block truncate text-[11.5px] text-ink3">{eingeplantText(e)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+      </section>
+
+      <section>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <Titelchen>{`Unterlagen · ${sichtbar.length}`}</Titelchen>
+          {!g.offline && (
+            <button type="button" onClick={() => a.eingabe.current?.click()} className="inline-flex items-center gap-1 text-[11.5px] font-medium text-ink3 transition-colors hover:text-ink" title="Plan oder PDF ablegen — das Team öffnet es am Handy">
+              <Upload size={12} aria-hidden="true" /> Hochladen
+            </button>
+          )}
+          <input ref={a.eingabe} type="file" className="hidden" accept={DATEI_ARTEN} onChange={(e) => a.waehlen(e.target.files?.[0] ?? null)} aria-label="Datei wählen" />
+        </div>
+        {a.datei && (
+          <div className="mb-1.5 space-y-2 rounded-[12px] border border-line bg-ground p-2.5">
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] text-ink3">Titel — das Team sieht ihn am Handy</span>
+              <input className="field py-2 text-[13px]" value={a.titel} maxLength={120} onChange={(e) => a.setTitel(e.target.value)} autoFocus />
+            </label>
+            <div className="flex gap-1.5">
+              <button type="button" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-ink px-3 py-2 text-[12.5px] font-semibold text-white disabled:opacity-50" disabled={a.laeuft || !a.titel.trim()} onClick={() => void a.ablegen()}>
+                <Upload size={14} aria-hidden="true" /> {a.laeuft ? 'Wird abgelegt …' : `Ablegen (${groesseText(a.datei.size)})`}
+              </button>
+              <button type="button" className="rounded-[10px] px-3 py-2 text-[12.5px] font-medium text-ink2 hover:bg-surface-2" onClick={a.abbrechen}>Abbrechen</button>
+            </div>
+          </div>
+        )}
+        {a.meldung && <p className={'mb-1.5 text-[12px] ' + (a.meldung.ok ? 'text-good-deep' : 'text-accent-deep')} role="status">{a.meldung.text}</p>}
+        {g.unterlagen === null ? <p className={leer}>Lädt …</p>
+          : sichtbar.length === 0 && !a.datei ? <p className={leer}>Noch keine Unterlagen. Pläne und PDFs hier ablegen — das Team öffnet sie am Handy.</p>
+          : <ul className="flex flex-col gap-1.5">{sichtbar.map(karteU)}</ul>}
+        {ausgeblendet.length > 0 && (
+          <div className="mt-1.5">
+            <button type="button" className="text-[11.5px] text-ink3 hover:text-ink" onClick={() => setAlteZeigen((x) => !x)}>
+              {alteZeigen ? 'Ausgeblendete verbergen' : `${ausgeblendet.length} ausgeblendet — zeigen`}
+            </button>
+            {alteZeigen && <ul className="mt-1.5 flex flex-col gap-1.5">{ausgeblendet.map(karteU)}</ul>}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <Titelchen className="mb-2">{`Fotos · ${fotos.length}`}</Titelchen>
+        {fotos.length === 0 ? <p className={leer}>Noch keine Fotos im Chat.</p> : (
+          <>
+            <div className="grid grid-cols-3 gap-1.5">
+              {zeigeFotos.map((f) => {
+                const src = g.bildVon(f);
+                return src
+                  ? <button key={f.id} type="button" onClick={() => setGross(src)} className="aspect-square overflow-hidden rounded-[8px] bg-surface-2 transition hover:opacity-90" title={`${absenderText(f)} · ${listenZeit(f.erstellt_am, jetzt)}`}>
+                      <img src={src} alt="Foto im Chat" className="h-full w-full object-cover" loading="lazy" />
+                    </button>
+                  : <span key={f.id} className="grid aspect-square place-items-center rounded-[8px] bg-surface-2 text-ink3"><BildIcon size={16} aria-hidden="true" /></span>;
+              })}
+            </div>
+            {fotos.length > 6 && (
+              <button type="button" className="mt-1.5 text-[11.5px] text-ink3 hover:text-ink" onClick={() => setAlleFotos((x) => !x)}>
+                {alleFotos ? 'Weniger zeigen' : `Alle ${fotos.length} zeigen`}
+              </button>
+            )}
+          </>
+        )}
+      </section>
+
+      <section>
+        <Titelchen className="mb-2">Ort</Titelchen>
+        {k?.lat != null && k?.lon != null ? (
+          <Suspense fallback={<div className="h-[110px] rounded-[12px] bg-surface-2" />}>
+            <OrtVorschau lat={k.lat} lon={k.lon} titel={adresse} />
+          </Suspense>
+        ) : (
+          <p className={'flex items-start gap-1.5 ' + leer}>
+            <MapPin size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span data-bleibt-deutsch>{adresse || 'Kein Ort hinterlegt — in Verwaltung → Baustellen nachtragen.'}</span>
+          </p>
+        )}
+      </section>
+      {gross && <Gross src={gross} onZu={zu} />}
+    </div>
+  );
+}
+
+// ── Bildschirm: Liste | Gespräch | Infos ─────────────────────────────────────────────────────
+
+/** Büro am Bildschirm (ab 1024 px): eine Seite über die ganze Breite. `id` null: noch keine Baustelle gewählt. */
+function ChatBildschirm({ id }: { id: string | null }) {
+  const ich: Ich = { seite: 'buero' };
+  const l = useChatListe(ich);
+  const [filter, setFilter] = useState<ListenFilter>('alle');
+  const navigate = useNavigate();
+  const xl = useBreite(1280);
+
+  // /chat ohne Wahl: gleich die oberste aktive Baustelle öffnen (ersetzt den Eintrag — «Zurück» verlässt den Chat)
+  const oberste = l.liste ? listeGruppieren(l.liste).aktiv[0]?.baustelle_id ?? null : null;
+  useEffect(() => {
+    if (!id && oberste) navigate(`/chat/${oberste}`, { replace: true });
+  }, [id, oberste, navigate]);
+
+  return (
+    <Shell vollbild krume="Gespräch">
+      {/* Masse wie Konzept B (Amir 04.12.2026): Liste 340, Infos 300 ab 1280 px, Gespräch dazwischen */}
+      <div className="grid h-screen grid-cols-[340px_minmax(0,1fr)] bg-ground xl:grid-cols-[340px_minmax(0,1fr)_300px]">
+        <aside className="flex min-h-0 flex-col border-r border-line bg-surface" aria-label="Baustellen">
+          <div className="px-[18px] pb-3 pt-5">
+            <h1 className="text-[18px] font-bold leading-[1.15] tracking-[-0.01em] text-ink">Baustellen-Chat</h1>
+            <p className="mt-0.5 text-[12.5px] leading-[1.5] text-ink3">Mit den Chefmonteuren, je Baustelle</p>
+            <div className="mt-3"><SuchFeld l={l} pc /></div>
+            {(l.liste?.length ?? 0) > 0 && <div className="mt-[10px]"><FilterPillen wert={filter} aendern={setFilter} liste={l.liste ?? []} /></div>}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">
+            {l.offline && <div className="px-4 pt-2"><Hinweis>Ohne Netz — gezeigt wird der letzte Stand.</Hinweis></div>}
+            {l.fehler && !l.offline && <div className="px-4 pt-2"><Hinweis><span>Liste konnte nicht geladen werden.</span> {l.fehler}</Hinweis></div>}
+            <ListenInhalt l={l} ich={ich} filter={filter} aktivId={id} pc />
+          </div>
+        </aside>
+
+        {id ? <GespraechBildschirm key={id} id={id} xl={xl} onGelesen={() => void l.laden()} /> : (
+          <section className="grid place-items-center xl:col-span-2">
+            <div className="max-w-xs text-center">
+              <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-surface text-ink3 ring-1 ring-line"><MessagesSquare size={22} aria-hidden="true" /></span>
+              <p className="mt-4 text-[15px] font-semibold text-ink">{l.liste === null ? 'Lädt …' : 'Baustelle wählen'}</p>
+              {l.liste !== null && <p className="mt-1 text-[13px] leading-relaxed text-ink3">Links eine Baustelle antippen oder suchen — Nachrichten, Fotos und Pläne gehen an die Chefmonteure der eingeplanten Teams.</p>}
+            </div>
+          </section>
+        )}
+      </div>
+    </Shell>
+  );
+}
+
+function GespraechBildschirm({ id, xl, onGelesen }: { id: string; xl: boolean; onGelesen: () => void }) {
+  const ansicht = useAnsicht();
+  const ich: Ich = { seite: 'buero' };
+  const g = useGespraech(id, ich, ansicht, onGelesen);
+  const [params, setParams] = useSearchParams();
+  const [eingeplant, setEingeplant] = useState<Eingeplant[] | null>(() => vorratLesen<Eingeplant[]>(`eingeplant:${id}`));
+  const [infoOffen, setInfoOffen] = useState(false);
+
+  useEffect(() => {
+    const h = new Date();
+    void eingeplantLaden(id, iso(h), iso(addTage(h, 1))).then((e) => setEingeplant(e ?? []));
+  }, [id]);
+  useEffect(() => {
+    if (!infoOffen) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setInfoOffen(false); };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [infoOffen]);
+  useEffect(() => { if (xl) setInfoOffen(false); }, [xl]);
+
+  // Ab 1280 px stehen die Unterlagen rechts — der Reiter fällt weg
+  const tab: 'nachrichten' | 'unterlagen' = !xl && params.get('tab') === 'unterlagen' ? 'unterlagen' : 'nachrichten';
+  const sichtbareUnterlagen = (g.unterlagen ?? []).filter((u) => !u.ausgeblendet_am).length;
+  const chip = heuteChip(eingeplant ?? []);
+  const titel = titelVon(g.kopf);
+  const adresse = adresseVon(g.kopf);
+
+  return (
+    <>
+      <section className="flex min-h-0 min-w-0 flex-col" aria-label={titel}>
+        <header className="flex h-[72px] shrink-0 items-center gap-[14px] border-b border-line bg-white/70 px-6">
+          <div className="min-w-0 flex-1" data-bleibt-deutsch>
+            <div className="flex min-w-0 items-baseline gap-2">
+              {g.kopf && <span className="knr shrink-0 text-[12px]">{g.kopf.konto_nr}</span>}
+              <h2 className="truncate text-[16px] font-bold leading-[1.5] tracking-[-0.01em] text-ink">{titel}</h2>
+            </div>
+            {adresse && <p className="mt-px truncate text-[12.5px] leading-[1.5] text-ink3">{adresse}</p>}
+          </div>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            {/* Unter 1280 px steht «Eingeplant» in der Schublade «Infos» — der Platz gehört dem Namen der Baustelle */}
+            {chip && xl && (
+              <span className="inline-flex max-w-[260px] items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-[10px] py-[5px] text-[12px] leading-[1.5] text-ink2" title={chip}>
+                <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-good" aria-hidden="true" />
+                <span className="truncate">{chip}</span>
+              </span>
+            )}
+            {!xl && (
+              <>
+                <Segment
+                  label="Bereich"
+                  wert={tab}
+                  aendern={(w) => setParams(w === 'unterlagen' ? { tab: 'unterlagen' } : {}, { replace: true })}
+                  optionen={[
+                    { wert: 'nachrichten', text: 'Nachrichten' },
+                    { wert: 'unterlagen', text: <>Unterlagen{sichtbareUnterlagen > 0 && <span className="zahl opacity-60">{sichtbareUnterlagen}</span>}</> },
+                  ]}
+                />
+                <button type="button" onClick={() => setInfoOffen(true)} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[12.5px] font-semibold text-ink2 transition-colors hover:border-line-strong hover:text-ink" aria-expanded={infoOffen}>
+                  <Info size={15} aria-hidden="true" /> Infos
+                </button>
+              </>
+            )}
+          </div>
+        </header>
+
+        {tab === 'unterlagen' ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 lg:px-8">
+            <div className="mx-auto max-w-2xl">
+              <Unterlagen baustelle={id} buero liste={g.unterlagen} links={g.links} offline={g.offline} onNeu={() => void g.laden()} />
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto px-7 pb-[10px] pt-[22px]">
+              {(g.offline || g.fehler) && (
+                <div className="pb-3">
+                  {g.offline && <Hinweis>Ohne Netz — gezeigt wird der letzte Stand. Neue Nachrichten gehen raus, sobald Netz da ist.</Hinweis>}
+                  {g.fehler && !g.offline && <Hinweis><span>Chat konnte nicht geladen werden.</span> {/Berechtigung|permission|row-level/i.test(g.fehler) ? 'Kein Zugang zu dieser Baustelle.' : g.fehler}</Hinweis>}
+                </div>
+              )}
+              <Verlauf g={g} ich={ich} trennerOben="" />
+            </div>
+            <div className="shrink-0 pt-[10px]">
+              <div className="px-7"><ZurueckFrage g={g} /></div>
+              <Eingabe g={g} schnell={SCHNELL_ANTWORTEN_BUERO} platzhalter="Nachricht an die Chefmonteure dieser Baustelle …" gross={false} pc />
+            </div>
+          </>
+        )}
+      </section>
+
+      {xl && (
+        <aside className="min-h-0 overflow-y-auto border-l border-line bg-surface px-[18px] py-5 [scrollbar-width:thin]" aria-label="Infos zur Baustelle">
+          <InfoInhalt id={id} g={g} eingeplant={eingeplant} />
+        </aside>
+      )}
+
+      {!xl && infoOffen && (
+        <div className="fixed inset-0 z-40" role="dialog" aria-label="Infos zur Baustelle">
+          <button type="button" className="absolute inset-0 h-full w-full cursor-default bg-ink/20" aria-label="Schliessen" onClick={() => setInfoOffen(false)} />
+          <div className="schublade-rein absolute inset-y-0 right-0 w-[340px] max-w-[90vw] overflow-y-auto bg-surface px-5 pb-8 pt-5 shadow-[-30px_0_60px_-20px_rgb(17_17_19/0.35)]">
+            <div className="mb-5 flex items-center justify-between">
+              <p className="text-[15px] font-semibold text-ink">Infos zur Baustelle</p>
+              <button type="button" onClick={() => setInfoOffen(false)} className="grid h-8 w-8 place-items-center rounded-full text-ink3 hover:bg-surface-2 hover:text-ink" aria-label="Schliessen">
+                <X size={17} aria-hidden="true" />
+              </button>
+            </div>
+            <InfoInhalt id={id} g={g} eingeplant={eingeplant} />
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ── Eine Baustelle (Route /chat/:id) ─────────────────────────────────────────────────────────
+
+export function ChatBaustelle() {
+  const { id = '' } = useParams();
+  const ansicht = useAnsicht();
+  const ich = ichFuer(ansicht);
+  const pc = useBreite(1024) && ich?.seite === 'buero';
+  if (!ich) return <OhneTeam />;
+  if (pc) return <ChatBildschirm id={id} />;
+  return <ChatBaustelleHandy key={id} id={id} ich={ich} />;
+}
+
+/** Handy, iPad hochkant und Chefmonteur: ein Gespräch als eigene Seite (wie bisher). */
+function ChatBaustelleHandy({ id, ich }: { id: string; ich: Ich }) {
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const ansicht = useAnsicht();
+  const g = useGespraech(id, ich, ansicht);
+  const tab: 'nachrichten' | 'unterlagen' = params.get('tab') === 'unterlagen' ? 'unterlagen' : 'nachrichten';
+  const titel = titelVon(g.kopf);
+  const adresse = adresseVon(g.kopf);
+  const sichtbareUnterlagen = (g.unterlagen ?? []).filter((u) => ich.seite === 'buero' || !u.ausgeblendet_am).length;
 
   return (
     <Shell schmal krume={titel}>
       <div className="space-y-4">
         <header className="space-y-3">
           <div className="min-w-0" data-bleibt-deutsch>
-            {kopf && <span className="knr">{kopf.konto_nr}</span>}
+            {g.kopf && <span className="knr">{g.kopf.konto_nr}</span>}
             <h1 className="font-display text-[22px] font-semibold leading-tight">{titel}</h1>
             {adresse && <p className="truncate text-sm text-ink3">{adresse}</p>}
           </div>
@@ -561,99 +1228,22 @@ export function ChatBaustelle() {
           />
         </header>
 
-        {offline && <Hinweis>Ohne Netz — gezeigt wird der letzte Stand. Neue Nachrichten gehen raus, sobald Netz da ist.</Hinweis>}
-        {fehler && !offline && <Hinweis><span>Chat konnte nicht geladen werden.</span> {/Berechtigung|permission|row-level/i.test(fehler) ? 'Kein Zugang zu dieser Baustelle.' : fehler}</Hinweis>}
+        {g.offline && <Hinweis>Ohne Netz — gezeigt wird der letzte Stand. Neue Nachrichten gehen raus, sobald Netz da ist.</Hinweis>}
+        {g.fehler && !g.offline && <Hinweis><span>Chat konnte nicht geladen werden.</span> {/Berechtigung|permission|row-level/i.test(g.fehler) ? 'Kein Zugang zu dieser Baustelle.' : g.fehler}</Hinweis>}
 
         {tab === 'unterlagen' ? (
-          <Unterlagen baustelle={id} buero={ich.seite === 'buero'} liste={unterlagen} links={links} offline={offline} onNeu={() => void laden()} />
+          <Unterlagen baustelle={id} buero={ich.seite === 'buero'} liste={g.unterlagen} links={g.links} offline={g.offline} onNeu={() => void g.laden()} />
         ) : (
           <>
-            <section aria-label="Nachrichten" className="space-y-1">
-              {mehr && (
-                <div className="pb-2 text-center">
-                  <button type="button" className="btn-ghost text-xs" onClick={() => setAnzahl((a) => a + 200)}>Ältere Nachrichten laden</button>
-                </div>
-              )}
-              {server === null && lokal.length === 0 ? <p className="card text-sm text-ink3">Lädt …</p>
-                : alle.length === 0 ? (
-                  <div className="card flex items-start gap-3">
-                    <MessagesSquare size={20} className="mt-0.5 shrink-0 text-ink3" aria-hidden="true" />
-                    <p className="text-sm text-ink2">
-                      {ich.seite === 'buero'
-                        ? 'Noch keine Nachricht. Was hier steht, sieht der Chefmonteur jedes Teams, das auf dieser Baustelle eingeplant ist — am Handy, mit Benachrichtigung.'
-                        : 'Noch keine Nachricht. Was hier steht, sieht das Büro sofort.'}
-                    </p>
-                  </div>
-                ) : tage.map((g) => (
-                  <div key={g.tag} className="space-y-2">
-                    <div className={'sticky top-14 z-10 flex justify-center py-1.5 ' + (ich.seite === 'buero' ? 'lg:top-2' : '')}>
-                      <span className="rounded-full bg-surface/95 px-3 py-0.5 text-[11.5px] font-medium text-ink3 shadow-[0_1px_2px_rgb(17_17_19/0.06)] ring-1 ring-line">{g.tag}</span>
-                    </div>
-                    {g.nachrichten.map((n, i) => {
-                      const vor = g.nachrichten[i - 1];
-                      const eigen = istEigene(n, ich);
-                      const mitAbsender = !vor || vor.seite !== n.seite || vor.team_id !== n.team_id || vor.absender_name !== n.absender_name
-                        || new Date(n.erstellt_am).getTime() - new Date(vor.erstellt_am).getTime() > 15 * 60 * 1000;
-                      const bild = n.lokal ? lokalBilder[n.id] : n.datei_pfad ? links[n.datei_pfad] : undefined;
-                      return (
-                        <Blase key={n.id} n={n} eigen={eigen} ich={ich} konto={konto} jetzt={jetzt} bild={bild} mitAbsender={mitAbsender}
-                          onZurueck={setFrage} onNochmals={(x) => void chatNochmals(x.id).then(() => supabase && flushNachSupabase(supabase)).then(() => lokalLaden())} />
-                      );
-                    })}
-                  </div>
-                ))}
-              <div ref={ende} />
-            </section>
-
-            {frage && (
-              <div className="card space-y-2 border-line-strong" role="alertdialog" aria-label="Zurückziehen?">
-                <p className="text-[14px] font-semibold">Nachricht zurückziehen?</p>
-                <p className="text-[13px] text-ink3">Sie bleibt durchgestrichen sichtbar — gelöscht wird nichts.</p>
-                <div className="flex gap-2">
-                  <button type="button" className="btn-ghost flex-1" onClick={() => setFrage(null)}>Abbrechen</button>
-                  <button type="button" className="btn-ghost flex-1 text-accent-deep" onClick={() => void zurueckBestaetigt(frage)}>Zurückziehen</button>
-                </div>
-              </div>
-            )}
-
+            <Verlauf g={g} ich={ich} trennerOben={'sticky top-14 ' + (ich.seite === 'buero' ? 'lg:top-2' : '')} />
             {/* Schreiben — klebt unten, am Handy mit dem Daumen erreichbar */}
             <div className={'sticky bottom-0 z-10 -mx-5 border-t border-line bg-ground/95 px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur ' + (ich.seite === 'buero' ? 'md:-mx-8 md:px-8 lg:-mx-12 lg:px-12' : '')}>
-              {ich.seite === 'team' && (
-                <div className="mb-2 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
-                  {SCHNELL_ANTWORTEN.map((s) => (
-                    <button key={s} type="button" className="shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-[12.5px] font-medium text-ink2 hover:text-ink" onClick={() => void textSenden(s)}>{s}</button>
-                  ))}
-                </div>
-              )}
-              {sendFehler && <p className="mb-2 text-[12.5px] text-accent-deep" role="alert">{sendFehler}</p>}
-              <div className="flex items-end gap-2">
-                <input ref={kamera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void dateiSenden(e.target.files?.[0] ?? null); e.target.value = ''; }} />
-                <input ref={anhang} type="file" accept="image/*,application/pdf,.dwg,.dxf,.doc,.docx,.xls,.xlsx,.txt" className="hidden" onChange={(e) => { void dateiSenden(e.target.files?.[0] ?? null); e.target.value = ''; }} />
-                <button type="button" onClick={() => kamera.current?.click()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink2 hover:text-ink" aria-label="Foto aufnehmen" title="Foto">
-                  <Camera size={19} aria-hidden="true" />
-                </button>
-                <button type="button" onClick={() => anhang.current?.click()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink2 hover:text-ink" aria-label="Datei anhängen" title="Datei oder Plan (bis 20 MB)">
-                  <Paperclip size={19} aria-hidden="true" />
-                </button>
-                <textarea
-                  ref={feld}
-                  rows={1}
-                  value={text}
-                  maxLength={4000}
-                  onChange={(e) => { setText(e.target.value); e.target.style.height = ''; e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px'; }}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(pointer: fine)').matches) { e.preventDefault(); void textSenden(text); } }}
-                  placeholder="Nachricht"
-                  aria-label="Nachricht schreiben"
-                  className="field min-h-11 flex-1 resize-none py-2.5 leading-snug"
-                />
-                <button type="button" onClick={() => void textSenden(text)} disabled={!text.trim()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-white shadow-[0_6px_14px_-6px_rgb(224_48_30/0.7)] transition disabled:bg-line-strong disabled:shadow-none" aria-label="Senden">
-                  <ArrowUp size={20} strokeWidth={2.4} aria-hidden="true" />
-                </button>
-              </div>
+              <ZurueckFrage g={g} />
+              <Eingabe g={g} schnell={ich.seite === 'team' ? SCHNELL_ANTWORTEN : []} platzhalter="Nachricht" gross />
             </div>
           </>
         )}
-        {!kopf && !server?.length && fehler && <button type="button" className="btn-ghost" onClick={() => navigate('/chat')}>Zur Liste</button>}
+        {!g.kopf && !g.server?.length && g.fehler && <button type="button" className="btn-ghost" onClick={() => navigate('/chat')}>Zur Liste</button>}
       </div>
     </Shell>
   );

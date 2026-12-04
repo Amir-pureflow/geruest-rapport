@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_BYTES, absenderText, chatPfad, dateiPruefen, endung, groesseText, istBild, istEigene, listenZeit, nachTagen,
-  spaeterGesendet, tagText, titelAusName, ungelesenSumme, unterlagePfad, vorschauText, zurueckziehbar, zusammenfuehren,
-  type ChatNachricht,
+  MAX_BYTES, absenderText, chatPfad, dateiPruefen, eingeplantAus, eingeplantText, endung, filterZahlen, fotosAus, gekuerzt,
+  groesseText, heuteChip, istBild, istEigene, kuerzelVon, listeGruppieren, listenZeit, nachTagen, passtSuche,
+  spaeterGesendet, tagText, titelAusName, tonVon, ungelesenSumme, unterlagePfad, vorschauText, zurueckziehbar, zusammenfuehren,
+  type ChatNachricht, type ChatZeile, type PlanEinsatz,
 } from './chat';
 import { eintragText, type Eintrag } from './posteingang';
 import { erzeugeDemoBetrieb } from './demo';
@@ -90,8 +91,8 @@ describe('Anzeige', () => {
     expect(tagText(new Date(2026, 11, 4, 7, 5).toISOString(), JETZT)).toBe('Heute');
     expect(tagText(new Date(2026, 11, 3, 7, 5).toISOString(), JETZT)).toBe('Gestern');
     expect(tagText(new Date(2026, 11, 2, 7, 5).toISOString(), JETZT)).toBe('Mi 2.12.');
-    expect(listenZeit(new Date(2026, 11, 4, 7, 5).toISOString(), JETZT)).toBe('7:05');
-    expect(listenZeit(new Date(2026, 11, 3, 7, 5).toISOString(), JETZT)).toBe('gestern');
+    expect(listenZeit(new Date(2026, 11, 4, 7, 5).toISOString(), JETZT)).toBe('07:05');
+    expect(listenZeit(new Date(2026, 11, 3, 7, 5).toISOString(), JETZT)).toBe('Gestern');
   });
 
   it('neueste unten, nach Tagen gruppiert', () => {
@@ -212,5 +213,136 @@ describe('Demo: Beispiel-Chat', () => {
     const ersteLage = Number(/xref\n0 \d+\n0000000000 65535 f \n(\d{10})/.exec(s)![1]);
     expect(s.slice(ersteLage, ersteLage + 7)).toBe('1 0 obj');
     expect(pdf.byteLength).toBeLessThan(20000);
+  });
+});
+
+// ── T-22: Liste in Gruppen, Filter, Infospalte ──────────────────────────────────────────────
+
+function z(t: Partial<ChatZeile>): ChatZeile {
+  return {
+    baustelle_id: 'b', konto_nr: '900000', bezeichnung: 'Baustelle', adresse: null, letzte_am: null, letzte_art: null,
+    letzte_text: null, letzte_von: null, letzte_seite: null, letzte_zurueck: null, ungelesen: 0, nachrichten: 0, unterlagen: 0,
+    eingeplant: false, ...t,
+  };
+}
+
+describe('Liste in Gruppen (T-22)', () => {
+  const liste: ChatZeile[] = [
+    z({ baustelle_id: 'alt', konto_nr: '901907', bezeichnung: 'Neubau Wankdorffeld', letzte_am: '2026-12-03T15:00:00+00:00', nachrichten: 3 }),
+    z({ baustelle_id: 'leer2', konto_nr: '902476', bezeichnung: 'Gewerbehaus Liebefeld Süd' }),
+    z({ baustelle_id: 'neu', konto_nr: '901974', bezeichnung: 'Dachsanierung Kramgasse 41', adresse: 'Kramgasse 41, 3011 Bern', letzte_am: '2026-12-04T08:42:00+00:00', ungelesen: 2, nachrichten: 5, eingeplant: true }),
+    z({ baustelle_id: 'leer1', konto_nr: '901675', bezeichnung: 'Wohnüberbauung Brünnenpark' }),
+    z({ baustelle_id: 'leerHeute', konto_nr: '903001', bezeichnung: 'Lagerhalle Ostring', eingeplant: true }),
+    z({ baustelle_id: 'mitte', konto_nr: '902583', bezeichnung: 'Fassade Monbijoustrasse 55', letzte_am: '2026-12-04T07:15:00.5+00:00', ungelesen: 1, nachrichten: 1 }),
+  ];
+
+  it('Aktiv: neueste Nachricht zuoberst; ohne Gespräch: heute eingeplante zuerst, dann nach Konto-Nr.', () => {
+    const g = listeGruppieren(liste);
+    expect(g.aktiv.map((x) => x.baustelle_id)).toEqual(['neu', 'mitte', 'alt']);
+    expect(g.ohne.map((x) => x.baustelle_id)).toEqual(['leerHeute', 'leer1', 'leer2']);
+  });
+
+  it('gleiche Zeit: nach Konto-Nr.; verschiedene Zeitzonen-Schreibweisen werden als Zeit verglichen', () => {
+    const g = listeGruppieren([
+      z({ baustelle_id: 'b', konto_nr: '2', letzte_am: '2026-12-04T09:00:00+01:00' }),
+      z({ baustelle_id: 'a', konto_nr: '1', letzte_am: '2026-12-04T08:00:00Z' }),
+      z({ baustelle_id: 'c', konto_nr: '3', letzte_am: '2026-12-04T08:30:00Z' }),
+    ]);
+    expect(g.aktiv.map((x) => x.baustelle_id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('Filter «Ungelesen» zeigt nur Gespräche mit Neuem, «Heute eingeplant» beide Gruppen, nur heute', () => {
+    const u = listeGruppieren(liste, 'ungelesen');
+    expect(u.aktiv.map((x) => x.baustelle_id)).toEqual(['neu', 'mitte']);
+    expect(u.ohne).toEqual([]);
+    const h = listeGruppieren(liste, 'heute');
+    expect(h.aktiv.map((x) => x.baustelle_id)).toEqual(['neu']);
+    expect(h.ohne.map((x) => x.baustelle_id)).toEqual(['leerHeute']);
+    expect(filterZahlen(liste)).toEqual({ ungelesen: 3, heute: 2 });
+  });
+
+  it('Suche nach Konto-Nr., Name oder Adresse, Gross/Klein egal — zusammen mit dem Filter', () => {
+    expect(listeGruppieren(liste, 'alle', '9019').aktiv.map((x) => x.baustelle_id)).toEqual(['neu', 'alt']);
+    expect(listeGruppieren(liste, 'alle', 'BRÜNNEN').ohne.map((x) => x.baustelle_id)).toEqual(['leer1']);
+    expect(listeGruppieren(liste, 'alle', '3011 bern').aktiv.map((x) => x.baustelle_id)).toEqual(['neu']);
+    expect(listeGruppieren(liste, 'ungelesen', 'wankdorf').aktiv).toEqual([]);
+    expect(passtSuche(z({ bezeichnung: null, adresse: null }), '  ')).toBe(true);
+  });
+
+  it('gibt die Eingabe nicht verändert zurück', () => {
+    const vorher = liste.map((x) => x.baustelle_id);
+    listeGruppieren(liste);
+    expect(liste.map((x) => x.baustelle_id)).toEqual(vorher);
+  });
+
+  it('«+ n weitere»: kürzt erst, wenn mehr als einer fehlen würde', () => {
+    const l = ['a', 'b', 'c', 'd', 'e', 'f'];
+    expect(gekuerzt(l, 3, false)).toEqual({ zeigen: ['a', 'b', 'c'], weitere: 3 });
+    expect(gekuerzt(l, 5, false)).toEqual({ zeigen: l, weitere: 0 }); // nicht «+ 1 weitere» statt der einen Zeile
+    expect(gekuerzt(l, 3, true)).toEqual({ zeigen: l, weitere: 0 });
+    expect(gekuerzt([], 3, false)).toEqual({ zeigen: [], weitere: 0 });
+  });
+
+  it('Kürzel und Farbe je Baustelle', () => {
+    expect(kuerzelVon('Dachsanierung Kramgasse 41')).toBe('DK');
+    expect(kuerzelVon('Siedlung Holenacker, Etappe 2')).toBe('SH');
+    expect(kuerzelVon('Lagerhalle')).toBe('LA');
+    expect(kuerzelVon('4. Etappe Überbauung Nord')).toBe('EÜ');
+    expect(kuerzelVon(null, '903673')).toBe('73');
+    expect(kuerzelVon('', '')).toBe('?');
+    expect(tonVon('abc')).toBe(tonVon('abc'));
+    expect(tonVon('abc')).toBeGreaterThanOrEqual(0);
+    expect(tonVon('abc')).toBeLessThan(6);
+  });
+});
+
+describe('Infospalte (T-22)', () => {
+  it('Fotos: neueste zuerst, ohne zurückgezogene und ohne Text/Dateien; wartende vom Gerät zählen', () => {
+    const f = fotosAus([
+      n({ id: 'f1', art: 'foto', datei_pfad: 'p1', erstellt_am: '2026-12-04T08:00:00Z' }),
+      n({ id: 't', art: 'text' }),
+      n({ id: 'd', art: 'datei', datei_pfad: 'p2' }),
+      n({ id: 'f2', art: 'foto', datei_pfad: 'p3', erstellt_am: '2026-12-04T09:00:00Z' }),
+      n({ id: 'weg', art: 'foto', datei_pfad: 'p4', zurueckgezogen_am: '2026-12-04T09:01:00Z' }),
+      n({ id: 'lokal', art: 'foto', datei_pfad: null, lokal: {}, erstellt_am: '2026-12-04T10:00:00Z' }),
+    ]);
+    expect(f.map((x) => x.id)).toEqual(['lokal', 'f2', 'f1']);
+  });
+
+  const plan = (team: string | null, von: string, bis: string, extra: Partial<PlanEinsatz> = {}): PlanEinsatz => ({
+    team_id: team, von, bis, soll_leute: null,
+    team: team ? { bezeichnung: `Team ${team}`, chefmonteur: { name: `Chef ${team}` } } : null, ...extra,
+  });
+
+  it('Eingeplant: je Team einmal, heute/morgen, Leute laut Plan, heute zuerst', () => {
+    const e = eingeplantAus([
+      plan('2', '2026-12-05', '2026-12-09'),
+      plan('1', '2026-12-01', '2026-12-04', { soll_leute: 3 }),
+      plan('1', '2026-12-05', '2026-12-05', { soll_leute: 4 }),
+      plan('3', '2026-12-04', '2026-12-04'),
+      plan(null, '2026-12-04', '2026-12-04'),
+      plan('9', '2026-12-08', '2026-12-09'),
+    ], '2026-12-04', '2026-12-05');
+    expect(e.map((x) => [x.team, x.heute, x.morgen, x.leute])).toEqual([
+      ['Team 1', true, true, 4], ['Team 3', true, false, null], ['Team 2', false, true, null],
+    ]);
+    expect(eingeplantText(e[0])).toBe('Heute und morgen · 4 Leute');
+    expect(eingeplantText(e[1])).toBe('Heute · Chef 3');
+    expect(eingeplantText({ ...e[2], chef: null })).toBe('Morgen');
+    expect(eingeplantText({ ...e[1], leute: 1 })).toBe('Heute · 1 Person');
+    expect(heuteChip(e)).toBe('Heute: Team 1, Team 3');
+    expect(heuteChip(e.filter((x) => !x.heute))).toBeNull();
+  });
+
+  it('Albanisch: Gruppen, Filter und «+ n weitere» für den Chefmonteur', () => {
+    const sq = (t: string) => textUebersetzen(t, { woerter: WOERTER, muster: MUSTER });
+    expect(sq('Aktiv')).toBe('Aktive');
+    expect(sq('Noch kein Gespräch')).toBe('Ende asnjë bisedë');
+    expect(sq('+ 14 weitere Baustellen')).toBe('+ 14 kantiere të tjerë');
+    expect(sq('Heute eingeplant')).toBe('Planifikuar sot');
+    expect(sq('Ungelesen')).toBe('Të palexuara');
+    expect(sq('Alles gelesen.')).toBe('Të gjitha të lexuara.');
+    expect(sq('· zurückgezogen')).toBe('· u tërhoq');
+    expect(sq('Was hier steht, sieht das Büro sofort.')).toBe('Atë që shkruhet këtu, zyra e sheh menjëherë.');
   });
 });
