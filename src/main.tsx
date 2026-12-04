@@ -86,6 +86,7 @@ function SeiteLaedt() {
   return <div className="min-h-dvh bg-ground" aria-busy="true" />;
 }
 import { Shell } from './ui/Shell';
+import { NeuEinfuehrung } from './ui/NeuEinfuehrung';
 import { ansichten, ANSICHT_LABEL, ansichtSetzen } from './lib/ansicht';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { startAutoFlush, flushNachSupabase } from './lib/db';
@@ -307,6 +308,8 @@ function App() {
   return (
     <BrowserRouter>
       <NeueFassungBeiSeitenwechsel />
+      {/* «Neu in Rapporto» (T-21): einmal nach dem Update, je Zugang und Ansicht-Gruppe; sonst über «Was ist neu» */}
+      {sitzung && ansicht && !kundenlink() && <NeuEinfuehrung />}
       {/* Ein Rahmen für alle Seiten: Beim Seitenwechsel bleibt die alte Seite stehen, bis die neue da ist */}
       <Suspense fallback={<SeiteLaedt />}>
       <Routes>

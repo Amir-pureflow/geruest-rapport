@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ANSICHT_LABEL, festeAnsicht, useAnsicht, type Ansicht } from '../lib/ansicht';
-import { ChevronRight, ChevronDown, LayoutDashboard, CalendarDays, CalendarRange, Download, Settings, PhoneCall, FileText, BarChart3, CalendarPlus, ArrowLeftRight, LogOut, Map as KarteIcon, Bell, Inbox, Package, MessagesSquare, type LucideIcon } from 'lucide-react';
+import { ChevronRight, ChevronDown, LayoutDashboard, CalendarDays, CalendarRange, Download, Settings, PhoneCall, FileText, BarChart3, CalendarPlus, ArrowLeftRight, LogOut, Map as KarteIcon, Bell, Inbox, Package, MessagesSquare, Sparkles, type LucideIcon } from 'lucide-react';
 import { einstellungen, funktion } from '../lib/einstellungen';
 import { abmelden, ungesendet } from '../lib/konto';
 import { eigeneFirma } from '../lib/einstellungen';
 import { empfaengerFuer, usePosteingang } from '../lib/posteingang';
 import { SpracheKnopf } from './SpracheKnopf';
+import { useNeuKarten } from './neuKarten';
+import { neuZeigen } from '../lib/neu';
 
 /**
  * Bildmarke: Gerüst als Netz — zwei Stiele, zwei Lagen, eine Strebe, und an den Knoten leuchtende Punkte
@@ -58,6 +60,8 @@ function Konto({ ansicht, platz = 'kopf' }: { ansicht: Ansicht; platz?: 'kopf' |
   const [wartet, setWartet] = useState<number | null>(null);
   const huelle = useRef<HTMLDivElement | null>(null);
   const firma = eigeneFirma();
+  // «Neu in Rapporto» (T-21) wieder aufrufen — nur, wenn es für diese Ansicht etwas Neues gibt
+  const neu = useNeuKarten().length > 0;
 
   async function abmeldenFragen() {
     if (wartet === null) {
@@ -125,6 +129,15 @@ function Konto({ ansicht, platz = 'kopf' }: { ansicht: Ansicht; platz?: 'kopf' |
             <ArrowLeftRight size={15} strokeWidth={1.8} className="text-ink3" aria-hidden="true" />
             Ansicht wechseln
           </Link>}
+          {neu && <button
+            type="button"
+            role="menuitem"
+            onClick={() => { setOffen(false); neuZeigen(); }}
+            className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink2 transition-colors hover:bg-ground hover:text-ink"
+          >
+            <Sparkles size={15} strokeWidth={1.8} className="text-ink3" aria-hidden="true" />
+            Was ist neu
+          </button>}
           {/* Wartet noch etwas auf dem Gerät, erst sagen: es geht erst wieder raus, wenn diese Firma angemeldet ist */}
           {wartet !== null && (
             <p className="mx-1 my-1 rounded-[9px] bg-amber-soft px-2.5 py-2 text-[12px] leading-snug text-amber-deep" role="alert">

@@ -390,6 +390,38 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'offen': 'të hapura',
 }));
 
+/**
+ * «Neu in Rapporto» (T-21): Einführung für Chefmonteur und Lager. Eigener Block, nur ergänzt, was noch fehlt — so
+ * stören sich gleiche Schlüssel aus anderen Zweigen (z. B. «Pausieren» aus T-20) nicht.
+ */
+const NEU_IN_RAPPORTO: Record<string, string> = {
+  'Neu in Rapporto': 'E re në Rapporto',
+  'Was ist neu': 'Çfarë ka të re',
+  'Weiter': 'Vazhdo',
+  'Überspringen': 'Kapërce',
+  'Los geht’s': 'Fillojmë',
+  'Ansehen': 'Shiko',
+  'Oben in der App': 'Lart në aplikacion',
+  'Material beim Lager bestellen': 'Porosit materialin te magazina',
+  'Schreib je Baustelle auf, was ihr heute oder am nächsten Arbeitstag braucht — das Lager stellt es bereit.':
+    'Shkruaj për çdo kantier çfarë ju duhet sot ose ditën e ardhshme të punës — magazina e përgatit.',
+  'Chat mit dem Büro': 'Bisedë me zyrën',
+  'Schreib dem Büro je Baustelle und schick Fotos. Pläne vom Büro findest du unter «Unterlagen».':
+    'Shkruaji zyrës për çdo kantier dhe dërgo foto. Planet nga zyra i gjen te «Dokumentet».',
+  'Standort teilen': 'Ndaj vendndodhjen',
+  'Während der Arbeitszeit sieht das Büro, wo dein Team ist. Du entscheidest selbst und kannst jederzeit pausieren.':
+    'Gjatë orarit të punës zyra sheh ku është ekipi yt. Ti vendos vetë dhe mund ta ndalosh në çdo kohë.',
+  'Listen der Teams abhaken': 'Shëno listat e ekipeve',
+  'Nach Tag und Baustelle sortiert. Hak ab, was bereit ist — oder gib die Liste per WhatsApp oder Mail weiter.':
+    'Të renditura sipas ditës dhe kantierit. Shëno çfarë është gati — ose dërgoje listën me WhatsApp ose email.',
+  // Bilder der Einführung (Nachbau der echten Leisten)
+  'Büro · Bauführer': 'Zyra · shefi i kantierit',
+  'Standort wird geteilt (Arbeitszeit)': 'Vendndodhja po ndahet (orari i punës)',
+  'Nicht mehr teilen': 'Mos e ndaj më',
+  'Pausieren': 'Ndalo',
+};
+for (const [de, sq] of Object.entries(NEU_IN_RAPPORTO)) if (!WOERTER.has(de)) WOERTER.set(de, sq);
+
 export const MUSTER: Muster[] = [
   // Baustellen-Chat (T-19): Posteingang, Karte, Liste — Baustelle und Text bleiben, wie sie dastehen
   [/^Neue Nachricht · (.+)$/, 'Mesazh i ri · $1'],
@@ -535,4 +567,6 @@ export const MUSTER: Muster[] = [
   [/^(.+): (.+) fehlt (.+)$/, (_m, t, n, w) => `${t}: ${n} mungon ${tageImText(w)}`],
   [/^(.+) statt (.+?)( \(.+\))?$/, (_m, n, a, d) => `${n} në vend të ${a}${d ? d.replace(/\bab (\d)/, 'nga ora $1').replace(/Treffpunkt Werkhof/, 'vendtakimi Werkhof') : ''}`],
   [/^— statt (.+)$/, '— në vend të $1'],
+  // «Neu in Rapporto» (T-21): «Karte 2 von 3» (vorgelesen)
+  [/^Karte (\d+) von (\d+)$/, 'Karta $1 nga $2'],
 ];
