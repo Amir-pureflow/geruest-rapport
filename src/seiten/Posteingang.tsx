@@ -68,7 +68,7 @@ function Zeile({ e, an, zweiSpalten, heuteIso, jetzt, onWahl }: { e: Eintrag; an
         <span className="min-w-0 flex-1">
           {/* Titel darf umbrechen (E-18): am Handy bis 3, am PC bis 2 Zeilen — sonst fehlt das Wichtige («… korri…»).
               Zeilenhöhe wie im Konzept (13.5 px auf 19 px); der rote Punkt steht hinter dem letzten Wort */}
-          <span className={'block text-[13.5px] leading-[19px] text-ink ' + (zweiSpalten ? 'line-clamp-2 ' : 'line-clamp-3 ') + (neu ? 'font-semibold' : 'font-medium')}>
+          <span className={'text-[13.5px] leading-[19px] text-ink ' + (zweiSpalten ? 'line-clamp-2 ' : 'line-clamp-3 ') + (neu ? 'font-semibold' : 'font-medium')}>
             {neu ? (() => {
               // Punkt hängt am letzten Wort — sonst rutscht er allein in die nächste Zeile
               const i = t.titel.lastIndexOf(' ');
