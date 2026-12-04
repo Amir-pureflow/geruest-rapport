@@ -524,6 +524,24 @@ nimmt keine neue Nachricht/Unterlage/Datei an (`RPC10`, auch in der Demo-Firma).
 - Seiten: `src/seiten/Chat.tsx` (`/chat`, `/chat/:id`), `src/lib/chat.ts`, `src/ui/ChatKarte.tsx`. Edge Function
   `push-senden` unverändert (nimmt `ziel` und `bezug_id` schon mit).
 
+## «Neu in Rapporto» — Einführung nach dem Update (T-21, 04.12.2026)
+
+Amir: «wie bei den grossen Apps, wenn man introduced wird». Einmal nach dem Update je Zugang (Auth-Konto) und Gruppe
+(Büro = Bauführer/Sekretariat/Firmen-Zugang, Chefmonteur, Lager, Monteur): `localStorage neu-gesehen:<user>:<gruppe>` =
+`NEU_VERSION` (`lib/neu.ts`, heute `2026-12`). **Neue Einführung = neue Karten + neue Version.** Am Handy ganze Seite, am PC
+Fenster in der Mitte (`ui/NeuEinfuehrung.tsx`); Bilder sind Nachbauten der echten Bedienelemente (`ui/NeuBilder.tsx`).
+Wischen, Pfeiltasten, Escape, Fokus-Falle, «Weniger Bewegung». Nie von selbst in `/erfassung`, `/ansicht`, Kundenlinks.
+Wieder aufrufbar: Konto-Menü → «Was ist neu» (nur wenn es Karten gibt).
+- Karten nur, wenn `funktion(…)` an ist UND die Ansicht die Seite hat (`seitenFuer`); 0 Karten = nichts. «Aufgeräumter»
+  (Wochenübersicht) erscheint nie allein. Gerüst GmbH sieht nichts; Monteur hat keine Karten.
+- Live-Standort-Karte zusätzlich nur, wenn `ui/StandortTeilen.tsx` existiert (T-20, `STANDORT_GEBAUT` in `ui/neuKarten.ts`).
+  **T-20 ist auf main** (seit dem Merge in T-21): die Standort-Karten erscheinen jetzt — Büro «Wo die Teams gerade sind»
+  (→ `/karte`), Chefmonteur «Standort teilen».
+- **Kleine Handys** (E-15): Bühnenhöhe nur aus der Bildschirmhöhe (`clamp(150px, 100dvh − 454px, 420px)`, PC 312 px),
+  springt zwischen Karten nicht; das Bild wird darin eingepasst (`Einpassen`, nur verkleinern). Geprüft 360×640 bis
+  390×844 und 1366: Titel, Text und «Ansehen» ohne Scrollen sichtbar. Bildteile dürfen sich nicht überdecken (E-16).
+- Chefmonteur/Lager albanisch: Texte im Block `NEU_IN_RAPPORTO` in `albanisch_woerter.ts`. Englische Demo: nicht übersetzt.
+
 ## Regie-Mails: Postfach statt Spam (20.10.2026)
 
 Amir: «Sie dürfen nicht im Spam landen.» Regeln in `supabase/functions/regierapport-senden`:

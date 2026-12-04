@@ -738,3 +738,75 @@
 @media (prefers-reduced-motion: reduce) {
   .seite-rein, .schublade-rein { animation: none; }
 }
+
+/* ── «Neu in Rapporto» (T-21, ui/NeuEinfuehrung.tsx + ui/NeuBilder.tsx) ─────────────────────────────────────────────
+   Ruhig und kurz: Schleier und Fenster blenden weich ein, eine neue Karte gleitet 24 px aus ihrer Richtung herein.
+   Die Bilder bewegen sich einmal (Unterschrift zieht sich, Haken setzen sich, Blasen steigen auf) und stehen dann.
+   «Weniger Bewegung» (Regel oben) schaltet alles ab — dann steht sofort der Endstand da. */
+.neu-schleier { animation: neu-schleier 240ms ease-out backwards; }
+@keyframes neu-schleier { from { opacity: 0; } }
+.neu-fenster { animation: neu-fenster 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes neu-fenster { from { opacity: 0; transform: translateY(14px) scale(0.985); } }
+.neu-rein-vor { animation: neu-rein-vor 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.neu-rein-zurueck { animation: neu-rein-zurueck 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes neu-rein-vor { from { opacity: 0; transform: translateX(24px); } }
+@keyframes neu-rein-zurueck { from { opacity: 0; transform: translateX(-24px); } }
+.neu-punkt { transition: width 240ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 160ms ease; }
+
+/* Bühne: warmer Grund mit dem feinen Raster und dem roten Schein der App, darauf die weisse Karte */
+.neu-buehne {
+  background:
+    radial-gradient(420px 220px at 78% -10%, rgb(224 48 30 / 0.13), transparent 70%),
+    radial-gradient(360px 200px at 0% 0%, rgb(217 147 15 / 0.11), transparent 70%),
+    var(--color-ground);
+  box-shadow: inset 0 0 0 1px rgb(26 25 23 / 0.05);
+}
+.neu-buehne::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgb(26 25 23 / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(26 25 23 / 0.05) 1px, transparent 1px);
+  background-size: 22px 22px;
+  background-position: center;
+  -webkit-mask-image: radial-gradient(closest-side, black 30%, transparent);
+  mask-image: radial-gradient(closest-side, black 30%, transparent);
+}
+.neu-blatt { animation: neu-blatt 420ms 60ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes neu-blatt { from { opacity: 0; transform: translateY(10px); } }
+
+/* Einzelteile im Bild: erscheinen der Reihe nach (neu-v1 … neu-v7 = Verzögerung) */
+.neu-auf { animation: neu-auf 380ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: 0.3s; }
+@keyframes neu-auf { from { opacity: 0; transform: translateY(6px); } }
+.neu-haken { animation: neu-haken 300ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+@keyframes neu-haken { from { opacity: 0; transform: scale(0.4); } }
+.neu-v1 { animation-delay: 0.25s; } .neu-v2 { animation-delay: 0.45s; } .neu-v3 { animation-delay: 0.6s; }
+.neu-v4 { animation-delay: 0.85s; } .neu-v5 { animation-delay: 1.05s; } .neu-v6 { animation-delay: 1.3s; }
+.neu-v7 { animation-delay: 1.55s; } .neu-v8 { animation-delay: 1.8s; } .neu-v10 { animation-delay: 2.1s; }
+
+/* Unterschrift zieht sich (pathLength = 1) */
+.neu-strich { stroke-dasharray: 1; stroke-dashoffset: 0; animation: neu-strich 1.25s 0.35s cubic-bezier(0.45, 0.05, 0.35, 1) backwards; }
+@keyframes neu-strich { from { stroke-dashoffset: 1; } }
+
+/* Stand wechselt: «wartet» geht, «unterschrieben» kommt — nach der Unterschrift */
+.neu-weg { animation: neu-weg 260ms ease-in forwards; animation-delay: 1.55s; }
+@keyframes neu-weg { to { opacity: 0; transform: translateY(-4px); } }
+.neu-dazu { animation: neu-dazu 300ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: 1.7s; }
+@keyframes neu-dazu { from { opacity: 0; transform: translateY(4px); } }
+
+/* Feld in Bearbeitung (Betrag) */
+.neu-feld { animation: neu-feld 360ms 0.5s ease-out backwards; }
+@keyframes neu-feld { from { box-shadow: none; border-color: var(--color-line); } }
+
+/* Live-Standort: weicher Ring um den Punkt, grüner Punkt in der Leiste */
+.neu-puls { animation: neu-puls 2.2s ease-out infinite; }
+@keyframes neu-puls { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(2.8); opacity: 0; } }
+.neu-gruen-puls { position: relative; flex-shrink: 0; width: 9px; height: 9px; border-radius: 999px; background: var(--color-good); }
+.neu-gruen-puls::after { content: ''; position: absolute; inset: 0; border-radius: 999px; background: var(--color-good); animation: neu-puls 2.2s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .neu-weg { opacity: 0; }
+  .neu-rein-vor, .neu-rein-zurueck, .neu-fenster, .neu-schleier, .neu-blatt, .neu-auf, .neu-haken, .neu-strich, .neu-dazu, .neu-feld, .neu-puls, .neu-gruen-puls::after { animation: none; }
+}
