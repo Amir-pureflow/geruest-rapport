@@ -9,6 +9,9 @@
  * Regierapport vor. Dazu kommen offene Zusatzaufträge für heute und die nächsten Tage sowie einer,
  * der nie Regie wurde (Kunde hat abgesagt).
  *
+ * Nachtrag (T-9, 0063, nur mit der Zusatzfunktion): drei Nachträge in den drei Ständen — wartet auf die Unterschrift,
+ * unterschrieben (mit gezeichneter Beispiel-Unterschrift) und «Nicht so» vom Kunden. Namen und Texte erfunden.
+ *
  * Gleicher Seed = gleiche Daten. Kunden-Mails enden in der Demo auf «.example» — aus einer Demo darf
  * nie eine Mail an eine echte fremde Adresse gehen; die Rapporte hier werden auch nie verschickt,
  * nur als bereits verschickt dargestellt.
@@ -42,6 +45,26 @@ export interface ZustellungRow {
 /** Beispiel-Unterschrift eines bestätigten Demo-Rapports (Zusatzfunktion «Unterschrift», 0062) — erfundener Name. */
 export interface DemoUnterschrift { regierapport_id: string; name: string }
 
+/** Nachtrag der Demo (0063). Eingefügt wird er «gesendet»; Unterschrift bzw. «Nicht so» kommen danach als Änderung —
+ * so entstehen die Einträge im Posteingang wie im echten Ablauf (Auslöser `posteingang_nachtrag`). */
+export interface DemoNachtrag {
+  zusatzauftrag_id: string;
+  kunde_email: string;
+  inhalt: Record<string, unknown>;
+  versendet_am: string;
+  angesehen_am: string | null;
+  verlauf: Record<string, unknown>[];
+  /** danach: unterschrieben (mit Name) oder abgelehnt (mit Text) */
+  danach: { unterschrieben_am: string; unterschrieben_von: string } | { abgelehnt_am: string; ablehnung_text: string } | null;
+}
+
+/** Was die Bauleitung im Demo-Nachtrag zusätzlich bestellt — erfunden. */
+const NACHTRAG_TEXTE = [
+  ['ergaenzen', 'Konsole auf der Ostseite für den Dachdecker, 3 Felder, Belag auf 7.5 m.'],
+  ['versetzen', 'Eckfeld Nordwest um 2 m zurückversetzen, damit der Kran schwenken kann.'],
+  ['ergaenzen', 'Zusätzlicher Treppenturm an der Südfassade für die Fensterbauer.'],
+] as const;
+
 /** Was die Bauleitung bei einer Rückfrage schreibt — so steht es im Kasten oben am Rapport. */
 const RUECKFRAGE_TEXT = 'Die Zusatzarbeit haben wir so verlangt, das stimmt. Aber waren dafür wirklich zwei Mann nötig? Bitte kurz begründen, dann bestätige ich.';
 
@@ -52,6 +75,8 @@ export interface DemoRegie {
   zustellungen: ZustellungRow[];
   /** Nur mit `unterschrift: true` gefüllt: wer welchen bestätigten Rapport unterschrieben hat */
   unterschriften: DemoUnterschrift[];
+  /** Nur mit `nachtrag: true` gefüllt (0063) */
+  nachtraege: DemoNachtrag[];
 }
 
 /** Derselbe Zufall wie in demo.ts (mulberry32) — eigener Seed, damit die Grunddaten unberührt bleiben. */
@@ -108,7 +133,7 @@ const NOTIZEN = ['Maurer blockiert', 'Fenstermontage braucht Platz', 'Sturmschad
  * versendet, nach vier Tagen auch Rückfragen, nach zehn Tagen bestätigt oder Frist abgelaufen.
  * So ist auf der Regierapporte-Seite jede Spalte besetzt.
  */
-export function erzeugeDemoRegie(d: DemoBetrieb, opts: { heute: Date; userId: string; seed?: number; unterschrift?: boolean }): DemoRegie {
+export function erzeugeDemoRegie(d: DemoBetrieb, opts: { heute: Date; userId: string; seed?: number; unterschrift?: boolean; nachtrag?: boolean }): DemoRegie {
   const z = new Zufall(opts.seed ?? 20261002);
   const jetzt = new Date(opts.heute);
   const heute = new Date(opts.heute);
@@ -277,7 +302,45 @@ export function erzeugeDemoRegie(d: DemoBetrieb, opts: { heute: Date; userId: st
     }
   }
 
-  return { zusatzauftraege, regierapporte, positionen, zustellungen, unterschriften };
+  // Nachträge (0063) — zuletzt erzeugt, damit die übrigen Demodaten mit und ohne Schalter dieselben bleiben
+  const nachtraege: DemoNachtrag[] = [];
+  if (opts.nachtrag) {
+    const mitKunde = d.baustellen.filter((b) => b.status === 'aktiv' && kundeVon(b.id));
+    const vor = (tage: number, h: number, m: number) => new Date(Math.min(new Date(ts(addTage(heute, -tage), h, m)).getTime(), jetzt.getTime() - 600000)).toISOString();
+    (['wartet', 'unterschrieben', 'abgelehnt'] as const).forEach((stand, i) => {
+      const bs = mitKunde[i % Math.max(1, mitKunde.length)];
+      const k = bs ? kundeVon(bs.id) : undefined;
+      if (!bs || !k) return;
+      const [taetigkeit, text] = NACHTRAG_TEXTE[i];
+      const bestellt = vor(stand === 'wartet' ? 1 : 3, 9 + i, 10);
+      const versendet = vor(stand === 'wartet' ? 1 : 3, 9 + i, 18);
+      const geplant = iso(werktag(addTage(heute, stand === 'unterschrieben' ? 2 : 4)));
+      const id = z.uuid();
+      zusatzauftraege.push({
+        id, client_uuid: z.uuid(), baustelle_id: bs.id, besteller_name: k.ansprechperson, besteller_rolle: 'Bauleitung',
+        bestellt_am: bestellt, kanal: i === 1 ? 'mail' : 'telefon', taetigkeit, geplant_fuer: geplant, notiz: text, status: 'offen',
+      });
+      const druck = demoDruckname(k.ansprechperson);
+      nachtraege.push({
+        zusatzauftrag_id: id,
+        kunde_email: k.email,
+        inhalt: {
+          baustelle: bs.bezeichnung, konto_nr: bs.konto_nr,
+          adresse: [bs.strasse, [bs.plz, bs.ort].filter(Boolean).join(' ')].filter((x) => x && String(x).trim()).join('\n') || null,
+          taetigkeit, text, besteller_name: k.ansprechperson, besteller_rolle: 'Bauleitung', kanal: i === 1 ? 'mail' : 'telefon',
+          bestellt_am: bestellt, geplant_fuer: geplant, firma: null, kunde: k.name,
+        },
+        versendet_am: versendet,
+        angesehen_am: stand === 'wartet' ? null : vor(2, 8, 5 + i),
+        verlauf: [{ ereignis: 'gesendet', zeit: versendet, an: k.email, simuliert: true }],
+        danach: stand === 'unterschrieben' ? { unterschrieben_am: vor(2, 8, 12), unterschrieben_von: druck }
+          : stand === 'abgelehnt' ? { abgelehnt_am: vor(1, 16, 40), ablehnung_text: 'Bitte nur bis zur Ecke Süd, nicht ganz herum. Rufen Sie mich kurz an?' }
+            : null,
+      });
+    });
+  }
+
+  return { zusatzauftraege, regierapporte, positionen, zustellungen, unterschriften, nachtraege };
 }
 
 /** Die vier Regie-Tabellen füllen. Wird nur im Regie-Modus aufgerufen (siehe `demoLaden`). */
@@ -287,7 +350,7 @@ export async function demoRegieLaden(
   userId: string,
   log: Protokoll,
 ): Promise<{ auftraege: number; rapporte: number }> {
-  const r = erzeugeDemoRegie(d, { heute: new Date(), userId, unterschrift: funktion('unterschrift') });
+  const r = erzeugeDemoRegie(d, { heute: new Date(), userId, unterschrift: funktion('unterschrift'), nachtrag: funktion('nachtrag') });
   const einfuegen = async (tabelle: string, rows: object[]) => {
     for (let i = 0; i < rows.length; i += 200) {
       const { error } = await client.from(tabelle).insert(rows.slice(i, i + 200) as Record<string, unknown>[]);
@@ -300,7 +363,45 @@ export async function demoRegieLaden(
   await einfuegen('regie_position', r.positionen);
   await einfuegen('zustellung_log', r.zustellungen);
   if (r.unterschriften.length > 0) await demoUnterschriftenLaden(client, r.unterschriften, log);
+  if (r.nachtraege.length > 0) await demoNachtraegeLaden(client, r.nachtraege, log);
   return { auftraege: r.zusatzauftraege.length, rapporte: r.regierapporte.length };
+}
+
+/**
+ * Demo-Nachträge (0063): erst «gesendet» einfügen, dann Unterschrift (gezeichnetes PNG im Ordner des Nachtrags) bzw.
+ * «Nicht so» setzen — das darf nur die Demo-Firma (`nachtrag_schutz`). Fehlt 0063, werden sie übersprungen; die
+ * Aufträge stehen dann als gewöhnliche Zusatzaufträge da.
+ */
+async function demoNachtraegeLaden(client: SupabaseClient, liste: DemoNachtrag[], log: Protokoll): Promise<void> {
+  const lauf = Date.now().toString(36);
+  for (const n of liste) {
+    const { danach, ...zeile } = n;
+    const { error } = await client.from('nachtrag').insert(zeile);
+    if (error) {
+      if (error.code === '42P01' || error.code === 'PGRST205' || /nachtrag/.test(error.message) && /schema cache|does not exist/.test(error.message)) {
+        log('Nachträge übersprungen — Migration 0063 fehlt noch');
+        return;
+      }
+      throw new Error('nachtrag: ' + error.message);
+    }
+    if (!danach) continue;
+    let aenderung: Record<string, unknown> = { ...danach };
+    if ('unterschrieben_von' in danach) {
+      const png = unterschriftPng(demoStriche(danach.unterschrieben_von));
+      if (!png) { log('Nachtrag-Unterschrift übersprungen — dieser Browser kann nicht zeichnen'); continue; }
+      const pfad = `nachtraege/${n.zusatzauftrag_id}/unterschrift-demo-${lauf}.png`;
+      const blob = await (await fetch(png)).blob();
+      const { error: e1 } = await client.storage.from('anhaenge').upload(pfad, blob, { contentType: 'image/png', upsert: false });
+      if (e1 && !/already exists|409/i.test(e1.message)) throw new Error('Nachtrag-Unterschrift: ' + e1.message);
+      aenderung = { ...aenderung, unterschrift_pfad: pfad };
+    }
+    const ereignis = 'unterschrieben_von' in danach
+      ? { ereignis: 'unterschrieben', zeit: danach.unterschrieben_am, name: danach.unterschrieben_von }
+      : { ereignis: 'abgelehnt', zeit: danach.abgelehnt_am, text: danach.ablehnung_text };
+    const { error: e2 } = await client.from('nachtrag').update({ ...aenderung, verlauf: [...n.verlauf, ereignis] }).eq('zusatzauftrag_id', n.zusatzauftrag_id);
+    if (e2) throw new Error('nachtrag: ' + e2.message);
+  }
+  log(`Nachträge: ${liste.length}`);
 }
 
 /**

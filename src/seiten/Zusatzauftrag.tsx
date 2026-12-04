@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { CalendarCheck, Check, Trash2, ClipboardList, ClipboardPlus, CloudOff, Ellipsis, Mail, MapPin, MoveHorizontal, Phone, Search, Sparkles, SquareMinus, SquarePlus, TriangleAlert, Wrench, type LucideIcon } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { CalendarCheck, Check, Trash2, ClipboardList, ClipboardPlus, CloudOff, Ellipsis, FileSignature, Mail, MapPin, MoveHorizontal, Phone, Search, Sparkles, SquareMinus, SquarePlus, TriangleAlert, Wrench, type LucideIcon } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { KennzahlPille } from '../ui/Karten';
 import { DatumWahl } from '../ui/DatumWahl';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { alle, stuecke } from '../lib/abfrage';
-import { einstellungen } from '../lib/einstellungen';
+import { einstellungen, funktion } from '../lib/einstellungen';
+import { funktionsFehlerText } from '../lib/funktionsfehler';
+import { zeitCh } from '../lib/unterschrift';
 import { ausIso, iso as isoDatum, kurz } from '../lib/datum';
 import { TAETIGKEITEN, TAETIGKEIT_LABEL } from '../lib/zusatzauftrag';
 import {
@@ -50,10 +52,12 @@ interface Auftrag {
   bestellt_am: string;
   status: 'offen' | 'erledigt_ohne_regie';
   notiz: string | null;
+  /** 0063: Nachtrag — 'entwurf' | 'wartet' | 'unterschrieben' | 'abgelehnt', null ohne Nachtrag */
+  nachtrag_stand?: string | null;
   konto_nr: string;
   baustelle_id?: string | null;
   baustelle_bezeichnung: string | null;
-  stand: 'bestellt' | 'gemeldet' | 'im_regierapport' | 'beim_kunden' | 'bestaetigt' | 'erledigt_ohne_regie';
+  stand: 'wartet_unterschrift' | 'abgelehnt' | 'bestellt' | 'gemeldet' | 'im_regierapport' | 'beim_kunden' | 'bestaetigt' | 'erledigt_ohne_regie';
   gemeldet_am: string | null;
   gemeldet_von_team: string | null;
   regierapport_id: string | null;
@@ -77,6 +81,8 @@ const KANAELE = [
 
 // Stand kommt aus Meldung und Regierapport (Sicht zusatzauftrag_stand). Einziger Handgriff: «erledigt ohne Regie».
 const STAND_LABEL: Record<Auftrag['stand'], string> = {
+  wartet_unterschrift: 'wartet auf Unterschrift',
+  abgelehnt: 'Kunde: nicht so',
   bestellt: 'bestellt',
   gemeldet: 'gemeldet',
   im_regierapport: 'im Regierapport',
@@ -87,6 +93,9 @@ const STAND_LABEL: Record<Auftrag['stand'], string> = {
 
 // Bernstein = Hinweis, Rot bleibt dem Speichern-Knopf vorbehalten.
 const STAND_STIL: Record<Auftrag['stand'], string> = {
+  // Nachtrag (0063): warten ist kein Auftrag ans Büro — neutral; «nicht so» ist eine Warnung — Bernstein
+  wartet_unterschrift: 'bg-surface-2 text-ink2',
+  abgelehnt: 'bg-amber-soft text-amber-deep',
   bestellt: 'bg-amber-soft text-amber-deep',
   gemeldet: 'bg-amber-soft text-amber-deep',
   im_regierapport: 'bg-steel-soft text-steel',
@@ -116,11 +125,32 @@ const CACHE_KEY = 'baustellen-cache-v2';
 
 type Rueckmeldung = { art: 'gesendet' | 'wartet'; text: string };
 
-const SPALTEN = 'id,besteller_name,kanal,taetigkeit,geplant_fuer,bestellt_am,status,notiz,konto_nr,baustelle_id,baustelle_bezeichnung,stand,gemeldet_am,gemeldet_von_team,regierapport_id,regierapport_nummer,regierapport_status,ohne_meldung,erledigt_grund,erledigt_am,kunde_name,kunde_email,kunde_ansprechperson';
+const SPALTEN_OHNE_NACHTRAG = 'id,besteller_name,kanal,taetigkeit,geplant_fuer,bestellt_am,status,notiz,konto_nr,baustelle_id,baustelle_bezeichnung,stand,gemeldet_am,gemeldet_von_team,regierapport_id,regierapport_nummer,regierapport_status,ohne_meldung,erledigt_grund,erledigt_am,kunde_name,kunde_email,kunde_ansprechperson';
+/** 0063: mit dem Stand des Nachtrags */
+const SPALTEN = SPALTEN_OHNE_NACHTRAG + ',nachtrag_stand';
+/** Offen = fürs Team (bestellt, gemeldet) und Nachträge, die noch auf den Kunden warten oder abgelehnt sind */
+const OFFEN_STAENDE: readonly Auftrag['stand'][] = ['wartet_unterschrift', 'abgelehnt', 'bestellt', 'gemeldet'];
+const istOffen = (a: Auftrag) => OFFEN_STAENDE.includes(a.stand);
+
+/** Nachtrag, wie ihn das Büro liest (Tabelle `nachtrag`, 0063 — Chefmonteur und Monteur lesen sie nicht). */
+interface NachtragInfo {
+  zusatzauftrag_id: string;
+  kunde_email: string | null;
+  versendet_am: string | null;
+  angesehen_am: string | null;
+  unterschrieben_am: string | null;
+  unterschrieben_von: string | null;
+  pdf_pfad: string | null;
+  abgelehnt_am: string | null;
+  ablehnung_text: string | null;
+}
 /** Sicht noch ohne 0011 (Kundenspalten) */
 const SPALTEN_ALT = 'id,besteller_name,kanal,taetigkeit,geplant_fuer,bestellt_am,status,notiz,konto_nr,baustelle_bezeichnung,stand,gemeldet_am,gemeldet_von_team,regierapport_id,regierapport_nummer,regierapport_status,ohne_meldung,erledigt_grund,erledigt_am';
 /** Erledigte: nur die jüngsten — offene (bestellt, gemeldet) kommen immer alle */
 const ERLEDIGT_ANZAHL = 50;
+
+/** «Alles Offene» braucht für Nachträge mehr Stände; ältere Sicht (ohne 0063) kennt sie nicht — dann eben nicht. */
+const OFFEN_FILTER = OFFEN_STAENDE.join(',');
 
 /**
  * Aufträge laden (13.10.2026): vorher die jüngsten 50 überhaupt — ein offener Auftrag von vor drei Wochen fiel so aus der
@@ -128,8 +158,8 @@ const ERLEDIGT_ANZAHL = 50;
  */
 async function auftraegeLaden(c: SupabaseClient, spalten: string): Promise<Auftrag[]> {
   const [offen, erledigt] = await Promise.all([
-    alle<Auftrag>((von, bis) => c.from('zusatzauftrag_stand').select(spalten).in('stand', ['bestellt', 'gemeldet']).order('bestellt_am', { ascending: false }).order('id').range(von, bis)),
-    c.from('zusatzauftrag_stand').select(spalten).not('stand', 'in', '(bestellt,gemeldet)').order('bestellt_am', { ascending: false }).order('id').limit(ERLEDIGT_ANZAHL),
+    alle<Auftrag>((von, bis) => c.from('zusatzauftrag_stand').select(spalten).in('stand', [...OFFEN_STAENDE]).order('bestellt_am', { ascending: false }).order('id').range(von, bis)),
+    c.from('zusatzauftrag_stand').select(spalten).not('stand', 'in', `(${OFFEN_FILTER})`).order('bestellt_am', { ascending: false }).order('id').limit(ERLEDIGT_ANZAHL),
   ]);
   if (erledigt.error) throw new Error(erledigt.error.message);
   return [...offen, ...((erledigt.data ?? []) as unknown as Auftrag[])];
@@ -146,6 +176,8 @@ async function meldungenZu<T>(c: SupabaseClient, baustellen: string[], spalten: 
 export function Zusatzauftrag() {
   // Ohne Regie gibt es in der App keinen Regierapport: Bestellt → Gemeldet → Erledigt (in SORBA rapportiert)
   const regie = einstellungen().erfassung === 'regie';
+  // Nachtrag (T-9, 0063): nur mit Regie und Schalter; geprüft wird nochmals auf dem Server (RPC und Edge Function)
+  const mitNachtrag = regie && funktion('nachtrag');
   const [baustellen, setBaustellen] = useState<Baustelle[]>([]);
   const [suche, setSuche] = useState('');
   const [gewaehlt, setGewaehlt] = useState<Baustelle | null>(null);
@@ -163,11 +195,11 @@ export function Zusatzauftrag() {
   // Offen zuerst (nach geplantem Tag), Erledigtes eingeklappt — sonst ist die Seite nach zwei Wochen eine Wand
   const [zeigeErledigte, setZeigeErledigte] = useState(false);
   const offene = useMemo(
-    () => liste.filter((a) => a.stand === 'bestellt' || a.stand === 'gemeldet').sort((a, b) => (a.geplant_fuer ?? '9999').localeCompare(b.geplant_fuer ?? '9999')),
+    () => liste.filter(istOffen).sort((a, b) => (a.geplant_fuer ?? '9999').localeCompare(b.geplant_fuer ?? '9999')),
     [liste],
   );
   const erledigte = useMemo(
-    () => liste.filter((a) => a.stand !== 'bestellt' && a.stand !== 'gemeldet').sort((a, b) => b.bestellt_am.localeCompare(a.bestellt_am)),
+    () => liste.filter((a) => !istOffen(a)).sort((a, b) => b.bestellt_am.localeCompare(a.bestellt_am)),
     [liste],
   );
   const [lokal, setLokal] = useState<LokalerAuftrag[]>([]);
@@ -226,11 +258,13 @@ export function Zusatzauftrag() {
     if (!supabase) return;
     const c = supabase;
     try {
-      const auftraege = await auftraegeLaden(c, SPALTEN);
+      // Sicht noch ohne 0063 (Nachtrag)? Dann ohne `nachtrag_stand`.
+      const auftraege = await auftraegeLaden(c, SPALTEN).catch(() => auftraegeLaden(c, SPALTEN_OHNE_NACHTRAG));
       setListe(auftraege);
       setListeFehler('');
       void meldungLinksLaden(auftraege);
       void normalGemeldetLaden(auftraege);
+      void nachtraegeLaden(auftraege);
     } catch {
       // Sicht noch ohne 0011? Dann ohne die Kundenspalten laden, statt gar nicht.
       try {
@@ -242,6 +276,61 @@ export function Zusatzauftrag() {
       }
     }
   }
+
+  /** Nachträge zu den gezeigten Aufträgen (nur das Büro liest sie; ohne 0063 bleibt es leer). */
+  const [nachtraege, setNachtraege] = useState<Record<string, NachtragInfo>>({});
+  async function nachtraegeLaden(auftraege: Auftrag[]) {
+    if (!supabase) return;
+    const ids = auftraege.filter((a) => a.nachtrag_stand).map((a) => a.id);
+    if (ids.length === 0) { setNachtraege({}); return; }
+    const c = supabase;
+    try {
+      const teile = await Promise.all(stuecke(ids).map((s) => alle<NachtragInfo>((von, bis) => c.from('nachtrag')
+        .select('zusatzauftrag_id,kunde_email,versendet_am,angesehen_am,unterschrieben_am,unterschrieben_von,pdf_pfad,abgelehnt_am,ablehnung_text')
+        .in('zusatzauftrag_id', s).order('zusatzauftrag_id').range(von, bis))));
+      setNachtraege(Object.fromEntries(teile.flat().map((n) => [n.zusatzauftrag_id, n])));
+    } catch {
+      /* nur die Angaben zum Nachtrag fehlen — die Liste steht */
+    }
+  }
+
+  // Aus dem Posteingang («Nachtrag unterschrieben/abgelehnt»): den Auftrag zeigen und hervorheben
+  const [suchParameter] = useSearchParams();
+  const hervor = suchParameter.get('auftrag');
+  useEffect(() => {
+    if (!hervor) return;
+    const a = liste.find((x) => x.id === hervor);
+    if (!a) return;
+    setZeigeErledigte(!istOffen(a));
+    requestAnimationFrame(() => document.getElementById(`auftrag-${hervor}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  }, [hervor, liste]);
+
+  // ── Nachtrag erfassen (Formular) ──────────────────────────────────────────
+  /** Kunde soll vor der Arbeit unterschreiben — Standard an, wenn der Schalter an ist */
+  const [alsNachtrag, setAlsNachtrag] = useState(true);
+  const nachtragJetzt = mitNachtrag && alsNachtrag;
+  const [nachtragText, setNachtragText] = useState('');
+  const [kundeMail, setKundeMail] = useState('');
+  const [kundeMailBeruehrt, setKundeMailBeruehrt] = useState(false);
+  /** Vorschläge: Kunden-Mail und weitere Adressen des Kunden der gewählten Baustelle */
+  const [mailVorschlaege, setMailVorschlaege] = useState<string[]>([]);
+  /** Dieselbe client_uuid für den zweiten Versuch nach einem Netzfehler — sonst entstünde ein zweiter Auftrag */
+  const [nachtragUuid, setNachtragUuid] = useState<string | null>(null);
+  useEffect(() => {
+    setMailVorschlaege([]);
+    if (!mitNachtrag || !gewaehlt || !supabase) return;
+    const vorne = gewaehlt.kunde?.email?.trim().toLowerCase();
+    if (vorne) setMailVorschlaege([vorne]);
+    if (!kundeMailBeruehrt) setKundeMail(vorne ?? '');
+    void supabase.from('baustelle').select('kunde:kunde_id(email,weitere_emails)').eq('id', gewaehlt.id).maybeSingle().then(({ data }) => {
+      const k = (data as { kunde: { email: string | null; weitere_emails: string | null } | null } | null)?.kunde;
+      if (!k) return;
+      const alleMails = [k.email, ...String(k.weitere_emails ?? '').split(/[,;\s]+/)]
+        .map((m) => (m ?? '').trim().toLowerCase()).filter((m) => m.includes('@'));
+      setMailVorschlaege([...new Set(alleMails)]);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gewaehlt?.id, mitNachtrag]);
 
   useEffect(() => {
     try {
@@ -288,9 +377,15 @@ export function Zusatzauftrag() {
       setFehler('Wer hat die Arbeit verlangt? Name eintragen.');
       return;
     }
+    if (nachtragJetzt) {
+      if (!nachtragText.trim()) { setFehler('Was genau soll gemacht werden? Der Kunde unterschreibt diesen Text.'); return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(kundeMail.trim())) { setFehler('E-Mail des Kunden eintragen — dorthin geht der Link zum Unterschreiben.'); return; }
+      if (!supabase || !navigator.onLine) { setFehler('Für den Nachtrag braucht es Netz — sonst bekommt der Kunde keinen Link.'); return; }
+    }
     setSpeichert(true);
     try {
-      await speichernUndSenden(gewaehlt);
+      if (nachtragJetzt) await nachtragAnlegen(gewaehlt);
+      else await speichernUndSenden(gewaehlt);
     } catch (e) {
       setFehler('Nicht gespeichert: ' + (e instanceof Error ? e.message : String(e)));
     } finally {
@@ -329,6 +424,86 @@ export function Zusatzauftrag() {
     setTaetigkeit('versetzen');
     setKanal('telefon');
     void ladeListe();
+  }
+
+  /**
+   * Nachtrag (0063): Auftrag + Nachtrag in einem Schritt auf dem Server (`nachtrag_anlegen`), danach der Link an den
+   * Kunden (`nachtrag-senden`). Ohne Netz geht das nicht — der Kunde braucht den Link (bewusst nicht über die
+   * Offline-Warteschlange). Scheitert nur der Versand, steht der Auftrag als «noch nicht gesendet» in der Liste.
+   */
+  async function nachtragAnlegen(gewaehlt: Baustelle) {
+    if (!supabase) return;
+    const uuid = nachtragUuid ?? crypto.randomUUID();
+    setNachtragUuid(uuid);
+    const { data: id, error } = await supabase.rpc('nachtrag_anlegen', {
+      p_client_uuid: uuid,
+      p_baustelle: gewaehlt.id,
+      p_besteller: besteller.trim(),
+      p_besteller_rolle: null,
+      p_kanal: kanal,
+      p_taetigkeit: taetigkeit,
+      p_geplant: geplant || null,
+      p_text: nachtragText.trim(),
+      p_email: kundeMail.trim(),
+    });
+    if (error) throw new Error(/nachtrag_anlegen|schema cache/i.test(error.message) ? 'Die Datenbank kennt den Nachtrag noch nicht (Migration 0063 fehlt).' : error.message);
+    const versand = await nachtragSenden(id as string, kundeMail.trim());
+    setNachtragUuid(null);
+    setGewaehlt(null);
+    setSuche('');
+    setBesteller('');
+    setGeplant('');
+    setNotiz('');
+    setNachtragText('');
+    setKundeMail('');
+    setKundeMailBeruehrt(false);
+    setTaetigkeit('versetzen');
+    setKanal('telefon');
+    if (versand) {
+      setFehler('Nachtrag gespeichert, aber nicht gesendet: ' + versand + ' Unten in der Liste nochmals senden.');
+    } else {
+      setRueckmeldung({ art: 'gesendet', text: 'Nachtrag gesendet ✓' });
+      setTimeout(() => setRueckmeldung(null), 6000);
+    }
+    void ladeListe();
+  }
+
+  /** Link an den Kunden senden (auch «nochmals senden»). Gibt den Fehlertext zurück oder null. */
+  async function nachtragSenden(id: string, mail?: string): Promise<string | null> {
+    if (!supabase) return 'keine Datenbank eingerichtet';
+    const { data, error } = await supabase.functions.invoke('nachtrag-senden', { body: { zusatzauftrag_id: id, ...(mail ? { kunde_email: mail } : {}) } });
+    return await funktionsFehlerText(data, error, 'Nicht gesendet');
+  }
+
+  // Nochmals senden / anpassen und neu senden (vor der Unterschrift)
+  const [neuSenden, setNeuSenden] = useState<{ id: string; text: string; mail: string } | null>(null);
+  const [neuSendenFehler, setNeuSendenFehler] = useState('');
+  const [sendetNeu, setSendetNeu] = useState<string | null>(null);
+  async function nochmalsSenden(a: Auftrag, text?: string, mail?: string) {
+    if (!supabase || sendetNeu) return;
+    setNeuSendenFehler('');
+    setSendetNeu(a.id);
+    try {
+      if (text !== undefined && text.trim() !== (a.notiz ?? '').trim()) {
+        if (!text.trim()) { setNeuSendenFehler('Der Text darf nicht leer sein.'); return; }
+        const { error } = await supabase.from('zusatzauftrag').update({ notiz: text.trim() }).eq('id', a.id);
+        if (error) { setNeuSendenFehler('Nicht gesendet: ' + error.message); return; }
+      }
+      const f = await nachtragSenden(a.id, mail?.trim() || undefined);
+      if (f) { setNeuSendenFehler(f); return; }
+      setNeuSenden(null);
+      void ladeListe();
+    } finally {
+      setSendetNeu(null);
+    }
+  }
+
+  /** Unterschriebenes PDF öffnen (Signatur-Link, eine Stunde gültig). */
+  async function pdfOeffnen(pfad: string) {
+    if (!supabase) return;
+    const { data, error } = await supabase.storage.from('anhaenge').createSignedUrl(pfad, 3600);
+    if (error || !data?.signedUrl) { setFehler('PDF nicht gefunden: ' + (error?.message ?? '')); return; }
+    window.open(data.signedUrl, '_blank', 'noopener');
   }
 
   /** Der einzige Handgriff: bestellt, aber es gibt keine Regie — mit Pflichtgrund, wer, wann. */
@@ -403,7 +578,7 @@ export function Zusatzauftrag() {
               </span>
               <span>
                 <span className="block font-display text-lg font-semibold">Neuer Auftrag</span>
-                <span className="block text-xs text-ink3">Vier Angaben, zwanzig Sekunden</span>
+                <span className="block text-xs text-ink3">{nachtragJetzt ? 'Der Kunde unterschreibt vor der Arbeit' : 'Vier Angaben, zwanzig Sekunden'}</span>
               </span>
             </div>
 
@@ -485,24 +660,75 @@ export function Zusatzauftrag() {
             </Schritt>
 
             <Schritt nr={4} titel="Wann?">
-              <div className="grid grid-cols-2 gap-3">
-                <DatumWahl wert={geplant} aendern={setGeplant} label="Geplant für" platzhalter="Tag wählen" />
-                <input value={notiz} onChange={(e) => setNotiz(e.target.value)} placeholder="Notiz (freiwillig)" className="field" aria-label="Notiz (optional)" />
-              </div>
+              {nachtragJetzt ? (
+                <DatumWahl wert={geplant} aendern={setGeplant} label="Gewünschter Termin (freiwillig)" platzhalter="Tag wählen" />
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <DatumWahl wert={geplant} aendern={setGeplant} label="Geplant für" platzhalter="Tag wählen" />
+                  <input value={notiz} onChange={(e) => setNotiz(e.target.value)} placeholder="Notiz (freiwillig)" className="field" aria-label="Notiz (optional)" />
+                </div>
+              )}
             </Schritt>
+
+            {/* Nachtrag (0063): der Kunde unterschreibt, bevor gearbeitet wird — kein Preis */}
+            {mitNachtrag && (
+              <Schritt nr={5} titel="Unterschrift vom Kunden">
+                <div className="grid grid-cols-2 gap-1.5 rounded-[14px] bg-surface-2 p-1" role="group" aria-label="Unterschrift vom Kunden">
+                  {([[true, 'Ja, vor der Arbeit'], [false, 'Nein, nur erfassen']] as const).map(([wert, label]) => {
+                    const an = alsNachtrag === wert;
+                    return (
+                      <button key={label} type="button" onClick={() => { setAlsNachtrag(wert); setFehler(''); }} aria-pressed={an}
+                        className={'rounded-[11px] py-2 text-xs font-semibold transition ' + (an ? 'bg-white text-ink shadow-[0_1px_2px_rgb(17_17_19/0.08),0_4px_10px_-6px_rgb(17_17_19/0.3)]' : 'text-ink3 hover:text-ink')}>
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {alsNachtrag && (
+                  <div className="mt-3 space-y-3">
+                    <div>
+                      <label className="lbl" htmlFor="nachtrag-text">Was genau? Das liest und unterschreibt der Kunde</label>
+                      <textarea id="nachtrag-text" value={nachtragText} onChange={(e) => { setNachtragText(e.target.value); setFehler(''); }} rows={3} maxLength={1000}
+                        placeholder="z. B. Konsole Ostseite für den Dachdecker, 3 Felder" className="field resize-none" />
+                    </div>
+                    <div>
+                      <label className="lbl" htmlFor="nachtrag-mail">E-Mail des Kunden</label>
+                      {mailVorschlaege.length > 0 && (
+                        <div className="mb-2 flex flex-wrap gap-1.5">
+                          {mailVorschlaege.map((m) => (
+                            <button key={m} type="button" onClick={() => { setKundeMail(m); setKundeMailBeruehrt(true); setFehler(''); }}
+                              className={'chip rounded-full px-3 py-1 text-xs font-semibold ' + (kundeMail.trim().toLowerCase() === m ? 'chip-on' : '')}>
+                              {m}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <input id="nachtrag-mail" type="email" inputMode="email" autoComplete="off" value={kundeMail}
+                        onChange={(e) => { setKundeMail(e.target.value); setKundeMailBeruehrt(true); setFehler(''); }}
+                        placeholder="bauleitung@kunde.ch" className="field" />
+                      <p className="mt-1 text-[11px] text-ink3">Dorthin geht der Link. Erst mit der Unterschrift ist der Auftrag fürs Team freigegeben.</p>
+                    </div>
+                  </div>
+                )}
+              </Schritt>
+            )}
 
             </div>
             </div>
 
             <div className="mt-6 flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="flex items-center gap-1.5 text-xs text-ink3"><CloudOff size={13} aria-hidden="true" />Ohne Netz wird lokal gespeichert und gesendet, sobald Empfang da ist.</p>
+              <p className="flex items-center gap-1.5 text-xs text-ink3">
+                {nachtragJetzt
+                  ? <><FileSignature size={13} aria-hidden="true" />Der Kunde bekommt einen Link und unterschreibt am Handy oder Computer.</>
+                  : <><CloudOff size={13} aria-hidden="true" />Ohne Netz wird lokal gespeichert und gesendet, sobald Empfang da ist.</>}
+              </p>
               <div className="flex flex-col gap-2 sm:items-end">
                 {fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>}
                 {rueckmeldung?.art === 'wartet' && (
                   <p role="status" className="rounded-[12px] bg-amber-soft px-3 py-2 text-sm font-semibold text-amber-deep">{rueckmeldung.text}</p>
                 )}
                 <button type="button" onClick={() => void speichern()} disabled={speichert} className={'cta disabled:opacity-60 sm:w-auto sm:px-10 ' + (rueckmeldung?.art === 'gesendet' ? 'cta-good' : '')}>
-                  {speichert ? 'Speichert …' : rueckmeldung?.art === 'gesendet' ? rueckmeldung.text : 'Auftrag speichern'}
+                  {speichert ? (nachtragJetzt ? 'Sendet …' : 'Speichert …') : rueckmeldung?.art === 'gesendet' ? rueckmeldung.text : nachtragJetzt ? 'Nachtrag senden' : 'Auftrag speichern'}
                 </button>
               </div>
             </div>
@@ -554,8 +780,14 @@ export function Zusatzauftrag() {
             {sichtbar.map((a) => {
               const KanalIcon = KANAL_ICON[a.kanal] ?? Phone;
               const offen = a.stand === 'bestellt' || a.stand === 'gemeldet';
+              // Nachtrag (0063): vor der Unterschrift ist der Auftrag nicht freigegeben
+              const n = nachtraege[a.id];
+              const vorUnterschrift = a.stand === 'wartet_unterschrift' || a.stand === 'abgelehnt';
+              const unterschrieben = a.nachtrag_stand === 'unterschrieben';
+              const standText = a.stand === 'wartet_unterschrift' && a.nachtrag_stand === 'entwurf' ? 'noch nicht gesendet'
+                : !regie && a.stand === 'erledigt_ohne_regie' ? 'erledigt' : (STAND_LABEL[a.stand] ?? a.stand);
               return (
-                <article key={a.id} className={'overflow-hidden rounded-[18px] border bg-white shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_28px_-18px_rgb(17_17_19/0.28)] ' + (a.ohne_meldung ? 'border-amber/50' : 'border-ink/[0.06]')}>
+                <article key={a.id} id={`auftrag-${a.id}`} className={'overflow-hidden rounded-[18px] border bg-white shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_28px_-18px_rgb(17_17_19/0.28)] ' + (a.ohne_meldung || a.stand === 'abgelehnt' ? 'border-amber/50' : 'border-ink/[0.06]') + (hervor === a.id ? ' ring-2 ring-steel/50' : '')}>
                   <div className="flex gap-4 p-4">
                     <DatumKachel iso={a.geplant_fuer} heuteIso={heuteIso} warn={a.ohne_meldung} />
                     <div className="min-w-0 flex-1">
@@ -563,19 +795,47 @@ export function Zusatzauftrag() {
                         <h3 className="min-w-0 truncate font-display text-[15px] font-semibold">{a.baustelle_bezeichnung ?? a.konto_nr}</h3>
                         <span className={'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ' + (STAND_STIL[a.stand] ?? 'bg-ground text-ink3')}>
                           <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
-                          {!regie && a.stand === 'erledigt_ohne_regie' ? 'erledigt' : (STAND_LABEL[a.stand] ?? a.stand)}
+                          {standText}
                         </span>
                       </div>
                       <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink2">
                         <span className="knr">{a.konto_nr}</span>
                         <span className="font-semibold text-ink">{TAETIGKEIT_LABEL[a.taetigkeit] ?? a.taetigkeit}</span>
                         <span className="inline-flex items-center gap-1"><KanalIcon size={12} className="text-ink3" aria-hidden="true" />{a.besteller_name}</span>
-                        {a.notiz && <span className="text-ink3">«{a.notiz}»</span>}
+                        {a.notiz && !a.nachtrag_stand && <span className="text-ink3">«{a.notiz}»</span>}
+                        {a.nachtrag_stand && (
+                          <span className="inline-flex items-center gap-1 font-semibold text-steel"><FileSignature size={12} aria-hidden="true" />Nachtrag</span>
+                        )}
                       </p>
+                      {a.notiz && a.nachtrag_stand && <p className="mt-1.5 whitespace-pre-line text-[13px] leading-snug text-ink2">{a.notiz}</p>}
                       {/* Ohne Regie ist der Auftrag eine Notiz — kein Fortschritt über Rapport und Kunde */}
-                      {regie && a.stand !== 'erledigt_ohne_regie' && <Fortschritt stand={a.stand} />}
+                      {regie && a.stand !== 'erledigt_ohne_regie' && !vorUnterschrift && <Fortschritt stand={a.stand} />}
+                      {vorUnterschrift && <NachtragStand a={a} n={n} />}
+                      {unterschrieben && n?.unterschrieben_am && (
+                        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-good-deep">
+                          <span><Check size={13} strokeWidth={3} className="-mt-0.5 mr-1 inline" aria-hidden="true" />Unterschrieben von <strong className="font-semibold">{n.unterschrieben_von}</strong> · {zeitCh(n.unterschrieben_am)} Uhr</span>
+                          {n.pdf_pfad && <button type="button" onClick={() => void pdfOeffnen(n.pdf_pfad as string)} className="font-semibold text-steel">PDF ›</button>}
+                        </p>
+                      )}
                     </div>
                   </div>
+
+                  {neuSenden?.id === a.id && (
+                    <div className="mx-4 mb-3 space-y-2 rounded-[12px] bg-ground p-3">
+                      <label className="lbl" htmlFor={`neu-text-${a.id}`}>Text für den Kunden</label>
+                      <textarea id={`neu-text-${a.id}`} value={neuSenden.text} onChange={(e) => setNeuSenden({ ...neuSenden, text: e.target.value })} rows={3} maxLength={1000} className="field resize-none" />
+                      <label className="lbl" htmlFor={`neu-mail-${a.id}`}>E-Mail des Kunden</label>
+                      <input id={`neu-mail-${a.id}`} type="email" value={neuSenden.mail} onChange={(e) => setNeuSenden({ ...neuSenden, mail: e.target.value })} className="field" />
+                      {neuSendenFehler && <p className="text-xs font-semibold text-accent-deep" role="alert">{neuSendenFehler}</p>}
+                      <div className="flex items-center justify-end gap-2">
+                        <button type="button" onClick={() => { setNeuSenden(null); setNeuSendenFehler(''); }} className="text-xs font-semibold text-ink3 hover:text-ink">Abbrechen</button>
+                        <button type="button" disabled={sendetNeu === a.id} onClick={() => void nochmalsSenden(a, neuSenden.text, neuSenden.mail)}
+                          className="rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-accent-deep disabled:opacity-60">
+                          {sendetNeu === a.id ? 'Sendet …' : 'Neu senden'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {erledigen === a.id && (
                     <div className="mx-4 mb-3 space-y-2 rounded-[12px] bg-ground p-3">
@@ -616,15 +876,32 @@ export function Zusatzauftrag() {
                       {a.stand === 'erledigt_ohne_regie' && (
                         <>{GRUND_LABEL[a.erledigt_grund ?? ''] ?? a.erledigt_grund}{a.erledigt_am ? ` · ${kurz(new Date(a.erledigt_am))}` : ''}</>
                       )}
+                      {vorUnterschrift && <>Erst mit der Unterschrift fürs Team freigegeben</>}
                     </span>
                     <span className="ml-auto flex shrink-0 items-center gap-1.5">
-                      {!a.regierapport_id && loeschFrage !== a.id && (
+                      {/* Unterschriebener Nachtrag bleibt als Beleg — kein Löschen (die Datenbank lehnt es auch ab) */}
+                      {!a.regierapport_id && !unterschrieben && loeschFrage !== a.id && (
                         <button type="button" onClick={() => { setLoeschFrage(a.id); setLoeschFehler(''); }} aria-label="Auftrag löschen" title="Auftrag löschen"
                           className="grid h-8 w-8 place-items-center rounded-full text-ink3 transition hover:bg-accent-soft hover:text-accent-deep">
                           <Trash2 size={15} aria-hidden="true" />
                         </button>
                       )}
-                      {offen && erledigen !== a.id && (
+                      {vorUnterschrift && neuSenden?.id !== a.id && (
+                        a.nachtrag_stand === 'entwurf' ? (
+                          <button type="button" disabled={sendetNeu === a.id} onClick={() => void nochmalsSenden(a)}
+                            className="rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-accent-deep disabled:opacity-60">
+                            {sendetNeu === a.id ? 'Sendet …' : 'An den Kunden senden'}
+                          </button>
+                        ) : (
+                          <button type="button" onClick={() => { setNeuSendenFehler(''); setNeuSenden({ id: a.id, text: a.notiz ?? '', mail: n?.kunde_email ?? a.kunde_email ?? '' }); }}
+                            className={a.stand === 'abgelehnt'
+                              ? 'rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-accent-deep'
+                              : 'rounded-full px-2.5 py-1.5 font-semibold text-steel transition hover:bg-steel-soft'}>
+                            {a.stand === 'abgelehnt' ? 'Anpassen und neu senden' : 'nochmals senden …'}
+                          </button>
+                        )
+                      )}
+                      {(offen || vorUnterschrift) && erledigen !== a.id && neuSenden?.id !== a.id && (
                         <button type="button" onClick={() => setErledigen(a.id)} className="rounded-full px-2.5 py-1.5 font-medium text-ink3 transition hover:bg-surface-2 hover:text-ink">{regie ? 'erledigt ohne Regie …' : 'anderer Grund …'}</button>
                       )}
                       {/* Ohne Regie: abhaken mit einem Klick */}
@@ -662,6 +939,28 @@ const KANAL_ICON: Record<string, LucideIcon> = { telefon: Phone, mail: Mail, vor
 const TAETIGKEIT_ICON: Record<string, LucideIcon> = {
   versetzen: MoveHorizontal, ergaenzen: SquarePlus, reparieren: Wrench, teilabbau: SquareMinus, reinigen: Sparkles, anderes: Ellipsis,
 };
+
+/** Wo der Nachtrag steht, solange der Kunde nicht unterschrieben hat (0063). */
+function NachtragStand({ a, n }: { a: Auftrag; n: NachtragInfo | undefined }) {
+  if (a.stand === 'abgelehnt') {
+    return (
+      <div className="mt-2.5 rounded-[12px] bg-amber-soft px-3 py-2 text-xs text-amber-deep">
+        <p className="font-semibold">Kunde: «Nicht so — bitte melden»{n?.abgelehnt_am ? ` · ${zeitCh(n.abgelehnt_am)} Uhr` : ''}</p>
+        {n?.ablehnung_text && <p className="mt-0.5 whitespace-pre-line">«{n.ablehnung_text}»</p>}
+        <p className="mt-0.5">Kunde anrufen, Text anpassen und neu senden.</p>
+      </div>
+    );
+  }
+  if (a.nachtrag_stand === 'entwurf' || !n?.versendet_am) {
+    return <p className="mt-2.5 text-xs text-ink3">Noch nicht an den Kunden gesendet.</p>;
+  }
+  return (
+    <p className="mt-2.5 text-xs text-ink2">
+      Gesendet {zeitCh(n.versendet_am)} Uhr{n.kunde_email ? ` an ${n.kunde_email}` : ''} ·{' '}
+      {n.angesehen_am ? <>vom Kunden geöffnet {zeitCh(n.angesehen_am)} Uhr</> : <span className="text-ink3">noch nicht geöffnet</span>}
+    </p>
+  );
+}
 
 /** Nummerierter Formularschritt. */
 function Schritt({ nr, titel, children }: { nr: number; titel: string; children: ReactNode }) {

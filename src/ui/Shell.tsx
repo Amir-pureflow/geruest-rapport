@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ANSICHT_LABEL, festeAnsicht, useAnsicht, type Ansicht } from '../lib/ansicht';
-import { ChevronRight, ChevronDown, LayoutDashboard, CalendarDays, CalendarRange, Download, Settings, PhoneCall, FileText, BarChart3, CalendarPlus, ArrowLeftRight, LogOut, Map as KarteIcon, Bell, Inbox, type LucideIcon } from 'lucide-react';
-import { einstellungen } from '../lib/einstellungen';
+import { ChevronRight, ChevronDown, LayoutDashboard, CalendarDays, CalendarRange, Download, Settings, PhoneCall, FileText, BarChart3, CalendarPlus, ArrowLeftRight, LogOut, Map as KarteIcon, Bell, Inbox, Package, type LucideIcon } from 'lucide-react';
+import { einstellungen, funktion } from '../lib/einstellungen';
 import { abmelden, ungesendet } from '../lib/konto';
 import { eigeneFirma } from '../lib/einstellungen';
 import { empfaengerFuer, usePosteingang } from '../lib/posteingang';
@@ -209,6 +209,7 @@ export function navFuer(a: 'bauf' | 'sekretariat'): NavGruppe[] {
         titel: 'Stunden & Daten',
         eintraege: [
           { zu: '/export', label: 'Export', icon: Download },
+          ...(funktion('material') ? [{ zu: '/material', label: 'Material', icon: Package }] : []),
           { zu: '/verwaltung', label: 'Verwaltung', icon: Settings },
         ],
       },
@@ -221,6 +222,8 @@ export function navFuer(a: 'bauf' | 'sekretariat'): NavGruppe[] {
       eintraege: [
         { zu: '/heute', label: 'Tagesübersicht', icon: CalendarDays },
         { zu: '/cockpit', label: 'Wochenübersicht', icon: CalendarRange },
+        // Materialliste (T-17): nur mit der Zusatzfunktion `funk_material`
+        ...(funktion('material') ? [{ zu: '/material', label: 'Material', icon: Package }] : []),
         // Zusatzauftrag: der Kunde bestellt am Telefon — seit 08.10.2026 auch ohne Regie (Rapport dann in SORBA);
         // seit 13.10.2026 zuunterst (Amir)
         { zu: '/zusatzauftrag', label: 'Zusatzauftrag', icon: PhoneCall },
@@ -285,6 +288,7 @@ const TITEL: Record<string, string> = {
   '/planung': 'Planung',
   '/karte': 'Karte',
   '/posteingang': 'Posteingang',
+  '/material': 'Material',
 };
 
 /** Brotkrumen: Übersicht › Wochenübersicht. Jede Stufe ist anklickbar, die letzte nicht. */
@@ -383,7 +387,7 @@ export function Shell({
             </Link>
             <span className="flex items-center gap-1.5">
               {/* Baustelle: Oberfläche auf Albanisch (Testfassung 19.11.2026, lib/albanisch.ts) */}
-              {(ansicht === 'chef' || ansicht === 'monteur') && <SpracheKnopf />}
+              {(ansicht === 'chef' || ansicht === 'monteur' || ansicht === 'lager') && <SpracheKnopf />}
               {ansicht && <Glocke ansicht={ansicht} />}
               {wechsel}
             </span>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ImagePlus } from 'lucide-react';
+import { ImagePlus, Minus, Plus } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { FotoGalerie } from '../ui/FotoGalerie';
 import { fotoVerkleinern } from '../lib/foto';
@@ -100,7 +100,7 @@ interface LogZeile {
   zeitpunkt: string;
   an: string;
   /** Bei «rueckfrage»: der Text, den die Bauleitung geschrieben hat; bei «bestaetigt» mit Unterschrift der Name (0062) */
-  detail: { kommentar?: string; unterschrieben_von?: string; pdf_fehler?: string } | null;
+  detail: { kommentar?: string; unterschrieben_von?: string; pdf_fehler?: string; nachfrage?: boolean; neue_frist?: string } | null;
 }
 
 /** Fasst gleiche Ereignisse direkt hintereinander zusammen (erstes behält Zeit); Rückfragen mit Text nie. */
@@ -108,7 +108,7 @@ function verlaufZusammengefasst(logs: LogZeile[]): { l: LogZeile; anzahl: number
   const out: { l: LogZeile; anzahl: number }[] = [];
   for (const l of logs) {
     const vorher = out[out.length - 1];
-    if (vorher && vorher.l.ereignis === l.ereignis && !l.detail?.kommentar && !vorher.l.detail?.kommentar) vorher.anzahl += 1;
+    if (vorher && vorher.l.ereignis === l.ereignis && !l.detail?.kommentar && !vorher.l.detail?.kommentar && !l.detail?.nachfrage && !vorher.l.detail?.nachfrage) vorher.anzahl += 1;
     else out.push({ l, anzahl: 1 });
   }
   return out;
@@ -154,27 +154,44 @@ export function RegieDetail() {
   const [beschriebLaeuft, setBeschriebLaeuft] = useState(false);
   // PDF wie der SORBA-Ausdruck: erzeugt der Server, öffnet in neuem Tab
   const [pdfLaeuft, setPdfLaeuft] = useState(false);
-  // Fertiges PDF als Link (04.12.2026, Amir: «PDF mit Unterschrift — es kommt nichts»): Das Fenster wird vor der
-  // Serverantwort geöffnet; blockiert der Browser bzw. die installierte App es, blieb der Klick ohne sichtbare Folge.
-  // Der Link darunter ist ein echter Klick und öffnet das PDF immer.
+  // PDF ohne Pop-up (04.12.2026, Amir: «PDF mit Unterschrift — es kommt nichts», auch nicht mit Link): Der Browser bzw.
+  // die installierte App blockierte das vorab geöffnete Fenster, der Link-Abruf kam nie an. Jetzt: Datei holen und
+  // direkt herunterladen (Download-Leiste des Browsers); der Link «PDF öffnen» bleibt als zweiter Weg stehen.
   const [pdfLink, setPdfLink] = useState('');
+  const [pdfInfo, setPdfInfo] = useState('');
   async function pdfAnsehen() {
     if (!supabase || !rapport || pdfLaeuft) return;
     setPdfLaeuft(true);
     setPdfLink('');
+    setPdfInfo('');
     setFehler('');
-    const fenster = window.open('', '_blank');
     const { data, error } = await supabase.functions.invoke('regierapport-pdf', { body: { regierapport_id: rapport.id } });
     const text = (await funktionsFehlerText(data, error, 'PDF nicht erstellt')) ?? (data?.url ? null : 'PDF nicht erstellt: keine Datei zurückbekommen.');
-    setPdfLaeuft(false);
-    if (text) { fenster?.close(); setFehler(text); return; }
+    if (text) { setPdfLaeuft(false); setFehler(text); return; }
     setPdfLink(data.url);
-    if (fenster && !fenster.closed) fenster.location.href = data.url;
+    try {
+      const res = await fetch(data.url);
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = (data.dateiname as string | undefined) ?? `Regierapport ${rapport.nummer ?? ''}.pdf`.replace(/\s+\.pdf$/, '.pdf');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 60_000);
+      setPdfInfo('PDF heruntergeladen ✓');
+    } catch {
+      setPdfInfo('Download startete nicht — über «PDF öffnen» geht es.');
+    }
+    setPdfLaeuft(false);
   }
   const pdfFertig = pdfLink && (
-    <a href={pdfLink} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-sm font-semibold text-steel hover:underline">
-      PDF öffnen ›
-    </a>
+    <span className="inline-flex items-center gap-3 text-sm">
+      {pdfInfo && <span className="text-ink3">{pdfInfo}</span>}
+      <a href={pdfLink} target="_blank" rel="noopener" className="font-semibold text-steel hover:underline">PDF öffnen ›</a>
+    </span>
   );
   const [beschriebInfo, setBeschriebInfo] = useState('');
   const [beschriebKopiert, setBeschriebKopiert] = useState(false);
@@ -435,6 +452,21 @@ export function RegieDetail() {
     await aendern(async () => c.from('regie_position').update({ menge_hundertstel: menge, betrag_rappen: betrag, bezeichnung }).eq('id', p.id));
   }
 
+  // Franken von Hand (04.12.2026, Amir: «man soll selber auch ändern können»): nur im Entwurf, nicht die Materialmiete
+  // (rechnet die Datenbank aus den übrigen Zeilen, 0056). Total und Miete führt die Datenbank danach selbst nach.
+  // Ändert man später die Stunden mit − / +, gilt wieder der Tarif.
+  const [betragEdit, setBetragEdit] = useState<{ id: string; text: string } | null>(null);
+  async function betragSetzen(p: Position, text: string) {
+    setBetragEdit(null);
+    const c = supabase;
+    if (!c || !id) return;
+    const zahl = Number(text.replace(/fr\.?|chf|'|\s/gi, '').replace(',', '.'));
+    if (!Number.isFinite(zahl) || zahl < 0 || zahl > 999_999) { setFehler('Betrag nicht verstanden — z. B. 60.50'); return; }
+    const rappen = Math.round(zahl * 100);
+    if (rappen === p.betrag_rappen) return;
+    await aendern(async () => c.from('regie_position').update({ betrag_rappen: rappen }).eq('id', p.id));
+  }
+
   async function mieteUmschalten() {
     const c = supabase;
     if (!c || !id) return;
@@ -503,6 +535,22 @@ export function RegieDetail() {
       setFehler(text);
       return;
     }
+    void laden();
+  }
+
+  // Nachfrage nach abgelaufener Frist (04.12.2026, Amir): Mail mit neuer Frist (heute + Frist des Kunden). Der Server
+  // schaltet erst nach erfolgreichem Versand um (Stand «versendet», neue frist_bis) und schreibt es in den Verlauf.
+  const [nachfrageLaeuft, setNachfrageLaeuft] = useState(false);
+  const [nachfrageInfo, setNachfrageInfo] = useState('');
+  async function nachfragen() {
+    if (!supabase || !rapport || nachfrageLaeuft) return;
+    setNachfrageLaeuft(true);
+    setNachfrageInfo('');
+    const { data, error } = await supabase.functions.invoke('regierapport-senden', { body: { regierapport_id: rapport.id, modus: 'erinnerung', nachfrage: true } });
+    const text = await funktionsFehlerText(data, error, 'Nachfrage nicht gesendet');
+    setNachfrageLaeuft(false);
+    if (text || !data?.ok) { setNachfrageInfo(text ?? 'Nachfrage nicht gesendet.'); return; }
+    setNachfrageInfo(`Nachfrage gesendet ✓ — neue Frist bis ${data.neue_frist ? lang(ausIso(data.neue_frist)) : '…'}`);
     void laden();
   }
 
@@ -594,14 +642,38 @@ export function RegieDetail() {
                 {positionen.map((p) => (
                   <div key={p.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
                     <span className="min-w-0 truncate">{p.bezeichnung}</span>
-                    <span className="flex flex-none items-center gap-1.5">
+                    <span className="flex flex-none items-center gap-3">
                       {entwurf && !FIXE_POSITIONEN.has(p.tarif_code) && (
-                        <>
-                          <button type="button" onClick={() => void stundenAnpassen(p, -50)} disabled={arbeitet} className="btn-ghost px-2 py-0.5" title="−0.5 h">−</button>
-                          <button type="button" onClick={() => void stundenAnpassen(p, 50)} disabled={arbeitet} className="btn-ghost px-2 py-0.5" title="+0.5 h">+</button>
-                        </>
+                        // − / + als eine schmale Pille mit Trennstrich (04.12.2026, statt zwei runder Einzelknöpfe)
+                        <span className="inline-flex h-7 items-stretch overflow-hidden rounded-full border border-line bg-surface shadow-[0_1px_2px_rgb(17_17_19/0.04)]">
+                          <button type="button" onClick={() => void stundenAnpassen(p, -50)} disabled={arbeitet} className="grid w-8 place-items-center text-ink3 transition hover:bg-surface-2 hover:text-ink disabled:opacity-40" aria-label={`${p.bezeichnung}: 0.5 Stunden weniger`}><Minus size={13} strokeWidth={2.2} /></button>
+                          <span className="w-px bg-line" aria-hidden="true" />
+                          <button type="button" onClick={() => void stundenAnpassen(p, 50)} disabled={arbeitet} className="grid w-8 place-items-center text-ink3 transition hover:bg-surface-2 hover:text-ink disabled:opacity-40" aria-label={`${p.bezeichnung}: 0.5 Stunden mehr`}><Plus size={13} strokeWidth={2.2} /></button>
+                        </span>
                       )}
-                      <span className="w-24 text-right font-mono tabular-nums">{formatChf(p.betrag_rappen)}</span>
+                      {entwurf && p.tarif_code !== 'materialmiete' ? (
+                        betragEdit?.id === p.id ? (
+                          <input
+                            autoFocus
+                            inputMode="decimal"
+                            value={betragEdit.text}
+                            onChange={(e) => setBetragEdit({ id: p.id, text: e.target.value })}
+                            onBlur={() => void betragSetzen(p, betragEdit.text)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setBetragEdit(null); }}
+                            aria-label={`Betrag ${p.bezeichnung} in Franken`}
+                            className="h-8 w-28 rounded-[10px] border border-steel/50 bg-surface px-2 text-right font-mono text-sm tabular-nums outline-none ring-2 ring-steel/15"
+                          />
+                        ) : (
+                          <button type="button" disabled={arbeitet} onClick={() => setBetragEdit({ id: p.id, text: (p.betrag_rappen / 100).toFixed(2) })}
+                            title="Betrag ändern" className="group flex w-28 flex-col items-end rounded-[10px] px-2 py-0.5 text-right transition hover:bg-surface-2">
+                            <span className="font-mono tabular-nums underline decoration-line-strong decoration-dotted underline-offset-4 group-hover:decoration-ink3">{formatChf(p.betrag_rappen)}</span>
+                            {!FIXE_POSITIONEN.has(p.tarif_code) && p.betrag_rappen !== positionBetrag({ code: p.tarif_code, bezeichnung: p.bezeichnung, mengeHundertstel: p.menge_hundertstel, ansatzRappen: p.ansatz_rappen })
+                              && <span className="text-[10.5px] text-ink3">angepasst</span>}
+                          </button>
+                        )
+                      ) : (
+                        <span className="w-28 px-2 text-right font-mono tabular-nums">{formatChf(p.betrag_rappen)}</span>
+                      )}
                     </span>
                   </div>
                 ))}
@@ -633,7 +705,7 @@ export function RegieDetail() {
               </div>
               <p className="mt-1 text-[11px] text-ink3">
                 Vorgerechnet als Entscheidungshilfe — der verbindliche Beleg ist das Dokument im Anhang.
-                {entwurf && ' Mit − / + nur die Stunden stehen lassen, die wirklich Zusatzarbeit waren.'}
+                {entwurf && ' Mit − / + nur die Stunden stehen lassen, die wirklich Zusatzarbeit waren. Betrag antippen, um ihn selbst zu ändern.'}
               </p>
             </section>
 
@@ -767,6 +839,33 @@ export function RegieDetail() {
                   {fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>}
                 </section>
               )}
+              {(() => {
+                const heute = iso(new Date());
+                const abgelaufen = rapport.status === 'frist_abgelaufen' || (rapport.status === 'versendet' && !!rapport.frist_bis && rapport.frist_bis < heute);
+                if (!abgelaufen || !rapport.empfaenger_email) return null;
+                const tage = rapport.frist_bis ? Math.max(1, Math.round((Date.parse(heute) - Date.parse(rapport.frist_bis)) / 86400000)) : 0;
+                const link = `${window.location.origin}/b/${rapport.link_token}`;
+                const wa = `https://wa.me/?text=${encodeURIComponent(`Guten Tag, der ${rapport.nummer ? `Regierapport ${rapport.nummer}` : 'Regierapport'} für ${rapport.baustelle?.bezeichnung ?? 'die Baustelle'} ist noch offen. Hier können Sie ihn ansehen und gegenzeichnen: ${link}`)}`;
+                return (
+                  // Nur bei abgelaufener Frist: nachfassen statt vergessen (Bestätigen bleibt Sache des Kunden)
+                  <section className="card relative space-y-3 overflow-hidden pl-6" aria-labelledby="nachfrage-titel">
+                    <span className="absolute left-0 top-5 bottom-5 w-[3px] rounded-r-full bg-accent" aria-hidden="true" />
+                    <div>
+                      <p id="nachfrage-titel" className="text-[15px] font-semibold">Frist {tage > 0 ? `seit ${tage} ${tage === 1 ? 'Tag' : 'Tagen'} ` : ''}abgelaufen</p>
+                      <p className="mt-0.5 text-sm text-ink3">Der Kunde hat weder bestätigt noch zurückgefragt.</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <button type="button" className="cta cta-accent w-auto! px-5" disabled={nachfrageLaeuft} onClick={() => void nachfragen()}>
+                        {nachfrageLaeuft ? 'Sendet …' : 'Nochmals nachfragen'}
+                      </button>
+                      <a href={wa} target="_blank" rel="noopener" className="text-sm font-semibold text-steel hover:underline">Per WhatsApp</a>
+                      <button type="button" onClick={linkKopieren} className="text-sm font-semibold text-steel hover:underline">{kopiert ? 'Kopiert ✓' : 'Link kopieren'}</button>
+                    </div>
+                    <p className="text-xs text-ink3">Mail an {rapport.empfaenger_email} mit neuer Frist. Bestätigen kann weiterhin nur der Kunde.</p>
+                    {nachfrageInfo && <p className={'text-sm font-semibold ' + (nachfrageInfo.includes('✓') ? 'text-good-deep' : 'text-accent-deep')}>{nachfrageInfo}</p>}
+                  </section>
+                );
+              })()}
               <section className="card space-y-2">
                 <p className="lbl">Verlauf</p>
                 {rapport.versendet_am && !logs.some((l) => l.ereignis === 'gesendet') && (
@@ -781,9 +880,10 @@ export function RegieDetail() {
                 {verlaufZusammengefasst(logs).map(({ l, anzahl }) => (
                   <div key={l.id} className="text-sm">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span>{EREIGNIS_LABEL[l.ereignis] ?? l.ereignis}{anzahl > 1 && <span className="text-ink3"> · {anzahl}×</span>}</span>
+                      <span>{l.ereignis === 'erinnert' && l.detail?.nachfrage ? 'Nachfrage gesendet' : (EREIGNIS_LABEL[l.ereignis] ?? l.ereignis)}{anzahl > 1 && <span className="text-ink3"> · {anzahl}×</span>}</span>
                       <span className="font-mono text-xs text-ink3">{zeitstempel(l.zeitpunkt)}</span>
                     </div>
+                    {l.ereignis === 'erinnert' && l.detail?.neue_frist && <p className="mt-0.5 text-xs text-ink3">neue Frist bis {lang(ausIso(l.detail.neue_frist))}</p>}
                     {l.ereignis === 'rueckfrage' && l.detail?.kommentar && <p className="mt-0.5 text-xs italic text-ink2">«{l.detail.kommentar}»</p>}
                     {l.ereignis === 'bestaetigt' && l.detail?.unterschrieben_von && <p className="mt-0.5 text-xs text-ink2">unterschrieben von {l.detail.unterschrieben_von}</p>}
                     {l.ereignis === 'bestaetigt' && l.detail?.pdf_fehler && <p className="mt-0.5 text-xs text-amber-deep">Unterschriebenes PDF nicht erstellt — «PDF mit Unterschrift» drücken</p>}

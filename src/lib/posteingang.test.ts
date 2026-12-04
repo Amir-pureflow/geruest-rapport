@@ -173,3 +173,22 @@ describe('eintragText · Fehlt gemeldet (0053)', () => {
     expect(t.ziel).toBe('/planung?woche=2026-10-26');
   });
 });
+
+describe('eintragText · Nachtrag (0063)', () => {
+  it('unterschrieben: einplanen, mit Baustelle, Arbeit und Name — führt zum Auftrag', () => {
+    const t = eintragText(eintrag({ an: 'buero', team_id: null, art: 'nachtrag', tag: null, bezug_id: 'z1',
+      inhalt: { baustelle: 'Neubau Seeblick', taetigkeit: 'ergaenzen', ergebnis: 'unterschrieben', von: 'Marco Huber' } }), HEUTE);
+    expect(t.titel).toBe('Nachtrag unterschrieben');
+    expect(t.zeilen).toEqual(['Neubau Seeblick · ergänzen', 'unterschrieben von Marco Huber', 'Jetzt einplanen →']);
+    expect(t.ziel).toBe('/zusatzauftrag?auftrag=z1');
+  });
+  it('abgelehnt: Text des Kunden, anrufen; nach dem erneuten Senden erledigt', () => {
+    const e = eintrag({ an: 'buero', team_id: null, art: 'nachtrag', tag: null, bezug_id: 'z1',
+      inhalt: { baustelle: 'Neubau Seeblick', taetigkeit: 'versetzen', ergebnis: 'abgelehnt', text: 'Bitte nur 2 Felder' } });
+    const t = eintragText(e, HEUTE);
+    expect(t.titel).toBe('Nachtrag abgelehnt');
+    expect(t.zeilen).toEqual(['Neubau Seeblick · versetzen', '«Bitte nur 2 Felder»', 'Kunde anrufen, anpassen und neu senden →']);
+    expect(eintragText({ ...e, erledigt_am: '2026-10-23T15:00:00Z' }, HEUTE).zeilen.at(-1)).toBe('Neu gesendet');
+    expect(istNeu({ ...e, erledigt_am: '2026-10-23T15:00:00Z' })).toBe(false);
+  });
+});

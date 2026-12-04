@@ -376,7 +376,17 @@ const ZUSATZ_STUFEN: { key: StufeKey; titel: string; zu: string; flaeche: string
  */
 export function ZusatzStufen({ stufen, schritte }: { stufen: Stufen; schritte: NaechsterSchritt[] }) {
   const gesamt = stufen.offen + stufen.beim_kunden + stufen.bestaetigt;
-  if (gesamt === 0 && schritte.length === 0) return <LeerHinweis text="Keine offenen Zusatzaufträge oder Regierapporte" />;
+  // Nachtrag (0063): wartet auf die Unterschrift des Kunden — ein Hinweis, keine Aufgabe (kein Rot, kein Punkt)
+  const wartet = stufen.wartetUnterschrift ?? 0;
+  const wartetZeile = wartet > 0 && (
+    <Link to="/zusatzauftrag" className="mt-3 flex items-center justify-between gap-3 rounded-[12px] bg-surface-2 px-3 py-2 text-[12.5px] text-ink2 transition-colors hover:bg-ground">
+      <span>{wartet === 1 ? '1 Nachtrag wartet' : `${wartet} Nachträge warten`} auf die Unterschrift des Kunden</span>
+      <span className="shrink-0 font-semibold text-steel">Ansehen ›</span>
+    </Link>
+  );
+  if (gesamt === 0 && schritte.length === 0) {
+    return wartet > 0 ? <div>{wartetZeile}</div> : <LeerHinweis text="Keine offenen Zusatzaufträge oder Regierapporte" />;
+  }
   return (
     <div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1 sm:gap-2">
@@ -390,6 +400,7 @@ export function ZusatzStufen({ stufen, schritte }: { stufen: Stufen; schritte: N
           </Fragment>
         ))}
       </div>
+      {wartetZeile}
       {schritte.length === 0 ? (
         <p className="mt-4 border-t border-line pt-4 text-[13px] text-ink3">
           {stufen.offen + stufen.beim_kunden === 0 ? 'Keine offenen Zusatzaufträge oder Regierapporte' : 'Gerade nichts zu tun.'}

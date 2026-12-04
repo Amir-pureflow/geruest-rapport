@@ -13,10 +13,16 @@
  *  - Bestätigt = Regierapporte, die in den letzten 60 Tagen bestätigt wurden (die Abfrage begrenzt)
  * Ein Auftrag «im Regierapport» zählt über seinen Entwurf — nie doppelt.
  *
+ * Nachtrag (T-9, 0063): Ein Auftrag, den der Kunde noch nicht unterschrieben hat («wartet_unterschrift»), ist NICHT
+ * offen fürs Team und ist auch kein Schritt fürs Büro — er steht nur als Zeile «n Nachträge warten auf die Unterschrift».
+ * Unterschrieben → Stand «bestellt» und der Schritt «Nachtrag unterschrieben — einplanen», bis der Tag vorbei ist oder
+ * das Team gemeldet hat. «Nicht so» vom Kunden («abgelehnt») → dringender Schritt «Kunde anrufen».
+ *
  * Reine Funktionen — die Abfragen stehen in kennzahlen.ts (`regieStart`). Nur im Regie-Modus; die Gerüst GmbH sieht
  * nichts davon.
  */
 import { taetigkeitText } from './zusatzauftrag';
+import { ausIso, iso, montag } from './datum';
 
 /** Zeile aus `zusatzauftrag_stand` — nur die Spalten, die die Startseite braucht. */
 export interface AuftragStand {
@@ -30,10 +36,16 @@ export interface AuftragStand {
   gemeldet_am: string | null;
   regierapport_id: string | null;
   regierapport_status: string | null;
+  /** 0063: Tag, für den der Auftrag geplant ist (gewünschter Termin) */
+  geplant_fuer?: string | null;
+  /** 0063: 'entwurf' | 'wartet' | 'unterschrieben' | 'abgelehnt' — null ohne Nachtrag */
+  nachtrag_stand?: string | null;
 }
 
 /** Spalten für die Abfrage von `zusatzauftrag_stand` — passend zu `AuftragStand`. */
-export const AUFTRAG_SPALTEN = 'id,stand,bestellt_am,taetigkeit,baustelle_bezeichnung,konto_nr,kunde_name,gemeldet_am,regierapport_id,regierapport_status';
+export const AUFTRAG_SPALTEN = 'id,stand,bestellt_am,taetigkeit,baustelle_bezeichnung,konto_nr,kunde_name,gemeldet_am,regierapport_id,regierapport_status,geplant_fuer,nachtrag_stand';
+/** Sicht noch ohne 0063 (kein `nachtrag_stand`) — dann eben ohne Nachträge */
+export const AUFTRAG_SPALTEN_OHNE_NACHTRAG = 'id,stand,bestellt_am,taetigkeit,baustelle_bezeichnung,konto_nr,kunde_name,gemeldet_am,regierapport_id,regierapport_status,geplant_fuer';
 
 /** Regierapport — aus `regierapport`, liest nur das Büro. */
 export interface RapportZeile {
@@ -85,6 +97,8 @@ export type StufeKey = 'offen' | 'beim_kunden' | 'bestaetigt';
 export interface Stufen extends Record<StufeKey, number> {
   /** davon in «Offen»: Aufträge ohne Rapport — die übrigen sind Entwürfe. Bestimmt, wohin «Offen» führt. */
   offenAuftraege: number;
+  /** Nachträge, die auf die Unterschrift des Kunden warten (0063) — zählen nicht als offen, das Büro wartet nur */
+  wartetUnterschrift: number;
 }
 
 /**
@@ -98,6 +112,7 @@ export function stufenZaehlen(auftraege: AuftragStand[], rapporte: RapportZeile[
     beim_kunden: rapporte.filter((r) => beimKunden(r.status)).length,
     bestaetigt: rapporte.filter((r) => r.status === 'bestaetigt').length,
     offenAuftraege,
+    wartetUnterschrift: auftraege.filter((a) => a.stand === 'wartet_unterschrift').length,
   };
 }
 
@@ -125,6 +140,12 @@ export function schrittVon(a: AuftragStand, fristen: ReadonlyMap<string, string 
     return null; // wartet auf die Unterschrift, Frist läuft noch
   }
   if (a.stand === 'im_regierapport') return { text: 'Rapport senden', zu: rapport, dringend: false };
+  // Nachtrag (0063): «Nicht so» vom Kunden — anrufen; unterschrieben — einplanen (bis der Tag vorbei ist)
+  if (a.stand === 'abgelehnt') return { text: 'Nachtrag abgelehnt — Kunde anrufen', zu: `/zusatzauftrag?auftrag=${a.id}`, dringend: true };
+  if (a.stand === 'bestellt' && a.nachtrag_stand === 'unterschrieben' && (!a.geplant_fuer || a.geplant_fuer >= heuteIso)) {
+    const tag = a.geplant_fuer ?? heuteIso;
+    return { text: 'Nachtrag unterschrieben — einplanen', zu: `/planung?woche=${iso(montag(ausIso(tag)))}`, dringend: false };
+  }
   if (a.stand === 'gemeldet' && a.gemeldet_am) {
     // Der Rapport entsteht in der Wochenübersicht am gemeldeten Tag (wie «in der Wochenübersicht ansehen» in Zusatzauftrag.tsx)
     return { text: `${gross(taetigkeitText(a.taetigkeit))} — Rapport erstellen`, zu: `/cockpit?woche=${a.gemeldet_am}&tag=${a.gemeldet_am}`, dringend: false };
