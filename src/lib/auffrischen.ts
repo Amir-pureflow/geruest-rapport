@@ -119,7 +119,7 @@ let kanalNr = 0;
  * Fenster im Vordergrund) und als Sicherheitsnetz alle `abstandMs` — ohne Live-Verbindung jede Minute. `laden`
  * sollte still laden (ohne «Lädt …» über der Seite), sonst springt der Bildschirm bei jeder Meldung.
  */
-export function useAuffrischen(laden: () => unknown, abstandMs = AUFFRISCHEN_MS): void {
+export function useAuffrischen(laden: () => unknown, abstandMs = AUFFRISCHEN_MS, tabellen: readonly string[] = LIVE_TABELLEN): void {
   const ref = useRef(laden);
   useEffect(() => { ref.current = laden; });
   useEffect(() => {
@@ -148,7 +148,7 @@ export function useAuffrischen(laden: () => unknown, abstandMs = AUFFRISCHEN_MS)
     let kanal: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
     if (client) {
       kanal = client.channel(`live-${++kanalNr}`);
-      for (const tabelle of LIVE_TABELLEN) {
+      for (const tabelle of tabellen) {
         kanal.on('postgres_changes', { event: '*', schema: 'public', table: tabelle }, () => live.aenderung());
       }
       kanal.subscribe((status) => {
@@ -170,5 +170,6 @@ export function useAuffrischen(laden: () => unknown, abstandMs = AUFFRISCHEN_MS)
       live.stopp();
       if (client && kanal) void client.removeChannel(kanal);
     };
-  }, [abstandMs]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abstandMs, tabellen.join(',')]);
 }

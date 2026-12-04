@@ -672,6 +672,11 @@ export async function demoZuruecksetzen(client: SupabaseClient, log: Protokoll):
     const { error } = await client.from(tabelle).delete().not(spalte, 'is', null);
     if (error) throw new Error(`${tabelle} löschen: ${error.message}`);
   };
+  // Materialliste (T-17, 0064): Listen hängen an Baustelle und Team — zuerst. Ohne 0064 gibt es die Tabellen nicht.
+  for (const t of ['materialliste', 'material_favorit']) {
+    const { error } = await client.from(t).delete().not('id', 'is', null);
+    if (error && !/schema cache|does not exist|PGRST205/i.test(`${error.code} ${error.message}`)) throw new Error(`${t} löschen: ${error.message}`);
+  }
   for (const t of ['foto', 'freigabe_log', 'zeiteintrag', 'zustellung_log', 'regie_position', 'regierapport', 'tagesmeldung', 'zusatzauftrag', 'planaenderung', 'jahresplan']) await alles(t);
   await alles('team_mitglied', 'team_id');
   await alles('team');
@@ -723,6 +728,12 @@ export async function demoLaden(client: SupabaseClient, userId: string, log: Pro
     const { demoRegieLaden } = await import('./demo_regie');
     const r = await demoRegieLaden(client, d, userId, log);
     regierapporte = r.rapporte;
+  }
+
+  // Materialliste (T-17): Favoriten und Listen in allen Stadien, nur mit eingeschalteter Zusatzfunktion
+  if (funktion('material')) {
+    const { demoMaterialLaden } = await import('./demo_material');
+    await demoMaterialLaden(client, d, log);
   }
 
   await verlaufLeeren(client, log);

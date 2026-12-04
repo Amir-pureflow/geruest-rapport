@@ -23,10 +23,10 @@ export function albanischGewaehlt(): boolean {
   try { return localStorage.getItem(SCHLUESSEL) === '1'; } catch { return false; }
 }
 
-/** Nur auf der Baustelle: Chefmonteur (auch Teamgerät) und Monteur. */
+/** Nur auf der Baustelle: Chefmonteur (auch Teamgerät) und Monteur — und das Lager (T-17, gleiche Leute). */
 export function albanischMoeglich(): boolean {
   const a = ansichtLesen();
-  return a === 'chef' || a === 'monteur';
+  return a === 'chef' || a === 'monteur' || a === 'lager';
 }
 
 /** Je nach Wahl und Ansicht ein- oder ausschalten. Nach dem Start und bei jedem Ansichtswechsel aufrufen. */
