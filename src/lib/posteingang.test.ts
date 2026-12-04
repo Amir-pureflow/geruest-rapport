@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { einzeiler, eintragText, empfaengerFuer, filterDa, FILTER_VON, istNeu, istVonHeute, listenZeit, naechsterSchritt, tagWort, vorschau, wannText, zeichenVon, zeitLang, type Eintrag, type PostArt } from './posteingang';
+import { einzeiler, eintragText, empfaengerFuer, filterDa, FILTER_VON, ICH, istNeu, kannErledigen, kannRueckgaengig, offeneAnwenden, istVonHeute, listenZeit, naechsterSchritt, tagWort, vorschau, wannText, zeichenVon, zeitLang, type Eintrag, type PostArt } from './posteingang';
 
 const HEUTE = '2026-10-23'; // Freitag
 
@@ -239,6 +239,9 @@ describe('Liste und Vorschau (T-23, Konzept A)', () => {
   it('Chat: Konto-Nr. und Baustelle im Fuss, Knopf «Antworten»', () => {
     const e = eintrag({ an: 'buero', art: 'chat', bezug_id: 'b1', inhalt: { anzahl: 3, baustelle: 'Kramgasse 41', konto_nr: '901974', von: 'Team 4', person: 'Drilon', text: 'Gerüst steht' } });
     const t = eintragText(e, HEUTE);
+    // T-24: Titel ohne Konto-Nr. (wie Konzept A), die Nummer steht nur im Fuss
+    expect(t.titel).toBe('3 neue Nachrichten · Kramgasse 41');
+    expect(t.titel).not.toContain('901974');
     expect(einzeiler(e, t)).toBe('Team 4: Gerüst steht');
     const v = vorschau(e, t);
     expect(v).toMatchObject({ kopf: 'Drilon schreibt', zeilen: ['Gerüst steht'], konto: '901974' });
@@ -260,5 +263,47 @@ describe('einzeiler ohne «→»-Hinweis', () => {
   it('Nachtrag: Baustelle · Arbeit · unterschrieben von …', () => {
     const e = eintrag({ an: 'buero', art: 'nachtrag', inhalt: { baustelle: 'Fassade Monbijoustrasse 55', taetigkeit: 'ergaenzen', ergebnis: 'unterschrieben', von: 'Marco Huber' } });
     expect(einzeiler(e, eintragText(e, HEUTE))).toBe('Fassade Monbijoustrasse 55 · ergänzen · unterschrieben von Marco Huber');
+  });
+});
+
+describe('Als erledigt markieren (T-24, 0068)', () => {
+  const JETZT = new Date('2026-12-04T09:00:00Z');
+
+  it('Knopf nur bei offenen Einträgen, «Rückgängig» nur bei von Hand erledigten', () => {
+    expect(kannErledigen(eintrag({ erledigt_am: null }))).toBe(true);
+    expect(kannErledigen(eintrag({ erledigt_am: '2026-12-04T08:00:00Z' }))).toBe(false);
+    // von der Datenbank erledigt (Rückfrage beantwortet, Nachtrag neu gesendet …): bleibt erledigt
+    expect(kannRueckgaengig(eintrag({ erledigt_am: '2026-12-04T08:00:00Z', erledigt_von: null }))).toBe(false);
+    expect(kannRueckgaengig(eintrag({ erledigt_am: '2026-12-04T08:00:00Z' }))).toBe(false);
+    expect(kannRueckgaengig(eintrag({ erledigt_am: '2026-12-04T08:00:00Z', erledigt_von: 'u1' }))).toBe(true);
+    expect(kannRueckgaengig(eintrag({ erledigt_am: null, erledigt_von: null }))).toBe(false);
+  });
+
+  it('erledigt zählt nicht mehr für die Glocke', () => {
+    const [e] = offeneAnwenden([eintrag({ id: 'a' })], { a: 'erledigt' }, JETZT);
+    expect(e.erledigt_am).toBe(JETZT.toISOString());
+    expect(e.erledigt_von).toBe(ICH);
+    expect(istNeu(e)).toBe(false);
+  });
+
+  it('noch nicht gespeichert (ohne Netz): bleibt nach dem Laden, wie getippt', () => {
+    const geladen = [eintrag({ id: 'a' }), eintrag({ id: 'b', erledigt_am: '2026-12-04T08:00:00Z', erledigt_von: 'u1' }), eintrag({ id: 'c' })];
+    const r = offeneAnwenden(geladen, { a: 'erledigt', b: 'offen' }, JETZT);
+    expect(r.map((x) => !!x.erledigt_am)).toEqual([true, false, false]);
+    expect(r[1].erledigt_von).toBeNull();
+    expect(r[2]).toBe(geladen[2]);
+  });
+
+  it('Rückgängig ändert nichts an einem von der Datenbank erledigten Eintrag; schon erledigt bleibt, wie es war', () => {
+    const sys = eintrag({ id: 's', erledigt_am: '2026-12-04T07:00:00Z', erledigt_von: null });
+    const hand = eintrag({ id: 'h', erledigt_am: '2026-12-04T07:00:00Z', erledigt_von: 'u2' });
+    const r = offeneAnwenden([sys, hand], { s: 'offen', h: 'erledigt' }, JETZT);
+    expect(r[0]).toBe(sys);
+    expect(r[1]).toBe(hand);
+  });
+
+  it('nichts offen: dieselbe Liste', () => {
+    const l = [eintrag({})];
+    expect(offeneAnwenden(l, {})).toBe(l);
   });
 });

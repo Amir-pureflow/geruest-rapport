@@ -139,6 +139,8 @@ export const WOERTER = new Map<string, string>(Object.entries({
   // (T-22 trägt 'Alle' mit demselben Wert ins Wörterbuch ein; so gibt es beim Zusammenführen keinen Doppelschlüssel)
   'Plan': 'Plani', 'Chat': 'Biseda', 'Gelesen': 'Lexuar',
   'Nichts Neues': 'Asgjë e re', '1 neu': '1 e re', 'Alle gelesen': 'Të gjitha të lexuara', 'Einträge der letzten 30 Tage.': 'Njoftimet e 30 ditëve të fundit.',
+  // «Als erledigt markieren» in der Vorschau (T-24, 0068) — «Erledigt» steht schon oben
+  'Als erledigt markieren': 'Shëno si të kryer', 'Rückgängig': 'Anulo',
   'Posteingang konnte gerade nicht geladen werden.': 'Njoftimet nuk u ngarkuan.', 'Ohne Netz — gezeigt wird der letzte Stand.': 'Pa internet — shfaqet gjendja e fundit.',
   'Hier erscheint, wenn das Büro den Plan für heute oder den nächsten Arbeitstag ändert, jemand fehlt oder Stunden korrigiert werden.':
     'Këtu shfaqet kur zyra ndryshon planin për sot ose për ditën e ardhshme të punës, kur mungon dikush ose kur korrigjohen orët.',
