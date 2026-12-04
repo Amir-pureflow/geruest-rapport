@@ -332,6 +332,12 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Diese Art Datei nimmt der Server nicht an.': 'Serveri nuk e pranon këtë lloj skedari.',
   'Der Server nimmt die Datei nicht an (Chat ausgeschaltet oder kein Zugang) — bitte Büro anrufen.':
     'Serveri nuk e pranon skedarin (biseda e fikur ose pa qasje) — të lutem telefono zyrën.',
+  // T-22: Liste in Gruppen mit Filtern, Kopfzeile je Nachricht
+  'Aktiv': 'Aktive', 'Noch kein Gespräch': 'Ende asnjë bisedë', 'Weniger zeigen': 'Shfaq më pak',
+  'Alle': 'Të gjitha', 'Ungelesen': 'Të palexuara', 'Heute eingeplant': 'Planifikuar sot', 'Alles gelesen.': 'Të gjitha të lexuara.',
+  'Heute ist keine dieser Baustellen eingeplant.': 'Sot nuk është planifikuar asnjë nga këta kantiere.',
+  'Was hier steht, sieht das Büro sofort.': 'Atë që shkruhet këtu, zyra e sheh menjëherë.',
+  '· zurückgezogen': '· u tërhoq', '· anderes Team': '· ekip tjetër',
   // Schnellantworten: die Taste zeigt Albanisch, geschickt wird der deutsche Text (das Büro liest Deutsch)
   'Verstanden': 'Kuptova', 'Wir sind unterwegs': 'Jemi rrugës', 'Bitte zurückrufen': 'Të lutem më telefono', 'Material fehlt': 'Mungon materiali',
 
@@ -395,6 +401,7 @@ export const MUSTER: Muster[] = [
   [/^Neue Nachricht · (.+)$/, 'Mesazh i ri · $1'],
   [/^(\d+) neue Nachrichten · (.+)$/, '$1 mesazhe të reja · $2'],
   [/^Alle (\d+) Baustellen ›$/, 'Të gjithë $1 kantieret ›'],
+  [/^\+ (\d+) weitere Baustellen$/, '+ $1 kantiere të tjerë'],
   [/^(\d+|99\+) neu$/, '$1 të reja'],
   [/^(\d+) Unterlagen?$/, (_m, n) => `${n} ${n === '1' ? 'dokument' : 'dokumente'}`],
   [/^Zu gross \((.+)\) — höchstens 20 MB\.$/, 'Shumë i madh ($1) — maksimumi 20 MB.'],

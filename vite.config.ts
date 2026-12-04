@@ -32,7 +32,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Die Karten (MapLibre, ~1 MB) braucht nur das Büro (Tageskarte, Ort der Baustelle), und nur mit Netz —
         // nicht bei jedem Update auf jedes Teamgerät laden (25.10.2026)
-        globIgnores: ['**/Landkarte-*.{js,css}', '**/kartenstil-*.{js,css}', '**/OrtWahl-*.{js,css}'],
+        globIgnores: ['**/Landkarte-*.{js,css}', '**/kartenstil-*.{js,css}', '**/OrtWahl-*.{js,css}', '**/OrtVorschau-*.{js,css}'],
         // Benachrichtigungen «Plan für morgen» empfangen und antippen (25.10.2026, public/push-sw.js)
         importScripts: ['push-sw.js'],
         // Kein skipWaiting mehr: die neue Version übernimmt erst, wenn main.tsx sie ruft (Hintergrund, Seitenwechsel).
