@@ -208,7 +208,7 @@ Anmeldung**, einmal (`einstellungenLaden()`), danach aus dem Zwischenspeicher (`
 | `funk_material` | boolean | aus | Zusatzfunktion: Materialliste und Lager (Rolle Lagerist) |
 | `funk_serien` | boolean | aus | Zusatzfunktion: Serien in der Planung |
 | `funk_chat` | boolean | aus | Zusatzfunktion: Baustellen-Chat und Unterlagen |
-| `funk_standort` | boolean | aus | Zusatzfunktion: Live-Standort |
+| `funk_standort` | boolean | aus | Zusatzfunktion: Live-Standort der Teamgeräte während der Arbeitszeit (0067, siehe unten) |
 
 **Zusatzfunktionen (0061, 03.12.2026):** Ausbaustufe für eine neue Gerüstbaufirma, jede Funktion hinter einem eigenen
 Schalter. 0061 legt nur die Schalter an — die Funktionen selbst kommen einzeln. Abfragen nur über
@@ -217,7 +217,8 @@ Schalter. 0061 legt nur die Schalter an — die Funktionen selbst kommen einzeln
 SQL** — die Datenbank sperrt das Büro (`firma_schutz`, Fehlercode 42501); in der Demo-Firma (`firma.ist_demo`) schaltet
 das Büro unter Verwaltung → Einstellungen → «Zusatzfunktionen» selbst um (`funktionSetzen`, lädt danach neu). Echte
 Firmen sehen die Karte nur, wenn etwas eingeschaltet ist, und nur zum Ansehen — die Gerüst GmbH (alles aus) sieht
-nichts. We-Plan: alles ausser Live-Standort eingeschaltet. Wer eine dieser Funktionen baut, versteckt alles (Menü,
+nichts. We-Plan: alles ausser Live-Standort eingeschaltet (0067 schaltet `funk_standort` beim ersten Lauf bei allen
+Firmen aus, auch bei We-Plan — live stand er dort nach 0061 auf an). Wer eine dieser Funktionen baut, versteckt alles (Menü,
 Seiten, Knöpfe, Rollen) hinter `funktion(…)`.
 
 Die Mehrkostenanzeige («Bauleitung informieren», Schalter `modus_mehrkostenanzeige`) ist am 06.10.2026 auf Wunsch von Amir
@@ -534,6 +535,8 @@ Wieder aufrufbar: Konto-Menü → «Was ist neu» (nur wenn es Karten gibt).
 - Karten nur, wenn `funktion(…)` an ist UND die Ansicht die Seite hat (`seitenFuer`); 0 Karten = nichts. «Aufgeräumter»
   (Wochenübersicht) erscheint nie allein. Gerüst GmbH sieht nichts; Monteur hat keine Karten.
 - Live-Standort-Karte zusätzlich nur, wenn `ui/StandortTeilen.tsx` existiert (T-20, `STANDORT_GEBAUT` in `ui/neuKarten.ts`).
+  **T-20 ist auf main** (seit dem Merge in T-21): die Standort-Karten erscheinen jetzt — Büro «Wo die Teams gerade sind»
+  (→ `/karte`), Chefmonteur «Standort teilen».
 - Chefmonteur/Lager albanisch: Texte im Block `NEU_IN_RAPPORTO` in `albanisch_woerter.ts`. Englische Demo: nicht übersetzt.
 
 ## Regie-Mails: Postfach statt Spam (20.10.2026)
@@ -714,8 +717,50 @@ Wochen, Feiertage ausgelassen (`demoSerieLaden`).
   prüfen» (bis drei Treffer zum Antippen, «selbst suchen» klappt die Baustelle unten auf) oder «Nicht gefunden». Ohne
   bekanntes Gebiet zuerst schweizweit, dann die unklaren nochmals im Umkreis der sicheren. Gespeichert wird erst mit
   «x Adressen übernehmen» (wie ein Treffer der Suche: `lage_quelle = 'suche'`). Probelauf mit den 217 echten
-  Bezeichnungen: 174 sicher, 37 prüfen, 6 ohne Treffer; Stichprobe ohne Fehltreffer. Zeigt nur Baustellen,
-  **nie Personen** (keine Standortverfolgung).
+  Bezeichnungen: 174 sicher, 37 prüfen, 6 ohne Treffer; Stichprobe ohne Fehltreffer. Zeigt Baustellen, **nie
+  Personen** — einzige Ausnahme ist der Live-Standort der **Teams** hinter `funk_standort` (0067, Entscheid Amir
+  03.12.2026, Abschnitt unten).
+
+## Live-Standort der Teams während der Arbeitszeit (T-20, 0067, Entscheid Amir 03.12.2026)
+
+Amir: «nein bitte live standort während arbeitszeit bauen!» — Ausnahme von «Laufende Standortverfolgung — nicht bauen»,
+mit diesen Grenzen (revDSG, alle auch in der Datenbank geprüft):
+- **Nur mit Schalter** `funk_standort` (0061, Standard aus, auch in der We-Plan-Demo aus — einschalten Lead/Amir). 0067
+  schaltet ihn beim **ersten Lauf** bei allen Firmen aus (Entscheid Amir 04.12.2026, E-13; live stand er bei We-Plan auf
+  an); «erster Lauf» = Spalte `feierabend_min` fehlt noch, ein zweiter Lauf lässt einen bewusst eingeschalteten Schalter
+  stehen. Ohne Schalter bindet die Shell `ui/StandortTeilen.tsx` nicht ein und die Karte lädt nichts: kein Code fragt den Ort ab.
+- **Wer sendet:** nur das **Teamgerät** = Gerät in der Ansicht Chefmonteur mit gewähltem Team (persönlicher
+  Chefmonteur-Zugang des Teams — Chefmonteur oder festes Mitglied — oder der Firmen-Zugang). Persönliche Monteur-Handys,
+  Bauführer und Sekretariat mit eigenem Konto senden nie (`standort_darf_senden`). Ein Punkt je **Team**, nicht je Person.
+- **Wann:** nur solange Rapporto offen und sichtbar ist (kein Hintergrund, kein Service Worker), nur an Arbeitstagen
+  (Kanton Bern, `arbeitstag_bern`) von Arbeitsbeginn (`arbeitsbeginn_min`, 0047) bis **Feierabend** (`firma.feierabend_min`,
+  neu in 0067, Standard 18:00, 15:00–22:00, Verwaltung → Einstellungen → Karte «Live-Standort», nur mit Schalter). Die
+  Datenbank lehnt Senden ausserhalb mit Fehlercode **RPS01** ab. Takt: alle 60 s ein ungenauer Ort (`enableHighAccuracy:
+  false`, höchstens 1 Min. alt), gesendet bei > 50 m Bewegung, sonst alle 2 Min.; Orte ungenauer als 1 km nicht.
+- **Kein Verlauf:** Tabelle `standort` hält je Team nur den letzten Punkt (Upsert), auf 0.0005° (~50 m) gerundet,
+  Genauigkeit auf 10 m. Älter als **15 Min.** = veraltet (die Regel gibt ihn nicht mehr heraus). Gelöscht von
+  `standort_aufraeumen()` (pg_cron alle 5 Min. `standort_aufraeumen`, dazu bei jedem Senden): veraltet, von gestern,
+  ausserhalb der Arbeitszeit, Schalter aus. Schalter aus → Auslöser `standort_schalter_aus` löscht sofort.
+- **Lesen nur das Büro** (Rolle `buero`: Firmen-Zugang, Bauführer, Sekretariat) der eigenen Firma, nur mit Schalter, nur in
+  der Arbeitszeit (Demo ausgenommen). Chefmonteur, Monteur und jede andere Rolle (Lagerist 0064, unbekannte) sehen nichts.
+  Direkt in die Tabelle schreibt niemand — nur `standort_melden`, `standort_pausieren`, `standort_demo`.
+  Die Hilfen `standort_an(firma)` / `standort_fenster_offen(firma)` antworten der App nur für die **eigene** Firma (sonst
+  `false`); die Fassungen `…_intern` nehmen jede Firma, sind für die App gesperrt und nur für die Funktionen in 0067 und
+  den Zeitplan (pg_cron hat keine Sitzung).
+- **Transparenz am Gerät** (`ui/StandortTeilen.tsx`, im klebenden Kopf der Shell): erstmalige Einwilligung je Gerät
+  (`localStorage standort-einwilligung-v1`, «Einverstanden» / «Nicht teilen» — abgelehnt bleibt eine stille Zeile «Doch
+  teilen»); solange geteilt wird dauernd grün «Standort wird geteilt (Arbeitszeit)» mit «Pausieren». **Pause** gilt bis
+  Tagesende (`standort-pause`), löscht den Ort in der Datenbank, das Büro sieht «pausiert». **Zurücknehmen** (E-14): in
+  der kleinen Zeile «Nicht mehr teilen» (geteilt und pausiert) setzt die Einwilligung auf «nein», hebt die Pause auf und
+  löscht den Ort sofort (`standort_pausieren`, `einwilligungZuruecknehmen` in `lib/standort.ts`); danach die stille
+  Zeile «Doch teilen». Browser-Recht abgelehnt →
+  Bernstein-Hinweis, nichts erzwungen, erst «Nochmals» fragt wieder. Texte in `albanisch_woerter.ts`.
+- **Büro** (`seiten/Karte.tsx`, nur heute): Teams als runde blaue Punkte «Team 2 · vor 3 Min.» (blasser ab 5 Min.), in der
+  Liste «Live-Standort» mit «vor X Min.» oder «pausiert»; liest jede Minute, solange die Seite sichtbar ist.
+- **Bewusst nicht über die Offline-Warteschlange** (Regel #4 gilt der Erfassung): ein alter Ort wäre bloss Verlauf.
+- **Demo:** «Demo laden» setzt mit eingeschaltetem Schalter erfundene Punkte bei den heutigen Baustellen
+  (`standort_demo()`, nur Demo-Firma/Büro, jedes sechste Team «pausiert»); sie veralten wie echte, die Karte setzt sie in
+  der Demo einmal je Besuch nach. Logik + Tests: `lib/standort.ts`, `tests/rls/standort.test.ts`.
 
 ## Posteingang (0051, 24.10.2026, Caturix-Analyse Schritt 4)
 
@@ -799,7 +844,10 @@ kennen heute nur de/ar/pl/en (Check-Constraint). Kommt mit dem Transkriptions-Sp
   der Gerüst GmbH nirgends auftauchen
 - Automatische Freigabe «plausibler» Stunden
 - Mitarbeiter-Scoring oder -Bewertung
-- Laufende Standortverfolgung (GPS nur punktuell, freiwillig, optional)
+- Laufende Standortverfolgung von **Personen** oder mit Verlauf (GPS nur punktuell, freiwillig, optional). **Ausnahme
+  (Entscheid Amir 03.12.2026):** Live-Standort der **Teamgeräte** hinter `funk_standort`, nur Arbeitszeit, nur App offen,
+  nur letzter Punkt, nur Büro liest (0067, Abschnitt «Live-Standort»). Nicht ausweiten: kein Hintergrund-Tracking,
+  kein Verlauf, keine Monteur-Handys.
 - Automatische Kürzung von Stunden, stiller Pausenabzug (die Pause am Morgen je Firma, 0036, steht sichtbar als eigene Zeile da)
 - Eigenes Backend-Framework, native Apps, Microservices
 
@@ -829,10 +877,11 @@ Lesende Prüfung genauso, mit SQL statt `-f` (z. B. `select … from information
 - Eine Datei läuft als ein Block: scheitert eine Zeile, bleibt die ganze Datei draussen. Danach mit einer Abfrage
   bestätigen, nicht glauben.
 - Am Ende einer Migration mit neuen Spalten/Tabellen: `notify pgrst, 'reload schema';`.
-- **Stand:** 0063 (Nachtrag, T-9) am 04.12.2026 von Amir im SQL-Editor eingespielt, vom Lead lesend bestätigt (Tabelle mit RLS + 4 Policies, `nachtrag_anlegen`, `nachtrag_schutz`, `regierapport_nachtrag_pruefen`, Posteingang-Art, Ordner `nachtraege/`); dazu `nachtrag` (--no-verify-jwt) und `nachtrag-senden` ausgeliefert. 0062 (Unterschrift im Kundenlink, T-8) am 03.12.2026 von Amir im SQL-Editor eingespielt, vom Lead lesend bestätigt (3 Spalten, 2 Auslöser, 3 Prüfregeln, Speicher-Regel); dazu `bestaetigung` (--no-verify-jwt), `regierapport-pdf`, `regierapport-senden` ausgeliefert (Sicherung der alten Fassungen unter `%USERPROFILE%\.pureflow-synapse\sicherung\rapporto\*-2026-12-03`). 0061 (Zusatzfunktionen je Firma, `funk_*` + erweitertes `firma_schutz`) am 03.12.2026 vom Lead per CLI
+- **Stand:** 0067 (Live-Standort, T-20) am 04.12.2026 vom Lead per `db query --linked` eingespielt (vorher zurückgerollter Probelauf), lesend bestätigt: `funk_standort` bei allen 4 Firmen aus (auch We-Plan), `firma.feierabend_min` = 1080, Tabelle `standort` mit 1 Policy, pg_cron-Job `standort_aufraeumen` (*/5), 10 Funktionen `standort_*`, `…_intern` und `standort_aufraeumen` für authenticated gesperrt. Keine Edge Function geändert.
 - **Stand:** 0064 (Materialliste + Rolle Lagerist, T-17) am 04.12.2026 vom Lead per `db query --linked` eingespielt (vorher zurückgerollter Probelauf), lesend bestätigt: 3 Tabellen `material*`, `benutzer.ansicht` erlaubt `lager`, 24 Policies `*_nicht_lager`, `material_erlaubt()`. Keine Edge Function geändert.
 - **Stand:** 0065 (Serien in der Planung, T-18) am 04.12.2026 vom Lead per `db query --linked` eingespielt (vorher zurückgerollter Probelauf; `plan_verlauf_schreiben` live mit 0038 verglichen), lesend bestätigt: `plan_serie` mit 2 Policies, `jahresplan.serie_id`, `plan_verlauf.anlass`, Auslöser `jahresplan_serie_schalter`/`_vergangen`/`plan_serie_schalter`, Funktionen `serie_anlegen/aendern/loeschen`, `team_loeschen`, `baustelle_loeschen`. Bestehende 34 Einsätze unverändert. Keine Edge Function geändert.
 - **Stand:** 0066 (Baustellen-Chat und Unterlagen, T-19) am 04.12.2026 vom Lead per `db query --linked` eingespielt (vorher zurückgerollter Probelauf; `anhang_gehoert_firma` und die Art-Prüfungen live verglichen: nur `baustellen` bzw. `chat` dazu), lesend bestätigt: 3 Tabellen mit 6 Policies, Speicher-Regel `anhaenge_baustellen_schreiben`, Posteingang- und Push-Art `chat`, 11 Funktionen `chat_*`. `push-senden` unverändert (behandelt die Art generisch).
+- **Stand:** 0063 (Nachtrag, T-9) am 04.12.2026 von Amir im SQL-Editor eingespielt, vom Lead lesend bestätigt (Tabelle mit RLS + 4 Policies, `nachtrag_anlegen`, `nachtrag_schutz`, `regierapport_nachtrag_pruefen`, Posteingang-Art, Ordner `nachtraege/`); dazu `nachtrag` (--no-verify-jwt) und `nachtrag-senden` ausgeliefert. 0062 (Unterschrift im Kundenlink, T-8) am 03.12.2026 von Amir im SQL-Editor eingespielt, vom Lead lesend bestätigt (3 Spalten, 2 Auslöser, 3 Prüfregeln, Speicher-Regel); dazu `bestaetigung` (--no-verify-jwt), `regierapport-pdf`, `regierapport-senden` ausgeliefert (Sicherung der alten Fassungen unter `%USERPROFILE%\.pureflow-synapse\sicherung\rapporto\*-2026-12-03`). 0061 (Zusatzfunktionen je Firma, `funk_*` + erweitertes `firma_schutz`) am 03.12.2026 vom Lead per CLI
   eingespielt, vorher zurückgerollt getestet (Büro echte Firma gesperrt 42501, andere Spalte erlaubt, Demo-Büro erlaubt,
   fremde Firma 0 Zeilen, postgres erlaubt, zwei Läufe ändern die Demo nicht); bestätigt: We-Plan alles ausser Standort an,
   echte Firmen alles aus. 0060 (Regie-Sperren nicht für Demo) ist live (`regie_ist_demo` vorhanden). 0059 (Nachtarbeit: Enden bis 2880 Min., zählt zum Starttag) am 28.11.2026 im SQL-Editor eingespielt und bestätigt. 0058 (getippt_am = Zeit des Tippens für «gemeldet um», von der DB begrenzt) am 28.11.2026 im SQL-Editor eingespielt und bestätigt. 0056 (Regie-Betrag aus den Zeilen, 5 Rappen, bestätigt = eingefroren) und 0057 (eine Normalmeldung je Team, Tag und Baustelle, Fehlercode RPD01) am 28.11.2026 von Amir im SQL-Editor eingespielt, danach lesend bestätigt — der Supabase-Connector von claude.ai lehnt Schreiben in VS Code still ab («declined»), darum SQL-Editor. 0001–0054 sind eingespielt (0054 = Wetter, am 25.10.2026 nach zurückgerolltem Test: Punkt nach Koordinaten vor PLZ, nur eigene Firma, Hilfsfunktionen und Schreiben gesperrt, Zeitplan; 0053 = Fehlt melden, am 25.10.2026 nach zurückgerolltem Test: Rechte je Rolle,
@@ -905,7 +954,10 @@ src/lib/feiertage.ts              Feiertage Kanton Bern, istArbeitstag (+ Tests)
 src/lib/adresse.ts                Adresssuche geo.admin.ch, Adresszeile, Navigieren-Link, LV03 (+ Tests)
 src/lib/tageskarte.ts             Karte «Heute/Morgen» des Chefmonteurs: Leute des Tages, Text zum Teilen (+ Tests)
 src/lib/karte.ts                  Tageskarte: ein Punkt je Baustelle, Suche (+ Tests)
-src/seiten/Karte.tsx              Tageskarte /karte (Liste + Landkarte)
+src/seiten/Karte.tsx              Tageskarte /karte (Liste + Landkarte; mit funk_standort Live-Standort der Teams, 0067)
+src/lib/standort.ts               Live-Standort: Arbeitszeitfenster, Rundung, Senden ja/nein, Veraltung, «vor X Min.» (+ Tests)
+src/lib/standort_dienst.ts        Live-Standort: senden, pausieren, lesen (Büro), Demo-Punkte (RPCs aus 0067)
+src/ui/StandortTeilen.tsx         Teamgerät: Einwilligung, «Standort wird geteilt (Arbeitszeit)», Pausieren, «Nicht mehr teilen», blockiert
 src/lib/posteingang.ts            Posteingang: Texte der Einträge, wer liest was, Laden/gelesen, Glocke (+ Tests)
 src/seiten/Posteingang.tsx        Posteingang /posteingang (Neu / Früher)
 src/ui/Landkarte.tsx              (siehe oben) — blendet erst ein, wenn alles geladen ist
@@ -935,7 +987,7 @@ src/ui/FotoGalerie.tsx            Vorschau aus dem Bucket «anhaenge» (signiert
 src/ui/Sprachnotiz.tsx            Pegelbalken während der Aufnahme, Text-Enthüllung nach dem Speichern
 src/ui/Shell.tsx                  Rahmen: Büro-Ansichten mit Bereichsleiste (md) / Seitenleiste (lg), Baustellen-Ansichten Handy-Spalte
 supabase/functions/transkribieren Sprachnotiz → Text (Mistral)
-supabase/migrations/              0001–0015 historisch (inkl. Regie-Tabellen) · 0016 Zeiten von–bis · 0017 Firmen-Schalter (durch 0019 abgelöst) · 0019 mehrere Firmen, Rechte je Firma · 0020 Dateien und Rapportnummern je Firma · 0021 Briefkopf je Firma · 0026 normaler Arbeitstag je Firma · 0027 Zusatzauftrag «erledigt» ohne Regie · 0028 «Gelb markieren ab» je Firma · 0029 dritte Zeitspanne (Znüni-Pause abziehen) · 0030 absichtlich leer · 0031 Korrekturen nach normalem Arbeitstag der Firma · 0032 Einladung und Gerät (verworfen) · 0033 persönliche Zugänge, entfernt 0032 wieder · 0034 Konten aus der Verwaltung, Mail-Domain je Firma, inaktiv = kein Zugang · 0035 Funktionen nie ohne Anmeldung · 0036 Wünsche Arbnor/Mehmeti 10.10. (Pause je Firma, Lieferwagen, Abwesenheiten, Einsatz je Person) · 0037 Spanisch (es, Azure es-ES) · 0038 Verlauf der Planung (plan_verlauf + Auslöser) · 0039 Demo: Verlauf nach «Demo laden» leeren · 0040 Firma der Subunternehmer · 0041 Rechte je Rolle · 0042 Dateien am Regierapport · 0043 Meldung ersetzen in einer Transaktion · 0044 Pause am Morgen frei einstellbar · 0045 Sprachnotiz Pflicht ab (Grenze je Firma) · 0046 dieselbe Grenze als Tagestotal · 0047 Arbeitsbeginn und Mittag je Firma (Pause im Vormittag der Firma) · 0048 Regie-Beträge liest nur das Büro · 0049 Einsatzfelder (Leute nötig, Beginn, Treffpunkt, Hinweis) · 0050 Ort der Baustelle (Koordinaten) und Werkhof · 0051 Posteingang (Auslöser, Bündel, gelesen je Zugang, Feiertage Bern in SQL) · 0052 Benachrichtigungen (push_abo, push_ausgang, 16:00 und Änderungen) · 0053 Fehlt melden (fehlmeldung, Posteingang, Ersatz in der Planung) · 0054 Wetter in der Planung (MeteoSchweiz, wetter_ort + wetter, `wetter_tage(von, bis)`) · 0055 Live-Aktualisierung (Tabellen in der Publikation supabase_realtime) · 0056 Regie-Betrag aus den Zeilen, auf 5 Rappen, beim Bestätigen eingefroren (bestaetigt_betrag_rappen) · 0057 eine normale Meldung je Team, Tag und Baustelle (Trigger, Fehlercode RPD01) · 0058 «gemeldet um» = getippt_am vom Teamgerät (von der DB begrenzt) · 0059 Nachtarbeit (Enden bis 2880 Min., zählt zum Starttag) · 0060 Regie-Sperren aus 0056 gelten nicht für Demo-Firmen (`ist_demo`) · 0061 Zusatzfunktionen je Firma (`funk_*`, nur PureFlow, ausser Demo) · 0062 Unterschrift im Kundenlink (`unterschrieben_von`, `unterschrift_pfad`, `versendet_von`, Schutz-Auslöser für Unterschrift und Beleg, keine «unterschrift…»/«bestaetigt-…»/«fassung-…»-Datei vom Büro) · 0063 Nachtrag (Tabelle `nachtrag`, `nachtrag_anlegen`, Stände `wartet_unterschrift`/`abgelehnt` + `nachtrag_stand` in `zusatzauftrag_stand`, Ordner `nachtraege/`, Posteingang-Art `nachtrag`, kein Regierapport auf einen Nachtrag ohne Unterschrift) · 0064 Materialliste und Rolle Lagerist (`materialliste`, `materialposition`, `material_favorit`, `lager` in Konten und Rechten, Sperren `<tabelle>_nicht_lager`) · 0065 Serien in der Planung (`plan_serie`, `jahresplan.serie_id`, `plan_verlauf.anlass`, `serie_anlegen`/`serie_aendern`/`serie_loeschen`, Schalter- und Vergangenheits-Schutz, `team_loeschen`/`baustelle_loeschen` in einer Transaktion, Lagerist liest keine Serien) · 0066 Baustellen-Chat und Unterlagen (`chat_nachricht`, `baustelle_unterlage`, `chat_gelesen`, `chat_uebersicht`/`chat_gelesen_setzen`/`chat_zurueckziehen`/`chat_demo_leeren`, Ordner `baustellen/`, Posteingang- und Push-Art `chat`) — **nächste freie Nummer: 0068** (0066 Chat und 0067 Standort sind vergeben; vor dem Anlegen `git pull`, damit nicht zwei dieselbe Nummer nehmen)
+supabase/migrations/              0001–0015 historisch (inkl. Regie-Tabellen) · 0016 Zeiten von–bis · 0017 Firmen-Schalter (durch 0019 abgelöst) · 0019 mehrere Firmen, Rechte je Firma · 0020 Dateien und Rapportnummern je Firma · 0021 Briefkopf je Firma · 0026 normaler Arbeitstag je Firma · 0027 Zusatzauftrag «erledigt» ohne Regie · 0028 «Gelb markieren ab» je Firma · 0029 dritte Zeitspanne (Znüni-Pause abziehen) · 0030 absichtlich leer · 0031 Korrekturen nach normalem Arbeitstag der Firma · 0032 Einladung und Gerät (verworfen) · 0033 persönliche Zugänge, entfernt 0032 wieder · 0034 Konten aus der Verwaltung, Mail-Domain je Firma, inaktiv = kein Zugang · 0035 Funktionen nie ohne Anmeldung · 0036 Wünsche Arbnor/Mehmeti 10.10. (Pause je Firma, Lieferwagen, Abwesenheiten, Einsatz je Person) · 0037 Spanisch (es, Azure es-ES) · 0038 Verlauf der Planung (plan_verlauf + Auslöser) · 0039 Demo: Verlauf nach «Demo laden» leeren · 0040 Firma der Subunternehmer · 0041 Rechte je Rolle · 0042 Dateien am Regierapport · 0043 Meldung ersetzen in einer Transaktion · 0044 Pause am Morgen frei einstellbar · 0045 Sprachnotiz Pflicht ab (Grenze je Firma) · 0046 dieselbe Grenze als Tagestotal · 0047 Arbeitsbeginn und Mittag je Firma (Pause im Vormittag der Firma) · 0048 Regie-Beträge liest nur das Büro · 0049 Einsatzfelder (Leute nötig, Beginn, Treffpunkt, Hinweis) · 0050 Ort der Baustelle (Koordinaten) und Werkhof · 0051 Posteingang (Auslöser, Bündel, gelesen je Zugang, Feiertage Bern in SQL) · 0052 Benachrichtigungen (push_abo, push_ausgang, 16:00 und Änderungen) · 0053 Fehlt melden (fehlmeldung, Posteingang, Ersatz in der Planung) · 0054 Wetter in der Planung (MeteoSchweiz, wetter_ort + wetter, `wetter_tage(von, bis)`) · 0055 Live-Aktualisierung (Tabellen in der Publikation supabase_realtime) · 0056 Regie-Betrag aus den Zeilen, auf 5 Rappen, beim Bestätigen eingefroren (bestaetigt_betrag_rappen) · 0057 eine normale Meldung je Team, Tag und Baustelle (Trigger, Fehlercode RPD01) · 0058 «gemeldet um» = getippt_am vom Teamgerät (von der DB begrenzt) · 0059 Nachtarbeit (Enden bis 2880 Min., zählt zum Starttag) · 0060 Regie-Sperren aus 0056 gelten nicht für Demo-Firmen (`ist_demo`) · 0061 Zusatzfunktionen je Firma (`funk_*`, nur PureFlow, ausser Demo) · 0062 Unterschrift im Kundenlink (`unterschrieben_von`, `unterschrift_pfad`, `versendet_von`, Schutz-Auslöser für Unterschrift und Beleg, keine «unterschrift…»/«bestaetigt-…»/«fassung-…»-Datei vom Büro) · 0063 Nachtrag (Tabelle `nachtrag`, `nachtrag_anlegen`, Stände `wartet_unterschrift`/`abgelehnt` + `nachtrag_stand` in `zusatzauftrag_stand`, Ordner `nachtraege/`, Posteingang-Art `nachtrag`, kein Regierapport auf einen Nachtrag ohne Unterschrift) · 0064 Materialliste und Rolle Lagerist (`materialliste`, `materialposition`, `material_favorit`, `lager` in Konten und Rechten, Sperren `<tabelle>_nicht_lager`) · 0065 Serien in der Planung (`plan_serie`, `jahresplan.serie_id`, `plan_verlauf.anlass`, `serie_anlegen`/`serie_aendern`/`serie_loeschen`, Schalter- und Vergangenheits-Schutz, `team_loeschen`/`baustelle_loeschen` in einer Transaktion, Lagerist liest keine Serien) · 0066 Baustellen-Chat und Unterlagen (`chat_nachricht`, `baustelle_unterlage`, `chat_gelesen`, `chat_uebersicht`/`chat_gelesen_setzen`/`chat_zurueckziehen`/`chat_demo_leeren`, Ordner `baustellen/`, Posteingang- und Push-Art `chat`) · 0067 Live-Standort (`firma.feierabend_min`, Tabelle `standort` ein Punkt je Team, `standort_melden`/`_pausieren`/`_demo`/`_aufraeumen`, Hilfen nur für die eigene Firma + `…_intern`, Fehlercode RPS01, pg_cron alle 5 Min., erster Lauf schaltet `funk_standort` überall aus) — **nächste freie Nummer: 0068** (0066 Chat und 0067 Standort sind vergeben; vor dem Anlegen `git pull`, damit nicht zwei dieselbe Nummer nehmen)
 archiv/regie-und-board/           Stand vom 20.09. als Nachschlagewerk — nicht mehr die Quelle (Regie ist zurück, hinter Schaltern)
 ```
 

@@ -3,6 +3,8 @@
  * «Karte» = Basiskarte hell (ruhig, modern — 25.10.2026 von Amir im Vergleich gewählt, statt der grauen Landeskarte),
  * «Luftbild» = Luftbild mit Strassen und Namen. Nur auf der Tageskarte im Büro geladen (Seite wird nachgeladen).
  * Keine Google-Konten, kein Schlüssel, keine Standortabfrage. Braucht WebGL — ohne steht ein Hinweis da.
+ * Mit Live-Standort (T-20, 0067) kommen die Teams als runde Punkte mit «vor X Min.» dazu — die Karte selbst fragt nie
+ * einen Ort ab, sie zeichnet nur, was das Büro aus der Datenbank liest.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -59,6 +61,15 @@ function werkhofElement(): HTMLElement {
   return h;
 }
 
+/** Live-Standort eines Teams (0067): runder Punkt, daneben Team und «vor X Min.». Älter als 5 Min. = blasser. */
+export interface TeamPunkt { id: string; team: string; lat: number; lon: number; text: string; alt: boolean }
+function teamElement(t: TeamPunkt): HTMLElement {
+  const h = document.createElement('div');
+  h.className = 'rp-icon';
+  h.innerHTML = `<div class="rp-team${t.alt ? ' rp-team-alt' : ''}" title="${schutz(`${t.team} · ${t.text}`)}"><span class="rp-team-punkt"></span><span class="rp-team-schild">${schutz(t.team)}<small>${schutz(t.text)}</small></span></div>`;
+  return h;
+}
+
 function passenAuf(m: maplibregl.Map, a: { grenzen: maplibregl.LngLatBounds; anzahl: number } | null) {
   if (!a || a.anzahl === 0) return;
   if (a.anzahl === 1) m.jumpTo({ center: a.grenzen.getCenter(), zoom: 15 });
@@ -84,8 +95,10 @@ const schluesselVon = (punkte: KartenPunkt[], werkhof: { lat: number; lon: numbe
  */
 let gemerkt: { m: maplibregl.Map; huelle: HTMLDivElement; luftbild: boolean } | null = null;
 
-export function Landkarte({ punkte, werkhof, wartet = false, auswahl, onAuswahl, luftbild, blase, onSchliessen }: {
+export function Landkarte({ punkte, werkhof, wartet = false, auswahl, onAuswahl, luftbild, blase, onSchliessen, teams = [] }: {
   punkte: KartenPunkt[];
+  /** Live-Standort der Teams (0067) — nur, wenn die Firma ihn hat und heute gezeigt wird */
+  teams?: TeamPunkt[];
   werkhof: { lat: number; lon: number; adresse: string | null } | null;
   /** Die Baustellen sind noch nicht geladen — die Karte lädt schon, wird aber erst mit den Punkten gezeigt */
   wartet?: boolean;
@@ -100,6 +113,7 @@ export function Landkarte({ punkte, werkhof, wartet = false, auswahl, onAuswahl,
   const punkteJetzt = useRef(punkte);
   const karte = useRef<maplibregl.Map | null>(null);
   const marken = useRef<maplibregl.Marker[]>([]);
+  const teamMarken = useRef<maplibregl.Marker[]>([]);
   const wahl = useRef(onAuswahl);
   useEffect(() => { wahl.current = onAuswahl; });
   const [ohneWebgl, setOhneWebgl] = useState(false);
@@ -190,6 +204,8 @@ export function Landkarte({ punkte, werkhof, wartet = false, auswahl, onAuswahl,
       m.off('movestart', bewegt);
       for (const x of marken.current) x.remove();
       marken.current = [];
+      for (const x of teamMarken.current) x.remove();
+      teamMarken.current = [];
       popup.current?.remove();
       popup.current = null;
       if (gemerkt?.huelle.parentElement === kasten) kasten.removeChild(gemerkt.huelle);
@@ -229,6 +245,15 @@ export function Landkarte({ punkte, werkhof, wartet = false, auswahl, onAuswahl,
       passen(m);
     }
   }, [punkte, werkhof, auswahl, schluessel]);
+
+  // Teams (Live-Standort) für sich: frischen jede Minute auf, ohne die Baustellen neu zu zeichnen oder den Ausschnitt zu ändern
+  const teamSchluessel = teams.map((t) => `${t.id}:${t.lat},${t.lon}:${t.text}:${t.alt}`).join('|');
+  useEffect(() => {
+    const m = karte.current;
+    if (!m) return;
+    for (const x of teamMarken.current) x.remove();
+    teamMarken.current = teams.map((t) => new maplibregl.Marker({ element: teamElement(t) }).setLngLat([t.lon, t.lat]).addTo(m));
+  }, [teamSchluessel]); // eslint-disable-line react-hooks/exhaustive-deps -- Schlüssel enthält alles, was gezeichnet wird
 
   // Baustellen da (nach dem Sprung oben): beim nächsten Bild prüfen, ob alles steht
   useEffect(() => {

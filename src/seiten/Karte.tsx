@@ -4,12 +4,16 @@
  *
  * Daten wie in der Planung: Einsätze (`jahresplan`), Leute des Tages (`besetzung` aus festen Teams und `einsatz_person`,
  * ohne Abwesende). Orte aus Verwaltung → Baustellen («Adresse prüfen», 0050) — ohne geprüften Ort steht die Baustelle in
- * einer eigenen Liste mit Link zum Nachtragen. Die Karte zeigt nur Baustellen, nie Personen (keine Standortverfolgung).
+ * einer eigenen Liste mit Link zum Nachtragen.
+ *
+ * Live-Standort (T-20, 0067, Entscheid Amir 03.12.2026): Nur mit dem Schalter `funk_standort` und nur für heute kommen
+ * die Teams als runde Punkte dazu («Team 2 · vor 3 Min.», pausiert ohne Ort). Es sind Teams, nicht Personen — gesendet
+ * vom Teamgerät während der Arbeitszeit, ohne Verlauf. Ohne Schalter fragt diese Seite nichts davon ab.
  */
 import { gemerkt, merken } from '../lib/merker';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarX2, ChevronLeft, ChevronRight, Clock, Flag, MapPinOff, MessageSquareText, Search, Users } from 'lucide-react';
+import { CalendarX2, ChevronLeft, ChevronRight, Clock, Flag, MapPinOff, MessageSquareText, Pause, Search, Users } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { Avatar } from '../ui/Dialog';
 import { supabase } from '../lib/supabase';
@@ -21,7 +25,11 @@ import { leuteAm, type KartenPerson } from '../lib/tageskarte';
 import { feiertag } from '../lib/feiertage';
 import { adresseText } from '../lib/adresse';
 import { punktPasst, punkteAm, wegeAm, type KartenPunkt, type PunktBaustelle } from '../lib/karte';
-import { eigeneFirma } from '../lib/einstellungen';
+import { eigeneFirma, funktion } from '../lib/einstellungen';
+import { sichtbareStandorte, veraltet, vorText, type TeamStandort } from '../lib/standort';
+import { standortDemo, standorteLaden } from '../lib/standort_dienst';
+import { istDemoFirma } from '../lib/demo';
+import type { TeamPunkt } from '../ui/Landkarte';
 import { FUNKTION_BUERO } from '../lib/benutzername';
 import { uhrzeit } from '../lib/zeiten';
 
@@ -40,7 +48,15 @@ const TAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freita
 interface Daten {
   punkte: { mitOrt: KartenPunkt[]; ohneOrt: KartenPunkt[] };
   werkhof: { lat: number; lon: number; adresse: string | null } | null;
+  /** Namen der Teams (für den Live-Standort) — fehlt in Zwischenständen von vorher */
+  teamNamen?: [string, string][];
 }
+
+/** Live-Standort (0067) neu lesen: jede Minute, solange die Seite sichtbar ist. */
+const STANDORT_TAKT_MS = 60_000;
+/** Älter als das: Punkt blasser (veraltet wird er erst nach 15 Min.). */
+const STANDORT_ALT_MS = 5 * 60_000;
+
 
 export function Karte() {
   const [params] = useSearchParams();
@@ -106,6 +122,7 @@ export function Karte() {
     const neu: Daten = {
       punkte: punkteAm({ einsaetze: p.data ?? [], teams, leute, personen }),
       werkhof: w && w.werkhof_lat != null && w.werkhof_lon != null ? { lat: w.werkhof_lat, lon: w.werkhof_lon, adresse: w.werkhof_adresse } : null,
+      teamNamen: teamZeilen.map((x) => [x.id, x.bezeichnung]),
     };
     if (!p.error) merken(`karte|${tag}`, neu);
     setDaten(neu);
@@ -114,6 +131,43 @@ export function Karte() {
   }, [tag, anfrage]);
   useEffect(() => { setAuswahl(null); void laden(); }, [laden]);
   useAuffrischen(() => laden(true));
+
+  // Live-Standort (0067): nur mit Schalter, nur heute, nur solange die Seite sichtbar ist
+  const heuteIso = iso(new Date());
+  const mitStandort = funktion('standort') && tag === heuteIso;
+  const [standorte, setStandorte] = useState<TeamStandort[]>([]);
+  const [standortFehler, setStandortFehler] = useState<string | null>(null);
+  const [jetzt, setJetzt] = useState(() => Date.now());
+  useEffect(() => {
+    if (!mitStandort) { setStandorte([]); return; }
+    let weg = false;
+    // Demo: Beispiel-Standorte höchstens einmal je Seitenbesuch nachsetzen (sie veralten nach 15 Min. wie echte)
+    let demoGesetzt = false;
+    const holen = async () => {
+      if (document.visibilityState !== 'visible') return;
+      let r = await standorteLaden();
+      // Demo-Firma: sind keine (mehr) da, einmal Beispiel-Standorte bei den heutigen Baustellen setzen
+      if (!weg && !r.fehler && r.daten.length === 0 && istDemoFirma() && !demoGesetzt) {
+        demoGesetzt = true;
+        const d = await standortDemo();
+        if (!d.fehler && d.anzahl > 0) r = await standorteLaden();
+      }
+      if (weg) return;
+      setStandorte(r.daten);
+      setStandortFehler(r.fehler);
+      setJetzt(Date.now());
+    };
+    void holen();
+    const uhr = setInterval(() => void holen(), STANDORT_TAKT_MS);
+    const sichtbar = () => { if (document.visibilityState === 'visible') void holen(); };
+    document.addEventListener('visibilitychange', sichtbar);
+    return () => { weg = true; clearInterval(uhr); document.removeEventListener('visibilitychange', sichtbar); };
+  }, [mitStandort]);
+  const namenMap = useMemo(() => new Map(daten?.teamNamen ?? []), [daten]);
+  const liveTeams = useMemo(() => (mitStandort ? sichtbareStandorte(standorte, jetzt, (id) => namenMap.get(id) ?? null) : []), [mitStandort, standorte, jetzt, namenMap]);
+  const teamPunkte: TeamPunkt[] = useMemo(() => liveTeams
+    .filter((s) => !s.pausiert && s.lat !== null && s.lon !== null && !veraltet(s.zeit, jetzt))
+    .map((s) => ({ id: s.team_id, team: s.team, lat: s.lat!, lon: s.lon!, text: vorText(s.zeit, jetzt), alt: jetzt - new Date(s.zeit).getTime() > STANDORT_ALT_MS })), [liveTeams, jetzt]);
 
   const sichtbar = useMemo(() => (daten ? daten.punkte.mitOrt.filter((p) => punktPasst(p, suche)) : []), [daten, suche]);
   const ohneOrt = useMemo(() => (daten ? daten.punkte.ohneOrt.filter((p) => punktPasst(p, suche)) : []), [daten, suche]);
@@ -131,7 +185,7 @@ export function Karte() {
         <header>
           <p className="lbl mb-0.5">Planung &amp; Daten</p>
           <h1 className="font-display text-2xl font-semibold">Karte</h1>
-          <p className="mt-1 text-sm text-ink3">Wo die Teams an einem Tag sind — je Baustelle ein Punkt mit Teams und Leuten.</p>
+          <p className="mt-1 text-sm text-ink3">Wo die Teams an einem Tag sind — je Baustelle ein Punkt mit Teams und Leuten.{mitStandort ? ' Runde Punkte: Live-Standort der Teamgeräte (Arbeitszeit).' : ''}</p>
         </header>
         {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">{fehler}</p>}
 
@@ -153,6 +207,7 @@ export function Karte() {
             </label>
 
             <div className="-mx-1 min-h-0 flex-1 space-y-2 overflow-y-auto px-1 pb-1">
+              {mitStandort && <LiveListe teams={liveTeams} jetzt={jetzt} fehler={standortFehler} />}
               {laedt && !daten && <p className="px-1 py-6 text-center text-sm text-ink3">Lädt …</p>}
               {leer && (
                 <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
@@ -204,7 +259,7 @@ export function Karte() {
           <section className="card relative order-1 h-[55vh] min-h-[360px] overflow-hidden p-0 lg:order-2 lg:h-[calc(100vh-200px)] lg:min-h-[520px]">
             <Suspense fallback={<p className="p-6 text-sm text-ink3">Karte lädt …</p>}>
               <Landkarte punkte={sichtbar} werkhof={daten?.werkhof ?? null} wartet={!daten && laedt} auswahl={auswahl} onAuswahl={(id) => setAuswahl(id)} luftbild={luftbild}
-                blase={gewaehlt && <TeamBlase punkt={gewaehlt} tag={tag} />} onSchliessen={() => setAuswahl(null)} />
+                blase={gewaehlt && <TeamBlase punkt={gewaehlt} tag={tag} />} onSchliessen={() => setAuswahl(null)} teams={teamPunkte} />
             </Suspense>
             {/* Teams auf mehreren Baustellen: der Tag in einer Zeile (21.11.2026) — die Linie auf der Karte zeigt den Weg */}
             {wege.length > 0 && (
@@ -232,6 +287,35 @@ export function Karte() {
         </div>
       </div>
     </Shell>
+  );
+}
+
+/**
+ * Live-Standort in der Liste (0067): je Team «vor X Min.» oder «pausiert». Ruhig, ohne Farbe ausser dem blauen Punkt —
+ * das ist eine Information, keine Aufgabe. Keine Teams: ein Satz, damit klar ist, dass die Funktion läuft.
+ */
+function LiveListe({ teams, jetzt, fehler }: { teams: (TeamStandort & { team: string })[]; jetzt: number; fehler: string | null }) {
+  return (
+    <div className="rounded-[14px] border border-line bg-white px-3 py-2.5">
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-ink2">
+        <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-white bg-steel shadow-[0_0_0_1px_rgb(43_108_176/0.35)]" aria-hidden="true" />
+        Live-Standort
+      </p>
+      {fehler ? <p className="mt-1 text-xs text-amber-deep">{fehler}</p>
+        : teams.length === 0 ? <p className="mt-1 text-xs text-ink3">Gerade teilt kein Teamgerät seinen Standort.</p>
+          : (
+            <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+              {teams.map((t) => (
+                <li key={t.team_id} className="inline-flex items-center gap-1">
+                  <span className="font-semibold text-ink">{t.team}</span>
+                  {t.pausiert
+                    ? <span className="inline-flex items-center gap-0.5 text-ink3"><Pause size={10} aria-hidden="true" />pausiert</span>
+                    : <span className="tabular-nums text-ink3">{vorText(t.zeit, jetzt)}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+    </div>
   );
 }
 
