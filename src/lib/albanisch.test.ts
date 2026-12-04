@@ -77,3 +77,11 @@ describe('Albanische Oberfläche (Baustelle)', () => {
     expect(['Heute', 'Früher', 'Gestern', 'Mi', 'Gelesen', 'Erledigt'].map(sq)).toEqual(['Sot', 'Më parë', 'Dje', 'Mër', 'Lexuar', 'U krye']);
   });
 });
+
+describe('Posteingang: Als erledigt markieren (T-24)', () => {
+  it('Knopf, Zustand und Rückgängig', () => {
+    expect(sq('Als erledigt markieren')).toBe('Shëno si të kryer');
+    expect(sq('Erledigt')).toBe('U krye');
+    expect(sq('Rückgängig')).toBe('Anulo');
+  });
+});

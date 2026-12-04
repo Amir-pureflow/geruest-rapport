@@ -15,8 +15,9 @@ import { Shell } from '../ui/Shell';
 import { useAnsicht } from '../lib/ansicht';
 import { iso } from '../lib/datum';
 import {
-  alsGelesen, ART_NAME, einzeiler, eintragText, FILTER_TEXT, FILTER_VON, filterDa, istNeu, istVonHeute, listenZeit,
-  naechsterSchritt, usePosteingang, vorschau, zeichenVon, zeitLang, type Eintrag, type PostFilter, type Zeichen,
+  alsErledigt, alsGelesen, ART_NAME, einzeiler, eintragText, FILTER_TEXT, FILTER_VON, filterDa, istNeu, istVonHeute,
+  kannErledigen, kannRueckgaengig, listenZeit, naechsterSchritt, usePosteingang, vorschau, wiederOffen, zeichenVon, zeitLang,
+  type Eintrag, type PostFilter, type Zeichen,
 } from '../lib/posteingang';
 
 const ZEICHEN: Record<Zeichen, { icon: LucideIcon; ton: string }> = {
@@ -40,8 +41,9 @@ function ZeichenFeld({ e }: { e: Eintrag }) {
   );
 }
 
-/** Rückfrage, Frist, Abweichung, fehlt und abgelehnter Nachtrag zeigen, wenn sie erledigt sind */
-const zeigtErledigt = (e: Eintrag) => !!e.erledigt_am && (e.art === 'rueckfrage' || e.art === 'frist' || e.art === 'abweichung' || e.art === 'fehlt' || (e.art === 'nachtrag' && e.inhalt.ergebnis === 'abgelehnt'));
+/** Rückfrage, Frist, Abweichung, fehlt und abgelehnter Nachtrag zeigen, wenn sie erledigt sind — und alles, was jemand
+ * von Hand als erledigt markiert hat (T-24) */
+const zeigtErledigt = (e: Eintrag) => !!e.erledigt_am && (!!e.erledigt_von || e.art === 'rueckfrage' || e.art === 'frist' || e.art === 'abweichung' || e.art === 'fehlt' || (e.art === 'nachtrag' && e.inhalt.ergebnis === 'abgelehnt'));
 
 const BREIT = '(min-width: 1024px)';
 function abonnierenBreite(cb: () => void) {
@@ -89,7 +91,7 @@ function Zeile({ e, an, zweiSpalten, heuteIso, jetzt, onWahl }: { e: Eintrag; an
   );
 }
 
-function Vorschau({ e, heuteIso, jetzt, onZiel }: { e: Eintrag | null; heuteIso: string; jetzt: Date; onZiel: (ziel: string) => void }) {
+function Vorschau({ e, heuteIso, jetzt, onZiel, erledigenGeht }: { e: Eintrag | null; heuteIso: string; jetzt: Date; onZiel: (ziel: string) => void; erledigenGeht: boolean }) {
   if (!e) {
     return (
       <div className="m-auto flex max-w-xs flex-col items-center gap-2 text-center text-ink3">
@@ -121,16 +123,30 @@ function Vorschau({ e, heuteIso, jetzt, onZiel }: { e: Eintrag | null; heuteIso:
           </p>
         )}
       </div>
-      <div className="flex items-center gap-4">
+      <div className={'flex flex-wrap items-center ' + (erledigenGeht ? 'gap-2' : 'gap-4')}>
         <button type="button" onClick={() => onZiel(t.ziel)}
           className="cta !inline-block !w-auto shrink-0 whitespace-nowrap !rounded-[12px] !px-[18px] !py-[10px] !text-[13.5px] !tracking-normal ![background:var(--color-accent)] !shadow-none hover:!shadow-[0_10px_22px_-10px_rgb(224_48_30/0.6)]">
           {naechsterSchritt(e)}
         </button>
-        {/* Zustand, kein Knopf: gelesen wird ein Eintrag beim Wählen; erledigt setzt die Datenbank (neu gesendet, bestätigt …) */}
-        <span className={'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] ' + (e.erledigt_am ? 'text-good-deep' : 'text-ink3')}>
-          <Check size={14} aria-hidden="true" />
-          {e.erledigt_am ? 'Erledigt' : 'Gelesen'}
-        </span>
+        {erledigenGeht && kannErledigen(e) ? (
+          // Konzept A: weisser Knopf mit feinem Rand neben dem roten (T-24, 0068)
+          <button type="button" onClick={() => alsErledigt([e.id])}
+            className="shrink-0 whitespace-nowrap rounded-[12px] border border-line bg-white px-[14px] py-[10px] text-[13.5px] leading-[normal] text-ink2 transition-colors hover:border-line-strong hover:text-ink">
+            Als erledigt markieren
+          </button>
+        ) : (
+          // Zustand, kein Knopf: gelesen wird ein Eintrag beim Wählen; erledigt von Hand oder von der Datenbank (bestätigt …)
+          <span className={'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] ' + (erledigenGeht ? 'ml-2 ' : '') + (e.erledigt_am ? 'text-good-deep' : 'text-ink3')} role="status">
+            <Check size={14} aria-hidden="true" />
+            {e.erledigt_am ? 'Erledigt' : 'Gelesen'}
+          </span>
+        )}
+        {erledigenGeht && kannRueckgaengig(e) && (
+          <button type="button" onClick={() => wiederOffen(e.id)}
+            className="shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[12px] text-ink3 underline decoration-line-strong underline-offset-[3px] transition-colors hover:text-ink">
+            Rückgängig
+          </button>
+        )}
       </div>
     </>
   );
@@ -238,7 +254,7 @@ export function Posteingang() {
         <div className={flaeche + ' flex h-[calc(100vh-150px)] min-h-[560px] bg-ground'}>
           <div className="flex w-[400px] shrink-0 flex-col border-r border-line bg-white">{liste}</div>
           <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-9 py-7">
-            <Vorschau e={gewaehlt} heuteIso={heuteIso} jetzt={jetzt} onZiel={(z) => navigate(z)} />
+            <Vorschau e={gewaehlt} heuteIso={heuteIso} jetzt={jetzt} onZiel={(z) => navigate(z)} erledigenGeht={p.kannErledigen} />
           </div>
         </div>
       ) : (

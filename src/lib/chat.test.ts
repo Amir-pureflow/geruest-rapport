@@ -138,9 +138,9 @@ describe('Posteingang: Eintrag «chat»', () => {
     erstellt_am: JETZT.toISOString(), geaendert_am: JETZT.toISOString(), erledigt_am: null, gelesen: false,
   } as unknown as Eintrag);
 
-  it('eine Nachricht: Baustelle im Titel, Absender und Text als Zeile, Ziel der Chat', () => {
+  it('eine Nachricht: Baustelle im Titel (ohne Konto-Nr.), Absender und Text als Zeile, Ziel der Chat', () => {
     const t = eintragText(e({ konto_nr: '903015', baustelle: 'Kramgasse 41', von: 'Team 2', text: 'Kran ist da.' }), '2026-12-04');
-    expect(t.titel).toBe('Neue Nachricht · 903015 Kramgasse 41');
+    expect(t.titel).toBe('Neue Nachricht · Kramgasse 41'); // T-24: Konto-Nr. nur im Fuss der Vorschau
     expect(t.zeilen).toEqual(['Team 2: Kran ist da.']);
     expect(t.ziel).toBe('/chat/b1');
   });
@@ -156,6 +156,7 @@ describe('Albanisch für den Chefmonteur', () => {
     expect(sq('Baustellen-Chat')).toBe('Biseda e kantierit');
     expect(sq('Neue Nachricht · 903015 Kramgasse 41')).toBe('Mesazh i ri · 903015 Kramgasse 41');
     expect(sq('3 neue Nachrichten · Kramgasse 41')).toBe('3 mesazhe të reja · Kramgasse 41');
+    expect(sq('Neue Nachricht · Kramgasse 41')).toBe('Mesazh i ri · Kramgasse 41');
     expect(sq('Alle 7 Baustellen ›')).toBe('Të gjithë 7 kantieret ›');
     expect(sq('1 Unterlage')).toBe('1 dokument');
     expect(sq('Verstanden')).toBe('Kuptova');

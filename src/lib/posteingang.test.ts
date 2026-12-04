@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { einzeiler, eintragText, empfaengerFuer, filterDa, FILTER_VON, istNeu, istVonHeute, listenZeit, naechsterSchritt, tagWort, vorschau, wannText, zeichenVon, zeitLang, type Eintrag, type PostArt } from './posteingang';
+import { einzeiler, eintragText, empfaengerFuer, filterDa, FILTER_VON, ICH, istNeu, kannErledigen, kannRueckgaengig, offeneAnwenden, istVonHeute, listenZeit, naechsterSchritt, tagWort, vorschau, wannText, zeichenVon, zeitLang, type Eintrag, type PostArt } from './posteingang';
 
 const HEUTE = '2026-10-23'; // Freitag
 
@@ -239,6 +239,9 @@ describe('Liste und Vorschau (T-23, Konzept A)', () => {
   it('Chat: Konto-Nr. und Baustelle im Fuss, Knopf «Antworten»', () => {
     const e = eintrag({ an: 'buero', art: 'chat', bezug_id: 'b1', inhalt: { anzahl: 3, baustelle: 'Kramgasse 41', konto_nr: '901974', von: 'Team 4', person: 'Drilon', text: 'Gerüst steht' } });
     const t = eintragText(e, HEUTE);
+    // T-24: Titel ohne Konto-Nr. (wie Konzept A), die Nummer steht nur im Fuss
+    expect(t.titel).toBe('3 neue Nachrichten · Kramgasse 41');
+    expect(t.titel).not.toContain('901974');
     expect(einzeiler(e, t)).toBe('Team 4: Gerüst steht');
     const v = vorschau(e, t);
     expect(v).toMatchObject({ kopf: 'Drilon schreibt', zeilen: ['Gerüst steht'], konto: '901974' });
@@ -260,5 +263,91 @@ describe('einzeiler ohne «→»-Hinweis', () => {
   it('Nachtrag: Baustelle · Arbeit · unterschrieben von …', () => {
     const e = eintrag({ an: 'buero', art: 'nachtrag', inhalt: { baustelle: 'Fassade Monbijoustrasse 55', taetigkeit: 'ergaenzen', ergebnis: 'unterschrieben', von: 'Marco Huber' } });
     expect(einzeiler(e, eintragText(e, HEUTE))).toBe('Fassade Monbijoustrasse 55 · ergänzen · unterschrieben von Marco Huber');
+  });
+});
+
+describe('Als erledigt markieren (T-24, 0068)', () => {
+  const JETZT = new Date('2026-12-04T09:00:00Z');
+
+  it('Knopf nur bei offenen Einträgen, «Rückgängig» nur bei von Hand erledigten', () => {
+    expect(kannErledigen(eintrag({ erledigt_am: null }))).toBe(true);
+    expect(kannErledigen(eintrag({ erledigt_am: '2026-12-04T08:00:00Z' }))).toBe(false);
+    // von der Datenbank erledigt (Rückfrage beantwortet, Nachtrag neu gesendet …): bleibt erledigt
+    expect(kannRueckgaengig(eintrag({ erledigt_am: '2026-12-04T08:00:00Z', erledigt_von: null }))).toBe(false);
+    expect(kannRueckgaengig(eintrag({ erledigt_am: '2026-12-04T08:00:00Z' }))).toBe(false);
+    expect(kannRueckgaengig(eintrag({ erledigt_am: '2026-12-04T08:00:00Z', erledigt_von: 'u1' }))).toBe(true);
+    expect(kannRueckgaengig(eintrag({ erledigt_am: null, erledigt_von: null }))).toBe(false);
+  });
+
+  it('erledigt zählt nicht mehr für die Glocke', () => {
+    const [e] = offeneAnwenden([eintrag({ id: 'a' })], { a: 'erledigt' }, JETZT);
+    expect(e.erledigt_am).toBe(JETZT.toISOString());
+    expect(e.erledigt_von).toBe(ICH);
+    expect(istNeu(e)).toBe(false);
+  });
+
+  it('noch nicht gespeichert (ohne Netz): bleibt nach dem Laden, wie getippt', () => {
+    const geladen = [eintrag({ id: 'a' }), eintrag({ id: 'b', erledigt_am: '2026-12-04T08:00:00Z', erledigt_von: 'u1' }), eintrag({ id: 'c' })];
+    const r = offeneAnwenden(geladen, { a: 'erledigt', b: 'offen' }, JETZT);
+    expect(r.map((x) => !!x.erledigt_am)).toEqual([true, false, false]);
+    expect(r[1].erledigt_von).toBeNull();
+    expect(r[2]).toBe(geladen[2]);
+  });
+
+  it('Rückgängig ändert nichts an einem von der Datenbank erledigten Eintrag; schon erledigt bleibt, wie es war', () => {
+    const sys = eintrag({ id: 's', erledigt_am: '2026-12-04T07:00:00Z', erledigt_von: null });
+    const hand = eintrag({ id: 'h', erledigt_am: '2026-12-04T07:00:00Z', erledigt_von: 'u2' });
+    const r = offeneAnwenden([sys, hand], { s: 'offen', h: 'erledigt' }, JETZT);
+    expect(r[0]).toBe(sys);
+    expect(r[1]).toBe(hand);
+  });
+
+  it('nichts offen: dieselbe Liste', () => {
+    const l = [eintrag({})];
+    expect(offeneAnwenden(l, {})).toBe(l);
+  });
+});
+
+describe('Erledigt genau einmal, keine falsche Systemhandlung (E-23, E-24)', () => {
+  const ERL = '2026-10-23T15:00:00Z';
+  const abgelehnt = (t: Partial<Eintrag>) => eintrag({ an: 'buero', art: 'nachtrag', bezug_id: 'z1', inhalt: { baustelle: 'Kramgasse 41', taetigkeit: 'ergaenzen', ergebnis: 'abgelehnt', text: 'Zu teuer' }, ...t });
+
+  it('Nachtrag abgelehnt, von Hand erledigt: kein «Neu gesendet» (nichts gesendet)', () => {
+    const e = abgelehnt({ erledigt_am: ERL, erledigt_von: 'u1' });
+    const t = eintragText(e, HEUTE);
+    expect(t.zeilen).not.toContain('Neu gesendet');
+    expect(t.zeilen.some((z) => z.endsWith('→'))).toBe(false);
+    expect(einzeiler(e, t)).toBe('Kramgasse 41 · ergänzen · «Zu teuer»');
+    expect(vorschau(e, t).zeilen).not.toContain('Neu gesendet');
+  });
+
+  it('Nachtrag abgelehnt, von der Datenbank erledigt (neu gesendet): «Neu gesendet» bleibt', () => {
+    const e = abgelehnt({ erledigt_am: ERL, erledigt_von: null });
+    expect(eintragText(e, HEUTE).zeilen.at(-1)).toBe('Neu gesendet');
+  });
+
+  it('fehlt erledigt: keine Zeile «Erledigt» (der Zustand steht schon in Liste und Vorschau)', () => {
+    for (const von of [null, 'u1']) {
+      const e = eintrag({ an: 'buero', art: 'fehlt', tag: HEUTE, erledigt_am: ERL, erledigt_von: von, inhalt: { team: 'Team 2', name: 'Luan Berisha' } });
+      const t = eintragText(e, HEUTE);
+      expect(t.zeilen).toEqual(['Vom Team gemeldet']);
+      expect(einzeiler(e, t)).toBe('Vom Team gemeldet');
+      expect(vorschau(e, t).zeilen).toEqual(['Vom Team gemeldet']);
+    }
+  });
+
+  it('Frist erledigt: nicht mehr «noch nicht bestätigt»', () => {
+    for (const von of [null, 'u1']) {
+      const e = eintrag({ an: 'buero', art: 'frist', erledigt_am: ERL, erledigt_von: von, inhalt: { nummer: 'RR-2026-0028', frist_bis: '2026-10-20' } });
+      expect(eintragText(e, HEUTE).zeilen).toEqual(['Frist bis Di 20.10.']);
+    }
+  });
+
+  it('keine Art schreibt «Erledigt» als Zeile — der Zustand steht nur einmal', () => {
+    const arten: PostArt[] = ['plan', 'korrektur', 'rueckfrage', 'bestaetigt', 'frist', 'abweichung', 'fehlt', 'nachtrag', 'chat'];
+    for (const art of arten) for (const von of [null, 'u1']) {
+      const t = eintragText(eintrag({ an: 'buero', art, tag: HEUTE, erledigt_am: ERL, erledigt_von: von, inhalt: { ergebnis: 'abgelehnt' } }), HEUTE);
+      expect(t.zeilen.map((z) => z.toLowerCase())).not.toContain('erledigt');
+    }
   });
 });

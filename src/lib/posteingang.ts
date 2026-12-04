@@ -45,6 +45,8 @@ export interface Eintrag {
   erstellt_am: string;
   geaendert_am: string;
   erledigt_am: string | null;
+  /** wer «Als erledigt markieren» gedrückt hat (0068); null = von der Datenbank erledigt (bestätigt, neu gesendet …) */
+  erledigt_von?: string | null;
   /** von diesem Zugang gelesen */
   gelesen: boolean;
 }
@@ -204,7 +206,10 @@ export function eintragText(e: Eintrag, heuteIso: string): EintragText {
     }
     case 'frist': {
       const frist = text(i.frist_bis);
-      const z = [baustelle, frist ? `Frist bis ${tagKurz(frist)} — noch nicht bestätigt` : 'Noch nicht bestätigt'];
+      // Erledigt (bestätigt oder von Hand): «noch nicht bestätigt» wäre dann vielleicht falsch — nur die Frist
+      const z = e.erledigt_am
+        ? [baustelle, frist ? `Frist bis ${tagKurz(frist)}` : null]
+        : [baustelle, frist ? `Frist bis ${tagKurz(frist)} — noch nicht bestätigt` : 'Noch nicht bestätigt'];
       return { titel: `Frist abgelaufen: ${nummer}`, zeilen: z.filter((x): x is string => !!x), ziel: regie };
     }
     case 'fehlt': {
@@ -213,7 +218,8 @@ export function eintragText(e: Eintrag, heuteIso: string): EintragText {
       const um = text(i.gemeldet_am) ? (() => { const d = new Date(String(i.gemeldet_am)); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; })() : null;
       return {
         titel: `${text(i.team) ?? 'Ein Team'}: ${text(i.name) ?? 'Jemand'} fehlt ${tag ? tagWort(tag, heuteIso) : ''}`.trim(),
-        zeilen: [um ? `Vom Team gemeldet um ${um}` : 'Vom Team gemeldet', e.erledigt_am ? 'Erledigt' : 'Ersatz vorschlagen und eintragen →'],
+        // Erledigt steht genau einmal — als Zustand in Liste und Vorschau, nicht nochmals als Zeile (E-24)
+        zeilen: [um ? `Vom Team gemeldet um ${um}` : 'Vom Team gemeldet', ...(e.erledigt_am ? [] : ['Ersatz vorschlagen und eintragen →'])],
         ziel: tag ? `/planung?woche=${iso(montag(ausIso(tag)))}` : '/planung',
       };
     }
@@ -223,16 +229,20 @@ export function eintragText(e: Eintrag, heuteIso: string): EintragText {
       const kopf = [baustelle, arbeit].filter(Boolean).join(' · ') || null;
       const ziel = e.bezug_id ? `/zusatzauftrag?auftrag=${e.bezug_id}` : '/zusatzauftrag';
       if (i.ergebnis === 'abgelehnt') {
-        const z = [kopf, text(i.text) ? `«${text(i.text)}»` : null, e.erledigt_am ? 'Neu gesendet' : 'Kunde anrufen, anpassen und neu senden →'];
+        // «Neu gesendet» nur, wenn die Datenbank erledigt hat (neuer Nachtrag gesendet); von Hand erledigt (E-23) ist nichts
+        // gesendet — dann keine Zeile, der Zustand «Erledigt» steht in Liste und Vorschau
+        const schritt = !e.erledigt_am ? 'Kunde anrufen, anpassen und neu senden →' : e.erledigt_von ? null : 'Neu gesendet';
+        const z = [kopf, text(i.text) ? `«${text(i.text)}»` : null, schritt];
         return { titel: 'Nachtrag abgelehnt', zeilen: z.filter((x): x is string => !!x), ziel };
       }
       const z = [kopf, text(i.von) ? `unterschrieben von ${text(i.von)}` : null, 'Jetzt einplanen →'];
       return { titel: 'Nachtrag unterschrieben', zeilen: z.filter((x): x is string => !!x), ziel };
     }
     case 'chat': {
-      // Baustellen-Chat (0066): je Baustelle ein Bündel, die letzte Nachricht mit Absender — Inhalt wie geschrieben
+      // Baustellen-Chat (0066): je Baustelle ein Bündel, die letzte Nachricht mit Absender — Inhalt wie geschrieben.
+      // Titel ohne Konto-Nr. (T-24, Konzept A: «3 neue Nachrichten · Kramgasse 41») — die Nummer steht im Fuss der Vorschau
       const n = zahl(i.anzahl) ?? 1;
-      const kopf = [text(i.konto_nr), baustelle].filter(Boolean).join(' ') || 'Baustelle';
+      const kopf = baustelle ?? 'Baustelle';
       const von = text(i.von);
       const was = text(i.text);
       return {
@@ -313,13 +323,18 @@ interface Stand {
   /** Tabelle fehlt (0051 nicht eingespielt) — dann keine Glocke */
   fehlt: boolean;
   fehler: string | null;
+  /** «Als erledigt markieren» geht (0068 eingespielt: Spalte `erledigt_von` gelesen) */
+  kannErledigen: boolean;
 }
 
-let stand: Stand = { schluessel: '', eintraege: [], geladen: false, fehlt: false, fehler: null };
+let stand: Stand = { schluessel: '', eintraege: [], geladen: false, fehlt: false, fehler: null, kannErledigen: false };
 const hoerer = new Set<() => void>();
 const setzen = (s: Stand) => { stand = s; hoerer.forEach((h) => h()); };
 
 const SPALTEN = 'id,an,team_id,mitarbeiter_id,art,tag,bezug_id,inhalt,erstellt_am,geaendert_am,erledigt_am,gelesen:posteingang_gelesen(gelesen_am)';
+/** Mit 0068: wer erledigt hat. Fehlt die Spalte (0068 nicht eingespielt), wird ohne sie geladen und es gibt keinen Knopf. */
+const SPALTEN_0068 = SPALTEN.replace('erledigt_am,', 'erledigt_am,erledigt_von,');
+let ohne0068 = false;
 /** Was älter ist, braucht niemand mehr in der Glocke (die Datenbank räumt nach 90 Tagen auf) */
 const TAGE_ZURUECK = 30;
 
@@ -327,6 +342,8 @@ type Zeile = Omit<Eintrag, 'gelesen'> & { gelesen?: { gelesen_am: string }[] | n
 
 const tabelleFehlt = (err: { code?: string; message?: string }) =>
   err.code === '42P01' || err.code === 'PGRST205' || /could not find the table|relation .* does not exist/i.test(err.message ?? '');
+const spalteFehlt = (err: { code?: string; message?: string }) =>
+  err.code === '42703' || err.code === 'PGRST204' || /erledigt_von/i.test(err.message ?? '');
 
 let laeuft: Promise<void> | null = null;
 let laeuftFuer = '';
@@ -338,7 +355,7 @@ export function posteingangLaden(ansicht: Ansicht | null): Promise<void> {
   if (key !== stand.schluessel) {
     // andere Ansicht oder anderes Team: erst den Vorrat zeigen, nicht die Einträge der vorigen
     const v = key ? vorratLesen<Eintrag[]>(`posteingang:${key}`) : null;
-    setzen({ schluessel: key, eintraege: v ?? [], geladen: !!v, fehlt: false, fehler: null });
+    setzen({ schluessel: key, eintraege: v ?? [], geladen: !!v, fehlt: false, fehler: null, kannErledigen: stand.kannErledigen });
   }
   if (!emp || !supabase || (emp.art === 'baustelle' && !emp.team && !emp.person)) {
     if (stand.schluessel === key && !stand.geladen) setzen({ ...stand, geladen: true });
@@ -350,27 +367,37 @@ export function posteingangLaden(ansicht: Ansicht | null): Promise<void> {
   laeuft = (async () => {
     try {
       const seit = addTage(new Date(), -TAGE_ZURUECK).toISOString();
-      let q = client.from('posteingang').select(SPALTEN).gte('geaendert_am', seit).order('geaendert_am', { ascending: false }).limit(100);
-      if (emp.art === 'buero') q = q.eq('an', 'buero');
-      else {
-        const teile: string[] = [];
-        if (emp.team) teile.push(`and(an.eq.team,team_id.eq.${emp.team})`);
-        if (emp.person) teile.push(`and(an.eq.person,mitarbeiter_id.eq.${emp.person})`);
-        q = q.or(teile.join(','));
+      const abfrage = (spalten: string) => {
+        let q = client.from('posteingang').select(spalten).gte('geaendert_am', seit).order('geaendert_am', { ascending: false }).limit(100);
+        if (emp.art === 'buero') q = q.eq('an', 'buero');
+        else {
+          const teile: string[] = [];
+          if (emp.team) teile.push(`and(an.eq.team,team_id.eq.${emp.team})`);
+          if (emp.person) teile.push(`and(an.eq.person,mitarbeiter_id.eq.${emp.person})`);
+          q = q.or(teile.join(','));
+        }
+        return q;
+      };
+      let { data, error } = await abfrage(ohne0068 ? SPALTEN : SPALTEN_0068);
+      if (error && !ohne0068 && spalteFehlt(error)) {
+        ohne0068 = true;
+        ({ data, error } = await abfrage(SPALTEN));
       }
-      const { data, error } = await q;
       if (schluessel(empfaengerFuer(ansicht)) !== key) return; // inzwischen gewechselt
       if (error) {
         if (tabelleFehlt(error)) setzen({ ...stand, eintraege: [], geladen: true, fehlt: true, fehler: null });
         else setzen({ ...stand, geladen: true, fehler: error.message });
         return;
       }
-      const eintraege = ((data ?? []) as unknown as Zeile[]).map(({ gelesen, ...z }) => ({ ...z, gelesen: (gelesen?.length ?? 0) > 0 }));
+      const roh = ((data ?? []) as unknown as Zeile[]).map(({ gelesen, ...z }) => ({ ...z, gelesen: (gelesen?.length ?? 0) > 0 }));
       // Eben als gelesen markiert, die Antwort war schneller als das Speichern: gelesen bleibt gelesen
       const schonGelesen = new Set(stand.eintraege.filter((x) => x.gelesen).map((x) => x.id));
-      for (const x of eintraege) if (schonGelesen.has(x.id)) x.gelesen = true;
+      for (const x of roh) if (schonGelesen.has(x.id)) x.gelesen = true;
+      // Erledigt/Rückgängig noch nicht gespeichert (ohne Netz): bleibt, wie getippt
+      const eintraege = offeneAnwenden(roh, offeneLesen());
       vorratSchreiben(`posteingang:${key}`, eintraege);
-      setzen({ schluessel: key, eintraege, geladen: true, fehlt: false, fehler: null });
+      setzen({ schluessel: key, eintraege, geladen: true, fehlt: false, fehler: null, kannErledigen: !ohne0068 });
+      void offeneSenden();
     } catch (err) {
       setzen({ ...stand, geladen: true, fehler: err instanceof Error ? err.message : String(err) });
     } finally {
@@ -391,6 +418,94 @@ export async function alsGelesen(ids: string[]): Promise<void> {
   await supabase.from('posteingang_gelesen').upsert(offen.map((id) => ({ eintrag_id: id })), { onConflict: 'eintrag_id,konto', ignoreDuplicates: true });
 }
 
+// ── Als erledigt markieren (T-24, Migration 0068, Konzept A) ───────────────────────────────────
+// Wie «gelesen»: sofort in der Anzeige, im Hintergrund gespeichert. Ohne Netz bleibt der Wunsch im Gerät liegen
+// (`vorrat:posteingang-erledigt`) und geht beim nächsten Laden raus. Erledigt gilt für den Eintrag, nicht je Zugang —
+// wie die Erledigung durch die Datenbank (Rückfrage beantwortet …). Erledigte zählen nicht für die Glocke (`istNeu`).
+
+/** Was das Gerät noch senden muss: je Eintrag «erledigt» oder «offen» (Rückgängig) */
+export type OffeneErledigung = Record<string, 'erledigt' | 'offen'>;
+const OFFEN_KEY = 'posteingang-erledigt';
+/** Steht für «von mir» bis zum nächsten Laden (dann liefert die Datenbank das Konto) */
+export const ICH = 'ich';
+
+const offeneLesen = (): OffeneErledigung => vorratLesen<OffeneErledigung>(OFFEN_KEY) ?? {};
+const offeneSchreiben = (o: OffeneErledigung) => vorratSchreiben(OFFEN_KEY, o);
+
+/** Knopf «Als erledigt markieren»: nur, solange der Eintrag offen ist. */
+export const kannErledigen = (e: Pick<Eintrag, 'erledigt_am'>): boolean => !e.erledigt_am;
+/** «Rückgängig» nur, wenn jemand von Hand erledigt hat — was die Datenbank erledigt hat (bestätigt, neu gesendet), bleibt. */
+export const kannRueckgaengig = (e: Pick<Eintrag, 'erledigt_am' | 'erledigt_von'>): boolean => !!e.erledigt_am && !!e.erledigt_von;
+
+/** Wendet noch nicht gespeicherte Erledigungen auf geladene Einträge an (rein, getestet). */
+export function offeneAnwenden(eintraege: Eintrag[], offen: OffeneErledigung, jetzt: Date = new Date()): Eintrag[] {
+  if (Object.keys(offen).length === 0) return eintraege;
+  return eintraege.map((e) => {
+    const w = offen[e.id];
+    if (w === 'erledigt' && !e.erledigt_am) return { ...e, erledigt_am: jetzt.toISOString(), erledigt_von: ICH };
+    if (w === 'offen' && e.erledigt_am && e.erledigt_von) return { ...e, erledigt_am: null, erledigt_von: null };
+    return e;
+  });
+}
+
+let sendetGerade = false;
+async function offeneSenden(): Promise<void> {
+  if (!supabase || sendetGerade || ohne0068) return;
+  const offen = offeneLesen();
+  const ids = Object.keys(offen);
+  if (ids.length === 0) return;
+  sendetGerade = true;
+  let neuLaden = false;
+  try {
+    const erledigen = ids.filter((id) => offen[id] === 'erledigt');
+    const fertig: string[] = [];
+    if (erledigen.length) {
+      const { data, error } = await supabase.rpc('posteingang_erledigen', { p_ids: erledigen });
+      // Ohne Netz kommt kein Code — dann beim nächsten Mal nochmals. Mit Code (gesperrt …) gilt die Antwort der Datenbank,
+      // ebenso wenn weniger erledigt wurde als gewünscht (nicht erlaubt oder schon von der Datenbank erledigt).
+      if (!error || error.code) { fertig.push(...erledigen); if (error || (typeof data === 'number' && data < erledigen.length)) neuLaden = true; }
+    }
+    for (const id of ids.filter((i) => offen[i] === 'offen')) {
+      const { data, error } = await supabase.rpc('posteingang_wieder_offen', { p_id: id });
+      if (!error || error.code) { fertig.push(id); if (error || data === false) neuLaden = true; }
+    }
+    if (fertig.length) {
+      const rest = offeneLesen();
+      // nur entfernen, was inzwischen nicht nochmals getippt wurde
+      for (const id of fertig) if (rest[id] === offen[id]) delete rest[id];
+      offeneSchreiben(rest);
+    }
+  } catch { /* ohne Netz: bleibt liegen */ } finally {
+    sendetGerade = false;
+  }
+  if (neuLaden) void posteingangNeuLaden();
+}
+
+/** Nach einer Ablehnung: den Stand der Datenbank zeigen (ohne Vorrat-Umweg). */
+let zuletztAnsicht: Ansicht | null = null;
+const posteingangNeuLaden = () => posteingangLaden(zuletztAnsicht);
+
+function erledigungSetzen(ids: string[], wunsch: 'erledigt' | 'offen'): void {
+  const offen = offeneLesen();
+  for (const id of ids) offen[id] = wunsch;
+  offeneSchreiben(offen);
+  const eintraege = offeneAnwenden(stand.eintraege, Object.fromEntries(ids.map((id) => [id, wunsch])));
+  setzen({ ...stand, eintraege });
+  vorratSchreiben(`posteingang:${stand.schluessel}`, eintraege);
+  void offeneSenden();
+}
+
+/** «Als erledigt markieren» — sofort in der Anzeige, gespeichert im Hintergrund (ohne Netz beim nächsten Laden). */
+export function alsErledigt(ids: string[]): void {
+  const offen = ids.filter((id) => stand.eintraege.some((e) => e.id === id && kannErledigen(e)));
+  if (offen.length) erledigungSetzen(offen, 'erledigt');
+}
+
+/** «Rückgängig» — nur für von Hand erledigte Einträge. */
+export function wiederOffen(id: string): void {
+  if (stand.eintraege.some((e) => e.id === id && kannRueckgaengig(e))) erledigungSetzen([id], 'offen');
+}
+
 function abonnieren(h: () => void) { hoerer.add(h); return () => { hoerer.delete(h); }; }
 
 /**
@@ -401,6 +516,7 @@ export function usePosteingang(ansicht: Ansicht | null): Stand & { neu: number }
   const s = useSyncExternalStore(abonnieren, () => stand);
   // Auch beim Wechsel des Teams neu laden (Teamgerät: Team erst nach dem Start gewählt — sonst blieb die Glocke leer)
   const key = schluessel(empfaengerFuer(ansicht));
+  zuletztAnsicht = ansicht;
   useEffect(() => { void posteingangLaden(ansicht); }, [ansicht, key]);
   useAuffrischen(() => posteingangLaden(ansicht), 60 * 1000);
   const aktuell = s.schluessel === key;
