@@ -62,17 +62,22 @@ export interface Einstellungen {
  * Zusatzfunktionen je Firma (0061) — kommen mit der Ausbaustufe für eine neue Gerüstbaufirma. Bei echten Firmen
  * stellt sie nur PureFlow ein (die Datenbank sperrt das Büro, `firma_schutz`), in der Demo-Firma das Büro selbst.
  */
-export type Zusatzfunktion = 'unterschrift' | 'nachtrag' | 'material' | 'serien' | 'chat' | 'standort';
+export type Zusatzfunktion = 'unterschrift' | 'nachtrag' | 'material' | 'serien' | 'chat' | 'standort' | 'leitstand';
 /** Alle Zusatzfunktionen in der Reihenfolge, in der sie in Verwaltung → Einstellungen stehen. */
-export const ZUSATZFUNKTIONEN: readonly Zusatzfunktion[] = ['unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'standort'];
+export const ZUSATZFUNKTIONEN: readonly Zusatzfunktion[] = ['unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'standort', 'leitstand'];
+/**
+ * Die sechs Schalter aus 0061 werden zusammen gelesen. `leitstand` (0070, T-27) für sich: fehlt nur diese Spalte, bleiben
+ * die übrigen gültig — sonst schaltete eine fehlende 0070 alle Zusatzfunktionen aus.
+ */
+const FUNKTIONEN_0061: readonly Zusatzfunktion[] = ['unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'standort'];
 /** Diese wirken nur, wenn die Firma mit Regie arbeitet (`erfassung === 'regie'`) — ohne Regie gibt es nichts zu unterschreiben. */
 export const NUR_MIT_REGIE: readonly Zusatzfunktion[] = ['unterschrift', 'nachtrag'];
 const FUNKTION_SPALTE: Record<Zusatzfunktion, string> = {
   unterschrift: 'funk_unterschrift', nachtrag: 'funk_nachtrag', material: 'funk_material',
-  serien: 'funk_serien', chat: 'funk_chat', standort: 'funk_standort',
+  serien: 'funk_serien', chat: 'funk_chat', standort: 'funk_standort', leitstand: 'funk_leitstand',
 };
 const FUNKTIONEN_AUS: Record<Zusatzfunktion, boolean> = {
-  unterschrift: false, nachtrag: false, material: false, serien: false, chat: false, standort: false,
+  unterschrift: false, nachtrag: false, material: false, serien: false, chat: false, standort: false, leitstand: false,
 };
 
 /** Nur echte `true` zählen — alles andere (fehlt, null, Unsinn im Speicher) ist aus. */
@@ -353,7 +358,7 @@ export async function funktionSetzen(name: Zusatzfunktion, an: boolean): Promise
   if (!firma) return 'Die Firma ist noch nicht geladen. Seite neu laden und nochmals versuchen.';
   const { data, error } = await supabase.from('firma').update({ [FUNKTION_SPALTE[name]]: an }).eq('id', firma.id).select('id');
   if (error) {
-    if (funktionSpalteFehlt(error)) return 'Die Datenbank kennt die Zusatzfunktionen noch nicht — Migration 0061 fehlt.';
+    if (funktionSpalteFehlt(error)) return name === 'leitstand' ? 'Die Datenbank kennt den Leitstand noch nicht — Migration 0070 fehlt.' : 'Die Datenbank kennt die Zusatzfunktionen noch nicht — Migration 0061 fehlt.';
     if (error.code === '42501' || /nur PureFlow/i.test(error.message)) return 'Zusatzfunktionen stellt PureFlow ein.';
     return /row-level security|permission denied/i.test(error.message)
       ? 'Die Datenbank lässt das nicht zu — Einstellungen ändert nur das Büro.'
@@ -453,13 +458,19 @@ export async function einstellungenLaden(): Promise<Einstellungen> {
   notizGelesen = npWert !== undefined;
   // Zusatzfunktionen (0061) für sich: nur wenn die Spalte wirklich fehlt, sind alle aus und «Migration fehlt» gilt.
   // Jede andere Störung (kein Netz, Zeitlimit) = letzter bekannter Stand, ohne Aussage über die Migration.
-  const fk = await supabase.from('firma').select(ZUSATZFUNKTIONEN.map((f) => FUNKTION_SPALTE[f]).join(',')).eq('id', r.id).limit(1);
+  const fk = await supabase.from('firma').select(FUNKTIONEN_0061.map((f) => FUNKTION_SPALTE[f]).join(',')).eq('id', r.id).limit(1);
   const fkZeile = !fk.error && fk.data?.[0] ? fk.data[0] : null;
   const fkSpalteFehlt = !!fk.error && funktionSpalteFehlt(fk.error);
   funktionenGelesen = fkZeile ? true : fkSpalteFehlt ? false : null;
-  const funktionen = fkZeile
+  const funktionen0061 = fkZeile
     ? funktionenAus(fkZeile, (f) => FUNKTION_SPALTE[f])
     : fkSpalteFehlt ? FUNKTIONEN_AUS : zwischenspeicher.funktionen;
+  // Leitstand (0070) für sich: Spalte fehlt = aus; kurz kein Netz = letzter Stand
+  const ls = await supabase.from('firma').select('funk_leitstand').eq('id', r.id).limit(1);
+  const lsZeile = !ls.error && ls.data?.[0] ? (ls.data[0] as { funk_leitstand: unknown }) : null;
+  const leitstand = lsZeile ? lsZeile.funk_leitstand === true
+    : ls.error && funktionSpalteFehlt(ls.error) ? false : zwischenspeicher.funktionen?.leitstand === true;
+  const funktionen = { ...funktionen0061, leitstand };
   // Feierabend (0067, Live-Standort) für sich: fehlt die Spalte, gilt 18:00; kurz kein Netz = letzter Stand
   const fa = await supabase.from('firma').select('feierabend_min').eq('id', r.id).limit(1);
   const faWert = !fa.error && fa.data?.[0] ? gueltigerFeierabend((fa.data[0] as { feierabend_min: unknown }).feierabend_min) : null;

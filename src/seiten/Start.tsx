@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AlarmClock, CalendarCheck, Mail, Users } from 'lucide-react';
 import { freiGrund, naechsterArbeitstag } from '../lib/feiertage';
@@ -14,10 +14,11 @@ import { Kachel, NavKarte } from '../ui/Karten';
 import { navFuer } from '../ui/Shell';
 import { DiagrammKarte, WochenTeams, ZusatzStufen } from '../ui/Diagramm';
 import { TeamBoard } from '../ui/TeamBoard';
-import { regieStart, teamStand, wochenTeams, type TeamStand, type WochenTag } from '../lib/kennzahlen';
-import { regieZustand, type RegieKachel, type ZusatzUebersicht } from '../lib/zusatzuebersicht';
+import { einsatzHeute, freigabeWoche, leitTeams, regieStart, teamStand, wochenTeams, type TeamStand, type WochenTag } from '../lib/kennzahlen';
+import { LeitKopf, StartLeitstand, type LeitDaten } from './StartLeitstand';
+import { regieZustand, type BrauchtDich, type RegieKachel, type ZusatzUebersicht } from '../lib/zusatzuebersicht';
 import { useAnsicht } from '../lib/ansicht';
-import { einstellungen, gelbePersonen } from '../lib/einstellungen';
+import { einstellungen, funktion, gelbePersonen } from '../lib/einstellungen';
 import { formatChf } from '../lib/tarif';
 import { StartChef } from './StartChef';
 import { StartMonteur } from './StartMonteur';
@@ -64,6 +65,8 @@ interface FreierTag {
 interface StartDaten {
   k: Kennzahlen; rz: RegieZahlen | null; woche: WochenTag[] | null;
   stand: TeamStand[] | null; frei: FreierTag | null; freigabeMo: Date;
+  /** Nur mit Leitstand (0070, T-27): Einträge der Freigabe-Woche, Teams, heute geplante Baustellen */
+  leit?: LeitDaten | null; einsatz?: Record<string, string[]> | null;
 }
 const WOCHENTAG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 
@@ -92,6 +95,8 @@ function ueberTage(zeilen: UeberZeile[], regie: boolean): number {
 interface RegieZahlen {
   kachel: RegieKachel;
   zusatz: ZusatzUebersicht;
+  /** Karte «Braucht dich» im Leitstand (T-27) */
+  braucht?: BrauchtDich[];
 }
 
 /** Ein Satz pro Bereich fürs Handy-Menü — die Reihenfolge kommt aus der Seitenleiste (eine Ordnung für beide). */
@@ -127,9 +132,13 @@ export function Start() {
  */
 function StartBauf() {
   const regie = einstellungen().erfassung === 'regie';
+  // Leitstand am PC (T-27, 0070): nur mit dem Schalter der Firma — ohne ihn bleibt die Seite genau wie bisher
+  const leitstandAn = funktion('leitstand');
+  const darfFreigeben = useAnsicht() === 'bauf';
   // Zwischenspeicher (15.11.2026): zurück auf die Startseite = sofort der letzte Stand, geladen wird still dahinter
   // «start2» seit Konzept A (03.12.2026): die Regie-Zahlen haben eine neue Form, ein alter Stand passt nicht mehr
-  const schluessel = `start2|${iso(new Date())}|${regie ? 'r' : 'w'}`;
+  // «start3» seit dem Leitstand (T-27): dazu Woche, Teams und Einsatz
+  const schluessel = `start3|${iso(new Date())}|${regie ? 'r' : 'w'}${leitstandAn ? 'l' : ''}`;
   const [vorher] = useState(() => gemerkt<StartDaten>(schluessel));
   const [k, setK] = useState<Kennzahlen | null>(vorher?.k ?? null);
   const [rz, setRz] = useState<RegieZahlen | null>(vorher?.rz ?? null);
@@ -140,14 +149,17 @@ function StartBauf() {
   const [woche, setWoche] = useState<WochenTag[] | null>(vorher?.woche ?? null);
   const [stand, setStand] = useState<TeamStand[] | null>(vorher?.stand ?? null);
   const [frei, setFrei] = useState<FreierTag | null>(vorher?.frei ?? null);
+  const [leit, setLeit] = useState<LeitDaten | null>(vorher?.leit ?? null);
+  const [einsatz, setEinsatz] = useState<Record<string, string[]> | null>(vorher?.einsatz ?? null);
+  const [leitFehler, setLeitFehler] = useState('');
   const heute = new Date();
   const vorwoche = iso(addTage(montag(heute), -7));
   // Montag der Woche, die in der Freigabe-Karte steht — automatisch die älteste mit offenen Freigaben
   const [freigabeMo, setFreigabeMo] = useState<Date>(() => vorher?.freigabeMo ?? montag(new Date()));
   // Jeden neuen Stand merken
   useEffect(() => {
-    if (k) merken<StartDaten>(schluessel, { k, rz, woche, stand, frei, freigabeMo });
-  }, [schluessel, k, rz, woche, stand, frei, freigabeMo]);
+    if (k) merken<StartDaten>(schluessel, { k, rz, woche, stand, frei, freigabeMo, leit, einsatz });
+  }, [schluessel, k, rz, woche, stand, frei, freigabeMo, leit, einsatz]);
   const anfrage = useNeuesteAnfrage();
 
   /**
@@ -261,6 +273,20 @@ function StartBauf() {
     setWoche(w);
     setStand(ts);
 
+    // Leitstand (T-27): dieselbe Woche wie die Freigabe-Karte, mit den Regeln der Wochenübersicht. Eigener Fehler —
+    // stolpert er, bleibt der Rest stehen
+    if (leitstandAn) {
+      try {
+        const [ein, tms, plan] = await Promise.all([freigabeWoche(c, montag(freigabeBezug), regie), leitTeams(c), einsatzHeute(c, heuteIso)]);
+        if (!aktuell()) return;
+        setLeit({ eintraege: ein, teams: tms });
+        setEinsatz(plan);
+        setLeitFehler('');
+      } catch (e: unknown) {
+        if (aktuell()) setLeitFehler(e instanceof Error ? e.message : String(e));
+      }
+    }
+
     if (!regie) return;
     // Regie-Teil: eigener Block, eigene Fehlerbehandlung — stolpert er, bleibt der Rest der Seite stehen
     try {
@@ -272,14 +298,25 @@ function StartBauf() {
       // Ein früherer Stand bleibt stehen, aber mit Hinweis (regieZustand → «veraltet»); ohne Stand «–» und Meldung
       if (aktuell()) setRegieFehler(e instanceof Error ? e.message : String(e));
     }
-  }, [regie, anfrage]);
+  }, [regie, anfrage, leitstandAn]);
   useEffect(() => { void laden(); }, [laden]);
   useAuffrischen(laden);
 
+  // Mit Leitstand ab lg die Tabelle; Handy und iPad (unter lg) sehen alles wie bisher. Ohne Schalter kein Umbau.
+  const mobil = (inhalt: ReactNode) => (leitstandAn ? <div className="space-y-5 lg:hidden">{inhalt}</div> : inhalt);
+  const vorwochePruefen = (klasse: string) => !regie && k && k.aelterOffen > 0 && (
+    <Link to={`/cockpit?woche=${iso(freigabeMo)}`} className={klasse}>Vorwoche prüfen</Link>
+  );
+
   return (
-    <Shell>
+    <Shell breitAbPc={leitstandAn}>
       <div className="space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        {leitstandAn && (
+          <div className="hidden lg:block">
+            <LeitKopf heute={heute} rechts={vorwochePruefen('cta w-auto shrink-0 px-5 py-2.5')} />
+          </div>
+        )}
+        <header className={'flex flex-wrap items-start justify-between gap-x-4 gap-y-2' + (leitstandAn ? ' lg:hidden' : '')}>
           <div className="min-w-0">
             <p className="lbl mb-0.5">Bauführer</p>
             <h1 className="font-display text-2xl font-semibold md:text-3xl">{lang(heute)}</h1>
@@ -288,11 +325,7 @@ function StartBauf() {
             </p>
           </div>
           {/* «verbunden» und «+ Zusatzarbeit» sind weg (Amir 15.11.2026). Bleibt nur der Hinweis auf offene Vorwochen. */}
-          {!regie && k && k.aelterOffen > 0 && (
-            <Link to={`/cockpit?woche=${iso(freigabeMo)}`} className="cta hidden w-auto shrink-0 px-5 py-2.5 md:block">
-              Vorwoche prüfen
-            </Link>
-          )}
+          {vorwochePruefen('cta hidden w-auto shrink-0 px-5 py-2.5 md:block')}
         </header>
 
         {/* Handy: der Anruf ist das Dringendste — der Kunde ist noch am Telefon (seit 08.10. auch ohne Regie) */}
@@ -315,6 +348,19 @@ function StartBauf() {
             Kennzahlen konnten nicht geladen werden: {fehler} <button type="button" className="ml-2 font-semibold underline" onClick={() => void laden()}>Nochmals</button>
           </p>
         )}
+        {leitstandAn && k && (
+          <div className="hidden lg:block">
+            <StartLeitstand
+              k={k} regie={regie} rz={rz} regieFehler={regieFehler} leit={leit} leitFehler={leitFehler} einsatz={einsatz}
+              stand={stand} frei={frei} freigabeMo={freigabeMo} heute={heute} darfFreigeben={darfFreigeben} neuLaden={laden}
+            />
+          </div>
+        )}
+        {leitstandAn && !k && !fehler && supabase && (
+          <div className="hidden h-[140px] animate-pulse rounded-[18px] bg-surface-2 lg:block" aria-busy="true" />
+        )}
+
+        {mobil(<>
         {!k && !fehler && supabase && (
           <div className={'grid grid-cols-2 gap-3 ' + (regie ? 'lg:grid-cols-4' : 'md:grid-cols-3')} aria-busy="true">
             {Array.from({ length: regie ? 4 : 3 }, (_, i) => (
@@ -439,6 +485,7 @@ function StartBauf() {
             <TeamBoard teams={stand} />
           </div>
         )}
+        </>)}
 
         {/* Handy: Karten je Bereich. Ab iPad steht die Bereichsleiste in der Kopfzeile (Shell). */}
         <nav className="md:hidden">

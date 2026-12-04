@@ -11,7 +11,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addTage, iso, montag, WOCHENTAGE, kurz } from './datum';
 import { gelbePersonen } from './einstellungen';
 import { alle } from './abfrage';
-import { AUFTRAG_SPALTEN, AUFTRAG_SPALTEN_MIT_BIS, AUFTRAG_SPALTEN_OHNE_NACHTRAG, RAPPORT_SPALTEN, regieKachel, zusatzUebersicht, type AuftragStand, type RapportZeile, type RegieKachel, type ZusatzUebersicht } from './zusatzuebersicht';
+import { AUFTRAG_SPALTEN, AUFTRAG_SPALTEN_MIT_BIS, AUFTRAG_SPALTEN_OHNE_NACHTRAG, RAPPORT_SPALTEN, brauchtDich, regieKachel, zusatzUebersicht, type AuftragStand, type BrauchtDich, type RapportZeile, type RegieKachel, type ZusatzUebersicht } from './zusatzuebersicht';
+import type { FreigabeEintrag } from './freigabe';
+import type { LeitTeam } from './leitstand';
 
 export interface WochenTag {
   label: string;
@@ -175,6 +177,54 @@ export async function teamStand(c: SupabaseClient, datum: Date): Promise<TeamSta
     .sort((a, b) => a.bezeichnung.localeCompare(b.bezeichnung, 'de', { numeric: true }));
 }
 
+/**
+ * Leitstand (T-27): alle Zeiteinträge der Freigabe-Woche mit genau dem, was die Regeln in lib/freigabe.ts brauchen —
+ * dieselbe Grundlage wie die Wochenübersicht, nur schlanker. Seitenweise; ein Fehler wirft.
+ */
+export async function freigabeWoche(c: SupabaseClient, mo: Date, regie: boolean): Promise<FreigabeEintrag[]> {
+  type Zeile = Omit<FreigabeEintrag, 'mitarbeiter' | 'tagesmeldung'> & {
+    mitarbeiter_id: string | null;
+    tagesmeldung: FreigabeEintrag['tagesmeldung'] | FreigabeEintrag['tagesmeldung'][];
+  };
+  const spalten = 'id,normal_min,ueber_min,status,mitarbeiter_id,tagesmeldung:tagesmeldung_id!inner(id,datum,normalfall,abweichung_typ,wer_hats_gewollt,team:team_id(id),baustelle:baustelle_id(id)' +
+    (regie ? ',regie_entscheid,regierapport(id)' : '') + ')';
+  const data = await alle<Zeile>((von, bis) => c.from('zeiteintrag').select(spalten)
+    .gte('tagesmeldung.datum', iso(mo)).lte('tagesmeldung.datum', iso(addTage(mo, 6))).order('id').range(von, bis));
+  return data.map((z) => {
+    const tm = Array.isArray(z.tagesmeldung) ? z.tagesmeldung[0] : z.tagesmeldung;
+    return { id: z.id, normal_min: z.normal_min ?? 0, ueber_min: z.ueber_min ?? 0, status: z.status, mitarbeiter: { id: z.mitarbeiter_id ?? 'ohne' }, tagesmeldung: tm };
+  });
+}
+
+/** Alle Teams (auch inaktive: ein Team, das ruht, kann in der Woche noch Stunden haben) mit Chefmonteur. */
+export async function leitTeams(c: SupabaseClient): Promise<LeitTeam[]> {
+  const { data, error } = await c.from('team').select('id,bezeichnung,aktiv,chefmonteur:chefmonteur_id(name)');
+  if (error) throw new Error(error.message);
+  type T = { id: string; bezeichnung: string; aktiv: boolean; chefmonteur: { name: string } | { name: string }[] | null };
+  return ((data ?? []) as unknown as T[]).map((t) => {
+    const chef = Array.isArray(t.chefmonteur) ? t.chefmonteur[0] : t.chefmonteur;
+    return { id: t.id, bezeichnung: t.bezeichnung, aktiv: t.aktiv, chef: chef?.name ?? null };
+  });
+}
+
+/**
+ * Wo die Teams heute eingeplant sind (Jahresplan) — für «Heute im Einsatz», bevor jemand gemeldet hat.
+ * Team-ID → Baustellen (Bezeichnung, sonst «Konto …»).
+ */
+export async function einsatzHeute(c: SupabaseClient, tagIso: string): Promise<Record<string, string[]>> {
+  const { data, error } = await c.from('jahresplan').select('team_id,baustelle:baustelle_id(konto_nr,bezeichnung)').lte('von', tagIso).gte('bis', tagIso);
+  if (error) throw new Error(error.message);
+  type Z = { team_id: string; baustelle: { konto_nr: string; bezeichnung: string | null } | { konto_nr: string; bezeichnung: string | null }[] | null };
+  const out: Record<string, string[]> = {};
+  for (const z of (data ?? []) as unknown as Z[]) {
+    const b = Array.isArray(z.baustelle) ? z.baustelle[0] : z.baustelle;
+    if (!b) continue;
+    const name = b.bezeichnung || `Konto ${b.konto_nr}`;
+    out[z.team_id] = [...new Set([...(out[z.team_id] ?? []), name])];
+  }
+  return out;
+}
+
 /* ───────────────────────────── Regie (nur mit MODUS_ERFASSUNG = regie) ───────────────────────────── */
 
 /**
@@ -183,7 +233,7 @@ export async function teamStand(c: SupabaseClient, datum: Date): Promise<TeamSta
  * Regierapporte: alle offenen (Entwurf, beim Kunden — ohne Zeitgrenze, damit «Beim Kunden» überall gleich zählt) und
  * die in den letzten `tageZurueck` Tagen bestätigten. Ein Fehler wirft — die Startseite zeigt ihn.
  */
-export async function regieStart(c: SupabaseClient, heuteIso: string, tageZurueck = 60): Promise<{ kachel: RegieKachel; zusatz: ZusatzUebersicht }> {
+export async function regieStart(c: SupabaseClient, heuteIso: string, tageZurueck = 60): Promise<{ kachel: RegieKachel; zusatz: ZusatzUebersicht; braucht: BrauchtDich[] }> {
   const seit = new Date();
   seit.setDate(seit.getDate() - tageZurueck);
   // Sicht noch ohne 0063 (Nachtrag): dieselbe Abfrage ohne `nachtrag_stand`, statt die ganze Karte zu verlieren
@@ -195,7 +245,7 @@ export async function regieStart(c: SupabaseClient, heuteIso: string, tageZuruec
     alle<RapportZeile>((von, bis) => c.from('regierapport').select(RAPPORT_SPALTEN).eq('status', 'bestaetigt').gte('bestaetigt_am', seit.toISOString()).order('id').range(von, bis)),
   ]);
   const rapporte = [...offen, ...bestaetigt];
-  return { kachel: regieKachel(rapporte, heuteIso), zusatz: zusatzUebersicht(auftraege, rapporte, heuteIso) };
+  return { kachel: regieKachel(rapporte, heuteIso), zusatz: zusatzUebersicht(auftraege, rapporte, heuteIso), braucht: brauchtDich(auftraege, rapporte, heuteIso) };
 }
 
 export interface RegieMonat {

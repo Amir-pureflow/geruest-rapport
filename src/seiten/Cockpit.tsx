@@ -8,7 +8,7 @@ import { alle } from '../lib/abfrage';
 import { useAuffrischen, useNeuesteAnfrage } from '../lib/auffrischen';
 import { addTage, iso, kurz as ch, kw, montag, stunden } from '../lib/datum';
 import { aufteilen as aufteilenTag } from '../lib/zeiten';
-import { gelbePersonen, markierenAbMin, normaltagMin, znueni } from '../lib/einstellungen';
+import { markierenAbMin, normaltagMin, znueni } from '../lib/einstellungen';
 import { ausSpalten, kannPauseAbziehen, pauseAbgezogen, pauseAbziehen, pauseZaehlen, spannenMinuten, uhrzeit, zeitenText, zuSpalten } from '../lib/zeiten';
 import { useAnsicht } from '../lib/ansicht';
 import { einstellungen } from '../lib/einstellungen';
@@ -16,6 +16,7 @@ import { formatChf } from '../lib/tarif';
 import { positionenAusEintraegen, summe as positionenSumme } from '../lib/regie';
 import { initialen, teamFarbe, teamKuerzel } from '../lib/teamStil';
 import { gemerkt, merken } from '../lib/merker';
+import { OHNE_TEAM, hinweisKontext, laengerOhneKunde, leereTage, ohneHinweis, ohneHinweisTage, rpcFehlt, teamTage, teamVon, ueberGelb as ueberGelbK, zeitFreigeben, type TeamTag, type ZellStatus } from '../lib/freigabe';
 
 /**
  * Phase 3 — Wochenübersicht des Bauführers.
@@ -96,12 +97,7 @@ const REGIE_GRUND: Record<string, string> = {
 const RAPPORT_STAND: Record<string, string> = { entwurf: 'Entwurf', versendet: 'beim Kunden', rueckfrage: 'Rückfrage', frist_abgelaufen: 'Frist abgelaufen', bestaetigt: 'bestätigt' };
 
 interface Team { id: string; bezeichnung: string; aktiv: boolean; chefmonteur: { name: string } | null }
-/** Zeile für Meldungen ohne Team (alte Daten) — damit keine Stunde verschwindet */
-const OHNE_TEAM = '';
-/** Das Team, in dessen Zeile ein Eintrag gehört: das Team seiner Meldung. */
-const teamVon = (e: { tagesmeldung: { team: { id: string } | null } }) => e.tagesmeldung.team?.id ?? OHNE_TEAM;
-
-type ZellStatus = 'leer' | 'gruen' | 'gelb' | 'rot' | 'frei';
+// Regeln für «ohne Hinweis» und das Freigeben stehen in lib/freigabe.ts (T-27: auch die Startseite gibt frei)
 type Filter = 'zutun' | 'alle';
 
 const TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -112,18 +108,11 @@ const FELD: Record<string, string> = { normal_min: 'Normalzeit', ueber_min: 'Üb
 /** Grund im freigabe_log beim Znüni-Abzug (09.10.2026) — fest, wie die übrigen Korrekturgründe. */
 const ZNUENI_GRUND = { ab: 'Pause am Morgen abgezogen', zurueck: 'Pause am Morgen wieder gezählt (Abzug zurückgenommen)' };
 const ABWEICHUNG_KURZ: Record<string, string> = { zusaetzlich: 'Regie ausgeführt', warten: 'warten müssen', kaputt: 'etwas kaputt', laenger: 'länger gearbeitet' };
-/** «länger» (alte Daten) erklärt den langen Tag — kein eigener Hinweis. */
-const laengerOhneKunde = (tm: { abweichung_typ: string | null; wer_hats_gewollt: string | null }) => tm.abweichung_typ === 'laenger' && tm.wer_hats_gewollt !== 'kunde';
-/** Überstunden sind der Hinweis: der Bauführer liest die Sprachnotiz und gibt frei. Ob etwas verrechnet wird, entscheidet er in SORBA (20.09.). */
-const hatUeberstunden = (e: { ueber_min: number; tagesmeldung: { normalfall: boolean } }) => e.tagesmeldung.normalfall && e.ueber_min > 0;
 const SPRACHE: Record<string, string> = { de: 'Deutsch', sq: 'Albanisch', pt: 'Portugiesisch', it: 'Italienisch', fr: 'Französisch', es: 'Spanisch', ar: 'Arabisch', pl: 'Polnisch', en: 'Englisch' };
 /** Normaler Tag + Abweichung sind zwei Meldungen und richtig so. Verdächtig ist nur: der normale Tag mehrfach. */
 function doppelteNormalmeldungen(liste: Eintrag[]): number {
   return new Set(liste.filter((e) => e.tagesmeldung.normalfall).map((e) => e.tagesmeldung.id)).size;
 }
-const ZEHN_STUNDEN_MIN = 600;
-/** Rang für «schlechtester Status des Tages» und für die Sortierung der Teams. */
-const RANG: Record<ZellStatus, number> = { rot: 4, gelb: 3, gruen: 2, frei: 1, leer: 0 };
 
 function kurzName(name: string): string {
   const teile = name.trim().split(' ');
@@ -345,84 +334,14 @@ export function Cockpit() {
     void supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null));
   }, []);
 
-  // Raster: Team der Meldung → Tag → Person → Einträge. Eine Person kann in derselben Woche in mehreren Teamzeilen
-  // stehen (Gast, versetzt) — jede Zelle zeigt nur, was in diesem Team gemeldet wurde (13.10.2026).
-  const zellen = useMemo(() => {
-    const m = new Map<string, Map<string, Map<string, Eintrag[]>>>();
-    for (const e of eintraege) {
-      const team = m.get(teamVon(e)) ?? new Map<string, Map<string, Eintrag[]>>();
-      const tag = team.get(e.tagesmeldung.datum) ?? new Map<string, Eintrag[]>();
-      tag.set(e.mitarbeiter.id, [...(tag.get(e.mitarbeiter.id) ?? []), e]);
-      team.set(e.tagesmeldung.datum, tag);
-      m.set(teamVon(e), team);
-    }
-    return m;
-  }, [eintraege]);
-
   /**
-   * Personen-Tage (`id|datum`) über 10 h, die das Team nicht selbst erklärt hat (Überstunden mit Notiz, «länger»). Es
-   * zählt der ganze Tag der Person, auch wenn sie an dem Tag in zwei Teams gearbeitet hat.
+   * Personen-Tage über 10 h, gelbe Überstunden («Gelb markieren ab» der Firma) und schon beantwortete Regie-Fragen —
+   * einmal für die ganze Woche. Die Regeln stehen in lib/freigabe.ts, gleich wie auf der Startseite (T-27).
    */
-  const langerTag = useMemo(() => {
-    const je = new Map<string, Eintrag[]>();
-    for (const e of eintraege) {
-      const k = `${e.mitarbeiter.id}|${e.tagesmeldung.datum}`;
-      je.set(k, [...(je.get(k) ?? []), e]);
-    }
-    const s = new Set<string>();
-    for (const [k, liste] of je) {
-      const summe = liste.reduce((x, e) => x + e.normal_min + e.ueber_min, 0);
-      const erklaert = liste.some((e) => e.tagesmeldung.abweichung_typ === 'laenger' || hatUeberstunden(e));
-      if (summe > ZEHN_STUNDEN_MIN && !erklaert) s.add(k);
-    }
-    return s;
-  }, [eintraege]);
-
-  /**
-   * Personen-Tage (`id|datum`), deren Überstunden gelb werden — erst ab «Gelb markieren ab» der Firma (09.10.2026,
-   * Gerüst GmbH 9.0 h Tagestotal). Darunter sieht der Tag aus wie jeder andere; im Lohn zählen die Überstunden trotzdem.
-   */
-  const gelb = useMemo(
-    () => gelbePersonen(eintraege.map((e) => ({ person: `${e.mitarbeiter.id}|${e.tagesmeldung.datum}`, normal_min: e.normal_min, ueber_min: e.ueber_min }))),
-    [eintraege],
-  );
-  const ueberGelb = (e: Eintrag) => hatUeberstunden(e) && gelb.has(`${e.mitarbeiter.id}|${e.tagesmeldung.datum}`);
-
-  /**
-   * Team + Tag + Baustelle, für die schon ein Regierapport oder ein «Keine Regie»-Entscheid existiert —
-   * egal an welcher Meldung. Alte Daten haben denselben Tag zweimal (normaler Tag mit Überstunden +
-   * Abweichung mit Rapport); der Rapport gilt für beide (Entscheid 15.09.).
-   */
-  const beantwortet = useMemo(() => {
-    const m = new Set<string>();
-    if (!regie) return m;
-    for (const e of eintraege) {
-      const tm = e.tagesmeldung;
-      if ((tm.regierapport?.length ?? 0) > 0 || tm.regie_entscheid) m.add(`${tm.team?.id}|${tm.datum}|${tm.baustelle?.id}`);
-    }
-    return m;
-  }, [eintraege, regie]);
-  const schluessel = (e: Eintrag) => `${e.tagesmeldung.team?.id}|${e.tagesmeldung.datum}|${e.tagesmeldung.baustelle?.id}`;
-  /** Im Regie-Modus ist ein Hinweis erledigt, sobald ein Rapport oder ein Entscheid dazu existiert. */
-  const regieBeantwortet = (e: Eintrag) =>
-    regie && ((e.tagesmeldung.regierapport?.length ?? 0) > 0 || !!e.tagesmeldung.regie_entscheid || beantwortet.has(schluessel(e)));
-
-  function zellStatus(liste: Eintrag[] | undefined): ZellStatus {
-    if (!liste || liste.length === 0) return 'leer';
-    // Freigegeben = der Bauführer hat es angeschaut — dann ist der Hinweis erledigt,
-    // auch bei Überstunden oder über 10 h. Sonst bliebe das Team ewig unter «Zum Anschauen».
-    if (liste.every((e) => e.status === 'freigegeben')) return 'frei';
-    // Über 10 h ist nur dann ein offener Hinweis, wenn das Team den langen Tag nicht selbst erklärt hat (Überstunden mit Notiz)
-    // (seit 10.11.2026 gelb wie Überstunden — kein eigenes Rot mehr)
-    if (liste.some((e) => langerTag.has(`${e.mitarbeiter.id}|${e.tagesmeldung.datum}`))) return 'gelb';
-    // Überstunden ab «Gelb markieren ab» (oder eine Abweichung) = Hinweis: der Bauführer liest die Notiz, prüft die
-    // Stunden, gibt frei. Im Regie-Modus fällt der Hinweis weg, sobald ein Rapport oder ein «keine Regie» dazu steht.
-    const hinweis = liste.some(
-      (e) => !regieBeantwortet(e) && (ueberGelb(e) || (e.tagesmeldung.abweichung_typ !== null && !laengerOhneKunde(e.tagesmeldung))),
-    );
-    if (hinweis) return 'gelb';
-    return 'gruen';
-  }
+  const kontext = useMemo(() => hinweisKontext(eintraege, regie), [eintraege, regie]);
+  const beantwortet = kontext.beantwortet;
+  const gelb = kontext.gelb;
+  const ueberGelb = (e: Eintrag) => ueberGelbK(e, kontext);
 
   // Hinweise: eine Karte pro Tagesmeldung mit Überstunden (oder Abweichung aus alten Daten) — Notiz, Fotos, Stunden
   const verdachtsfaelle = useMemo(() => {
@@ -490,7 +409,7 @@ export function Cockpit() {
    * Teams ohne Meldung stehen auch drin — die fehlen sonst.
    */
   const teamZeilen = useMemo(() => {
-    type Tag = { datum: string; min: number; status: ZellStatus; eintraege: Eintrag[]; offen: Eintrag[] };
+    type Tag = TeamTag<Eintrag>;
     type Zeile = {
       team: Team;
       tage: Tag[];
@@ -504,23 +423,12 @@ export function Cockpit() {
       leute: number;
       rang: number;
     };
+    const proTeam = teamTage(eintraege, wochenTage, kontext);
     const zeilen: Zeile[] = zeilenTeams.map((team) => {
-      const proTag = zellen.get(team.id);
-      const tage: Tag[] = wochenTage.map((datum) => {
-        let min = 0;
-        let status: ZellStatus = 'leer';
-        const eintraegeTag: Eintrag[] = [];
-        for (const liste of proTag?.get(datum)?.values() ?? []) {
-          eintraegeTag.push(...liste);
-          min += liste.reduce((s, e) => s + e.normal_min + e.ueber_min, 0);
-          const st = zellStatus(liste);
-          if (RANG[st] > RANG[status]) status = st;
-        }
-        return { datum, min, status, eintraege: eintraegeTag, offen: eintraegeTag.filter((e) => e.status === 'offen') };
-      });
+      const tage: Tag[] = proTeam.get(team.id) ?? leereTage<Eintrag>(wochenTage);
       const alle = tage.flatMap((t) => t.eintraege);
-      const gruene = tage.filter((t) => t.status === 'gruen').flatMap((t) => t.offen);
-      const gruenTage = tage.filter((t) => t.status === 'gruen').length;
+      const gruene = ohneHinweis(tage);
+      const gruenTage = ohneHinweisTage(tage);
       const hinweisTage = tage.filter((t) => t.status === 'gelb' || t.status === 'rot').length;
       const offenTage = tage.filter((t) => t.offen.length > 0).length;
       const totalMin = alle.reduce((s, e) => s + e.normal_min + e.ueber_min, 0);
@@ -532,7 +440,7 @@ export function Cockpit() {
     // Immer Team 1 … 20 der Reihe nach — die Farbe zeigt den Stand, der Filter «Zum Anschauen» blendet den Rest aus
     return zeilen.sort((a, b) => a.team.bezeichnung.localeCompare(b.team.bezeichnung, 'de', { numeric: true }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zeilenTeams, zellen, wochenTage]);
+  }, [zeilenTeams, eintraege, wochenTage, kontext]);
 
   const zaehler = useMemo(() => ({
     teams: teamZeilen.length,
@@ -589,28 +497,13 @@ export function Cockpit() {
     setRueckmeldung({ text, art });
     window.setTimeout(() => setRueckmeldung((r) => (r?.text === text ? null : r)), art === 'ok' ? 4000 : 8000);
   }
-  /** RPC fehlt noch (Migration 0009 nicht eingespielt)? Dann der bisherige zweistufige Weg. */
-  function rpcFehlt(err: { code?: string; message: string } | null): boolean {
-    return !!err && (err.code === '42883' || err.code === 'PGRST202' || /function .* does not exist|Could not find the function/i.test(err.message));
-  }
-
+  /** Freigeben — dieselbe Funktion wie auf der Startseite (lib/freigabe.ts: zeit_freigeben + freigabe_log) */
   async function freigeben(liste: Eintrag[], was = 'Einträge') {
     if (!supabase || !userId || liste.length === 0 || speichert) return;
     setSpeichert(true);
-    const ids = liste.filter((e) => e.status === 'offen').map((e) => e.id);
-    const { error } = await supabase.rpc('zeit_freigeben', { p_ids: ids, p_wer: userId, p_grund: null });
-    if (error && rpcFehlt(error)) {
-      const u = await supabase.from('zeiteintrag').update({ status: 'freigegeben' }).in('id', ids);
-      const l = u.error ? { error: u.error } : await supabase.from('freigabe_log').insert(
-        liste.map((e) => ({ zeiteintrag_id: e.id, wer: userId, feld: 'status', alt: e.status, neu: 'freigegeben' })),
-      );
-      if (u.error || l.error) melden('Freigabe fehlgeschlagen: ' + (u.error ?? l.error)!.message, 'fehler');
-      else melden(`${was} freigegeben ✓`);
-    } else if (error) {
-      melden('Freigabe fehlgeschlagen: ' + error.message, 'fehler');
-    } else {
-      melden(`${was} freigegeben ✓`);
-    }
+    const fehler = await zeitFreigeben(supabase, liste, userId);
+    if (fehler) melden('Freigabe fehlgeschlagen: ' + fehler, 'fehler');
+    else melden(`${was} freigegeben ✓`);
     setSpeichert(false);
     void laden(true);
   }
