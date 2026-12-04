@@ -97,3 +97,35 @@ export function kurzName(name: string): string {
   if (teile.length < 2) return name.trim();
   return `${teile[0].charAt(0).toUpperCase()}. ${teile.slice(1).join(' ')}`;
 }
+
+/**
+ * Hinweis zur Meldung in der PC-Tabelle (T-26, E-25) — dieselbe Quelle wie die Handy-Karte: Hat das Team ab dem
+ * geplanten Tag auf der Baustelle normal gemeldet (ohne Überstunden, `normal`), steht ruhig «normal gemeldet 3.12.» (passt in die feste Spalte; der Tooltip nennt Team und «ohne Überstunden»). «keine
+ * Meldung» (bernstein) nur, wenn wirklich keine Meldung da ist.
+ */
+export function meldungHinweis(
+  stand: string, ohneMeldung: boolean, normal: { datum: string; team: string } | null | undefined, zeitraum = false,
+): { text: string; titel: string; warn: boolean } | null {
+  if (stand === 'bestellt' && normal) {
+    const [, m, t] = normal.datum.split('-');
+    const tag = `${Number(t)}.${Number(m)}.`;
+    return { text: `normal gemeldet ${tag}`, titel: `${normal.team} hat am ${tag} hier gemeldet — ohne Überstunden`, warn: false };
+  }
+  if (ohneMeldung) return { text: 'keine Meldung', titel: `${zeitraum ? 'Geplante Tage' : 'Geplanter Tag'} vorbei, noch keine Meldung vom Team`, warn: true };
+  return null;
+}
+
+/**
+ * Pfeiltasten in einer Auswahlliste (T-26, E-27): neuer aktiver Eintrag oder `null`, wenn die Taste nicht zur
+ * Liste gehört. Ohne aktiven Eintrag (-1) beginnt Pfeil runter oben und Pfeil hoch unten; am Ende geht es rundum.
+ */
+export function listenSchritt(taste: string, aktiv: number, anzahl: number): number | null {
+  if (anzahl <= 0) return null;
+  switch (taste) {
+    case 'ArrowDown': return aktiv < 0 ? 0 : (aktiv + 1) % anzahl;
+    case 'ArrowUp': return aktiv < 0 ? anzahl - 1 : (aktiv - 1 + anzahl) % anzahl;
+    case 'Home': return 0;
+    case 'End': return anzahl - 1;
+    default: return null;
+  }
+}

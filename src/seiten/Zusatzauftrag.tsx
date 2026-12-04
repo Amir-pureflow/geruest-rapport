@@ -755,6 +755,15 @@ export function Zusatzauftrag() {
     );
   };
 
+  // PC-Ansicht (T-26, E-26): «Weiter ›» aufgeklappt und die offene Tabellenzeile hier halten statt in ZusatzauftragPc —
+  // fällt die Breite kurz unter 1024 px (Zoom, Fenster einrasten), überstehen sie den Wechsel Handy ↔ PC.
+  const [pcAufgeklappt, setPcAufgeklappt] = useState(false);
+  const [pcOffenId, setPcOffenId] = useState<string | null>(null);
+  // Aus dem Posteingang (?auftrag=…): die Zeile gleich aufgeklappt zeigen; «Anpassen und neu senden» braucht sie auch
+  useEffect(() => { if (hervor) setPcOffenId(hervor); }, [hervor]);
+  const neuSendenId = neuSenden?.id ?? null;
+  useEffect(() => { if (neuSendenId) setPcOffenId(neuSendenId); }, [neuSendenId]);
+
   if (breit) {
     return (
       <Shell zurueck breitAbPc>
@@ -764,10 +773,11 @@ export function Zusatzauftrag() {
             suche, setSuche, treffer, gewaehlt, setGewaehlt, besteller, setBesteller, kanal, setKanal, taetigkeit, setTaetigkeit,
             geplant, setGeplant, geplantBis, setGeplantBis, mehrereTage, setMehrereTage, bisDa, notiz, setNotiz, alsNachtrag, setAlsNachtrag, nachtragText, setNachtragText, kundeMail, setKundeMail,
             setKundeMailBeruehrt, mailVorschlaege, fehler, setFehler, rueckmeldung, speichert, speichern,
+            aufgeklappt: pcAufgeklappt, setAufgeklappt: setPcAufgeklappt,
           }}
           liste={{
             offene, erledigte, lokal, baustellen, zeigeErledigte, setZeigeErledigte, listeFehler, nachtraege, heuteIso, hervor,
-            neuSendenOffen: neuSenden?.id ?? null, anpassenOeffnen, pdfOeffnen, ohneRegieErledigen,
+            anpassenOeffnen, pdfOeffnen, ohneRegieErledigen, normalGemeldet, offenId: pcOffenId, setOffenId: setPcOffenId,
           }}
           teile={{ merkmale, quelle, aktionen, neuSendenBox, erledigenBox, loeschLeiste, unterschriftZeile }}
         />

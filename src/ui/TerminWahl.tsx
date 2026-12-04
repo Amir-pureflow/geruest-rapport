@@ -13,7 +13,7 @@ import { terminFehler, terminText } from '../lib/termin';
  * - `ohneSchalter` (PC-Formularzeile, T-26): der Umschalter steht beim Aufrufer (neben «Wann?»), hier nur die Felder.
  */
 export function TerminWahl({
-  von, bis, aendernVon, aendernBis, mehrere, setMehrere, mitBis, label, daneben, ohneSchalter = false,
+  von, bis, aendernVon, aendernBis, mehrere, setMehrere, mitBis, label, daneben, ohneSchalter = false, platzhalter = 'Tag wählen',
 }: {
   von: string;
   bis: string;
@@ -25,10 +25,12 @@ export function TerminWahl({
   label: string;
   daneben?: ReactNode;
   ohneSchalter?: boolean;
+  /** Platzhalter für einen Tag (PC-Formularzeile 1024–1279 px: «Tag», sonst abgeschnitten) */
+  platzhalter?: string;
 }) {
   const zeitraum = mitBis && mehrere;
   const fehler = zeitraum ? terminFehler(von, bis) : null;
-  const vonFeld = <DatumWahl wert={von} aendern={aendernVon} label={zeitraum ? `${label}: erster Tag` : label} platzhalter={zeitraum ? 'Erster Tag' : 'Tag wählen'} />;
+  const vonFeld = <DatumWahl wert={von} aendern={aendernVon} label={zeitraum ? `${label}: erster Tag` : label} platzhalter={zeitraum ? 'Erster Tag' : platzhalter} />;
 
   return (
     <div className="space-y-2">

@@ -5,7 +5,7 @@ import { TerminWahl } from '../ui/TerminWahl';
 import { istZeitraum, terminText } from '../lib/termin';
 import { ausIso, iso as isoDatum, kurz, montag } from '../lib/datum';
 import {
-  TAETIGKEITEN, TAETIGKEIT_LABEL, auftragTermin, auftragTitel, auftragUnterzeile, kurzName, standAnzeige, type StandPunkt,
+  TAETIGKEITEN, TAETIGKEIT_LABEL, auftragTermin, auftragTitel, auftragUnterzeile, kurzName, listenSchritt, meldungHinweis, standAnzeige, type StandPunkt,
 } from '../lib/zusatzauftrag';
 import type { LokalerAuftrag } from '../lib/db';
 import {
@@ -36,13 +36,18 @@ export interface PcFormular {
   mailVorschlaege: string[];
   fehler: string; setFehler: (s: string) => void;
   rueckmeldung: Rueckmeldung | null; speichert: boolean; speichern: () => Promise<void>;
+  /** «Weiter ›» aufgeklappt — in Zusatzauftrag.tsx gehalten, damit es den Wechsel Handy ↔ PC übersteht (E-26) */
+  aufgeklappt: boolean; setAufgeklappt: (b: boolean) => void;
 }
 
 export interface PcListe {
   offene: Auftrag[]; erledigte: Auftrag[]; lokal: LokalerAuftrag[]; baustellen: Baustelle[];
   zeigeErledigte: boolean; setZeigeErledigte: (b: boolean) => void;
   listeFehler: string; nachtraege: Record<string, NachtragInfo>; heuteIso: string; hervor: string | null;
-  neuSendenOffen: string | null;
+  /** Die aufgeklappte Tabellenzeile — ebenfalls in Zusatzauftrag.tsx gehalten (E-26) */
+  offenId: string | null; setOffenId: (id: string | null) => void;
+  /** Team hat normal (ohne Überstunden) gemeldet — dieselbe Quelle wie die Handy-Karte (E-25) */
+  normalGemeldet: Record<string, { datum: string; team: string; link: string }>;
   anpassenOeffnen: (a: Auftrag, n: NachtragInfo | undefined) => void;
   pdfOeffnen: (pfad: string) => Promise<void>;
   ohneRegieErledigen: (a: Auftrag, grund: string) => Promise<void>;
@@ -99,39 +104,58 @@ function Segment<T extends string | boolean>({ werte, wert, aendern, label }: {
   );
 }
 
-/** «Was ist zu tun?» als Auswahl mit den sechs Tätigkeiten und ihren Zeichen (dieselben Werte wie am Handy). */
+/**
+ * «Was ist zu tun?» als Auswahl mit den sechs Tätigkeiten und ihren Zeichen (dieselben Werte wie am Handy).
+ * Tastatur (E-27): Pfeil runter/hoch, Enter oder Leertaste öffnen; in der Liste Pfeile/Pos1/Ende wählen, Enter/Leertaste
+ * übernimmt, Esc oder Tab schliesst. Der Fokus geht in die Liste (aria-activedescendant zeigt den aktiven Eintrag).
+ */
 function TaetigkeitWahl({ wert, aendern }: { wert: string; aendern: (w: string) => void }) {
   const [offen, setOffen] = useState(false);
+  const [aktiv, setAktiv] = useState(0);
   const rahmen = useRef<HTMLDivElement>(null);
   const knopf = useRef<HTMLButtonElement>(null);
+  const liste = useRef<HTMLUListElement>(null);
+  const oeffnen = () => { setAktiv(Math.max(0, TAETIGKEITEN.findIndex(([w]) => w === wert))); setOffen(true); };
+  const schliessen = () => { setOffen(false); knopf.current?.focus(); };
   useEffect(() => {
     if (!offen) return;
+    liste.current?.focus();
     const draussen = (e: Event) => { if (!rahmen.current?.contains(e.target as Node)) setOffen(false); };
-    const taste = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOffen(false); knopf.current?.focus(); } };
     document.addEventListener('mousedown', draussen);
-    document.addEventListener('keydown', taste);
-    return () => { document.removeEventListener('mousedown', draussen); document.removeEventListener('keydown', taste); };
+    return () => document.removeEventListener('mousedown', draussen);
   }, [offen]);
   return (
     <div ref={rahmen} className="relative">
-      <button ref={knopf} id="taetigkeit" type="button" onClick={() => setOffen(!offen)} aria-haspopup="listbox" aria-expanded={offen}
+      <button ref={knopf} id="taetigkeit" type="button" onClick={() => (offen ? setOffen(false) : oeffnen())} aria-haspopup="listbox" aria-expanded={offen}
+        aria-controls="taetigkeit-liste"
+        onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); oeffnen(); } }}
         className={'field flex items-center gap-1.5 text-left ' + (offen ? 'border-accent shadow-[0_0_0_3px_rgb(224_48_30/0.12)]' : '')}>
         <span className="truncate text-ink">{TAETIGKEIT_LABEL[wert] ?? wert}</span>
         <ChevronDown size={13} strokeWidth={2.4} className="shrink-0 text-ink3" aria-hidden="true" />
       </button>
       {offen && (
-        <ul role="listbox" aria-label="Was ist zu tun?" className="absolute left-0 top-full z-30 mt-1.5 w-full min-w-[220px] rounded-[14px] border border-line bg-white p-1.5 shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
-          {TAETIGKEITEN.map(([w, label]) => {
+        <ul ref={liste} id="taetigkeit-liste" role="listbox" aria-label="Was ist zu tun?" tabIndex={-1}
+          aria-activedescendant={`taetigkeit-${TAETIGKEITEN[aktiv]?.[0]}`}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') { e.preventDefault(); schliessen(); return; }
+            if (e.key === 'Tab') { setOffen(false); return; }
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aendern(TAETIGKEITEN[aktiv][0]); schliessen(); return; }
+            const n = listenSchritt(e.key, aktiv, TAETIGKEITEN.length);
+            if (n !== null) { e.preventDefault(); setAktiv(n); }
+          }}
+          className="absolute left-0 top-full z-30 mt-1.5 w-full min-w-[220px] rounded-[14px] border border-line bg-white p-1.5 shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)] outline-none">
+          {TAETIGKEITEN.map(([w, label], i) => {
             const Icon = TAETIGKEIT_ICON[w] ?? Ellipsis;
             const an = w === wert;
             return (
-              <li key={w}>
-                <button type="button" role="option" aria-selected={an} onClick={() => { aendern(w); setOffen(false); knopf.current?.focus(); }}
-                  className={'flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[13.5px] transition ' + (an ? 'bg-accent-soft font-semibold text-accent-deep' : 'text-ink hover:bg-ground')}>
-                  <Icon size={16} strokeWidth={2} className={an ? 'text-accent' : 'text-ink3'} aria-hidden="true" />
-                  {label}
-                  {an && <Check size={14} strokeWidth={2.6} className="ml-auto text-accent" aria-hidden="true" />}
-                </button>
+              <li key={w} id={`taetigkeit-${w}`} role="option" aria-selected={an}
+                onClick={() => { aendern(w); schliessen(); }} onMouseEnter={() => setAktiv(i)}
+                className={'flex w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[13.5px] transition '
+                  + (an ? 'bg-accent-soft font-semibold text-accent-deep' : 'text-ink')
+                  + (i === aktiv ? (an ? ' ring-2 ring-inset ring-accent/30' : ' bg-ground') : '')}>
+                <Icon size={16} strokeWidth={2} className={an ? 'text-accent' : 'text-ink3'} aria-hidden="true" />
+                {label}
+                {an && <Check size={14} strokeWidth={2.6} className="ml-auto text-accent" aria-hidden="true" />}
               </li>
             );
           })}
@@ -146,7 +170,7 @@ function TaetigkeitWahl({ wert, aendern }: { wert: string; aendern: (w: string) 
  * sitzt klein neben der Beschriftung, damit die Formularzeile schlank bleibt; bei mehreren Tagen steht der Block in einer
  * zweiten Zeile (von und bis nebeneinander).
  */
-function WannFeld({ f, nachtrag }: { f: PcFormular; nachtrag: boolean }) {
+function WannFeld({ f, nachtrag, kurz }: { f: PcFormular; nachtrag: boolean; kurz: boolean }) {
   const zeitraum = f.bisDa && f.mehrereTage;
   return (
     <div className={'min-w-0 ' + (zeitraum ? 'order-last col-span-3 w-full max-w-[560px]' : '')}>
@@ -161,7 +185,7 @@ function WannFeld({ f, nachtrag }: { f: PcFormular; nachtrag: boolean }) {
         )}
       </div>
       <TerminWahl von={f.geplant} bis={f.geplantBis} aendernVon={(t) => { f.setGeplant(t); f.setFehler(''); }} aendernBis={(t) => { f.setGeplantBis(t); f.setFehler(''); }}
-        mehrere={f.mehrereTage} setMehrere={f.setMehrereTage} mitBis={f.bisDa} ohneSchalter
+        mehrere={f.mehrereTage} setMehrere={f.setMehrereTage} mitBis={f.bisDa} ohneSchalter platzhalter={kurz ? 'Tag' : undefined}
         label={nachtrag ? 'Gewünschter Termin (freiwillig)' : 'Geplant für'} />
     </div>
   );
@@ -170,15 +194,15 @@ function WannFeld({ f, nachtrag }: { f: PcFormular; nachtrag: boolean }) {
 export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f, liste: l, teile: t }: {
   regie: boolean; mitNachtrag: boolean; nachtragJetzt: boolean; formular: PcFormular; liste: PcListe; teile: PcTeile;
 }) {
-  const [aufgeklappt, setAufgeklappt] = useState(false);
-  const [offenId, setOffenId] = useState<string | null>(null);
-  const [werFokus, setWerFokus] = useState(false);
+  const { aufgeklappt, setAufgeklappt } = f;
+  const { offenId, setOffenId } = l;
   const xl = useSyncExternalStore(abonnierenXl, istXl, () => true);
-
-  // Aus dem Posteingang (?auftrag=…): die Zeile gleich aufgeklappt zeigen
-  useEffect(() => { if (l.hervor) setOffenId(l.hervor); }, [l.hervor]);
-  // «Anpassen und neu senden» braucht die aufgeklappte Zeile
-  useEffect(() => { if (l.neuSendenOffen) setOffenId(l.neuSendenOffen); }, [l.neuSendenOffen]);
+  // Trefferliste Baustelle und Vorschlag Bauleitung: per Esc geschlossen (bis wieder getippt wird) und aktiver Eintrag
+  const [bsZu, setBsZu] = useState(false);
+  const [bsAktiv, setBsAktiv] = useState(-1);
+  const [werFokus, setWerFokus] = useState(false);
+  const [werZu, setWerZu] = useState(false);
+  const [werAktiv, setWerAktiv] = useState(false);
 
   const sichtbar = l.zeigeErledigte ? l.erledigte : l.offene;
   const anzahlOffen = l.offene.length + l.lokal.length;
@@ -186,6 +210,8 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
   const mitUnterschrift = mitNachtrag || sichtbar.some((a) => a.nachtrag_stand);
   const spalten = 4 + (xl ? 1 : 0) + (xl && mitUnterschrift ? 1 : 0);
   const vorschlag = f.gewaehlt?.kunde?.ansprechperson?.trim() ?? '';
+  const bsOffen = f.treffer.length > 0 && !bsZu;
+  const werOffen = werFokus && !werZu && !!vorschlag && f.besteller.trim() !== vorschlag;
 
   return (
     <div>
@@ -214,16 +240,33 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
               </button>
             ) : (
               <div className="relative">
-                <input id="baustelle-suche" value={f.suche} onChange={(e) => f.setSuche(e.target.value)} placeholder="Strasse, Name oder Kontonummer …" className="field" autoComplete="off" />
-                {f.treffer.length > 0 && (
-                  <div className="absolute left-0 top-full z-30 mt-1.5 w-full min-w-[340px] overflow-hidden rounded-[14px] border border-line bg-white shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
-                    {f.treffer.map((b) => (
-                      <button key={b.id} type="button" onClick={() => f.setGewaehlt(b)} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm hover:bg-ground">
+                {/* Combobox (E-27): Pfeile wählen, Enter übernimmt, Esc schliesst die Trefferliste; der Fokus bleibt im Feld */}
+                <input id="baustelle-suche" value={f.suche} onChange={(e) => { f.setSuche(e.target.value); setBsZu(false); setBsAktiv(-1); }}
+                  placeholder={xl ? 'Name, Strasse, Konto-Nr.' : 'Baustelle suchen …'} className="field" autoComplete="off"
+                  role="combobox" aria-autocomplete="list" aria-expanded={bsOffen} aria-controls="baustelle-treffer"
+                  aria-activedescendant={bsOffen && bsAktiv >= 0 ? `baustelle-treffer-${bsAktiv}` : undefined}
+                  onBlur={() => setBsZu(true)} onFocus={() => setBsZu(false)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape' && bsOffen) { e.preventDefault(); setBsZu(true); setBsAktiv(-1); return; }
+                    if (e.key === 'Enter' && bsOffen && bsAktiv >= 0 && bsAktiv < f.treffer.length) { e.preventDefault(); f.setGewaehlt(f.treffer[bsAktiv]); setBsAktiv(-1); return; }
+                    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                    e.preventDefault();
+                    if (!bsOffen) { setBsZu(false); return; }
+                    const n = listenSchritt(e.key, bsAktiv, f.treffer.length);
+                    if (n !== null) setBsAktiv(n);
+                  }} />
+                {bsOffen && (
+                  <ul id="baustelle-treffer" role="listbox" aria-label="Baustellen"
+                    className="absolute left-0 top-full z-30 mt-1.5 w-full min-w-[340px] overflow-hidden rounded-[14px] border border-line bg-white shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
+                    {f.treffer.map((b, i) => (
+                      <li key={b.id} id={`baustelle-treffer-${i}`} role="option" aria-selected={i === bsAktiv}
+                        onMouseDown={(e) => e.preventDefault()} onClick={() => { f.setGewaehlt(b); setBsAktiv(-1); }} onMouseEnter={() => setBsAktiv(i)}
+                        className={'flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left text-sm ' + (i === bsAktiv ? 'bg-ground' : '')}>
                         <span className="knr">{b.konto_nr}</span>
                         <span className="truncate font-medium">{b.bezeichnung}</span>
-                      </button>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </div>
             )}
@@ -237,22 +280,33 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
           <div className="min-w-0">
             <label className={FL} htmlFor="besteller">Wer verlangt es?</label>
             <div className="relative">
-              <input id="besteller" value={f.besteller} onChange={(e) => f.setBesteller(e.target.value)} placeholder="z. B. M. Huber, Bauleitung" className="field"
-                autoComplete="off" onFocus={() => setWerFokus(true)} onBlur={() => setWerFokus(false)} />
+              {/* Combobox mit einem Vorschlag (E-27): Pfeil runter wählt ihn, Enter übernimmt, Esc schliesst */}
+              <input id="besteller" value={f.besteller} onChange={(e) => { f.setBesteller(e.target.value); setWerZu(false); }}
+                placeholder={xl ? 'z. B. M. Huber, Bauleitung' : 'z. B. M. Huber'} className="field" autoComplete="off"
+                role="combobox" aria-autocomplete="list" aria-expanded={werOffen} aria-controls="besteller-vorschlag"
+                aria-activedescendant={werOffen && werAktiv ? 'besteller-vorschlag-0' : undefined}
+                onFocus={() => { setWerFokus(true); setWerZu(false); }} onBlur={() => { setWerFokus(false); setWerAktiv(false); }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && werOffen) { e.preventDefault(); setWerZu(true); setWerAktiv(false); return; }
+                  if (e.key === 'Enter' && werOffen && werAktiv) { e.preventDefault(); f.setBesteller(vorschlag); setWerAktiv(false); return; }
+                  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && werOffen) { e.preventDefault(); setWerAktiv(true); }
+                }} />
               {/* Bauleitung des Kunden als Vorschlag (am Handy der Chip über dem Feld) */}
-              {werFokus && vorschlag && f.besteller.trim() !== vorschlag && (
-                <div className="absolute left-0 top-full z-30 mt-1.5 w-full min-w-[240px] rounded-[14px] border border-line bg-white p-1.5 shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
-                  <button type="button" onMouseDown={(e) => { e.preventDefault(); f.setBesteller(vorschlag); }}
+              {werOffen && (
+                <ul id="besteller-vorschlag" role="listbox" aria-label="Vorschlag"
+                  className="absolute left-0 top-full z-30 mt-1.5 w-full min-w-[240px] rounded-[14px] border border-line bg-white p-1.5 shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
+                  <li id="besteller-vorschlag-0" role="option" aria-selected={werAktiv}
+                    onMouseDown={(e) => { e.preventDefault(); f.setBesteller(vorschlag); }} onMouseEnter={() => setWerAktiv(true)}
                     title={f.gewaehlt?.kunde?.email ?? undefined}
-                    className="flex w-full items-center gap-1.5 rounded-[10px] px-3 py-2 text-left text-[13.5px] hover:bg-ground">
+                    className={'flex w-full cursor-pointer items-center gap-1.5 rounded-[10px] px-3 py-2 text-left text-[13.5px] ' + (werAktiv ? 'bg-ground' : '')}>
                     <span className="text-ink3">Bauleitung:</span><span className="truncate font-medium text-ink">{vorschlag}</span>
-                  </button>
-                </div>
+                  </li>
+                </ul>
               )}
             </div>
           </div>
 
-          <WannFeld f={f} nachtrag={nachtragJetzt} />
+          <WannFeld f={f} nachtrag={nachtragJetzt} kurz={!xl} />
 
           <div>
             {/* Platzhalter in Höhe der Beschriftung: der Knopf steht auf der Linie der Felder */}
@@ -407,6 +461,8 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
               const unter = auftragUnterzeile(a.notiz, a.taetigkeit, !!a.nachtrag_stand);
               const baustelle = a.baustelle_bezeichnung ?? a.konto_nr;
               const termin = auftragTermin(a.geplant_fuer, a.geplant_bis, l.heuteIso);
+              // E-25: dieselbe Quelle wie die Handy-Karte — «keine Meldung» nur ohne jede Meldung
+              const meldung = meldungHinweis(a.stand, a.ohne_meldung, l.normalGemeldet[a.id], istZeitraum(a.geplant_fuer, a.geplant_bis));
               const unterschrift = unterschrieben && n?.unterschrieben_von ? (
                 <span className="inline-flex flex-col items-start">
                   <span className="inline-flex max-w-full items-center gap-1 whitespace-nowrap text-[13px] text-good-deep" title={`Unterschrieben von ${n.unterschrieben_von}`}>
@@ -435,10 +491,12 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
                     )}
                     <td className={TD}>
                       <div className="truncate whitespace-nowrap" title={a.besteller_name}>{a.besteller_name}</div>
-                      <div className={'whitespace-nowrap text-[12.5px] ' + (a.ohne_meldung ? 'font-semibold text-amber-deep' : 'text-ink3')}
-                        title={a.ohne_meldung ? `${istZeitraum(a.geplant_fuer, a.geplant_bis) ? 'Geplante Tage' : 'Geplanter Tag'} vorbei, noch keine Meldung vom Team` : undefined}>
-                        {termin}{a.ohne_meldung ? ' · keine Meldung' : ''}
-                      </div>
+                      <div className="whitespace-nowrap text-[12.5px] text-ink3">{termin}</div>
+                      {meldung && (
+                        <div className={'truncate whitespace-nowrap text-[12px] ' + (meldung.warn ? 'font-semibold text-amber-deep' : 'text-ink3')} title={meldung.titel}>
+                          {meldung.text}
+                        </div>
+                      )}
                     </td>
                     <td className={TD}>
                       <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-white px-[9px] py-0.5 text-xs font-semibold text-ink2">

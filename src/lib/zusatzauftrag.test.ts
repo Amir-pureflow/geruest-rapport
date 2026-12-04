@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auftragTermin, auftragTitel, auftragUnterzeile, kurzName, standAnzeige } from './zusatzauftrag';
+import { auftragTermin, auftragTitel, auftragUnterzeile, kurzName, listenSchritt, meldungHinweis, standAnzeige } from './zusatzauftrag';
 
 describe('auftragTermin (eine Stelle für Termine in der Tabelle)', () => {
   const heute = '2026-12-04';
@@ -61,5 +61,39 @@ describe('kurzName (Spalte «Unterschrift»)', () => {
     expect(kurzName('Marco Huber')).toBe('M. Huber');
     expect(kurzName('  sandra Gerber Lüthi ')).toBe('S. Gerber Lüthi');
     expect(kurzName('Huber')).toBe('Huber');
+  });
+});
+
+describe('meldungHinweis (E-25: dieselbe Quelle wie die Handy-Karte)', () => {
+  const normal = { datum: '2026-12-03', team: 'Team A1' };
+  it('normal gemeldet → ruhiger Hinweis, nicht «keine Meldung», auch wenn ohne_meldung gesetzt ist', () => {
+    expect(meldungHinweis('bestellt', true, normal)).toEqual({
+      text: 'normal gemeldet 3.12.', titel: 'Team A1 hat am 3.12. hier gemeldet — ohne Überstunden', warn: false,
+    });
+    expect(meldungHinweis('bestellt', false, normal)?.warn).toBe(false);
+  });
+  it('«keine Meldung» nur, wenn wirklich keine Meldung da ist', () => {
+    expect(meldungHinweis('bestellt', true, undefined)).toEqual({ text: 'keine Meldung', titel: 'Geplanter Tag vorbei, noch keine Meldung vom Team', warn: true });
+    expect(meldungHinweis('bestellt', true, null, true)?.titel).toBe('Geplante Tage vorbei, noch keine Meldung vom Team');
+    expect(meldungHinweis('bestellt', false, undefined)).toBeNull();
+  });
+  it('normale Meldung zählt nur bei «bestellt» (bei «gemeldet» steht die Überstunden-Meldung schon im Stand)', () => {
+    expect(meldungHinweis('gemeldet', false, normal)).toBeNull();
+  });
+});
+
+describe('listenSchritt (E-27: Pfeiltasten in den Auswahllisten)', () => {
+  it('runter/hoch mit Umlauf', () => {
+    expect(listenSchritt('ArrowDown', -1, 3)).toBe(0);
+    expect(listenSchritt('ArrowDown', 0, 3)).toBe(1);
+    expect(listenSchritt('ArrowDown', 2, 3)).toBe(0);
+    expect(listenSchritt('ArrowUp', -1, 3)).toBe(2);
+    expect(listenSchritt('ArrowUp', 0, 3)).toBe(2);
+  });
+  it('Pos1/Ende, fremde Tasten und leere Liste', () => {
+    expect(listenSchritt('Home', 2, 3)).toBe(0);
+    expect(listenSchritt('End', 0, 3)).toBe(2);
+    expect(listenSchritt('a', 0, 3)).toBeNull();
+    expect(listenSchritt('ArrowDown', -1, 0)).toBeNull();
   });
 });
