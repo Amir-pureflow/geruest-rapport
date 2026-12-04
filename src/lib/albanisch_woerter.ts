@@ -43,7 +43,7 @@ export const WOERTER = new Map<string, string>(Object.entries({
   // ── Kopf, Menü, Konto ──
   'Angemeldet': 'I kyçur', 'angemeldet als': 'i kyçur si', 'Angemeldet als': 'I kyçur si', 'Ansicht wechseln': 'Ndrysho pamjen',
   'Abmelden': 'Dil', 'Trotzdem abmelden': 'Dil gjithsesi', 'Posteingang': 'Njoftimet', 'Übersicht': 'Pasqyra', 'Erfassung': 'Regjistrimi',
-  'Chefmonteur': 'Shefi i ekipit', 'Monteur': 'Montues', 'Bauführer': 'Shefi i kantierit', 'Detail': 'Detaje',
+  'Vom Bauführer korrigiert': 'Korrigjuar nga shefi i kantierit', 'Chefmonteur': 'Shefi i ekipit', 'Monteur': 'Montues', 'Bauführer': 'Shefi i kantierit', 'Detail': 'Detaje',
   // «Noch 2 Meldung|en nicht gesendet» — die Endung steht als eigener Textknoten da
   'Noch': 'Edhe', 'Meldung': 'raport', 'en': 'e', 'Meldungen': 'raporte', 'warten': 'në pritje',
   'nicht gesendet — trotzdem abmelden? Sie bleiben auf diesem Gerät und gehen raus, sobald diese Firma wieder angemeldet ist.':

@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BellRing, CheckCircle2, ChevronLeft, ChevronRight, Clock, Flag, MessageSquareText, Navigation, Package, Share2, Users } from 'lucide-react';
+import { BellRing, CheckCircle2, ChevronLeft, ChevronRight, Clock, Flag, MessageSquareText, Navigation, Package, PencilLine, Share2, Users } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
 import { addTage, iso, kurz, kw, montag, stunden, WOCHENTAGE } from '../lib/datum';
@@ -768,19 +768,29 @@ export function StartChef() {
         </header>
 
         {kastenAenderungen.length > 0 && (
-          <section className="rounded-[16px] border border-amber/40 bg-amber-soft px-4 py-3" role="status">
-            <p className="flex items-center gap-2 text-sm font-semibold text-amber-deep"><BellRing size={16} aria-hidden="true" /> Plan geändert</p>
-            <ul className="mt-1.5 space-y-1.5 text-sm text-ink">
-              {kastenAenderungen.map((h) => (
-                // Zeitpunkt auf eigener Zeile (21.10.2026): angehängt brach er am Handy um und die Zeile begann mit «·»
-                <li key={h.key}>
-                  {h.zeilen.length === 1
-                    ? <><b className="font-semibold">{h.tag}:</b> {h.zeilen[0]}</>
-                    : <><b className="font-semibold">{h.tag}:</b><span className="block space-y-0.5">{h.zeilen.map((z, i) => <span key={i} className="block">{z}</span>)}</span></>}
-                  <span className="block text-[11px] text-ink3">{h.wann}</span>
-                </li>
-              ))}
-            </ul>
+          // Ruhige weisse Karte mit Bernstein-Streifen wie die Rückfrage im Regierapport (04.12.2026, Amir: «cleaner»)
+          <section className="card relative overflow-hidden !p-0" role="status">
+            <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-amber" />
+            <div className="flex gap-3 px-4 py-3.5">
+              <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-amber-soft text-amber-deep">
+                <BellRing size={15} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold leading-8 text-ink">Plan geändert</p>
+                <ul className="divide-y divide-line">
+                  {kastenAenderungen.map((h) => (
+                    <li key={h.key} className="py-2 first:pt-0.5 last:pb-0">
+                      <p className="text-[11px] font-semibold uppercase tracking-[.06em] text-amber-deep">{h.tag}</p>
+                      <span className="mt-0.5 block space-y-0.5 text-[15px] leading-snug text-ink">
+                        {h.zeilen.map((z, i) => <span key={i} className="block">{z}</span>)}
+                      </span>
+                      {/* Zeitpunkt auf eigener Zeile (21.10.2026): angehängt brach er am Handy um */}
+                      <span className="mt-1 block text-xs text-ink3">{h.wann}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           </section>
         )}
 
@@ -927,12 +937,22 @@ export function StartChef() {
                     </span>
                   </div>
                   {korr.length > 0 && (
-                    <div className="mt-1 space-y-0.5 pl-[4.25rem] text-xs text-amber-deep">
+                    // Korrekturen des Bauführers als ruhige Tabelle: je Person eine Zeile, nichts bricht um (04.12.2026, Amir:
+                    // «unübersichtlich»). Name · alt → neu · Grund; nur die neue Zahl farbig, «Bauführer» steht im Titel.
+                    <div className="mt-1.5 ml-[4.25rem] rounded-[10px] bg-surface-2/70 px-2.5 py-1.5 text-xs">
+                      <p className="mb-0.5 flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[.06em] text-ink3">
+                        <PencilLine size={11} aria-hidden="true" /><span>Vom Bauführer korrigiert</span>
+                      </p>
                       {korr.map((k, j) => (
-                        <p key={j}>
-                          Bauführer: {k.name ? `${k.name.split(' ')[0]} ` : ''}{k.feld === 'ueber_min' ? 'Überstunden ' : ''}{stunden(k.alt)} → {stunden(k.neu)} h
-                          {k.grund ? <span className="text-ink2"> · {k.grund}</span> : null}
-                        </p>
+                        <div key={j} className="flex items-baseline gap-2 py-0.5">
+                          <span className="w-14 shrink-0 truncate font-medium text-ink2">{k.name ? k.name.split(' ')[0] : '—'}</span>
+                          <span className="shrink-0 whitespace-nowrap font-mono tabular-nums text-ink3">
+                            {stunden(k.alt)} → <b className="font-semibold text-amber-deep">{stunden(k.neu)}</b> h
+                          </span>
+                          <span className="line-clamp-2 min-w-0 flex-1 leading-snug text-ink3" title={[k.feld === 'ueber_min' ? 'Überstunden' : null, k.grund].filter(Boolean).join(' · ')}>
+                            {k.feld === 'ueber_min' && <span>Überstunden</span>}{k.feld === 'ueber_min' && k.grund ? ' · ' : ''}{k.grund ? <span>{k.grund}</span> : null}
+                          </span>
+                        </div>
                       ))}
                     </div>
                   )}
