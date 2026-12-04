@@ -25,3 +25,22 @@ export function teamKuerzel(bezeichnung: string): string {
   if (zahl) return zahl[0];
   return bezeichnung.split(/\s+/).filter(Boolean).map((w) => w[0]?.toUpperCase() ?? '').join('').slice(0, 2) || 'T';
 }
+
+/**
+ * Farbe eines Teams auf der Tageskarte (T-23, Konzept C, 04.12.2026): dieselbe Farbe für das Kürzel in der Liste, den
+ * Kreis in der Fahne auf der Karte und den Punkt des Live-Standorts. Stahlblau, Grün, Bernstein, Lila, Petrol — in der
+ * Reihe der Teamnummer (Team 2 blau, Team 3 grün, Team 4 Bernstein, Team 5 lila wie im Konzeptbild); ohne Nummer aus dem Namen.
+ */
+export const TEAM_TOENE = ['#2b6cb0', '#1f9d55', '#d9930f', '#7c5cc4', '#0e8a8a'] as const;
+export function teamTon(name: string): string {
+  const zahl = name.match(/\d+/);
+  if (zahl) return TEAM_TOENE[(Number(zahl[0]) + 3) % TEAM_TOENE.length];
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return TEAM_TOENE[h % TEAM_TOENE.length];
+}
+/** Kürzel im farbigen Feld: «Team 2» → «T2», «Montage Nord» → «MN» */
+export function teamKurz(name: string): string {
+  const zahl = name.match(/\d+/);
+  return zahl ? `T${zahl[0]}` : teamKuerzel(name);
+}

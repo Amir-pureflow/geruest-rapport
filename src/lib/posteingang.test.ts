@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eintragText, empfaengerFuer, istNeu, tagWort, wannText, type Eintrag } from './posteingang';
+import { einzeiler, eintragText, empfaengerFuer, filterDa, FILTER_VON, istNeu, istVonHeute, listenZeit, naechsterSchritt, tagWort, vorschau, wannText, zeichenVon, zeitLang, type Eintrag, type PostArt } from './posteingang';
 
 const HEUTE = '2026-10-23'; // Freitag
 
@@ -190,5 +190,75 @@ describe('eintragText · Nachtrag (0063)', () => {
     expect(t.zeilen).toEqual(['Neubau Seeblick · versetzen', '«Bitte nur 2 Felder»', 'Kunde anrufen, anpassen und neu senden →']);
     expect(eintragText({ ...e, erledigt_am: '2026-10-23T15:00:00Z' }, HEUTE).zeilen.at(-1)).toBe('Neu gesendet');
     expect(istNeu({ ...e, erledigt_am: '2026-10-23T15:00:00Z' })).toBe(false);
+  });
+});
+
+describe('Liste und Vorschau (T-23, Konzept A)', () => {
+  it('Filter-Einteilung nach Art: Regie / Team / Chat / Plan', () => {
+    const erwartet: Record<PostArt, string> = {
+      rueckfrage: 'regie', bestaetigt: 'regie', frist: 'regie', nachtrag: 'regie',
+      fehlt: 'team', abweichung: 'team', korrektur: 'team', chat: 'chat', plan: 'plan',
+    };
+    expect(FILTER_VON).toEqual(erwartet);
+  });
+
+  it('nur die Filter, zu denen es Einträge gibt — in fester Reihenfolge', () => {
+    expect(filterDa([])).toEqual([]);
+    expect(filterDa([{ art: 'plan' }, { art: 'chat' }, { art: 'rueckfrage' }, { art: 'frist' }])).toEqual(['regie', 'chat', 'plan']);
+    expect(filterDa([{ art: 'fehlt' }, { art: 'korrektur' }])).toEqual(['team']);
+  });
+
+  it('Zeichen je Art: Nachtrag abgelehnt rot, unterschrieben grün', () => {
+    expect(zeichenVon({ art: 'rueckfrage', inhalt: {} })).toBe('regie');
+    expect(zeichenVon({ art: 'nachtrag', inhalt: { ergebnis: 'abgelehnt' } })).toBe('abgelehnt');
+    expect(zeichenVon({ art: 'nachtrag', inhalt: { ergebnis: 'unterschrieben' } })).toBe('ok');
+    expect(zeichenVon({ art: 'chat', inhalt: {} })).toBe('chat');
+  });
+
+  it('Zeit in der Zeile: heute «09:42», «Gestern», diese Woche «Mi», älter «2.11.»', () => {
+    const jetzt = new Date(2026, 11, 4, 10, 0); // Freitag 4.12.
+    expect(listenZeit(new Date(2026, 11, 4, 9, 42).toISOString(), jetzt)).toBe('09:42');
+    expect(listenZeit(new Date(2026, 11, 3, 16, 5).toISOString(), jetzt)).toBe('Gestern');
+    expect(listenZeit(new Date(2026, 11, 2, 7, 0).toISOString(), jetzt)).toBe('Mi');
+    expect(listenZeit(new Date(2026, 10, 2, 7, 0).toISOString(), jetzt)).toBe('2.11.');
+    expect(zeitLang(new Date(2026, 11, 4, 8, 51).toISOString(), jetzt)).toBe('heute 08:51');
+    expect(zeitLang(new Date(2026, 11, 2, 7, 5).toISOString(), jetzt)).toBe('Mi 2.12. 07:05');
+    expect(istVonHeute({ geaendert_am: new Date(2026, 11, 4, 0, 5).toISOString() }, jetzt)).toBe(true);
+    expect(istVonHeute({ geaendert_am: new Date(2026, 11, 3, 23, 55).toISOString() }, jetzt)).toBe(false);
+  });
+
+  it('Rückfrage: eine Zeile «Von: «…»», Vorschau mit «… schreibt», Knopf zum Rapport', () => {
+    const e = eintrag({ an: 'buero', art: 'rueckfrage', bezug_id: 'r1', tag: null, inhalt: { nummer: 'RR-2026-0032', baustelle: 'Dachsanierung Kramgasse 41', von: 'Marco Huber', kommentar: 'Position 3 – 6 oder 8 Stunden?' } });
+    const t = eintragText(e, HEUTE);
+    expect(einzeiler(e, t)).toBe('Marco Huber: «Position 3 – 6 oder 8 Stunden?»');
+    expect(vorschau(e, t)).toEqual({ kopf: 'Marco Huber schreibt', zeilen: ['«Position 3 – 6 oder 8 Stunden?»'], konto: null, fuss: ['Dachsanierung Kramgasse 41'] });
+    expect(naechsterSchritt(e)).toBe('Rapport öffnen und korrigieren');
+    expect(t.ziel).toBe('/regie/r1');
+  });
+
+  it('Chat: Konto-Nr. und Baustelle im Fuss, Knopf «Antworten»', () => {
+    const e = eintrag({ an: 'buero', art: 'chat', bezug_id: 'b1', inhalt: { anzahl: 3, baustelle: 'Kramgasse 41', konto_nr: '901974', von: 'Team 4', person: 'Drilon', text: 'Gerüst steht' } });
+    const t = eintragText(e, HEUTE);
+    expect(einzeiler(e, t)).toBe('Team 4: Gerüst steht');
+    const v = vorschau(e, t);
+    expect(v).toMatchObject({ kopf: 'Drilon schreibt', zeilen: ['Gerüst steht'], konto: '901974' });
+    expect(v.fuss).toEqual(['Kramgasse 41', 'Team 4', 'Mo 26.10.']);
+    expect(naechsterSchritt(e)).toBe('Antworten');
+  });
+
+  it('fehlt: Vorschau ohne den «→»-Hinweis (das macht der Knopf), Team und Tag im Fuss', () => {
+    const e = eintrag({ an: 'buero', art: 'fehlt', tag: HEUTE, inhalt: { team: 'Team 2', name: 'Luan Berisha', gemeldet_am: '2026-10-23T05:05:00Z' } });
+    const t = eintragText(e, HEUTE);
+    const v = vorschau(e, t);
+    expect(v.zeilen.some((z) => z.endsWith('→'))).toBe(false);
+    expect(v.fuss).toEqual(['Team 2', 'Fr 23.10.']);
+    expect(naechsterSchritt(e)).toBe('Planung öffnen');
+  });
+});
+
+describe('einzeiler ohne «→»-Hinweis', () => {
+  it('Nachtrag: Baustelle · Arbeit · unterschrieben von …', () => {
+    const e = eintrag({ an: 'buero', art: 'nachtrag', inhalt: { baustelle: 'Fassade Monbijoustrasse 55', taetigkeit: 'ergaenzen', ergebnis: 'unterschrieben', von: 'Marco Huber' } });
+    expect(einzeiler(e, eintragText(e, HEUTE))).toBe('Fassade Monbijoustrasse 55 · ergänzen · unterschrieben von Marco Huber');
   });
 });

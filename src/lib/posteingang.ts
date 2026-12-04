@@ -407,3 +407,115 @@ export function usePosteingang(ansicht: Ansicht | null): Stand & { neu: number }
   const eintraege = aktuell ? s.eintraege : [];
   return { ...s, eintraege, neu: eintraege.filter(istNeu).length };
 }
+
+// ── Liste und Vorschau (T-23, Konzept A «Liste und Vorschau», Amir 04.12.2026) ───────────────────────────────
+
+/** Filter-Pillen über der Liste: eingeteilt nach `art`. */
+export type PostFilter = 'regie' | 'team' | 'chat' | 'plan';
+export const FILTER_VON: Record<PostArt, PostFilter> = {
+  rueckfrage: 'regie', bestaetigt: 'regie', frist: 'regie', nachtrag: 'regie',
+  fehlt: 'team', abweichung: 'team', korrektur: 'team',
+  chat: 'chat', plan: 'plan',
+};
+export const FILTER_TEXT: Record<PostFilter, string> = { regie: 'Regie', team: 'Team', chat: 'Chat', plan: 'Plan' };
+const FILTER_REIHE: PostFilter[] = ['regie', 'team', 'chat', 'plan'];
+/** Nur die Filter, zu denen es Einträge gibt — in fester Reihenfolge. */
+export function filterDa(eintraege: Pick<Eintrag, 'art'>[]): PostFilter[] {
+  const da = new Set(eintraege.map((e) => FILTER_VON[e.art]));
+  return FILTER_REIHE.filter((f) => da.has(f));
+}
+
+/**
+ * Zeichen je Eintrag (Fläche + Farbe): Regie/Rückfrage blau, bestätigt grün, Chat lila, fehlt/Abweichung Bernstein,
+ * Frist und abgelehnter Nachtrag rot, Plan neutral, Stundenkorrektur blau.
+ */
+export type Zeichen = 'regie' | 'ok' | 'chat' | 'fehlt' | 'abweichung' | 'frist' | 'plan' | 'korrektur' | 'abgelehnt';
+export function zeichenVon(e: Pick<Eintrag, 'art' | 'inhalt'>): Zeichen {
+  switch (e.art) {
+    case 'rueckfrage': return 'regie';
+    case 'bestaetigt': return 'ok';
+    case 'nachtrag': return e.inhalt.ergebnis === 'abgelehnt' ? 'abgelehnt' : 'ok';
+    case 'chat': return 'chat';
+    case 'fehlt': return 'fehlt';
+    case 'abweichung': return 'abweichung';
+    case 'frist': return 'frist';
+    case 'plan': return 'plan';
+    case 'korrektur': return 'korrektur';
+  }
+}
+
+/** Art in Worten über dem Titel der Vorschau («Regie · heute 08:51»). */
+export const ART_NAME: Record<PostArt, string> = {
+  rueckfrage: 'Regie', bestaetigt: 'Regie', frist: 'Regie', nachtrag: 'Nachtrag', fehlt: 'Team', abweichung: 'Meldung',
+  korrektur: 'Stunden', chat: 'Chat', plan: 'Plan',
+};
+
+const hhmm = (t: Date) => `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+
+/** Zeit rechts in der Zeile: heute «09:42», gestern «Gestern», diese Woche «Mi», älter «2.12.». */
+export function listenZeit(zeit: string, jetzt: Date): string {
+  const t = new Date(zeit);
+  if (iso(t) === iso(jetzt)) return hhmm(t);
+  if (iso(t) === iso(addTage(jetzt, -1))) return 'Gestern';
+  const tage = Math.round((ausIso(iso(jetzt)).getTime() - ausIso(iso(t)).getTime()) / 86_400_000);
+  if (tage > 0 && tage < 7) return TAGE_KURZ[t.getDay()];
+  return kurz(t);
+}
+
+/** Zeit in der Vorschau: «heute 08:51», «gestern 16:05», «Mi 2.12. 07:30». */
+export function zeitLang(zeit: string, jetzt: Date): string {
+  const t = new Date(zeit);
+  if (iso(t) === iso(jetzt)) return `heute ${hhmm(t)}`;
+  if (iso(t) === iso(addTage(jetzt, -1))) return `gestern ${hhmm(t)}`;
+  return `${tagKurz(iso(t))} ${hhmm(t)}`;
+}
+
+/** Gruppe «Heute» oder «Früher» — nach dem Tag der letzten Änderung. */
+export function istVonHeute(e: Pick<Eintrag, 'geaendert_am'>, jetzt: Date): boolean {
+  return iso(new Date(e.geaendert_am)) === iso(jetzt);
+}
+
+/** Eine Zeile Inhalt unter dem Titel: Rückfrage «Huber: «…»», sonst die Zeilen ohne die Baustelle (steht im Titel/Fuss). */
+export function einzeiler(e: Eintrag, t: EintragText): string {
+  const i = e.inhalt;
+  if (e.art === 'rueckfrage' && text(i.kommentar)) return text(i.von) ? `${text(i.von)}: «${text(i.kommentar)}»` : `«${text(i.kommentar)}»`;
+  // ohne Baustelle (steht im Titel oder ist bekannt) und ohne «… →» (das ist der Schritt, nicht der Inhalt)
+  const ohne = t.zeilen.filter((z) => z !== text(i.baustelle) && !z.endsWith('→'));
+  return (ohne.length ? ohne : t.zeilen).join(' · ');
+}
+
+/** Der nächste Schritt als Knopf in der Vorschau — führt zu `ziel` aus `eintragText()`. */
+export function naechsterSchritt(e: Pick<Eintrag, 'art' | 'an' | 'inhalt'>): string {
+  switch (e.art) {
+    case 'rueckfrage': return 'Rapport öffnen und korrigieren';
+    case 'bestaetigt': return 'Rapport öffnen';
+    case 'frist': return 'Rapport öffnen und nachfragen';
+    case 'nachtrag': return e.inhalt.ergebnis === 'abgelehnt' ? 'Nachtrag anpassen' : 'Nachtrag einplanen';
+    case 'chat': return 'Antworten';
+    case 'fehlt': return 'Planung öffnen';
+    case 'abweichung': return 'Meldung ansehen';
+    case 'korrektur': return 'Stunden ansehen';
+    case 'plan': return 'Plan ansehen';
+  }
+}
+
+/**
+ * Inhalt der weissen Karte in der Vorschau: wer schreibt (Rückfrage, Chat), alle Zeilen (ohne Baustelle und ohne den
+ * «… →»-Hinweis, den übernimmt der Knopf), unten leise Konto-Nr., Baustelle, Team und Tag.
+ */
+export function vorschau(e: Eintrag, t: EintragText): { kopf: string | null; zeilen: string[]; konto: string | null; fuss: string[] } {
+  const i = e.inhalt;
+  const baustelle = text(i.baustelle);
+  const team = e.art === 'chat' ? (text(i.person) ? text(i.von) : null) : text(i.team);
+  const fuss = [baustelle, team, e.tag ? tagKurz(e.tag) : null].filter((x): x is string => !!x);
+  const konto = text(i.konto_nr);
+  if (e.art === 'rueckfrage') {
+    return { kopf: text(i.von) ? `${text(i.von)} schreibt` : null, zeilen: [text(i.kommentar) ? `«${text(i.kommentar)}»` : 'Rückfrage ohne Text'], konto, fuss };
+  }
+  if (e.art === 'chat') {
+    const von = text(i.person) ?? text(i.von);
+    return { kopf: von ? `${von} schreibt` : null, zeilen: [text(i.text) ?? ''].filter(Boolean), konto, fuss };
+  }
+  const zeilen = t.zeilen.filter((z) => z !== baustelle && !z.endsWith('→'));
+  return { kopf: null, zeilen, konto, fuss };
+}

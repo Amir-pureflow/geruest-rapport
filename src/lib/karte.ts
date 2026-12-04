@@ -5,6 +5,8 @@
  */
 import { hatKoordinaten, type Lage } from './adresse';
 import type { KartenPerson } from './tageskarte';
+import { uhrzeit } from './zeiten';
+import { veraltet, vorText } from './standort';
 
 export interface PunktBaustelle extends Lage { id: string; konto_nr: string; bezeichnung: string | null }
 export interface PunktTeam {
@@ -85,4 +87,50 @@ export function wegeAm(punkte: KartenPunkt[]): { teamId: string; team: string; h
     .filter((w) => w.halte.length >= 2)
     .map((w) => ({ teamId: w.teamId, team: w.team, halte: w.halte.sort((a, b) => a.reihe - b.reihe).map(({ punkt, beginn_min, treffpunkt }) => ({ punkt, beginn_min, treffpunkt })) }))
     .sort((a, b) => a.team.localeCompare(b.team, 'de', { numeric: true }));
+}
+
+// ── Liste neben der Karte (T-23, Konzept C «Teamkarten mit Live-Status», Amir 04.12.2026) ─────────────────────
+
+/** Eine Karte je Team und Baustelle: ein Team auf zwei Baustellen steht zweimal (in der Reihenfolge nach Beginn). */
+export interface TeamKarte { key: string; punkt: KartenPunkt; team: PunktTeam }
+export function teamKarten(punkte: KartenPunkt[]): TeamKarte[] {
+  return punkte
+    .flatMap((p) => p.teams.map((t) => ({ key: `${t.teamId}|${p.baustelle.id}`, punkt: p, team: t })))
+    .sort((a, b) => a.team.team.localeCompare(b.team.team, 'de', { numeric: true }) || (a.team.reihe ?? 0) - (b.team.reihe ?? 0));
+}
+
+/**
+ * «Beginn 6:30»: der eigene Beginn des Einsatzes, sonst der Arbeitsbeginn der Firma — nie «–» (Amir 04.12.2026: die
+ * Spalte mit «6:30 / –» gefiel nicht).
+ */
+export function beginnText(beginn: number | null | undefined, firmaBeginn: number): string {
+  return `Beginn ${uhrzeit(beginn ?? firmaBeginn)}`;
+}
+
+/** Live-Status in der untersten Zeile der Teamkarte — nur mit `funk_standort` (sonst null = Zeile ohne Status). */
+export type LiveStatus = { art: 'live'; text: string } | { art: 'pause'; text: string } | { art: 'aus'; text: string };
+export function liveStatus(
+  mitStandort: boolean,
+  s: { pausiert: boolean; zeit: string; lat: number | null; lon: number | null } | undefined,
+  jetzt: number,
+): LiveStatus | null {
+  if (!mitStandort) return null;
+  if (!s) return { art: 'aus', text: 'kein Standort' };
+  if (s.pausiert) return { art: 'pause', text: 'pausiert' };
+  if (s.lat === null || s.lon === null || veraltet(s.zeit, jetzt)) return { art: 'aus', text: 'kein Standort' };
+  return { art: 'live', text: vorText(s.zeit, jetzt) };
+}
+
+/** Kurzer Ort für die Fahne auf der Karte: «Monbijoustrasse 55» → «Monbijoustr.», «Kramgasse 41» → «Kramgasse». */
+export function kurzOrt(b: Pick<PunktBaustelle, 'strasse' | 'bezeichnung' | 'konto_nr'>): string {
+  const strasse = (s: string) => s.replace(/\s+\d+[a-z]?(\s*[-–,]\s*\d+[a-z]?)*\s*$/i, '').replace(/strasse$/i, 'str.').trim();
+  if (b.strasse?.trim()) return strasse(b.strasse.trim());
+  const name = (b.bezeichnung ?? '').trim();
+  const m = name.match(/[A-ZÄÖÜ][\wäöüéè-]*(strasse|gasse|weg|platz|allee|rain|feld)\b/i);
+  if (m) return strasse(m[0]);
+  if (!name) return b.konto_nr;
+  // «Siedlung Holenacker, Etappe 2» → «Holenacker»: vor dem Komma, ohne Projektwort davor
+  const teil = name.split(',')[0].trim().split(/\s+/);
+  const kern = teil.length > 1 && !/^\d/.test(teil[teil.length - 1]) ? teil[teil.length - 1] : teil.join(' ');
+  return kern.length > 18 ? kern.slice(0, 17).trimEnd() + '…' : kern;
 }

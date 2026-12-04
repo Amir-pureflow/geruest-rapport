@@ -706,6 +706,14 @@ Wochen, Feiertage ausgelassen (`demoSerieLaden`).
   Personen** — einzige Ausnahme ist der Live-Standort der **Teams** hinter `funk_standort` (0067, Entscheid Amir
   03.12.2026, Abschnitt unten).
 
+- **Liste neben der Karte = Teamkarten** (T-23, Konzept C, Amir 04.12.2026 — die Spalte «6:30 / –» gefiel nicht): je Team
+  und Baustelle eine Karte: farbiges Kürzel «T2» (`teamTon`/`teamKurz` in `lib/teamStil.ts`, dieselbe Farbe als Kreis in
+  der Fahne und als Live-Punkt), «Team 2 · Chefmonteur … · n Leute», Baustelle + Konto-Nr. leise, unten Live-Status (nur
+  mit `funk_standort`: «gerade eben»/«vor n Min.» grün, «pausiert» Bernstein, «kein Standort») und «Beginn hh:mm» (eigener
+  Beginn, sonst Arbeitsbeginn der Firma, nie «–»; `teamKarten`, `beginnText`, `liveStatus`, `kurzOrt` in `lib/karte.ts`).
+  Fahne = weisse Pille mitten auf dem Ort mit Teamkreisen + Ort kurz; Live-Punkte liegen darunter. Farben: Stahlblau,
+  Grün, Bernstein, Lila (`--color-lila`, neu mit T-23), Petrol — nach Teamnummer.
+
 ## Live-Standort der Teams während der Arbeitszeit (T-20, 0067, Entscheid Amir 03.12.2026)
 
 Amir: «nein bitte live standort während arbeitszeit bauen!» — Ausnahme von «Laufende Standortverfolgung — nicht bauen»,
@@ -768,6 +776,11 @@ mit diesen Grenzen (revDSG, alle auch in der Datenbank geprüft):
 - **«Plan geändert»** auf der Team-Startseite zeigt seit 0051 dieselben Zeilen (aus dem Posteingang); die alte Berechnung
   aus `plan_verlauf` nur noch, wenn die Tabelle fehlt.
 - Fehler im Posteingang verhindern **nie** das Speichern (jeder Auslöser fängt sie ab).
+- **Liste und Vorschau** (T-23, Konzept A, Amir 04.12.2026 — «zu schmal, nicht clean»): Büro ab 1024 px zwei Spalten
+  (Liste 400 px, rechts Vorschau mit `naechsterSchritt()` als Knopf zum `ziel`); Filter «Alle / Regie / Team / Chat /
+  Plan» nur, was es gibt (`FILTER_VON` nach `art`), Gruppen «Heute / Früher» nach `geaendert_am`, Zeichen je Art
+  (`zeichenVon`). Wählen = gelesen. Schmaler und Baustelle: dieselbe Liste, Tippen führt direkt zum Ziel. «Erledigt» setzt
+  nur die Datenbank — die Vorschau zeigt «Gelesen»/«Erledigt» als Zustand, keinen Knopf.
 - **Benachrichtigungen (0052, 25.10.2026, Amir: «es soll eine Benachrichtigung kommen, mehr nicht — oder bei einer
   Änderung»):** keine Quittung, kein «gesehen», keine Erinnerung. An Teamgerät/Chefmonteur (nicht Monteur): **16:00** an
   Arbeitstagen «Plan für <nächster Arbeitstag>» (Baustelle · ab · Treffpunkt · Hinweis, `push_plan_text`) und bei jeder

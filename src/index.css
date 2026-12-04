@@ -32,6 +32,9 @@
   --color-amber: #d9930f;       /* Bernstein: Entwurf, wartet, Hinweis */
   --color-amber-deep: #9a6508;
   --color-amber-soft: #fff3d6;
+  /* Lila (T-23, 04.12.2026, Konzept «Posteingang A» und «Karte C» von Amir gewählt): Chat im Posteingang, Team 5 auf der Karte */
+  --color-lila: #7c5cc4;
+  --color-lila-soft: #f0ebfa;
 }
 
 @layer base {
@@ -564,37 +567,29 @@
 
 /* ── Tageskarte (24.10.2026): Punkte auf der Landkarte (src/ui/Landkarte.tsx) ──────────────────────────── */
 .rp-icon { width: 0; height: 0; background: none; border: 0; cursor: pointer; }
+/* Fahne einer Baustelle (T-23, Konzept C, 04.12.2026): weisse Pille mitten auf dem Ort, je Team ein Kreis in der
+   Teamfarbe (wie das Kürzel in der Liste), dahinter der Ort kurz. Gewählt: roter Ring wie die gewählte Teamkarte. */
 .rp-pin {
-  position: absolute; left: 0; top: 0; transform: translate(-50%, calc(-100% - 9px));
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -50%);
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
-  padding: 4px 5px 4px 11px; border-radius: 999px; border: 1px solid rgb(17 17 19 / 0.12);
+  padding: 5px 10px 5px 5px; border-radius: 999px;
   background: var(--color-surface); color: var(--color-ink);
-  font: 600 12px/1.2 var(--font-sans); letter-spacing: -0.005em;
-  box-shadow: 0 1px 2px rgb(17 17 19 / 0.08), 0 8px 18px -10px rgb(17 17 19 / 0.5);
-  cursor: pointer; transition: transform 120ms ease;
+  font: 600 12px/1.2 var(--font-sans);
+  box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.35);
+  cursor: pointer; transition: transform 120ms ease, box-shadow 120ms ease;
 }
-.rp-pin::after {
-  content: ''; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
-  border: 8px solid transparent; border-bottom: 0; border-top-color: var(--color-surface);
-  filter: drop-shadow(0 1px 0 rgb(17 17 19 / 0.12));
+.rp-pin:hover { transform: translate(-50%, calc(-50% - 2px)); }
+.rp-pin-teams { display: inline-flex; align-items: center; gap: 3px; }
+.rp-pin-kreis {
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px;
+  color: #fff; font-size: 10px; font-weight: 600; font-style: normal; letter-spacing: 0;
 }
-.rp-pin:hover { transform: translate(-50%, calc(-100% - 11px)); }
-.rp-pin-leute {
-  display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 6px 0 2px;
-  color: var(--color-ink3); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
-}
-/* Team auf mehreren Baustellen (21.11.2026): Reihenfolge rot vorne, Uhrzeit rot hinter dem Team */
-.rp-pin-mitnr { padding-left: 5px; }
+/* Team auf mehreren Baustellen (21.11.2026): Reihenfolge als kleine rote Zahl am Kreis */
 .rp-pin-nr {
-  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 7px;
-  background: var(--color-accent); color: #fff; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+  display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 6px;
+  background: var(--color-accent); color: #fff; font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
-.rp-pin-zeit { color: var(--color-accent); font-weight: 700; font-variant-numeric: tabular-nums; }
-.rp-pin-trenn { color: var(--color-ink3); }
-.rp-pin-an .rp-pin-leute, .rp-pin-an .rp-pin-trenn { color: rgb(255 255 255 / 0.7); }
-.rp-pin-an .rp-pin-zeit { color: #ff9b85; }
-.rp-pin-an { background: var(--color-ink); color: #fff; border-color: var(--color-ink); }
-.rp-pin-an::after { border-top-color: var(--color-ink); }
+.rp-pin-an { box-shadow: 0 0 0 2px var(--color-accent), 0 6px 16px -6px rgb(0 0 0 / 0.35); }
 .rp-werkhof {
   position: absolute; left: 0; top: 0; transform: translate(-50%, -50%);
   display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px;
@@ -619,14 +614,14 @@
 }
 .rp-team-punkt {
   width: 16px; height: 16px; border-radius: 999px; background: var(--color-steel); border: 3px solid #fff;
-  box-shadow: 0 0 0 1px rgb(43 108 176 / 0.35), 0 4px 10px -4px rgb(17 17 19 / 0.5);
+  box-shadow: 0 0 0 1px rgb(17 17 19 / 0.18), 0 4px 10px -4px rgb(17 17 19 / 0.5);
 }
 .rp-team-schild {
   padding: 2px 7px; border-radius: 999px; background: rgb(255 255 255 / 0.94); color: var(--color-ink);
   font: 600 11.5px/1.3 var(--font-sans); box-shadow: 0 2px 8px -3px rgb(17 17 19 / 0.35);
 }
 .rp-team-schild small { margin-left: 4px; font-size: 10.5px; font-weight: 500; color: var(--color-ink3); }
-.rp-team-alt .rp-team-punkt { background: #8fb2d9; }
+.rp-team-alt .rp-team-punkt { opacity: 0.55; }
 
 /* Ort der Baustelle (Schritt 7, 25.10.2026): Nadel zum Ziehen, Spitze auf dem Ort (src/ui/OrtWahl.tsx) */
 .rp-nadel { color: var(--color-accent); cursor: grab; line-height: 0; filter: drop-shadow(0 4px 6px rgb(17 17 19 / 0.35)); }
@@ -726,4 +721,16 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .seite-rein { animation: none; }
+}
+
+/* ── Karte, Liste (T-23, Konzept C «Teamkarten mit Live-Status», 04.12.2026) ─────────────────────────────── */
+.tk-live { display: inline-flex; align-items: center; gap: 5px; color: var(--color-good); font-weight: 600; }
+.tk-live::before {
+  content: ''; width: 6px; height: 6px; border-radius: 999px; background: var(--color-good);
+  box-shadow: 0 0 0 3px var(--color-good-soft);
+}
+/* Posteingang (T-23, Konzept A): roter Punkt hinter dem Titel eines neuen Eintrags */
+.pe-neu::after {
+  content: ''; display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 999px; background: var(--color-accent);
+  margin-left: 7px;
 }
