@@ -31,6 +31,7 @@
 import { supabase } from './supabase';
 import { iso } from './datum';
 import { alle, stuecke } from './abfrage';
+import { rpcFehlt } from './regie';
 
 export type Entscheid = 'loeschen' | 'deaktivieren' | 'bleibt' | 'erst_freigeben';
 
@@ -256,6 +257,15 @@ export async function teamEntfernen(id: string, entscheid: Entscheid): Promise<E
   if (!supabase) return { fehler: KEINE_VERBINDUNG };
   if (entscheid === 'deaktivieren') return teamDeaktivieren(id);
   if (entscheid !== 'loeschen') return { fehler: 'Hier gibt es nichts zu löschen.' };
+  const MELDUNG_KAM = 'Inzwischen ist eine Meldung dieses Teams angekommen — Löschen geht nicht mehr. Bitte nochmals auf den Papierkorb tippen.';
+  // Seit 0065: alles in einer Transaktion (auch vergangene Serien-Tage) — scheitert etwas, bleibt alles stehen
+  const t = await supabase.rpc('team_loeschen', { p_team: id });
+  if (!rpcFehlt(t.error)) {
+    if (t.error?.code === '23503') return { fehler: MELDUNG_KAM };
+    if (t.error) return { fehler: fehlerText(t.error) };
+    return t.data ? { ergebnis: 'geloescht' } : { fehler: ABGELEHNT };
+  }
+  // Ohne 0065: wie vorher, Schritt für Schritt
   let plaene: { id: string }[];
   try {
     plaene = await alle<{ id: string }>((von, bis) => supabase!.from('jahresplan').select('id').eq('team_id', id).order('id').range(von, bis));
@@ -267,7 +277,7 @@ export async function teamEntfernen(id: string, entscheid: Entscheid): Promise<E
   const r1 = await supabase.from('team_mitglied').delete().eq('team_id', id);
   if (r1.error) return { fehler: fehlerText(r1.error) };
   const r2 = await supabase.from('team').delete({ count: 'exact' }).eq('id', id);
-  if (r2.error?.code === '23503') return { fehler: 'Inzwischen ist eine Meldung dieses Teams angekommen — Löschen geht nicht mehr. Bitte nochmals auf den Papierkorb tippen.' };
+  if (r2.error?.code === '23503') return { fehler: MELDUNG_KAM };
   if (r2.error) return { fehler: fehlerText(r2.error) };
   if (!r2.count) return { fehler: ABGELEHNT };
   return { ergebnis: 'geloescht' };
@@ -314,6 +324,15 @@ export async function baustellePruefen(b: { id: string; konto_nr: string; bezeic
 export async function baustelleEntfernen(id: string, entscheid: Entscheid): Promise<Ergebnis> {
   if (!supabase) return { fehler: KEINE_VERBINDUNG };
   if (entscheid !== 'loeschen') return { fehler: 'Diese Baustelle hat Belege und bleibt.' };
+  const HAENGT = 'Inzwischen hängt etwas an dieser Baustelle (z. B. eine Meldung) — Löschen geht nicht mehr. Bitte nochmals prüfen.';
+  // Seit 0065: alles in einer Transaktion (auch vergangene Serien-Tage) — scheitert etwas, bleibt alles stehen
+  const b = await supabase.rpc('baustelle_loeschen', { p_baustelle: id });
+  if (!rpcFehlt(b.error)) {
+    if (b.error?.code === '23503') return { fehler: HAENGT };
+    if (b.error) return { fehler: fehlerText(b.error) };
+    return b.data ? { ergebnis: 'geloescht' } : { fehler: ABGELEHNT };
+  }
+  // Ohne 0065: wie vorher, Schritt für Schritt
   let plaene: { id: string }[];
   try {
     plaene = await alle<{ id: string }>((von, bis) => supabase!.from('jahresplan').select('id').eq('baustelle_id', id).order('id').range(von, bis));
@@ -324,7 +343,7 @@ export async function baustelleEntfernen(id: string, entscheid: Entscheid): Prom
   if (f) return { fehler: f };
   const r = await supabase.from('baustelle').delete({ count: 'exact' }).eq('id', id);
   // Ein Teamgerät hat inzwischen gemeldet (oder ein Zusatzauftrag kam dazu): der Fremdschlüssel hält die Baustelle fest
-  if (r.error?.code === '23503') return { fehler: 'Inzwischen hängt etwas an dieser Baustelle (z. B. eine Meldung) — Löschen geht nicht mehr. Bitte nochmals prüfen.' };
+  if (r.error?.code === '23503') return { fehler: HAENGT };
   if (r.error) return { fehler: fehlerText(r.error) };
   if (!r.count) return { fehler: ABGELEHNT };
   return { ergebnis: 'geloescht' };

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { gemerkt, merken } from '../lib/merker';
 import * as Doppelt from '../lib/doppelt';
 import { useSearchParams } from 'react-router-dom';
-import { Archive, ArrowRightLeft, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, History, Info, MapPin, MessageSquareText, MousePointerClick, Pencil, Plus, Search, Trash2, TriangleAlert, Undo2, Users, X } from 'lucide-react';
+import { Archive, ArrowRightLeft, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, History, Info, MapPin, MessageSquareText, MousePointerClick, Pencil, Plus, Repeat, Search, Trash2, TriangleAlert, Undo2, Users, X } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { Dialog, Avatar } from '../ui/Dialog';
 import { Auswahl } from '../ui/Auswahl';
@@ -17,7 +17,8 @@ import {
 } from '../lib/planung';
 import { artText, werktage } from '../lib/abwesenheit';
 import { feiertag } from '../lib/feiertage';
-import { arbeitstag, einstellungen } from '../lib/einstellungen';
+import { arbeitstag, einstellungen, funktion } from '../lib/einstellungen';
+import { bisGrenze, bisVorschlag, isoWochentag, kurzJahr, regelFehler, regelText, tagText, vorschau as serieVorschau, vorschauText, type SerienRegel } from '../lib/serie';
 import { ausUhrzeit, uhrzeit, uhrzeitFeld } from '../lib/zeiten';
 import { FUNKTION_BUERO } from '../lib/benutzername';
 import { DatumWahl } from '../ui/DatumWahl';
@@ -54,7 +55,7 @@ interface Baustelle { id: string; konto_nr: string; bezeichnung: string | null; 
 type Treffpunkt = 'baustelle' | 'werkhof';
 /** Einsatzfelder (Migration 0049): fehlt die Migration, sind sie undefined — dann nichts davon schreiben. */
 interface EinsatzFelder { soll_leute?: number | null; beginn_min?: number | null; treffpunkt?: Treffpunkt | null; hinweis?: string | null }
-interface Plan extends EinsatzFelder { id: string; team_id: string | null; von: string; bis: string; baustelle: Baustelle | null }
+interface Plan extends EinsatzFelder { id: string; team_id: string | null; von: string; bis: string; baustelle: Baustelle | null; serie_id?: string | null }
 interface Person { id: string; name: string; funktion: string }
 interface Mitglied { team_id: string; mitarbeiter: (Person & { aktiv: boolean }) | null }
 interface IstZeile { team_id: string | null; datum: string; baustelle: { id: string; konto_nr: string; bezeichnung: string | null } | null; zeiteintrag: { mitarbeiter_id: string; von_min?: number | null }[] }
@@ -120,7 +121,7 @@ const TEAM_SPALTE_KLASSE = '[--team:152px] md:[--team:250px]';
 class PlanGeaendert extends Error {}
 
 /** Was der Einsatz-Dialog bearbeitet: neuer Einsatz (ohne id) oder ein bestehender. */
-interface Entwurf extends EinsatzFelder { id?: string; teamId: string; baustelle: Baustelle | null; von: string; bis: string; tag: string }
+interface Entwurf extends EinsatzFelder { id?: string; teamId: string; baustelle: Baustelle | null; von: string; bis: string; tag: string; serie_id?: string | null }
 
 const PLAN_SPALTEN = 'id,team_id,von,bis,soll_leute,beginn_min,treffpunkt,hinweis,baustelle:baustelle_id(id,konto_nr,bezeichnung,status)';
 /** Ohne Migration 0049 */
@@ -178,6 +179,18 @@ export function Planung() {
   const [ansicht, setAnsicht] = useState<'plan' | 'montag' | 'ist'>('plan');
   /** Wetter (0054): je Baustelle und Tag («id|datum») und im Gebiet der Firma (je Tag) — ab heute, MeteoSchweiz */
   const [wetter, setWetter] = useState<{ ort: Map<string, WetterTag>; gebiet: Map<string, WetterTag> }>({ ort: new Map(), gebiet: new Map() });
+  // Serien (0065): die Regeln der sichtbaren Serien — für «jeden Freitag bis …» im Tag und im Einsatz
+  const [serien, setSerien] = useState<Map<string, SerienRegel>>(new Map());
+  useEffect(() => {
+    const ids = [...new Set(plaene.map((p) => p.serie_id).filter((x): x is string => !!x))].filter((id) => !serien.has(id));
+    if (!supabase || ids.length === 0) return;
+    let aktiv = true;
+    void supabase.from('plan_serie').select('id,wochentage,intervall,von,bis').in('id', ids).then(({ data }) => {
+      if (!aktiv || !data?.length) return;
+      setSerien((alt) => new Map([...alt, ...(data as (SerienRegel & { id: string })[]).map((r) => [r.id, r] as const)]));
+    });
+    return () => { aktiv = false; };
+  }, [plaene, serien]);
 
   const tage = useMemo(() => Array.from({ length: anzahlTage }, (_, i) => addTage(start, i)), [start, anzahlTage]);
   const startIso = iso(start);
@@ -227,19 +240,23 @@ export function Planung() {
         setWetter({ ort, gebiet });
       });
     } else setWetter({ ort: new Map(), gebiet: new Map() });
+    const mitSerie = funktion('serien');
     const plaeneLaden = (spalten: string) =>
       alleOderFehler<Plan>((von, bis) => c.from('jahresplan').select(spalten).gte('bis', startIso).lte('von', endeIso).order('id').range(von, bis));
     const [t, b, p0, m, ma] = await Promise.all([
       c.from('team').select('id,bezeichnung,chefmonteur_id,chefmonteur:chefmonteur_id(name)').eq('aktiv', true),
       alleOderFehler<Baustelle>((von, bis) => c.from('baustelle').select('id,konto_nr,bezeichnung,status').neq('status', 'abgeschlossen').order('bezeichnung').order('id').range(von, bis)),
-      plaeneLaden(PLAN_SPALTEN),
+      // Serien (0065) nur mit eingeschalteter Zusatzfunktion — sonst fragt die Planung genau wie vorher
+      plaeneLaden(PLAN_SPALTEN + (mitSerie ? ',serie_id' : '')),
       c.from('team_mitglied').select('team_id,mitarbeiter:mitarbeiter_id(id,name,funktion,aktiv)').is('bis', null),
       c.from('mitarbeiter').select('id,name,funktion').eq('aktiv', true).neq('funktion', FUNKTION_BUERO).order('name'),
     ]);
     if (!aktuell()) return;
     // Ohne Migration 0049 kennt die Datenbank die Einsatzfelder nicht — dann wie bisher, ohne die Felder
     const ohneFelder = !!p0.error && felderFehlenIn(p0.error.message);
-    const p = ohneFelder ? await plaeneLaden(PLAN_SPALTEN_ALT) : p0;
+    // Schalter an, aber 0065 noch nicht eingespielt: ohne Serien weiter
+    const ohneSerie = mitSerie && !ohneFelder && !!p0.error && /serie_id/.test(p0.error.message);
+    const p = ohneFelder ? await plaeneLaden(PLAN_SPALTEN_ALT) : ohneSerie ? await plaeneLaden(PLAN_SPALTEN) : p0;
     if (!aktuell()) return;
     setFelderFehlen(ohneFelder);
     const err = t.error ?? b.error ?? p.error;
@@ -711,7 +728,7 @@ export function Planung() {
               const amTag = plaene.filter((p) => p.team_id === teamId && p.von <= datum && p.bis >= datum)
                 .sort((a, b) => (Doppelt.arbeitstage(a.von, a.bis) - Doppelt.arbeitstage(b.von, b.bis)) || b.von.localeCompare(a.von));
               const p = amTag[0];
-              if (p) setEntwurf({ id: p.id, teamId, baustelle: p.baustelle, von: p.von, bis: p.bis, tag: datum, ...felderVon(p) });
+              if (p) setEntwurf({ id: p.id, teamId, baustelle: p.baustelle, von: p.von, bis: p.bis, tag: datum, serie_id: p.serie_id ?? null, ...felderVon(p) });
             }}
             onEinteilungLoeschen={(id, von, bis) => void einteilungLoeschen(id, von, bis)}
             ersatzFuer={ersatzFuer}
@@ -850,7 +867,7 @@ export function Planung() {
                               const k = Math.min(n - 1, Math.max(0, Math.floor((e.clientX - r.left) / (r.width / n))));
                               setTagWahl({ teamId: team.id, datum: iso(addTage(start, tagIndex(k))) });
                             }}
-                            title={[`${name} · ${plan.baustelle?.konto_nr ?? ''}${ansicht === 'ist' && lesend ? ' · gemeldet' : ''}`, felderText(plan), plan.hinweis && `«${plan.hinweis}»`, alleinText].filter(Boolean).join('\n')}
+                            title={[`${name} · ${plan.baustelle?.konto_nr ?? ''}${ansicht === 'ist' && lesend ? ' · gemeldet' : ''}`, felderText(plan), plan.hinweis && `«${plan.hinweis}»`, plan.serie_id && `Serie: ${serien.get(plan.serie_id) ? regelText(serien.get(plan.serie_id)!) : 'wiederkehrend'}`, alleinText].filter(Boolean).join('\n')}
                             aria-label={`${team.bezeichnung}: ${zeit ? `ab ${zeit}, ` : ''}${name}, ${lang(ausIso(plan.von))} bis ${lang(ausIso(plan.bis))} — Tag öffnen`}
                             style={{ gridColumn: `${ab + 1} / ${bis + 2}`, gridRow: spur + 1 }}
                             className={
@@ -866,6 +883,8 @@ export function Planung() {
                               <>
                                 {zeit && <span className={'text-[12px] font-bold leading-none tabular-nums ' + (alleinText ? 'text-amber-deep' : 'text-ink')}>{zeit}{alleinText && ' ?'}</span>}
                                 <span className={'min-w-0 font-semibold text-ink2 [overflow-wrap:anywhere] ' + (zeit ? 'truncate text-[12.5px] leading-tight' : 'line-clamp-2 text-[12.5px] leading-[1.15]')}>{name}</span>
+                                {/* Serie (0065): dezentes Zeichen oben rechts, die Regel steht im Tooltip */}
+                                {plan.serie_id && <Repeat size={10} strokeWidth={2.2} className="absolute right-1.5 top-1.5 text-ink3/70" aria-label="Teil einer Serie" />}
                               </>
                             ) : (
                               <>
@@ -874,6 +893,7 @@ export function Planung() {
                                 <span className="min-w-0 truncate text-[14px] font-semibold text-ink2">{name}</span>
                                 {/* Hinweis fürs Team (0049): kleines Zeichen, der Text steht im Tooltip und im Tag */}
                                 {plan.hinweis && <MessageSquareText size={12} className="shrink-0 text-ink3" aria-label="mit Hinweis" />}
+                                {plan.serie_id && <Repeat size={11} strokeWidth={2.2} className="shrink-0 text-ink3" aria-label="Teil einer Serie" />}
                                 {/* Kontonummer erst ab drei Tagen — bei kürzeren Balken ginge sonst der Name unter */}
                                 {(halb ? bis - ab >= 5 : bis - ab >= 2) && <span className="ml-auto hidden shrink-0 font-mono text-[11px] text-ink3 lg:inline">{plan.baustelle?.konto_nr}</span>}
                               </>
@@ -983,6 +1003,8 @@ export function Planung() {
           baustellen={baustellen}
           plaene={plaene}
           felderFehlen={felderFehlen}
+          serie={entwurf.serie_id ? serien.get(entwurf.serie_id) ?? null : null}
+          heuteIso={heuteIso}
           onSchliessen={schliessen}
           onGespeichert={(text) => { setEntwurf(null); setRueckmeldung(text); void laden(true); }}
           onNeuLaden={() => void laden(true)}
@@ -1012,10 +1034,11 @@ export function Planung() {
             return g ? { w: g, gebiet: true } : null;
           }}
           onSchliessen={tagSchliessen}
-          onEinsatz={(p) => { setTagWahl(null); setEntwurf({ id: p.id, teamId: tagTeam.id, baustelle: p.baustelle, von: p.von, bis: p.bis, tag: tagWahl.datum, ...felderVon(p) }); }}
+          onEinsatz={(p) => { setTagWahl(null); setEntwurf({ id: p.id, teamId: tagTeam.id, baustelle: p.baustelle, von: p.von, bis: p.bis, tag: tagWahl.datum, serie_id: p.serie_id ?? null, ...felderVon(p) }); }}
           onNeuerEinsatz={() => { setTagWahl(null); neu(tagTeam.id, ausIso(tagWahl.datum)); }}
           onGeaendert={(text) => { setRueckmeldung(text); void laden(true); }}
           onNeuLaden={() => void laden(true)}
+          serieText={(id) => { const r = serien.get(id); return r ? regelText(r) : 'wiederkehrend'; }}
         />
       )}
 
@@ -1198,7 +1221,7 @@ function BaustellenWahl({ baustellen, waehlen, autoFokus = false }: { baustellen
 // ── Dialog: ein Team an einem Tag (Leute versetzen, Baustelle nur heute ändern, Plan gegen Ist) ──
 
 function TagDialog({
-  team, datum, teams, personen, namen, basis, besetzungen, abwesend, geplant: geplantRoh, gemeldet, vergangen, baustellen, einsatzFehlt, dazuAuf = false, wetterVon,
+  team, datum, teams, personen, namen, basis, besetzungen, abwesend, geplant: geplantRoh, gemeldet, vergangen, baustellen, einsatzFehlt, dazuAuf = false, wetterVon, serieText,
   onSchliessen, onEinsatz, onNeuerEinsatz, onGeaendert, onNeuLaden,
 }: {
   team: Team;
@@ -1218,6 +1241,8 @@ function TagDialog({
   dazuAuf?: boolean;
   /** Wetter (0054) an dieser Baustelle an diesem Tag, sonst im Gebiet der Firma; null = keins (Vergangenheit, kein Ort) */
   wetterVon?: (baustelleId: string) => { w: WetterTag; gebiet: boolean } | null;
+  /** Serien (0065): Regel in Worten, z. B. «jeden Freitag bis 26.02.2027» */
+  serieText?: (serieId: string) => string;
   onSchliessen: () => void;
   onEinsatz: (p: Plan) => void;
   onNeuerEinsatz: () => void;
@@ -1319,7 +1344,9 @@ function TagDialog({
           if ((r.data ?? []).length === 0) throw new PlanGeaendert();
         }
       }
-      const r = await c.from('jahresplan').insert({ team_id: team.id, baustelle_id: b.id, von: datum, bis: datum });
+      // Ersetzt der neue Tag genau einen Serien-Tag (0065), bleibt er Teil der Serie
+      const serieVorher = geplant.length === 1 && geplant[0].serie_id && geplant[0].von === datum && geplant[0].bis === datum && funktion('serien') ? geplant[0].serie_id : null;
+      const r = await c.from('jahresplan').insert({ team_id: team.id, baustelle_id: b.id, von: datum, bis: datum, ...(serieVorher ? { serie_id: serieVorher } : {}) });
       if (r.error) throw r.error;
     } catch (e) {
       setLaeuft(false);
@@ -1388,6 +1415,7 @@ function TagDialog({
                     <span className="flex items-center gap-2"><span className="knr">{p.baustelle?.konto_nr}</span><span className="truncate text-sm font-semibold text-ink">{p.baustelle?.bezeichnung || 'Baustelle'}</span></span>
                     {/* «nur dieser Tag» weg (Konzept 21.11.2026) — nur noch mehrtägige Einsätze nennen ihren Zeitraum */}
                     {p.von !== p.bis && <span className="mt-0.5 block text-[11.5px] text-ink3">Einsatz {kurz(ausIso(p.von))} – {kurz(ausIso(p.bis))}</span>}
+                    {p.serie_id && <span className="mt-0.5 flex items-center gap-1 text-[11.5px] text-ink3"><Repeat size={11} strokeWidth={2.2} aria-hidden="true" />Serie · {serieText?.(p.serie_id) ?? 'wiederkehrend'}</span>}
                     {p.treffpunkt && (
                       <span className="mt-1 flex items-center gap-1 text-[11.5px] text-ink2"><MapPin size={12} className="text-ink3" aria-hidden="true" />Treffpunkt {TREFFPUNKT_TEXT[p.treffpunkt]}</span>
                     )}
@@ -1615,13 +1643,16 @@ interface Aenderung { feld: string; alt: string | null; neu: string | null; geae
 const FELD_TEXT: Record<string, string> = { von: 'Beginn', bis: 'Ende', baustelle: 'Baustelle', team: 'Team', soll_leute: 'Leute nötig', beginn_min: 'Uhrzeit', treffpunkt: 'Treffpunkt', hinweis: 'Hinweis' };
 
 function EinsatzDialog({
-  entwurf, teams, baustellen, plaene, felderFehlen, onSchliessen, onGespeichert, onNeuLaden,
+  entwurf, teams, baustellen, plaene, felderFehlen, serie, heuteIso, onSchliessen, onGespeichert, onNeuLaden,
 }: {
   entwurf: Entwurf;
   teams: Team[];
   baustellen: Baustelle[];
   plaene: Plan[];
   felderFehlen: boolean;
+  /** Regel der Serie, zu der dieser Einsatz gehört (0065) — null, wenn keine oder noch nicht geladen */
+  serie: SerienRegel | null;
+  heuteIso: string;
   onSchliessen: () => void;
   onGespeichert: (text: string) => void;
   onNeuLaden: () => void;
@@ -1662,10 +1693,60 @@ function EinsatzDialog({
       .then(({ data }) => setVerlauf((data ?? []) as Aenderung[]));
   }, [entwurf.id]);
 
-  const gueltig = !!teamId && !!baustelle && !!von && !!bis && bis >= von;
+  // ── Serien (0065, Zusatzfunktion funk_serien) ──
+  // Neu: «Wiederholen» jede Woche / alle 2 Wochen an gewählten Wochentagen bis zu einem Enddatum. Gespeichert werden
+  // Einzeleinsätze (ein Tag je Zeile), angelegt in einer Transaktion vom Server (`serie_anlegen`).
+  // Bestehend: «Nur diesen Tag» (wie jeder Einsatz) oder «Diesen und alle folgenden» (`serie_aendern`/`serie_loeschen`).
+  const serienAn = funktion('serien');
+  const istSerie = !!entwurf.serie_id;
+  const [wiederholen, setWiederholen] = useState<0 | 1 | 2>(0);
+  const [wochentage, setWochentage] = useState<number[]>(() => [isoWochentag(entwurf.tag)]);
+  const [serieBis, setSerieBis] = useState(() => bisVorschlag(entwurf.von));
+  const [feiertageMit, setFeiertageMit] = useState(false);
+  const [belegtMit, setBelegtMit] = useState(false);
+  const [umfang, setUmfang] = useState<'dieser' | 'folgende'>('dieser');
+  const neueSerie = !bestehend && serienAn && wiederholen > 0;
+  const vergangenSerie = istSerie && entwurf.von < heuteIso;
+  const folgende = istSerie && !vergangenSerie && umfang === 'folgende';
+  const regel: SerienRegel = { wochentage, intervall: wiederholen === 2 ? 2 : 1, von, bis: serieBis };
+  /** Einsätze des Teams im Zeitraum der Serie (frisch, nicht nur die angezeigte Woche) und die folgenden Tage dieser Serie */
+  type TeamTag = { id: string; von: string; bis: string; serie_id: string | null; baustelle: { bezeichnung: string | null; konto_nr: string } | null };
+  const [teamTage, setTeamTage] = useState<TeamTag[]>([]);
+  const [folgeTage, setFolgeTage] = useState<string[]>([]);
+  useEffect(() => {
+    if (!supabase || !istSerie || !entwurf.id) return;
+    let aktiv = true;
+    void supabase.from('jahresplan').select('von').eq('serie_id', entwurf.serie_id!).gte('von', entwurf.von).order('von')
+      .then(({ data }) => { if (aktiv) setFolgeTage(((data ?? []) as { von: string }[]).map((z) => z.von)); });
+    return () => { aktiv = false; };
+  }, [istSerie, entwurf.id, entwurf.serie_id, entwurf.von]);
+  const bereichVon = neueSerie ? von : folgende ? entwurf.von : '';
+  const bereichBis = neueSerie ? serieBis : folgende ? folgeTage[folgeTage.length - 1] ?? entwurf.von : '';
+  useEffect(() => {
+    if (!supabase || !bereichVon || !bereichBis || bereichBis < bereichVon || !teamId) { setTeamTage([]); return; }
+    let aktiv = true;
+    void supabase.from('jahresplan').select('id,von,bis,serie_id,baustelle:baustelle_id(bezeichnung,konto_nr)')
+      .eq('team_id', teamId).gte('bis', bereichVon).lte('von', bereichBis)
+      .then(({ data }) => { if (aktiv) setTeamTage((data ?? []) as unknown as TeamTag[]); });
+    return () => { aktiv = false; };
+  }, [bereichVon, bereichBis, teamId]);
+  /** Wo das Team an einem Tag schon ist — ohne die eigene Serie */
+  const belegtAm = (datum: string): string[] => teamTage
+    .filter((p) => p.von <= datum && p.bis >= datum && (!entwurf.serie_id || p.serie_id !== entwurf.serie_id))
+    .map((p) => p.baustelle?.bezeichnung || p.baustelle?.konto_nr || 'Baustelle');
+  const vTage = neueSerie ? serieVorschau(regel, belegtAm) : [];
+  const feiertagsTage = vTage.filter((t) => t.feiertag);
+  const belegtTage = vTage.filter((t) => t.belegt.length > 0);
+  const wochenendTage = vTage.filter((t) => t.wochenende && !t.feiertag);
+  const ohne = [...new Set([...(feiertageMit ? [] : feiertagsTage), ...(belegtMit ? [] : belegtTage)].map((t) => t.datum))];
+  const serienTageGeplant = vTage.map((t) => t.datum).filter((d) => !ohne.includes(d));
+  const regelHinweis = neueSerie ? regelFehler(regel, heuteIso) ?? (serienTageGeplant.length === 0 ? 'Alle Tage ausgelassen — so gibt es nichts zu planen.' : null) : null;
+  const folgeKonflikte = folgende ? folgeTage.map((d) => ({ d, wo: belegtAm(d) })).filter((x) => x.wo.length > 0) : [];
+
+  const gueltig = !!teamId && !!baustelle && !!von && !!bis && bis >= von && !regelHinweis && !vergangenSerie;
   const zeitraum: Zeitraum = { von, bis };
   const team = teams.find((t) => t.id === teamId);
-  const andere = gueltig
+  const andere = gueltig && !neueSerie && !folgende
     ? plaene.filter((p) => p.team_id === teamId && p.id !== entwurf.id && ueberschneiden(p, zeitraum))
     : [];
   // Vorschau, was sich an den bisherigen Einsätzen ändert (aus der geladenen Planung — gespeichert wird mit frischen Daten)
@@ -1765,6 +1846,34 @@ function EinsatzDialog({
     const felder: EinsatzFelder = felderFehlen ? {} : { beginn_min: beginnMin, treffpunkt, hinweis: hinweisText };
     setSpeichert(true);
     setFehler(null);
+    if (neueSerie) {
+      // Eine Transaktion auf dem Server: Regel + alle Einzeleinsätze. Ausgelassene Tage (Feiertag, Team schon woanders)
+      // gehen ausdrücklich mit — der Server rechnet die Tage selbst (`serie_tage`, dieselbe Rechnung wie serie.ts).
+      const { data, error } = await supabase.rpc('serie_anlegen', {
+        p_team: teamId, p_baustelle: baustelle.id, p_wochentage: [...wochentage].sort((a, b) => a - b), p_intervall: regel.intervall,
+        p_von: von, p_bis: serieBis, p_ohne: ohne,
+        p_beginn_min: felder.beginn_min ?? null, p_treffpunkt: felder.treffpunkt ?? null, p_hinweis: felder.hinweis ?? null,
+      });
+      setSpeichert(false);
+      if (error) { setFehler('Nicht gespeichert: ' + error.message); return; }
+      const n = (data as { anzahl?: number } | null)?.anzahl ?? serienTageGeplant.length;
+      onGespeichert(`${team?.bezeichnung ?? 'Team'} ist ${regelText(regel)} auf ${baustelle.bezeichnung ?? baustelle.konto_nr} eingeplant — ${n} ${n === 1 ? 'Einsatz' : 'Einsätze'}.`);
+      return;
+    }
+    if (folgende) {
+      // «Diesen und alle folgenden»: eine Transaktion, nur Tage ab heute, Terminhistorie je Einsatz (serie_aendern)
+      const { data, error } = await supabase.rpc('serie_aendern', {
+        p_id: entwurf.id, p_umfang: 'folgende', p_stand_team: entwurf.teamId, p_stand_baustelle: entwurf.baustelle?.id ?? null,
+        p_team: teamId, p_baustelle: baustelle.id,
+        p_beginn_min: felder.beginn_min ?? null, p_treffpunkt: felder.treffpunkt ?? null, p_hinweis: felder.hinweis ?? null,
+        p_grund: grund.trim() || null,
+      });
+      setSpeichert(false);
+      if (error) { if (error.code === 'RPS01') { setFehler(INZWISCHEN); onNeuLaden(); } else setFehler('Nicht gespeichert: ' + error.message); return; }
+      const n = typeof data === 'number' ? data : folgeTage.length;
+      onGespeichert(`Serie geändert: ${n} ${n === 1 ? 'Einsatz' : 'Einsätze'} ab ${tagText(entwurf.von)}.`);
+      return;
+    }
     // Zwei Baustellen am selben Tag (16.11.2026): mit frischen Daten aus der Datenbank prüfen und auflösen
     const aufgeloest = await doppeltAufloesen(beginnMin);
     if (aufgeloest === null) { setSpeichert(false); return; }
@@ -1801,6 +1910,17 @@ function EinsatzDialog({
   async function entfernen() {
     if (!supabase || !entwurf.id) return;
     setSpeichert(true);
+    if (folgende) {
+      const { data, error } = await supabase.rpc('serie_loeschen', {
+        p_id: entwurf.id, p_umfang: 'folgende', p_stand_team: entwurf.teamId, p_stand_baustelle: entwurf.baustelle?.id ?? null,
+      });
+      setSpeichert(false);
+      setLoeschenFragen(false);
+      if (error) { if (error.code === 'RPS01') { setFehler(INZWISCHEN); onNeuLaden(); } else setFehler('Nicht entfernt: ' + error.message); return; }
+      const n = typeof data === 'number' ? data : folgeTage.length;
+      onGespeichert(`Serie ab ${tagText(entwurf.von)} entfernt — ${n} ${n === 1 ? 'Einsatz' : 'Einsätze'}. Frühere bleiben.`);
+      return;
+    }
     // Erst prüfen, ob der Einsatz noch so dasteht; dann die Terminhistorie (gehört zum Einsatz), dann der Einsatz
     const da = await supabase.from('jahresplan').select('id').match(wieAngezeigt());
     if (!da.error && (da.data ?? []).length === 0) { setSpeichert(false); setLoeschenFragen(false); setFehler(INZWISCHEN); onNeuLaden(); return; }
@@ -1820,13 +1940,33 @@ function EinsatzDialog({
             Umschalter wie in der Kopfzeile, «Fürs Team» ohne Kasten */}
         <div className="mb-5 flex items-start justify-between gap-3">
           <span className="min-w-0">
-            <span id="einsatz-titel" className="block font-display text-xl font-semibold tracking-[-0.015em] text-ink">{bestehend ? 'Einsatz ändern' : 'Einsatz planen'}</span>
+            <span id="einsatz-titel" className="block font-display text-xl font-semibold tracking-[-0.015em] text-ink">{bestehend ? 'Einsatz ändern' : neueSerie ? 'Serie planen' : 'Einsatz planen'}</span>
             <span className="block truncate text-[13.5px] text-ink3">{[team?.bezeichnung, baustelle?.bezeichnung].filter(Boolean).join(' · ') || 'Team, Baustelle, Zeitraum'}</span>
           </span>
           <button type="button" onClick={onSchliessen} aria-label="Schliessen" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-ink3 hover:text-ink"><X size={17} /></button>
         </div>
 
         <div className="space-y-5">
+          {/* Serien-Einsatz (0065): Regel in Worten, dann wofür die Änderung gilt — vergangene Tage bleiben, wie sie waren */}
+          {istSerie && (
+            <div className="rounded-[18px] border border-line px-4 py-3">
+              <p className="flex items-center gap-2 text-[13.5px] text-ink2">
+                <Repeat size={14} strokeWidth={2.2} className="shrink-0 text-ink3" aria-hidden="true" />
+                <span className="min-w-0"><b className="font-semibold text-ink">Serie</b> · {serie ? regelText(serie) : 'wiederkehrend'}</span>
+              </p>
+              {vergangenSerie ? (
+                <p className="mt-1.5 text-xs text-ink3">Dieser Tag ist vorbei. Einsätze einer Serie bleiben, wie sie waren.</p>
+              ) : (
+                <div className="mt-2.5 grid grid-cols-2 schiene" role="group" aria-label="Ändern für">
+                  {([['dieser', 'Nur diesen Tag'], ['folgende', folgeTage.length > 1 ? `Diesen und alle folgenden (${folgeTage.length})` : 'Diesen und alle folgenden']] as const).map(([w, text]) => (
+                    <button key={w} type="button" aria-pressed={umfang === w} onClick={() => setUmfang(w)}
+                      className={'h-9 truncate px-2 text-[13px] font-semibold transition ' + (umfang === w ? 'schiene-an' : '')}>{text}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="rounded-[18px] bg-ground">
             <div className="flex items-center gap-3 px-4 py-3">
               <span className="w-20 shrink-0 text-[13.5px] font-semibold text-ink3">Team</span>
@@ -1853,6 +1993,21 @@ function EinsatzDialog({
             </div>
           </div>
 
+          {folgende ? (
+            <div>
+              <p className="mb-2 px-1 text-[11.5px] font-bold uppercase tracking-[0.07em] text-ink3">Zeitraum</p>
+              <p className="px-1 text-[13.5px] text-ink2">
+                {folgeTage.length > 1
+                  ? <>{folgeTage.length} Einsätze von {tagText(folgeTage[0])} bis {tagText(folgeTage[folgeTage.length - 1])}. Die Tage bleiben — geändert wird, was oben und unten steht.</>
+                  : <>Nur noch {tagText(entwurf.von)} — danach kommt kein Einsatz dieser Serie mehr.</>}
+              </p>
+            </div>
+          ) : neueSerie ? (
+            <div>
+              <p className="mb-2 px-1 text-[11.5px] font-bold uppercase tracking-[0.07em] text-ink3">Ab</p>
+              <DatumWahl wert={von} aendern={(v) => { setVon(v); setBis(v); if (serieBis < v) setSerieBis(bisVorschlag(v)); }} min={heuteIso} label="ab" schnell={false} leerErlaubt={false} />
+            </div>
+          ) : (
           <div>
             <p className="mb-2 flex items-baseline justify-between px-1 text-[11.5px] font-bold uppercase tracking-[0.07em] text-ink3">
               <span>Zeitraum</span>
@@ -1874,6 +2029,92 @@ function EinsatzDialog({
               <DatumWahl wert={bis} aendern={setBis} min={von} label="bis" schnell={false} leerErlaubt={false} />
             </div>
           </div>
+          )}
+
+          {/* Wiederholen (0065): nur mit der Zusatzfunktion und nur beim Planen */}
+          {serienAn && !bestehend && (
+            <div>
+              <p className="mb-2 flex items-baseline justify-between px-1 text-[11.5px] font-bold uppercase tracking-[0.07em] text-ink3">
+                <span>Wiederholen</span>
+                {neueSerie && <span className="text-[12px] font-semibold normal-case tracking-normal">höchstens 12 Monate</span>}
+              </p>
+              <div className="grid grid-cols-3 schiene" role="group" aria-label="Wiederholen">
+                {([[0, 'Nicht'], [1, 'Jede Woche'], [2, 'Alle 2 Wochen']] as const).map(([w, text]) => (
+                  <button key={w} type="button" aria-pressed={wiederholen === w}
+                    onClick={() => { setWiederholen(w); if (w > 0) setBis(von); }}
+                    className={'h-9 truncate px-1 text-[13px] font-semibold transition ' + (wiederholen === w ? 'schiene-an' : '')}>{text}</button>
+                ))}
+              </div>
+              {neueSerie && (
+                <>
+                  <div className="mt-2.5 flex items-center gap-3">
+                    <span className="w-8 shrink-0 px-1 text-[13px] font-semibold text-ink3">am</span>
+                    <div className="grid flex-1 grid-cols-7 gap-1" role="group" aria-label="Wochentage">
+                      {WOCHENTAGE.map((t, i) => {
+                        const w = i + 1;
+                        const an = wochentage.includes(w);
+                        return (
+                          <button key={t} type="button" aria-pressed={an}
+                            onClick={() => setWochentage((alt) => (an ? alt.filter((x) => x !== w) : [...alt, w]))}
+                            className={'h-9 rounded-[11px] text-[13px] font-semibold transition ' + (an
+                              ? 'bg-steel-soft text-ink shadow-[inset_0_0_0_1.5px_var(--color-steel)]'
+                              : 'bg-white shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-line-strong)] ' + (w >= 6 ? 'text-ink3' : 'text-ink2'))}>{t}</button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="mt-2.5 flex items-center gap-3">
+                    <span className="w-8 shrink-0 px-1 text-[13px] font-semibold text-ink3">bis</span>
+                    <span className="min-w-0 flex-1"><DatumWahl wert={serieBis} aendern={setSerieBis} min={von} label="Enddatum der Serie" schnell={false} leerErlaubt /></span>
+                  </div>
+                  <p className="mt-1 px-1 text-[11px] text-ink3">Pflicht — spätestens {kurzJahr(bisGrenze(von))}</p>
+
+                  {/* Vorschau: was genau entsteht. Feiertage und belegte Tage werden angesagt — weglassen entscheidet das Büro */}
+                  <div className="mt-3 rounded-[16px] border border-line bg-white px-4 py-3" aria-live="polite">
+                    {regelHinweis ? (
+                      <p className="text-[13.5px] text-ink2">{regelHinweis}</p>
+                    ) : (
+                      <p className="text-[13.5px] leading-snug text-ink2">
+                        <span className="font-semibold text-ink">{regelText(regel)}</span> {vorschauText(serienTageGeplant)}
+                      </p>
+                    )}
+                    {feiertagsTage.length > 0 && (
+                      <SerieHinweis
+                        text={`${feiertagsTage.length === 1 ? 'Feiertag' : `${feiertagsTage.length} Feiertage`}: ${feiertagsTage.map((t) => `${tagText(t.datum)} ${t.feiertag}`).join(', ')}`}
+                        mit={feiertageMit} setMit={setFeiertageMit} mitText="Trotzdem planen"
+                      />
+                    )}
+                    {belegtTage.length > 0 && (
+                      <SerieHinweis
+                        text={`${team?.bezeichnung ?? 'Das Team'} ist an ${belegtTage.length === 1 ? 'einem dieser Tage' : `${belegtTage.length} dieser Tage`} schon eingeplant: ${belegtTage.slice(0, 3).map((t) => `${tagText(t.datum)} ${t.belegt.join(', ')}`).join(' · ')}${belegtTage.length > 3 ? ' · …' : ''}`}
+                        mit={belegtMit} setMit={setBelegtMit} mitText="Zusätzlich planen"
+                      />
+                    )}
+                    {wochenendTage.length > 0 && (
+                      <p className="mt-2.5 border-t border-line pt-2.5 text-xs text-ink3">
+                        {wochenendTage.length === 1 ? 'Ein Einsatz liegt' : `${wochenendTage.length} Einsätze liegen`} am Wochenende ({wochenendTage.slice(0, 3).map((t) => tagText(t.datum)).join(', ')}{wochenendTage.length > 3 ? ', …' : ''}).
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {folgeKonflikte.length > 0 && (
+            <div className="rounded-[16px] border border-amber/40 bg-amber-soft/60 p-4">
+              <p className="font-display text-[15px] font-semibold text-ink">
+                {team?.bezeichnung ?? 'Das Team'} ist an {folgeKonflikte.length === 1 ? 'einem dieser Tage' : `${folgeKonflikte.length} dieser Tage`} schon eingeplant
+              </p>
+              <ul className="mt-2 space-y-0.5 text-sm">
+                {folgeKonflikte.slice(0, 4).map((k) => (
+                  <li key={k.d}><span className="text-xs font-semibold text-amber-deep">{tagText(k.d)}</span> <b className="font-semibold text-ink">{k.wo.join(', ')}</b></li>
+                ))}
+                {folgeKonflikte.length > 4 && <li className="text-xs text-ink3">und {folgeKonflikte.length - 4} weitere</li>}
+              </ul>
+              <p className="mt-2 text-xs text-ink2">Die Serie kommt an diesen Tagen dazu — zwei Baustellen am selben Tag.</p>
+            </div>
+          )}
 
           {/* Einsatzfelder (0049, Amir 24.10.2026): alles freiwillig — leer lassen heisst planen wie bisher */}
           {!felderFehlen && (
@@ -1972,15 +2213,15 @@ function EinsatzDialog({
         </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-          {bestehend ? (
+          {bestehend && !vergangenSerie ? (
             loeschenFragen ? (
               <span className="flex items-center gap-2 text-xs">
-                <span className="text-ink2">Wirklich entfernen?</span>
+                <span className="text-ink2">{folgende ? `${folgeTage.length} ${folgeTage.length === 1 ? 'Einsatz' : 'Einsätze'} ab ${tagText(entwurf.von)} entfernen?` : 'Wirklich entfernen?'}</span>
                 <button type="button" disabled={speichert} onClick={() => void entfernen()} className="rounded-full bg-accent px-3 py-1.5 font-semibold text-white disabled:opacity-60">Ja, entfernen</button>
                 <button type="button" onClick={() => setLoeschenFragen(false)} className="font-semibold text-ink3 hover:text-ink">Nein</button>
               </span>
             ) : (
-              <button type="button" onClick={() => setLoeschenFragen(true)} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink3 hover:text-accent-deep"><Trash2 size={14} aria-hidden="true" />Entfernen</button>
+              <button type="button" onClick={() => setLoeschenFragen(true)} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink3 hover:text-accent-deep"><Trash2 size={14} aria-hidden="true" />{folgende ? 'Alle folgenden entfernen' : 'Entfernen'}</button>
             )
           ) : <span />}
           <span className="flex items-center gap-2">
@@ -1991,10 +2232,25 @@ function EinsatzDialog({
               onClick={() => void speichern()}
               className="inline-flex h-11 items-center gap-1.5 rounded-[14px] bg-ink px-5 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_rgb(17_17_19/0.6)] transition hover:bg-ink/90 disabled:opacity-40"
             >
-              {speichert ? 'Speichert …' : bestehend ? 'Speichern' : 'Einplanen'}
+              {speichert ? 'Speichert …' : folgende ? 'Alle folgenden speichern' : bestehend ? 'Speichern' : neueSerie && serienTageGeplant.length > 0 ? `${serienTageGeplant.length} ${serienTageGeplant.length === 1 ? 'Einsatz' : 'Einsätze'} einplanen` : 'Einplanen'}
             </button>
           </span>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Hinweis in der Serien-Vorschau mit der Wahl, die Tage auszulassen (Standard) oder trotzdem zu planen. */
+function SerieHinweis({ text, mit, setMit, mitText }: { text: string; mit: boolean; setMit: (v: boolean) => void; mitText: string }) {
+  return (
+    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-2.5">
+      <p className="min-w-0 flex-1 basis-56 text-xs text-amber-deep">{text}</p>
+      <div className="grid shrink-0 grid-cols-2 schiene" role="group" aria-label={text}>
+        {([[false, 'Auslassen'], [true, mitText]] as const).map(([w, t]) => (
+          <button key={String(w)} type="button" aria-pressed={mit === w} onClick={() => setMit(w)}
+            className={'h-8 whitespace-nowrap px-2.5 text-[12px] font-semibold transition ' + (mit === w ? 'schiene-an' : '')}>{t}</button>
+        ))}
       </div>
     </div>
   );

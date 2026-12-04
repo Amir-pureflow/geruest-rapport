@@ -25,6 +25,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { addTage, iso, montag } from './datum';
 import { aufteilen } from './zeiten';
 import { eigeneFirma, einstellungen, funktion, normaltagMin } from './einstellungen';
+import { feiertag } from './feiertage';
+import { serienTage } from './serie';
 
 /**
  * Nur diese Firmen dürfen den Demo-Betrieb laden oder leeren. Er ersetzt ALLE Bewegungsdaten —
@@ -678,6 +680,11 @@ export async function demoZuruecksetzen(client: SupabaseClient, log: Protokoll):
     if (error && !/schema cache|does not exist|PGRST205/i.test(`${error.code} ${error.message}`)) throw new Error(`${t} löschen: ${error.message}`);
   }
   for (const t of ['foto', 'freigabe_log', 'zeiteintrag', 'zustellung_log', 'regie_position', 'regierapport', 'tagesmeldung', 'zusatzauftrag', 'planaenderung', 'jahresplan']) await alles(t);
+  // Serien (0065): die Regeln gehen nach den Einsätzen. Fehlt 0065 oder ist die Funktion aus, gibt es nichts zu leeren.
+  if (funktion('serien')) {
+    const { error: es } = await client.from('plan_serie').delete().not('id', 'is', null);
+    if (es) log('Serien nicht geleert: ' + es.message);
+  }
   await alles('team_mitglied', 'team_id');
   await alles('team');
   await alles('mitarbeiter');
@@ -694,6 +701,30 @@ export async function demoZuruecksetzen(client: SupabaseClient, log: Protokoll):
 async function verlaufLeeren(client: SupabaseClient, log: Protokoll): Promise<void> {
   const { error } = await client.rpc('demo_verlauf_leeren');
   if (error) log('Verlauf der Planung nicht geleert: ' + error.message);
+}
+
+/**
+ * Beispiel-Serie (0065, nur mit `funk_serien`): das letzte Team macht jeden Freitag ab 13:00 die Gerüstkontrolle auf
+ * einer sonst nicht verplanten Baustelle — zehn Wochen ab dem nächsten Freitag, Feiertage (Weihnachten, Neujahr)
+ * ausgelassen. Angelegt wie in der App über `serie_anlegen`. Scheitert es (0065 fehlt), läuft die Demo ohne Serie.
+ */
+async function demoSerieLaden(client: SupabaseClient, d: DemoBetrieb, log: Protokoll): Promise<void> {
+  if (!funktion('serien')) return;
+  const team = d.teams[d.teams.length - 1];
+  const verplant = new Set(d.jahresplan.map((j) => j.baustelle_id));
+  const frei = d.baustellen.filter((b) => b.status === 'aktiv' && !verplant.has(b.id));
+  const b = frei.find((x) => x.lat != null) ?? frei[0] ?? d.baustellen.find((x) => x.status === 'aktiv');
+  if (!team || !b) return;
+  const heute = new Date();
+  const freitag = addTage(heute, (5 - heute.getDay() + 7) % 7);
+  const von = iso(freitag);
+  const bis = iso(addTage(freitag, 7 * 9));
+  const ohne = serienTage({ wochentage: [5], intervall: 1, von, bis }).filter((t) => feiertag(t));
+  const { data, error } = await client.rpc('serie_anlegen', {
+    p_team: team.id, p_baustelle: b.id, p_wochentage: [5], p_intervall: 1, p_von: von, p_bis: bis, p_ohne: ohne,
+    p_beginn_min: 13 * 60, p_treffpunkt: 'baustelle', p_hinweis: 'Gerüstkontrolle — Prüfprotokoll ausfüllen',
+  });
+  log(error ? 'Serie nicht angelegt: ' + error.message : `Serie: ${team.bezeichnung} jeden Freitag, ${(data as { anzahl?: number } | null)?.anzahl ?? '?'} Einsätze`);
 }
 
 export interface DemoZusammenfassung { mitarbeiter: number; teams: number; kunden: number; meldungen: number; eintraege: number; regierapporte?: number }
@@ -718,6 +749,7 @@ export async function demoLaden(client: SupabaseClient, userId: string, log: Pro
     log(`baustelle: ${d.baustellen.length} zugeordnet`);
   }
   await inChunks(client, 'jahresplan', d.jahresplan, log);
+  await demoSerieLaden(client, d, log);
   await inChunks(client, 'tagesmeldung', d.meldungen, log);
   await inChunks(client, 'zeiteintrag', d.eintraege, log);
   await inChunks(client, 'freigabe_log', d.freigaben, log);
