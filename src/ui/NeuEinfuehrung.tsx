@@ -8,7 +8,7 @@
  * Erscheint von selbst einmal je Zugang und Version (nicht mitten in der Erfassung), sonst über «Was ist neu» im
  * Konto-Menü (`neuZeigen()`).
  */
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronRight, X } from 'lucide-react';
@@ -20,6 +20,36 @@ import { NeuBildAnzeige } from './NeuBilder';
 import { Marke } from './Shell';
 
 const FOKUSSIERBAR = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Bild in die Bühne einpassen (E-15): die Bilder haben feste Masse (bis ~310 × 250 px). Auf kleinen Handys (360 × 640)
+ * ist die Bühne niedriger — dann wird das Bild verkleinert statt den Text unter den Falz zu schieben. Nie vergrössert.
+ */
+function Einpassen({ children }: { children: ReactNode }) {
+  const aussen = useRef<HTMLDivElement | null>(null);
+  const innen = useRef<HTMLDivElement | null>(null);
+  const [mass, setMass] = useState(1);
+  useLayoutEffect(() => {
+    const a = aussen.current, b = innen.current;
+    if (!a || !b) return;
+    const messen = () => {
+      const w = b.offsetWidth, h = b.offsetHeight;
+      if (!w || !h || !a.clientWidth || !a.clientHeight) return;
+      setMass(Math.min(1, a.clientWidth / w, a.clientHeight / h));
+    };
+    messen();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(messen);
+    ro.observe(a);
+    ro.observe(b);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={aussen} className="relative h-full w-full min-w-0">
+      <div ref={innen} className="absolute left-1/2 top-1/2 w-max" style={{ transform: `translate(-50%, -50%) scale(${mass})` }}>{children}</div>
+    </div>
+  );
+}
 
 export function NeuEinfuehrung() {
   const ansicht = useAnsicht();
@@ -180,10 +210,12 @@ export function NeuEinfuehrung() {
             className={'flex flex-1 flex-col ' + (richtung === 1 ? 'neu-rein-vor' : 'neu-rein-zurueck')}
             style={zug ? { transform: `translateX(${zug}px)`, transition: 'none' } : { transition: 'transform 220ms cubic-bezier(0.2,0.7,0.2,1)' }}
           >
-            <div className="neu-buehne relative mt-3 grid min-h-[296px] flex-1 place-items-center overflow-hidden rounded-[22px] px-4 py-8 sm:mt-4 sm:h-[312px] sm:flex-none" inert aria-hidden="true">
-              <NeuBildAnzeige bild={karte.bild} />
+            {/* Bühne: Höhe nur aus der Bildschirmhöhe (springt zwischen den Karten nicht); auf kleinen Höhen niedriger,
+                das Bild wird eingepasst — Titel, Text und «Ansehen» bleiben bis 360 × 640 ohne Scrollen sichtbar (E-15) */}
+            <div className="neu-buehne relative mt-3 h-[clamp(150px,calc(100dvh-454px),420px)] shrink-0 overflow-hidden rounded-[22px] px-4 py-6 sm:mt-4 sm:h-[312px] sm:py-8" inert aria-hidden="true">
+              <Einpassen><NeuBildAnzeige bild={karte.bild} /></Einpassen>
             </div>
-            <div className="min-h-[244px] pb-2 pt-6 sm:min-h-[214px] sm:pt-7">
+            <div className="min-h-[214px] pb-2 pt-5 sm:pt-7">
               <p className="text-[12.5px] font-semibold text-accent-deep">{karte.ort}</p>
               <h2 id="neu-titel" className="mt-1.5 text-[22px] font-semibold leading-[1.18] tracking-[-0.02em] text-ink sm:text-[24px]">{karte.titel}</h2>
               <p id="neu-text" className="mt-2.5 text-[15px] leading-[1.55] text-ink2">{karte.text}</p>

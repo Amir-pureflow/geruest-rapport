@@ -537,6 +537,9 @@ Wieder aufrufbar: Konto-Menü → «Was ist neu» (nur wenn es Karten gibt).
 - Live-Standort-Karte zusätzlich nur, wenn `ui/StandortTeilen.tsx` existiert (T-20, `STANDORT_GEBAUT` in `ui/neuKarten.ts`).
   **T-20 ist auf main** (seit dem Merge in T-21): die Standort-Karten erscheinen jetzt — Büro «Wo die Teams gerade sind»
   (→ `/karte`), Chefmonteur «Standort teilen».
+- **Kleine Handys** (E-15): Bühnenhöhe nur aus der Bildschirmhöhe (`clamp(150px, 100dvh − 454px, 420px)`, PC 312 px),
+  springt zwischen Karten nicht; das Bild wird darin eingepasst (`Einpassen`, nur verkleinern). Geprüft 360×640 bis
+  390×844 und 1366: Titel, Text und «Ansehen» ohne Scrollen sichtbar. Bildteile dürfen sich nicht überdecken (E-16).
 - Chefmonteur/Lager albanisch: Texte im Block `NEU_IN_RAPPORTO` in `albanisch_woerter.ts`. Englische Demo: nicht übersetzt.
 
 ## Regie-Mails: Postfach statt Spam (20.10.2026)

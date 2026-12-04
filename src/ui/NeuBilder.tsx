@@ -317,7 +317,7 @@ function BildStandortBuero() {
       <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-ink shadow-[0_2px_8px_-2px_rgb(17_17_19/0.25)]">
         <span className="h-2 w-2 rounded-full bg-steel" />Live-Standort · heute
       </span>
-      <span className="absolute grid h-6 w-6 place-items-center rounded-[8px] border-2 border-white bg-ink text-white shadow-[0_6px_16px_-8px_rgb(17_17_19/0.6)]" style={{ left: 38, top: 126 }}>
+      <span className="absolute grid h-6 w-6 place-items-center rounded-[8px] border-2 border-white bg-ink text-white shadow-[0_6px_16px_-8px_rgb(17_17_19/0.6)]" style={{ left: 30, top: 42 }}>
         <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"><path d="M4 11 12 4l8 7v9H4z" /></svg>
       </span>
       <TeamPunkt x={118} y={70} text="Team 2 · vor 3 Min." v={2} />
