@@ -288,7 +288,8 @@ export type Empfaenger = { art: 'buero' } | { art: 'baustelle'; team: string | n
  * angemeldeten Person; der Monteur die eigenen. Kein Posteingang für die Kunden-Ansicht.
  */
 export function empfaengerFuer(ansicht: Ansicht | null, lies: (k: string) => string | null = (k) => localStorage.getItem(k)): Empfaenger | null {
-  if (!ansicht || ansicht === 'kunde') return null;
+  // Lager (T-17): kein Posteingang — die Einträge handeln von Plan und Stunden
+  if (!ansicht || ansicht === 'kunde' || ansicht === 'lager') return null;
   if (ansicht === 'bauf') return { art: 'buero' };
   if (ansicht === 'sekretariat') return seitenFuer('sekretariat').some((s) => s === 'cockpit' || s === 'regie') ? { art: 'buero' } : null;
   let team: string | null = null, person: string | null = null;

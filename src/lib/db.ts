@@ -5,7 +5,7 @@
  * über client_uuid bzw. clientseitig vergebene ids — mehrfaches Senden ist harmlos.
  *
  * Eine Warteschlange: Tagesmeldungen (Teamgerät, inkl. Zeiteinträge, Sprachnotiz, Fotos). Seit 04.12.2026 (T-19) dazu
- * die Nachrichten im Baustellen-Chat (`enqueueChat`, eigene Tabelle `chat`, Dexie-Version 6).
+ * die Nachrichten im Baustellen-Chat (`enqueueChat`, eigene Tabelle `chat`, Dexie-Version 7 — 6 ist die Materialliste).
  * Die zweite (Zusatzaufträge des Bauführers) ist seit 20.09. weg — mit der ganzen Regie; Dexie-Version 4
  * räumt die Tabelle auf Altgeräten ab.
  *
@@ -148,6 +148,8 @@ async function belegHochladen(client: SupabaseClient, pfad: string, blob: Blob, 
 
 export type LokaleMeldung = QueueEintrag;
 export type LokalerAuftrag = QueueEintrag;
+/** payload: { art: 'speichern', fassung: ListeFassung } oder { art: 'loeschen', id } (material.ts). */
+export type LokaleMaterialliste = QueueEintrag;
 
 /**
  * Belege liegen als rohe Bytes im Gerätespeicher, nicht als Blob: Safari (iPhone) wirft beim
@@ -255,6 +257,8 @@ class LokaleDb extends Dexie {
   fotos!: Table<LokalesFoto, string>;
   /** Zusatzaufträge — nur im Regie-Modus benutzt, die Tabelle existiert aber immer (ein Code, zwei Modi). */
   auftraege!: Table<LokalerAuftrag, string>;
+  /** Materiallisten des Chefmonteurs (T-17, 0064) — eine Fassung je Liste, nur mit `funk_material` benutzt. */
+  material!: Table<LokaleMaterialliste, string>;
 
   constructor() {
     super('geruest-rapport');
@@ -289,12 +293,22 @@ class LokaleDb extends Dexie {
       auftraege: 'client_uuid, status, erstellt',
       fotos: 'id, client_uuid',
     });
-    // 04.12.2026 (T-19): Baustellen-Chat — Nachrichten offline vormerken wie Meldungen
+    // 04.12.2026 (T-17): Materialliste — je Liste die neueste Fassung (client_uuid = id der Liste)
     this.version(6).stores({
       meldungen: 'client_uuid, status, erstellt',
       audio: 'client_uuid',
       auftraege: 'client_uuid, status, erstellt',
       fotos: 'id, client_uuid',
+      material: 'client_uuid, status, erstellt',
+    });
+    // 04.12.2026 (T-19): Baustellen-Chat — Nachrichten offline vormerken wie Meldungen. Eigene Version, weil 6
+    // (Materialliste) schon auf Geräten ist: eine geänderte 6 würde dort nie angelegt.
+    this.version(7).stores({
+      meldungen: 'client_uuid, status, erstellt',
+      audio: 'client_uuid',
+      auftraege: 'client_uuid, status, erstellt',
+      fotos: 'id, client_uuid',
+      material: 'client_uuid, status, erstellt',
       chat: 'client_uuid, status, erstellt',
       chatDateien: 'client_uuid',
     });
@@ -460,12 +474,13 @@ export function aktualisiereMeldung(clientUuid: string, payload: MeldungPayload,
 /** Noch nicht gesendet — nur, was zur aktuellen Anmeldung gehört (Meldungen, Zusatzaufträge, Chat-Nachrichten). */
 export async function offeneAnzahl(): Promise<number> {
   const z = zugangJetzt();
-  const [m, a, c] = await Promise.all([
+  const [m, a, mat, c] = await Promise.all([
     db.meldungen.where('status').equals('lokal').toArray(),
     db.auftraege.where('status').equals('lokal').toArray(),
+    db.material.where('status').equals('lokal').toArray(),
     db.chat.where('status').equals('lokal').toArray(),
   ]);
-  return m.filter((e) => gehoertZu(e, z)).length + a.filter((e) => gehoertZu(e, z)).length + c.filter((e) => gehoertZu(e, z)).length;
+  return [m, a, mat, c].reduce((n, l) => n + l.filter((e) => gehoertZu(e, z)).length, 0);
 }
 
 // ── Baustellen-Chat (T-19, 0066) ──────────────────────────────────────────────────────────────
@@ -506,6 +521,35 @@ function chatFehlerDeuten(err: { code?: string; message: string }): { text: stri
   return fehlerDeuten(err);
 }
 
+/**
+ * Upload-Fehler einer Chat-Datei deuten. Lehnt der Server endgültig ab (4xx: Schalter aus, kein Zugang, zu gross,
+ * Art nicht erlaubt), kommt die Nachricht nie durch — sie bleibt mit Grund auf dem Gerät («Nicht gesendet: …»), statt
+ * für immer auf «wartet» zu stehen. Kein Netz, Zeitüberschreitung, Mengenbremse oder 5xx: nochmals versuchen.
+ */
+export function chatUploadDeuten(err: { message?: string; statusCode?: string | number; status?: number; error?: string }): { text: string; endgueltig: boolean } {
+  const msg = err.message ?? err.error ?? '';
+  const status = Number(err.statusCode ?? err.status ?? NaN);
+  if (istVerbindungsfehler(msg) || !Number.isFinite(status) || status === 408 || status === 429 || status >= 500) {
+    return { text: 'Keine Verbindung zum Server — die Nachricht bleibt auf dem Gerät und geht automatisch raus.', endgueltig: false };
+  }
+  if (status === 413 || /maximum allowed size|too large|payload too large/i.test(msg)) return { text: 'Die Datei ist zu gross für den Server.', endgueltig: true };
+  if (status === 415 || /mime type|invalid_mime/i.test(msg)) return { text: 'Diese Art Datei nimmt der Server nicht an.', endgueltig: true };
+  if (status === 401 || status === 403 || /row-level security|unauthorized|permission/i.test(msg)) {
+    return { text: 'Der Server nimmt die Datei nicht an (Chat ausgeschaltet oder kein Zugang) — bitte Büro anrufen.', endgueltig: true };
+  }
+  if (status >= 400) return { text: 'Datei im Chat konnte nicht hochgeladen werden: ' + (msg || `Fehler ${status}`), endgueltig: true };
+  return { text: 'Datei im Chat konnte nicht hochgeladen werden: ' + (msg || 'unbekannter Fehler'), endgueltig: false };
+}
+
+/** Chat-Datei hochladen — null = liegt auf dem Server (auch: war schon da), sonst der gedeutete Fehler. */
+async function chatDateiHochladen(client: SupabaseClient, pfad: string, blob: Blob, contentType: string): Promise<{ text: string; endgueltig: boolean } | null> {
+  const { error } = await client.storage.from('anhaenge').upload(pfad, blob, { upsert: false, contentType });
+  if (!error) return null;
+  const e = error as { message?: string; statusCode?: string | number; status?: number; error?: string };
+  const schonDa = String(e.statusCode ?? e.status ?? '') === '409' || /already exists|duplicate/i.test(e.message ?? '') || /duplicate/i.test(e.error ?? '');
+  return schonDa ? null : chatUploadDeuten(e);
+}
+
 /** Chat-Nachrichten senden: zuerst die Datei (fester Pfad, schon da = gut), dann die Zeile. */
 async function flushChat(client: SupabaseClient, z: { user: string | null; firma: string | null }): Promise<FlushErgebnis> {
   const offene = (await db.chat.where('status').equals('lokal').sortBy('erstellt')).filter((e) => gehoertZu(e, z));
@@ -521,8 +565,14 @@ async function flushChat(client: SupabaseClient, z: { user: string | null; firma
       const datei = await db.chatDateien.get(e.client_uuid);
       if (datei && p.datei_pfad) {
         const blob = alsBlob(datei);
-        const f = await belegHochladen(client, p.datei_pfad, blob, p.datei_typ || blob.type || 'application/octet-stream');
-        if (f) { fehler += 1; fehlerText = 'Datei im Chat konnte nicht hochgeladen werden: ' + f; await db.chat.update(e.client_uuid, { fehlerText, fehlerZeit: Date.now() }); continue; }
+        const f = await chatDateiHochladen(client, p.datei_pfad, blob, p.datei_typ || blob.type || 'application/octet-stream');
+        if (f) {
+          fehlerText = f.text;
+          // Endgültig abgelehnt: mit Grund liegen lassen (wie bei Text), Netzfehler: bleibt in der Warteschlange
+          if (f.endgueltig) { haengend += 1; await db.chat.update(e.client_uuid, { kopfFehler: f.text }); }
+          else { fehler += 1; await db.chat.update(e.client_uuid, { fehlerText: f.text, fehlerZeit: Date.now() }); }
+          continue;
+        }
       }
       const { error } = await client.from('chat_nachricht').upsert(p, { onConflict: 'id', ignoreDuplicates: true });
       if (error) {
@@ -560,6 +610,38 @@ export async function enqueueZusatzauftrag(payload: Record<string, unknown>): Pr
   await db.auftraege.add(e);
   warteschlangeGeaendert();
   return e.client_uuid;
+}
+
+/**
+ * Materialliste ablegen (T-17): die ganze Fassung, unter der id der Liste. Eine neuere Fassung derselben Liste ersetzt
+ * die wartende — gesendet wird immer nur die neueste (`rev` verhindert, dass ein laufendes Senden sie als «gesendet»
+ * abhakt). `art: 'loeschen'` zieht die Liste zurück.
+ */
+export async function enqueueMaterial(id: string, payload: { art: 'speichern'; fassung: Record<string, unknown> } | { art: 'loeschen' }): Promise<void> {
+  const z = zugang();
+  await db.transaction('rw', db.material, async () => {
+    const alt = await db.material.get(id);
+    // Zurückziehen geht immer an den Server, auch wenn die Liste nie dort ankam: das Senden kann angekommen sein, ohne
+    // dass die Antwort kam — `materialliste_loeschen` tut nichts, wenn es sie nicht gibt.
+    await db.material.put({
+      client_uuid: id, payload: { ...payload, id }, erstellt: alt?.erstellt ?? Date.now(), status: 'lokal', rev: (alt?.rev ?? 0) + 1,
+      firma_id: alt?.firma_id ?? z?.firma ?? null, firma_name: alt?.firma_name ?? z?.name ?? null, auth_user_id: alt?.auth_user_id ?? z?.user ?? null,
+      amServer: alt?.amServer,
+    });
+  });
+  warteschlangeGeaendert();
+}
+
+/** Wartende Materiallisten der aktuellen Anmeldung (lokal = noch nicht gesendet, verworfen = kommt nie durch). */
+export async function wartendeMaterial(): Promise<LokaleMaterialliste[]> {
+  const z = zugangJetzt();
+  return (await db.material.where('status').anyOf('lokal', 'verworfen').sortBy('erstellt')).filter((e) => gehoertZu(e, z));
+}
+
+/** Eine verworfene Materialliste (Lager war schneller) zur Kenntnis genommen — weg damit. */
+export async function materialVergessen(id: string): Promise<void> {
+  await db.material.delete(id);
+  warteschlangeGeaendert();
 }
 
 /** Noch nicht gesendete Zusatzaufträge — für die «wird gesendet…»-Anzeige in der Liste. */
@@ -730,7 +812,7 @@ async function flushMeldungen(client: SupabaseClient, z: { user: string | null; 
 
 /** Lokale Warteschlange komplett leeren — nur noch für Tests. Die App leert höchstens die Demo-Firma (`firmaWarteschlangeLeeren`). */
 export async function lokaleWarteschlangeLeeren(): Promise<void> {
-  await Promise.all([db.meldungen.clear(), db.audio.clear(), db.auftraege.clear(), db.fotos.clear(), db.chat.clear(), db.chatDateien.clear()]);
+  await Promise.all([db.meldungen.clear(), db.audio.clear(), db.auftraege.clear(), db.fotos.clear(), db.material.clear(), db.chat.clear(), db.chatDateien.clear()]);
 }
 
 /**
@@ -748,10 +830,12 @@ export function firmaWarteschlangeLeeren(firmaId: string): Promise<number> {
       await db.meldungen.delete(e.client_uuid);
     }
     for (const e of a) await db.auftraege.delete(e.client_uuid);
+    const mat = await db.material.filter((e) => e.firma_id === firmaId).toArray();
+    for (const e of mat) await db.material.delete(e.client_uuid);
     const c = await db.chat.filter((e) => e.firma_id === firmaId).toArray();
     for (const e of c) { await db.chatDateien.delete(e.client_uuid); await db.chat.delete(e.client_uuid); }
     warteschlangeGeaendert();
-    return m.length + a.length + c.length;
+    return m.length + a.length + mat.length + c.length;
   });
 }
 
@@ -765,6 +849,7 @@ export async function warteschlangeZuordnen(user: string, firma: string, name: s
   await db.meldungen.filter(ohne).modify({ firma_id: firma, firma_name: name });
   await db.auftraege.filter(ohne).modify({ firma_id: firma, firma_name: name });
   await db.chat.filter(ohne).modify({ firma_id: firma, firma_name: name });
+  await db.material.filter(ohne).modify({ firma_id: firma, firma_name: name });
 }
 
 /** Zusatzaufträge senden — im Wochenblatt-Modus ist die Warteschlange leer, die Schleife läuft nicht. */
@@ -799,19 +884,74 @@ async function flushAuftraege(client: SupabaseClient, z: { user: string | null; 
   return { gesendet, fehler, verworfen, fehlerText };
 }
 
-/** Ein Durchgang: erst die Meldungen, dann die Zusatzaufträge. */
+/**
+ * Materiallisten senden (T-17, 0064): je Liste die neueste Fassung in einem Aufruf (`materialliste_speichern`,
+ * idempotent). Hat das Lager schon angefangen (RPM01) oder gibt es die Baustelle nicht mehr, kommt die Fassung nie durch:
+ * «verworfen» mit Grund — die Seite zeigt ihn, der Chefmonteur nimmt ihn zur Kenntnis. Ohne Schalter bleibt die Tabelle leer.
+ */
+async function flushMaterial(client: SupabaseClient, z: { user: string | null; firma: string | null }): Promise<FlushErgebnis> {
+  const offene = (await db.material.where('status').equals('lokal').sortBy('erstellt')).filter((e) => gehoertZu(e, z));
+  let gesendet = 0, fehler = 0, verworfen = 0;
+  let fehlerText: string | undefined;
+  for (const e of offene) {
+    try {
+      const p = e.payload as { art: 'speichern' | 'loeschen'; fassung?: Record<string, unknown> };
+      const { error } = p.art === 'loeschen'
+        ? await client.rpc('materialliste_loeschen', { p_id: e.client_uuid })
+        : await client.rpc('materialliste_speichern', { p: p.fassung });
+      if (error) {
+        const d = materialFehler(error);
+        if (d.endgueltig) {
+          await db.material.update(e.client_uuid, { status: 'verworfen', fehlerText: d.text, fehlerZeit: Date.now() });
+          verworfen += 1;
+        } else {
+          await db.material.update(e.client_uuid, { fehlerText: d.text, fehlerZeit: Date.now() });
+          fehler += 1;
+        }
+        fehlerText = d.text;
+        continue;
+      }
+      const rev = e.rev ?? 0;
+      await db.transaction('rw', db.material, async () => {
+        const f = await db.material.get(e.client_uuid);
+        if (!f) return;
+        if ((f.rev ?? 0) === rev && f.status === 'lokal') await db.material.update(e.client_uuid, { status: 'gesendet', amServer: p.art === 'speichern', fehlerText: undefined });
+        else await db.material.update(e.client_uuid, { amServer: p.art === 'speichern' });
+      });
+      gesendet += 1;
+    } catch (err) {
+      fehler += 1;
+      const text = err instanceof Error ? err.message : String(err);
+      fehlerText = istVerbindungsfehler(text) ? 'Keine Verbindung zum Server — die Liste bleibt auf dem Gerät und geht automatisch raus.' : text;
+    }
+  }
+  return { gesendet, fehler, verworfen, fehlerText };
+}
+
+/** Gleiche Deutung wie `fehlerDeuten` in material.ts — hier eigens, damit db.ts nichts von den Seiten lädt. */
+function materialFehler(e: { code?: string; message: string }): { text: string; endgueltig: boolean } {
+  if (e.code === 'RPM01') return { text: 'Das Lager hat schon mit dieser Liste angefangen — die Änderung ist nicht übernommen.', endgueltig: true };
+  if (e.code === '23503') return { text: 'Diese Baustelle gibt es auf dem Server nicht mehr — bitte Büro anrufen.', endgueltig: true };
+  if (e.code === '22023') return { text: e.message, endgueltig: true };
+  if (e.code === '42501' && /nicht eingeschaltet/.test(e.message)) return { text: 'Die Materialliste ist für eure Firma nicht eingeschaltet.', endgueltig: true };
+  if (istVerbindungsfehler(e.message)) return { text: 'Keine Verbindung zum Server — die Liste bleibt auf dem Gerät und geht automatisch raus.', endgueltig: false };
+  return { text: e.message, endgueltig: false };
+}
+
+/** Ein Durchgang: erst die Meldungen, dann die Zusatzaufträge, dann die Materiallisten. */
 async function durchgang(client: SupabaseClient): Promise<FlushErgebnis> {
   const z = await zugangZumSenden(client);
   const m = await flushMeldungen(client, z);
   const a = await flushAuftraege(client, z);
+  const mat = await flushMaterial(client, z);
   const c = await flushChat(client, z);
   return {
-    gesendet: m.gesendet + a.gesendet + c.gesendet,
-    fehler: m.fehler + a.fehler + c.fehler,
-    verworfen: m.verworfen + a.verworfen,
+    gesendet: m.gesendet + a.gesendet + mat.gesendet + c.gesendet,
+    fehler: m.fehler + a.fehler + mat.fehler + c.fehler,
+    verworfen: m.verworfen + a.verworfen + mat.verworfen,
     // Hängende Chat-Nachrichten zeigt der Chat selbst — die Karte «Warteschlange» bleibt bei den Meldungen
     haengend: m.haengend ?? 0,
-    fehlerText: m.fehlerText ?? a.fehlerText ?? c.fehlerText,
+    fehlerText: m.fehlerText ?? a.fehlerText ?? mat.fehlerText ?? c.fehlerText,
   };
 }
 

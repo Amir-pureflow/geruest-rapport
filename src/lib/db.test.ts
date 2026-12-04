@@ -8,6 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   db, enqueueMeldung, aktualisiereMeldung, flushNachSupabase, lokaleWarteschlangeLeeren, offeneMeldungen, offeneAnzahl, warteStand,
   zeilenAuslassen, nochmalsVersuchen, meldungBeiseitelegen, firmaWarteschlangeLeeren, warteschlangeZuordnen, problemText, type MeldungPayload,
+  enqueueChat, wartendeChat, chatNochmals, chatUploadDeuten, type ChatPayload,
 } from './db';
 import { gehoertZu, zugangMerken, zugangVergessen } from './zugang';
 
@@ -444,5 +445,58 @@ describe('Belege: ein Blob, der sich nicht ablegen lässt, reisst die Stunden ni
     expect(await offeneMeldungen()).toHaveLength(1);
     const eintrag = await db.meldungen.get(cu);
     expect(eintrag?.belegFehler).toContain('Fotos');
+  });
+});
+
+describe('Baustellen-Chat: Foto, das der Server ablehnt (T-19)', () => {
+  const foto = (n: number): ChatPayload => ({
+    id: `c-${n}`, baustelle_id: 'b1', seite: 'team', team_id: 't1', art: 'foto', text: null,
+    datei_pfad: `f/baustellen/b1/c-${n}.jpg`, datei_name: 'foto.jpg', datei_typ: 'image/jpeg', datei_groesse: 5, geschrieben_am: '2026-12-04T07:26:00Z',
+  });
+  const bild = () => new Blob(['jpeg!'], { type: 'image/jpeg' });
+
+  it('endgültige Ablehnung (4xx) → «Nicht gesendet: Grund», keine Zeile, kein neuer Versuch bis «Nochmals»', async () => {
+    await enqueueChat(foto(1), bild());
+    let abgelehnt = true;
+    const { client, aufrufe, uploads } = fakeClient({ upload: () => (abgelehnt ? { message: 'new row violates row-level security policy', statusCode: '403' } : null) });
+    expect(await flushNachSupabase(client)).toMatchObject({ gesendet: 0, fehler: 0 });
+    const [w] = await wartendeChat('b1');
+    expect(w.fehler).toBe('Der Server nimmt die Datei nicht an (Chat ausgeschaltet oder kein Zugang) — bitte Büro anrufen.');
+    expect(aufrufe.filter((a) => a.tabelle === 'chat_nachricht')).toHaveLength(0);
+    // hängt: der nächste Durchgang versucht es nicht nochmals
+    await flushNachSupabase(client);
+    expect(uploads).toHaveLength(1);
+    // Büro schaltet wieder ein, Chefmonteur tippt «Nochmals» → geht hinaus
+    abgelehnt = false;
+    await chatNochmals('c-1');
+    expect(await flushNachSupabase(client)).toMatchObject({ gesendet: 1 });
+    expect(await wartendeChat('b1')).toHaveLength(0);
+  });
+
+  it('Netzfehler → bleibt ohne Grund in der Warteschlange («wartet») und geht beim nächsten Mal', async () => {
+    await enqueueChat(foto(2), bild());
+    let netz = false;
+    const { client } = fakeClient({ upload: () => (netz ? null : { message: 'Failed to fetch' }) });
+    expect(await flushNachSupabase(client)).toMatchObject({ gesendet: 0, fehler: 1 });
+    const [w] = await wartendeChat('b1');
+    expect(w.fehler).toBeUndefined();
+    netz = true;
+    expect(await flushNachSupabase(client)).toMatchObject({ gesendet: 1 });
+  });
+
+  it('Deutung: was endgültig ist und was nochmals versucht wird', () => {
+    expect(chatUploadDeuten({ message: 'Payload too large', statusCode: '413' })).toMatchObject({ endgueltig: true, text: 'Die Datei ist zu gross für den Server.' });
+    expect(chatUploadDeuten({ message: 'mime type application/x-msdownload is not supported', statusCode: '415' }).endgueltig).toBe(true);
+    expect(chatUploadDeuten({ message: 'Bucket not found', statusCode: '404' })).toMatchObject({ endgueltig: true, text: 'Datei im Chat konnte nicht hochgeladen werden: Bucket not found' });
+    expect(chatUploadDeuten({ message: 'Internal Server Error', statusCode: '500' }).endgueltig).toBe(false);
+    expect(chatUploadDeuten({ message: 'Too many requests', statusCode: '429' }).endgueltig).toBe(false);
+    expect(chatUploadDeuten({ message: 'Failed to fetch' }).endgueltig).toBe(false);
+  });
+});
+
+describe('Dexie-Versionen', () => {
+  it('6 = Materialliste (ausgeliefert), 7 = Baustellen-Chat dazu', () => {
+    expect(db.verno).toBe(7);
+    expect(db.tables.map((t) => t.name).sort()).toEqual(['audio', 'auftraege', 'chat', 'chatDateien', 'fotos', 'material', 'meldungen']);
   });
 });

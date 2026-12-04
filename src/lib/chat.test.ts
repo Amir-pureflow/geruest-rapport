@@ -159,6 +159,18 @@ describe('Albanisch für den Chefmonteur', () => {
     expect(sq('1 Unterlage')).toBe('1 dokument');
     expect(sq('Verstanden')).toBe('Kuptova');
   });
+
+  it('Stand einer Nachricht und Fehler beim Laden (E-12)', () => {
+    expect(sq('2 ungelesen')).toBe('2 të palexuara');
+    expect(sq('1 ungelesen')).toBe('1 e palexuar');
+    expect(sq('geschrieben 7:26 ·')).toBe('shkruar 7:26 ·');
+    expect(sq('Nicht gesendet: ')).toBe('Nuk u dërgua: ');
+    expect(sq('· öffnen')).toBe('· hap');
+    expect(sq('Liste konnte nicht geladen werden.')).toBe('Lista nuk mund të ngarkohej.');
+    expect(sq('Chat konnte nicht geladen werden.')).toBe('Biseda nuk mund të ngarkohej.');
+    // Der Grund steht als eigener Textknoten dahinter und wird für sich übersetzt
+    expect(sq('Der Baustellen-Chat ist ausgeschaltet — die Nachricht bleibt auf dem Gerät.')).toBe('Biseda e kantierit është e fikur — mesazhi mbetet në pajisje.');
+  });
 });
 
 describe('Demo: Beispiel-Chat', () => {

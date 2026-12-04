@@ -156,12 +156,13 @@ export function ChatListe() {
           <h1 className="font-display text-2xl font-semibold">Baustellen-Chat</h1>
           <p className="text-sm text-ink3">
             {ich.seite === 'buero' ? 'Nachrichten, Fotos und Unterlagen je Baustelle — mit den Chefmonteuren.' : 'Nachrichten und Unterlagen vom Büro — je Baustelle.'}
-            {ungelesen > 0 && <> · <span className="font-semibold text-accent-deep">{ungelesen} ungelesen</span></>}
+            {/* ein Textknoten, damit die albanische Oberfläche ihn als Ganzes findet (E-12) */}
+            {ungelesen > 0 && <> · <span className="font-semibold text-accent-deep">{`${ungelesen} ungelesen`}</span></>}
           </p>
         </header>
 
         {offline && <Hinweis>Ohne Netz — gezeigt wird der letzte Stand.</Hinweis>}
-        {fehler && !offline && <Hinweis>Liste konnte nicht geladen werden. {fehler}</Hinweis>}
+        {fehler && !offline && <Hinweis><span>Liste konnte nicht geladen werden.</span> {fehler}</Hinweis>}
 
         {ich.seite === 'buero' && (
           <label className="relative block">
@@ -251,7 +252,7 @@ function Blase({ n, eigen, ich, konto, jetzt, bild, mitAbsender, onZurueck, onNo
         )}
         <span className="mt-0.5 flex items-center justify-end gap-1.5 text-[10.5px] text-ink3">
           {weg && <span className="font-medium">zurückgezogen</span>}
-          {!n.lokal && spaeterGesendet(n) && <span>geschrieben {uhr(n.geschrieben_am)} ·</span>}
+          {!n.lokal && spaeterGesendet(n) && <span>{`geschrieben ${uhr(n.geschrieben_am)} ·`}</span>}
           <span className="tabular-nums">{uhr(n.lokal ? n.geschrieben_am : n.erstellt_am)}</span>
           {n.lokal
             ? (n.lokal.fehler ? null : <Clock size={11} className="text-amber-deep" aria-label="wartet" />)
@@ -260,7 +261,7 @@ function Blase({ n, eigen, ich, konto, jetzt, bild, mitAbsender, onZurueck, onNo
       </div>
       {n.lokal?.fehler && (
         <p className="mt-1 max-w-[85%] text-right text-[11.5px] text-amber-deep">
-          Nicht gesendet: {n.lokal.fehler}{' '}
+          <span>Nicht gesendet:</span> {n.lokal.fehler}{' '}
           <button type="button" className="font-semibold underline" onClick={() => onNochmals(n)}>Nochmals</button>
         </p>
       )}
@@ -561,7 +562,7 @@ export function ChatBaustelle() {
         </header>
 
         {offline && <Hinweis>Ohne Netz — gezeigt wird der letzte Stand. Neue Nachrichten gehen raus, sobald Netz da ist.</Hinweis>}
-        {fehler && !offline && <Hinweis>Chat konnte nicht geladen werden. {/Berechtigung|permission|row-level/i.test(fehler) ? 'Kein Zugang zu dieser Baustelle.' : fehler}</Hinweis>}
+        {fehler && !offline && <Hinweis><span>Chat konnte nicht geladen werden.</span> {/Berechtigung|permission|row-level/i.test(fehler) ? 'Kein Zugang zu dieser Baustelle.' : fehler}</Hinweis>}
 
         {tab === 'unterlagen' ? (
           <Unterlagen baustelle={id} buero={ich.seite === 'buero'} liste={unterlagen} links={links} offline={offline} onNeu={() => void laden()} />

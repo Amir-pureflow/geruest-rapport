@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { benutzername, kontoAdresse, passwortVorschlag, ERSATZ_DOMAIN, rolleVorschlag, darfVergeben, FUNKTION_BUERO, KONTO_ROLLEN } from './benutzername';
+import { benutzername, kontoAdresse, passwortVorschlag, ERSATZ_DOMAIN, rolleVorschlag, darfVergeben, FUNKTION_BUERO, KONTO_ROLLEN, kontoRollen } from './benutzername';
 
 describe('rolleVorschlag', () => {
   it('leitet die Rolle aus der Funktion ab', () => {
@@ -25,11 +25,23 @@ describe('darfVergeben', () => {
     expect(darfVergeben('bauf', 'bauf')).toBe(true);
     expect(darfVergeben('bauf', 'sekretariat')).toBe(false);
   });
-  it('Monteur und Chefmonteur gar nichts', () => {
+  it('Monteur, Chefmonteur und Lagerist gar nichts', () => {
     for (const r of KONTO_ROLLEN) {
       expect(darfVergeben('monteur', r.key)).toBe(false);
       expect(darfVergeben('chef', r.key)).toBe(false);
+      expect(darfVergeben('lager', r.key)).toBe(false);
     }
+  });
+  it('Lagerist (T-17) vergibt das Büro, auch der Bauführer', () => {
+    expect(darfVergeben(null, 'lager')).toBe(true);
+    expect(darfVergeben('bauf', 'lager')).toBe(true);
+  });
+});
+
+describe('kontoRollen (T-17)', () => {
+  it('Lagerist nur mit Materialliste', () => {
+    expect(kontoRollen(false).map((r) => r.key)).toEqual(['monteur', 'chef', 'bauf', 'sekretariat']);
+    expect(kontoRollen(true).map((r) => r.key)).toEqual(['monteur', 'chef', 'bauf', 'sekretariat', 'lager']);
   });
 });
 

@@ -9,13 +9,14 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BellRing, CheckCircle2, ChevronLeft, ChevronRight, Clock, Flag, MessageSquareText, Navigation, Share2, Users } from 'lucide-react';
+import { BellRing, CheckCircle2, ChevronLeft, ChevronRight, Clock, Flag, MessageSquareText, Navigation, Package, Share2, Users } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
 import { addTage, iso, kurz, kw, montag, stunden, WOCHENTAGE } from '../lib/datum';
 import { kennzeichen } from '../lib/fahrzeug';
 import { arbeitstag, einstellungen, funktion } from '../lib/einstellungen';
 import { ChatKarte } from '../ui/ChatKarte';
+import { stand as materialStand, type Materialliste } from '../lib/material';
 import { adresseText, hatKoordinaten, istApple, navigationsLink } from '../lib/adresse';
 import { leuteAm, tagTitel, teilenText, type KartenEinsatz, type KartenPerson, type TagesKarte } from '../lib/tageskarte';
 import { uhrzeit } from '../lib/zeiten';
@@ -870,6 +871,8 @@ export function StartChef() {
           </section>
         )}
 
+        {/* Materialliste (T-17, Zusatzfunktion funk_material): was das Team vom Lager braucht */}
+        {istDieseWoche && funktion('material') && teamId && <MaterialKarte teamId={teamId} />}
         {/* Baustellen-Chat (T-19, nur mit funk_chat): Nachrichten und Unterlagen vom Büro */}
         {funktion('chat') && teamId && <ChatKarte team={teamId} />}
 
@@ -967,5 +970,32 @@ export function StartChef() {
         {laedt && <p className="text-center text-xs text-ink3">lädt …</p>}
       </div>
     </Shell>
+  );
+}
+
+/**
+ * Karte «Material» (T-17): Listen des Teams ab heute aus dem Vorrat der Material-Seite (ohne eigene Abfrage — die Seite
+ * lädt sie, sobald man sie öffnet) und ein Knopf zum Bestellen.
+ */
+function MaterialKarte({ teamId }: { teamId: string }) {
+  const heute = iso(new Date());
+  const listen = (vorratLesen<Materialliste[]>(`material:${teamId}`) ?? []).filter((l) => l.tag >= heute);
+  const offen = listen.filter((l) => materialStand(l) !== 'erledigt').length;
+  const bereit = listen.length - offen;
+  return (
+    <Link to="/material" className="card flex items-center justify-between gap-3">
+      <span className="flex min-w-0 items-center gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-surface-2 text-ink2"><Package size={17} strokeWidth={1.8} aria-hidden="true" /></span>
+        <span className="min-w-0">
+          <span className="block text-[15px] font-semibold">Material</span>
+          <span className="block text-sm text-ink3">
+            {listen.length === 0
+              ? <span>Beim Lager bestellen</span>
+              : <>{offen > 0 && <span>{`${offen} offen`}</span>}{offen > 0 && bereit > 0 && <span> · </span>}{bereit > 0 && <span>{`${bereit} bereit`}</span>}</>}
+          </span>
+        </span>
+      </span>
+      <span className="text-ink3" aria-hidden="true">›</span>
+    </Link>
   );
 }

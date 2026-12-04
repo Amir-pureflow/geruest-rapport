@@ -12,7 +12,7 @@
 import { useSyncExternalStore } from 'react';
 import { einstellungen, funktion } from './einstellungen';
 
-export type Ansicht = 'bauf' | 'chef' | 'monteur' | 'sekretariat' | 'kunde';
+export type Ansicht = 'bauf' | 'chef' | 'monteur' | 'sekretariat' | 'kunde' | 'lager';
 
 export const ANSICHT_KEY = 'ansicht';
 const EREIGNIS = 'ansicht-geaendert';
@@ -60,6 +60,8 @@ const ANSICHTEN_ALLE: { key: Ansicht; titel: string; text: string; gruppe: Grupp
   { key: 'sekretariat', titel: 'Sekretariat', text: 'Stunden, Lohn-Export, Temporärbüros, Mitarbeitende', gruppe: 'buero' },
   { key: 'chef', titel: 'Chefmonteur', text: 'Tagesmeldung fürs Team, ein Knopf am Abend', gruppe: 'baustelle' },
   { key: 'monteur', titel: 'Monteur', text: 'Meine Stunden, wie auf dem Wochenblatt', gruppe: 'baustelle' },
+  // Materialliste (T-17, 0064): nur mit der Zusatzfunktion `funk_material`
+  { key: 'lager', titel: 'Lager', text: 'Materiallisten der Teams bereitstellen und abhaken', gruppe: 'baustelle' },
   { key: 'kunde', titel: 'Kunde', text: 'Bauleitung bestätigt den Regierapport per Link', gruppe: 'extern' },
 ];
 
@@ -68,6 +70,8 @@ export function ansichten() {
   const fest = festeAnsicht();
   return ANSICHTEN_ALLE
     .filter((a) => a.key !== 'kunde' || einstellungen().erfassung === 'regie')
+    // Ein Lager-Konto behält seine Ansicht, auch wenn der Schalter fehlt (dann zeigt die Startseite das) — wählbar nur mit Schalter
+    .filter((a) => a.key !== 'lager' || funktion('material') || fest === 'lager')
     .filter((a) => !fest || a.key === fest);
 }
 
@@ -85,6 +89,7 @@ const SEITEN_BASIS: Record<Ansicht, string[]> = {
   chef: ['erfassung'],
   monteur: [],
   kunde: [],
+  lager: [],
 };
 
 /**
@@ -93,12 +98,15 @@ const SEITEN_BASIS: Record<Ansicht, string[]> = {
  * MODUS_SEKRETARIAT = voll  → das Sekretariat sieht dasselbe wie der Bauführer (ohne Teamgerät).
  */
 export function seitenFuer(a: Ansicht): string[] {
-  // Baustellen-Chat (T-19, 0066): Büro und Chefmonteur, nie der Monteur — nur mit Schalter `funk_chat`
-  const chat = funktion('chat') && (a === 'bauf' || a === 'chef' || (a === 'sekretariat' && einstellungen().sekretariat === 'voll'));
-  return chat ? [...seitenOhneChat(a), 'chat'] : seitenOhneChat(a);
+  const s = [...seitenBasis(a)];
+  // Materialliste (T-17, Zusatzfunktion `funk_material`): Chefmonteur meldet, Büro und Lager sehen und haken ab
+  if (funktion('material') && a !== 'monteur' && a !== 'kunde') s.push('material');
+  // Baustellen-Chat (T-19, 0066, Schalter `funk_chat`): Büro und Chefmonteur, nie Monteur oder Lager
+  if (funktion('chat') && (a === 'bauf' || a === 'chef' || (a === 'sekretariat' && einstellungen().sekretariat === 'voll'))) s.push('chat');
+  return s;
 }
 
-function seitenOhneChat(a: Ansicht): string[] {
+function seitenBasis(a: Ansicht): string[] {
   const e = einstellungen();
   const regie = e.erfassung === 'regie';
   if (a === 'bauf') return regie ? ['zusatzauftrag', 'erfassung', 'heute', 'cockpit', 'regie', 'auswertung', 'planung', 'verwaltung'] : SEITEN_BASIS.bauf;
