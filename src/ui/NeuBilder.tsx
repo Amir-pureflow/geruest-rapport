@@ -226,11 +226,11 @@ function PdfChip() {
 
 function ChatKopf() {
   return (
-    <div className="space-y-2 border-b border-line px-3 pb-2.5 pt-3">
+    <div className="space-y-1 border-b border-line px-3 pt-3">
       <p className="flex items-baseline gap-1.5 text-[12.5px] font-semibold text-ink" data-bleibt-deutsch>Eigerplatz 5, Bern <Knr n="903512" /></p>
-      <span className="grid grid-cols-2 schiene p-[3px]! text-[10.5px] font-semibold">
-        <button type="button" tabIndex={-1} className="schiene-an px-2 py-0.5">Nachrichten</button>
-        <button type="button" tabIndex={-1} className="px-2 py-0.5">Unterlagen</button>
+      <span className="flex schiene schiene-flach gap-2.5! text-[10.5px]">
+        <button type="button" tabIndex={-1} className="schiene-an h-6!">Nachrichten</button>
+        <button type="button" tabIndex={-1} className="h-6!">Unterlagen</button>
       </span>
     </div>
   );
@@ -449,9 +449,9 @@ function Zeile2({ team, children }: { team: string; children: ReactNode }) {
 function BildMaterialChef() {
   return (
     <Blatt className="w-[292px] p-4">
-      <span className="grid grid-cols-2 schiene p-[3px]! text-[11px] font-semibold">
-        <button type="button" tabIndex={-1} className="px-2 py-1">Heute</button>
-        <button type="button" tabIndex={-1} className="schiene-an px-2 py-1">Morgen</button>
+      <span className="flex schiene gap-3! text-[11px]">
+        <button type="button" tabIndex={-1} className="h-7!">Heute</button>
+        <button type="button" tabIndex={-1} className="schiene-an h-7!">Morgen</button>
       </span>
       <p className="mt-2.5 flex items-baseline gap-1.5 text-[12px] font-semibold text-ink" data-bleibt-deutsch><Knr n="903673" />Viktoriastrasse 12</p>
       <div className="mt-2 space-y-1.5">

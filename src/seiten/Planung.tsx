@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { gemerkt, merken } from '../lib/merker';
 import * as Doppelt from '../lib/doppelt';
 import { useSearchParams } from 'react-router-dom';
-import { Archive, ArrowRightLeft, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, History, Info, MapPin, MessageSquareText, MousePointerClick, Pencil, Plus, Repeat, Search, Trash2, TriangleAlert, Undo2, Users, X } from 'lucide-react';
+import { Archive, ArrowRightLeft, CalendarDays, CalendarPlus, ChevronRight, History, Info, MapPin, MessageSquareText, MousePointerClick, Pencil, Plus, Repeat, Search, Trash2, TriangleAlert, Undo2, Users, X } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { Dialog, Avatar } from '../ui/Dialog';
 import { Auswahl } from '../ui/Auswahl';
@@ -23,7 +23,7 @@ import { ausUhrzeit, uhrzeit, uhrzeitFeld } from '../lib/zeiten';
 import { FUNKTION_BUERO } from '../lib/benutzername';
 import { DatumWahl } from '../ui/DatumWahl';
 import { ZeitFeld } from '../ui/ZeitFeld';
-import { Pille } from '../ui/Segment';
+import { Blaettern, Pille } from '../ui/Segment';
 import { baustellenSuchen } from '../lib/suche';
 import { warnungenZusammen, type WetterTag } from '../lib/wetter';
 import { WetterKopf, WetterWarnung, WetterZeile } from '../ui/WetterZeichen';
@@ -637,21 +637,15 @@ export function Planung() {
             Zeitraum, unten Ansicht und Stand — alle Knöpfe als gleiche Schiene, «Heute» als rotes Wort ohne Rahmen */}
         <section className="card divide-y divide-line p-0">
           <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2.5">
-            <div className="flex schiene items-center" role="group" aria-label="Woche">
-              <button type="button" aria-label="Woche zurück" onClick={() => setStart(addTage(start, -7))} className="grid h-8 w-8 place-items-center"><ChevronLeft size={16} aria-hidden="true" /></button>
-              <span className="whitespace-nowrap px-2 text-[13.5px] font-bold tabular-nums text-ink">
-                {titel.split(' · ')[0]}<span className="ml-1.5 font-semibold text-ink3">{titel.split(' · ')[1]}</span>
-              </span>
-              <button type="button" aria-label="Woche vor" onClick={() => setStart(addTage(start, 7))} className="grid h-8 w-8 place-items-center"><ChevronRight size={16} aria-hidden="true" /></button>
-              <span className="mx-1 h-4 w-px bg-ink/15" aria-hidden="true" />
-              <button type="button" onClick={() => setStart(montag(new Date()))} disabled={iso(start) === iso(montag(new Date()))}
-                className="h-8 px-3 text-xs font-semibold text-accent-deep! transition disabled:text-ink3! disabled:opacity-60">Heute</button>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+            {/* Woche blättern als weisse Leiste wie überall (T-28: die graue Schiene gibt es nicht mehr) */}
+            <Blaettern titel={titel} zurueck={() => setStart(addTage(start, -7))} vor={() => setStart(addTage(start, 7))}
+              labelZurueck="Woche zurück" labelVor="Woche vor"
+              heute={{ da: iso(start) === iso(montag(new Date())), los: () => setStart(montag(new Date())) }} />
+            <div className="flex flex-wrap items-center gap-x-7 gap-y-2">
               <div className="flex schiene" role="group" aria-label="Zeitraum">
                 {([7, 14] as const).map((n) => (
                   <button key={n} type="button" onClick={() => setAnzahlTage(n)} aria-pressed={anzahlTage === n}
-                    className={'h-8 px-3.5 text-xs font-semibold transition ' + (anzahlTage === n ? 'schiene-an' : '')}>
+                    className={'text-[13px] ' + (anzahlTage === n ? 'schiene-an' : '')}>
                     {n === 7 ? '1 Woche' : '2 Wochen'}
                   </button>
                 ))}
@@ -661,7 +655,7 @@ export function Planung() {
                 {([false, true] as const).map((h) => (
                   <button key={String(h)} type="button" onClick={() => setHalbtage(h)} aria-pressed={halbtage === h} disabled={ansicht === 'ist'}
                     title={ansicht === 'ist' ? 'Halbtage gibt es nur im Plan, nicht bei «Wirklich gewesen»' : undefined}
-                    className={'h-8 px-3.5 text-xs font-semibold transition disabled:opacity-50 ' + (halbtage === h ? 'schiene-an' : '')}>
+                    className={'text-[13px] ' + (halbtage === h ? 'schiene-an' : '')}>
                     {h ? 'Halbtage' : 'Ganze Tage'}
                   </button>
                 ))}
@@ -680,7 +674,7 @@ export function Planung() {
                       { wert: 'ist', text: 'Wirklich gewesen' },
                     ] as const).map((o) => (
                       <button key={o.wert} type="button" aria-pressed={ansicht === o.wert} onClick={() => setAnsicht(o.wert)}
-                        className={'h-8 whitespace-nowrap px-3.5 text-xs font-semibold transition ' + (ansicht === o.wert ? 'schiene-an' : '')}>
+                        className={'text-[13px] ' + (ansicht === o.wert ? 'schiene-an' : '')}>
                         {o.text}
                       </button>
                     ))}
@@ -1483,9 +1477,9 @@ function TagDialog({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="lbl mb-0">Leute · {bz.ids.length}</p>
             {mehrTage && (
-              <span className="flex schiene text-[11px] font-semibold" role="group" aria-label="Gilt für">
-                <button type="button" aria-pressed={bereich === 'tag'} onClick={() => setBereich('tag')} className={'rounded-full px-2.5 py-1 ' + (bereich === 'tag' ? 'schiene-an' : '')}>nur {tagKurz(d)}</button>
-                <button type="button" aria-pressed={bereich === 'woche'} onClick={() => setBereich('woche')} className={'rounded-full px-2.5 py-1 ' + (bereich === 'woche' ? 'schiene-an' : '')}>bis Freitag</button>
+              <span className="flex schiene schiene-klein text-[12px]" role="group" aria-label="Gilt für">
+                <button type="button" aria-pressed={bereich === 'tag'} onClick={() => setBereich('tag')} className={bereich === 'tag' ? 'schiene-an' : ''}>nur {tagKurz(d)}</button>
+                <button type="button" aria-pressed={bereich === 'woche'} onClick={() => setBereich('woche')} className={bereich === 'woche' ? 'schiene-an' : ''}>bis Freitag</button>
               </span>
             )}
           </div>
@@ -1957,10 +1951,10 @@ function EinsatzDialog({
               {vergangenSerie ? (
                 <p className="mt-1.5 text-xs text-ink3">Dieser Tag ist vorbei. Einsätze einer Serie bleiben, wie sie waren.</p>
               ) : (
-                <div className="mt-2.5 grid grid-cols-2 schiene" role="group" aria-label="Ändern für">
+                <div className="mt-1.5 flex max-w-full overflow-x-auto schiene" role="group" aria-label="Ändern für">
                   {([['dieser', 'Nur diesen Tag'], ['folgende', folgeTage.length > 1 ? `Diesen und alle folgenden (${folgeTage.length})` : 'Diesen und alle folgenden']] as const).map(([w, text]) => (
                     <button key={w} type="button" aria-pressed={umfang === w} onClick={() => setUmfang(w)}
-                      className={'h-9 truncate px-2 text-[13px] font-semibold transition ' + (umfang === w ? 'schiene-an' : '')}>{text}</button>
+                      className={'text-[13px] ' + (umfang === w ? 'schiene-an' : '')}>{text}</button>
                   ))}
                 </div>
               )}
@@ -2013,13 +2007,13 @@ function EinsatzDialog({
               <span>Zeitraum</span>
               {von && bis && bis >= von && <span className="text-[12px] font-semibold normal-case tracking-normal">{arbeitstage(zeitraum)} {arbeitstage(zeitraum) === 1 ? 'Arbeitstag' : 'Arbeitstage'}</span>}
             </p>
-            <div className="grid grid-cols-4 schiene" role="group" aria-label="Zeitraum wählen">
+            <div className="flex max-w-full overflow-x-auto schiene" role="group" aria-label="Zeitraum wählen">
               {SCHNELL.map((s) => {
                 const z = zeitraumVorschlag(s.art, tag);
                 const an = z.von === von && z.bis === bis;
                 return (
                   <button key={s.art} type="button" aria-pressed={an} onClick={() => { setVon(z.von); setBis(z.bis); }}
-                    className={'h-9 truncate px-1 text-[13px] font-semibold transition ' + (an ? 'schiene-an' : '')}>{s.label}</button>
+                    className={'text-[13px] ' + (an ? 'schiene-an' : '')}>{s.label}</button>
                 );
               })}
             </div>
@@ -2038,11 +2032,11 @@ function EinsatzDialog({
                 <span>Wiederholen</span>
                 {neueSerie && <span className="text-[12px] font-semibold normal-case tracking-normal">höchstens 12 Monate</span>}
               </p>
-              <div className="grid grid-cols-3 schiene" role="group" aria-label="Wiederholen">
+              <div className="flex max-w-full overflow-x-auto schiene" role="group" aria-label="Wiederholen">
                 {([[0, 'Nicht'], [1, 'Jede Woche'], [2, 'Alle 2 Wochen']] as const).map(([w, text]) => (
                   <button key={w} type="button" aria-pressed={wiederholen === w}
                     onClick={() => { setWiederholen(w); if (w > 0) setBis(von); }}
-                    className={'h-9 truncate px-1 text-[13px] font-semibold transition ' + (wiederholen === w ? 'schiene-an' : '')}>{text}</button>
+                    className={'text-[13px] ' + (wiederholen === w ? 'schiene-an' : '')}>{text}</button>
                 ))}
               </div>
               {neueSerie && (
@@ -2125,11 +2119,11 @@ function EinsatzDialog({
               <div className="grid grid-cols-[8.5rem_1fr] items-center gap-2.5">
                 {/* Immer 24 h (21.11.2026, Amir: «warum 1 PM?») — das native Feld richtet sich nach der Sprache des Browsers */}
                 <ZeitFeld wert={beginn} aendern={setBeginn} label="Beginn" klasse="field h-11 tabular-nums" />
-                <div className="grid grid-cols-3 schiene" role="group" aria-label="Treffpunkt">
+                <div className="flex max-w-full overflow-x-auto schiene" role="group" aria-label="Treffpunkt">
                   {([['werkhof', 'Werkhof'], ['baustelle', 'Baustelle'], [null, '—']] as const).map(([t, text]) => (
                     <button key={String(t)} type="button" aria-pressed={treffpunkt === t} onClick={() => setTreffpunkt(t)}
                       title={t === null ? 'Kein Treffpunkt angegeben' : t === 'werkhof' ? 'Treffpunkt im Werkhof' : 'Direkt auf der Baustelle'}
-                      className={'h-9 px-1 text-[13px] font-semibold transition ' + (treffpunkt === t ? 'schiene-an' : '')}>{text}</button>
+                      className={'text-[13px] ' + (treffpunkt === t ? 'schiene-an' : '')}>{text}</button>
                   ))}
                 </div>
               </div>
@@ -2246,10 +2240,10 @@ function SerieHinweis({ text, mit, setMit, mitText }: { text: string; mit: boole
   return (
     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-2.5">
       <p className="min-w-0 flex-1 basis-56 text-xs text-amber-deep">{text}</p>
-      <div className="grid shrink-0 grid-cols-2 schiene" role="group" aria-label={text}>
+      <div className="flex max-w-full shrink-0 overflow-x-auto schiene schiene-klein" role="group" aria-label={text}>
         {([[false, 'Auslassen'], [true, mitText]] as const).map(([w, t]) => (
           <button key={String(w)} type="button" aria-pressed={mit === w} onClick={() => setMit(w)}
-            className={'h-8 whitespace-nowrap px-2.5 text-[12px] font-semibold transition ' + (mit === w ? 'schiene-an' : '')}>{t}</button>
+            className={'text-[12.5px] ' + (mit === w ? 'schiene-an' : '')}>{t}</button>
         ))}
       </div>
     </div>

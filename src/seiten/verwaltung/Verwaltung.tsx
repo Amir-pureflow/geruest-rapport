@@ -51,10 +51,10 @@ export function Verwaltung() {
           <h1 className="font-display text-2xl font-semibold">Verwaltung</h1>
           <p className="mt-1 text-sm text-ink3">Mitarbeitende, Teams, Abwesenheiten, Kunden und Baustellen — das, was die App braucht, bevor sie mit echten Leuten läuft.</p>
         </header>
-        <div className="-mx-1 overflow-x-auto px-1 pb-1">
+        <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
           <div className="inline-flex schiene" role="tablist">
           {tabs.map(([t, label]) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => wechseln(t)} className={'whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold transition ' + (tab === t ? 'schiene-an' : '')}>
+            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => wechseln(t)} className={'text-sm ' + (tab === t ? 'schiene-an' : '')}>
               {label}
             </button>
           ))}

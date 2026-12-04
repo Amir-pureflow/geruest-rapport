@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 
 /**
- * Segment-Umschalter (06.10.2026; seit 15.11.2026 «weisser Schieber», Klasse `schiene` in index.css): helles Band,
- * gewählt = weisses Feld mit Schatten — dieselbe Form wie in
+ * Segment-Umschalter (06.10.2026; seit 04.12.2026 «Reiter mit rotem Strich», Konzept C, T-28 — Klasse `schiene` in
+ * index.css): kein Kasten, nur Text; die Wahl schwarz mit rotem Strich auf einer feinen Grundlinie — dieselbe Form wie in
  * Planung und Verwaltung. Ersetzt lose Chips überall dort, wo genau eine von wenigen Optionen gilt.
+ * `flach`: ohne eigene Grundlinie, wenn die Gruppe direkt auf einer Trennlinie steht.
  */
 export function Segment<T extends string | number>({
   optionen,
@@ -12,15 +13,17 @@ export function Segment<T extends string | number>({
   aendern,
   label,
   gross = false,
+  flach = false,
 }: {
   optionen: { wert: T; text: ReactNode }[];
   wert: T;
   aendern: (w: T) => void;
   label: string;
   gross?: boolean;
+  flach?: boolean;
 }) {
   return (
-    <div className="inline-flex max-w-full overflow-x-auto schiene" role="group" aria-label={label}>
+    <div className={'inline-flex max-w-full overflow-x-auto schiene' + (flach ? ' schiene-flach' : '')} role="group" aria-label={label}>
       {optionen.map((o) => {
         const an = wert === o.wert;
         return (
@@ -29,11 +32,7 @@ export function Segment<T extends string | number>({
             type="button"
             aria-pressed={an}
             onClick={() => aendern(o.wert)}
-            className={
-              'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition ' +
-              (gross ? 'px-4 py-1.5 text-sm ' : 'px-3.5 py-1.5 text-xs ') +
-              (an ? 'schiene-an' : '')
-            }
+            className={(gross ? 'text-[15px] ' : 'text-[13.5px] ') + (an ? 'schiene-an' : '')}
           >
             {o.text}
           </button>
@@ -43,10 +42,10 @@ export function Segment<T extends string | number>({
   );
 }
 
-/** Zahl in einer Segment-Option («Lohnstunden 70») — rot, wenn gewählt. */
+/** Zahl in einer Segment-Option («Lohnstunden 70») — rot-hell, wenn gewählt, sonst leise grau. */
 export function SegmentZahl({ n, an }: { n: number; an: boolean }) {
   return (
-    <span className={'rounded-full px-1.5 text-[11px] font-semibold tabular-nums ' + (an ? 'bg-accent-soft text-accent-deep' : 'bg-ink/[0.07] text-ink3')}>{n}</span>
+    <span className={'rounded-full px-[7px] py-px text-[11px] font-semibold tabular-nums ' + (an ? 'bg-accent-soft text-accent-deep' : 'bg-surface-2 text-ink3')}>{n}</span>
   );
 }
 

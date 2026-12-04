@@ -476,10 +476,11 @@ export function Export() {
         {/* Eine Tabelle auf einmal — Reiter statt vier Blöcke untereinander */}
         <section className={'card overflow-hidden p-0 ' + blende}>
           {lohnSichtbar && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
-              <Segment label="Ansicht" wert={tab} aendern={setGewaehlt}
+            <div className="flex flex-wrap-reverse items-center justify-between gap-x-3 border-b border-line px-4 pt-1">
+              {/* Reiter stehen direkt auf der Trennlinie (ohne eigene Grundlinie); wird es eng, rutscht der Satz darüber */}
+              <Segment flach label="Ansicht" wert={tab} aendern={setGewaehlt}
                 optionen={reiter.map((r) => ({ wert: r.wert, text: <>{r.text} <SegmentZahl n={r.n} an={tab === r.wert} /></> }))} />
-              <span className="text-xs text-ink3">
+              <span className="py-2 text-xs text-ink3">
                 {tab === 'lohn' && 'Ein Blatt «Lohn» im Excel — Stunden je Person und Tag'}
                 {tab === 'ueber' && 'Blatt «Überstunden» — Zeitraum und seit 1. Januar'}
                 {tab === 'bueros' && 'Je Büro ein eigenes Blatt — oder ein eigenes Excel zum Weiterschicken'}

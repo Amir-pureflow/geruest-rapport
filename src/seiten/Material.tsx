@@ -135,10 +135,10 @@ function LagerListen() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div className="inline-flex schiene" role="tablist" aria-label="Stand">
-          <button type="button" role="tab" aria-selected={reiter === 'offen'} onClick={() => setReiter('offen')} className={'rounded-full px-4 py-1.5 text-sm font-semibold ' + (reiter === 'offen' ? 'schiene-an' : '')}>
-            <span>Offen</span>{offen.length > 0 && <span className="zahl ml-1.5 tabular-nums">{offen.length}</span>}
+          <button type="button" role="tab" aria-selected={reiter === 'offen'} onClick={() => setReiter('offen')} className={'text-sm ' + (reiter === 'offen' ? 'schiene-an' : '')}>
+            <span>Offen</span>{offen.length > 0 && <span className="zahl">{offen.length}</span>}
           </button>
-          <button type="button" role="tab" aria-selected={reiter === 'erledigt'} onClick={() => setReiter('erledigt')} className={'rounded-full px-4 py-1.5 text-sm font-semibold ' + (reiter === 'erledigt' ? 'schiene-an' : '')}>
+          <button type="button" role="tab" aria-selected={reiter === 'erledigt'} onClick={() => setReiter('erledigt')} className={'text-sm ' + (reiter === 'erledigt' ? 'schiene-an' : '')}>
             Erledigt
           </button>
         </div>
