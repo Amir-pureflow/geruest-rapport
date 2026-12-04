@@ -104,6 +104,45 @@ export function pauseGilt(pauseTag: string | null, heute: string): boolean {
   return pauseTag === heute;
 }
 
+/** Was das Teamgerät oben zeigt (ui/StandortTeilen.tsx). */
+export type StandortZustand = 'warten' | 'fragen' | 'nein' | 'teilt' | 'pausiert' | 'blockiert' | 'ohne';
+
+/**
+ * Zustand der Anzeige: ohne Team oder ausserhalb der Arbeitszeit nichts; dann die Einwilligung (null = noch nie gefragt,
+ * alles ausser «ja» = abgelehnt oder zurückgenommen), dann Gerät/Browser, dann Pause.
+ */
+export function standortZustand(z: { team: string | null; offen: boolean; einwilligung: string | null; ohneOrtung: boolean; blockiert: boolean; pausiert: boolean }): StandortZustand {
+  if (!z.team || !z.offen) return 'warten';
+  if (z.einwilligung === null) return 'fragen';
+  if (z.einwilligung !== 'ja') return 'nein';
+  if (z.ohneOrtung) return 'ohne';
+  if (z.blockiert) return 'blockiert';
+  return z.pausiert ? 'pausiert' : 'teilt';
+}
+
+/** Gerätespeicher (localStorage) — Schlüssel der Einwilligung und der Pause bis Tagesende. */
+export const EINWILLIGUNG_KEY = 'standort-einwilligung-v1';
+export const PAUSE_KEY = 'standort-pause';
+
+/**
+ * «Nicht mehr teilen» (E-14): die Einwilligung auf diesem Gerät zurücknehmen — nicht nur bis Tagesende wie die Pause.
+ * Zuerst im Gerät (damit nichts mehr gesendet wird, auch ohne Netz), dann den Ort in der Datenbank sofort löschen
+ * (`standort_pausieren`: kein Ort mehr, das Büro sieht «pausiert»). Danach bleibt die stille Zeile «Doch teilen».
+ * Gibt einen Hinweis zurück, wenn das Löschen nicht ankam (ausserhalb der Arbeitszeit ist ohnehin nichts gespeichert).
+ */
+export async function einwilligungZuruecknehmen(
+  schreib: (k: string, v: string | null) => void,
+  team: string | null,
+  pausieren: (team: string) => Promise<{ ok: true } | { ok: false; grund: string; text: string }>,
+): Promise<string | null> {
+  schreib(EINWILLIGUNG_KEY, 'nein');
+  schreib(PAUSE_KEY, null);
+  if (!team) return null;
+  const r = await pausieren(team);
+  if (r.ok || r.grund === 'zeit' || r.grund === 'aus') return null;
+  return r.grund === 'netz' ? 'Kein Netz — das Büro sieht den letzten Ort noch höchstens 15 Minuten.' : r.text;
+}
+
 /** Standort, wie ihn das Büro liest (Tabelle `standort`, 0067). */
 export interface TeamStandort { team_id: string; lat: number | null; lon: number | null; genau_m: number | null; pausiert: boolean; zeit: string }
 

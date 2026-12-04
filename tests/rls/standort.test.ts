@@ -2,12 +2,13 @@
  * Live-Standort (Migration 0067, T-20): Schalter, Rollen, Arbeitszeit auf dem Server, kein Verlauf, Veraltung, Pause,
  * Aufräumen, Demo. Gegen die LOKALE Supabase, angemeldet so, wie die App sendet und liest.
  *
- * Die Arbeitszeit hängt an der Uhr. Die echte Prüfung (`standort_fenster_offen` mit fester Zeit) läuft zuerst; danach
- * ersetzt der Test die Funktion kurz durch «offen» bzw. «zu» und stellt am Ende die Fassung aus der Datenbank wieder her.
+ * Die Arbeitszeit hängt an der Uhr. Die echte Prüfung (`standort_fenster_offen_intern` mit fester Zeit) läuft zuerst;
+ * danach ersetzt der Test die Funktion kurz durch «offen» bzw. «zu» und stellt am Ende die Fassung aus der Datenbank wieder her.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 // @ts-expect-error — .mjs ohne Typen
 import { ANON, F, PASSWORT, URL_LOKAL, konto, testdatenAnlegen } from '../lokal/testdaten.mjs';
 
@@ -39,12 +40,12 @@ const zeilen = () => sql(`select count(*) from standort where firma_id in ('${F.
 const schalter = (f: Firma, an: boolean) => sql(`update firma set funk_standort=${an} where id='${F[f].firma}';`);
 const demo = (f: Firma, an: boolean) => sql(`update firma set ist_demo=${an} where id='${F[f].firma}';`);
 /** Fenster künstlich offen/zu (die echte Fassung ist oben gesichert und wird in afterAll zurückgespielt) */
-const fenster = (offen: boolean) => sql(`create or replace function standort_fenster_offen(p_firma uuid, p_jetzt timestamptz default now())
+const fenster = (offen: boolean) => sql(`create or replace function standort_fenster_offen_intern(p_firma uuid, p_jetzt timestamptz default now())
   returns boolean language sql stable security definer set search_path = public as $$ select ${offen} $$;`);
 
 beforeAll(async () => {
   await testdatenAnlegen();
-  fensterEcht = sql(`select pg_get_functiondef('standort_fenster_offen(uuid, timestamptz)'::regprocedure);`);
+  fensterEcht = sql(`select pg_get_functiondef('standort_fenster_offen_intern(uuid, timestamptz)'::regprocedure);`);
   ansichtRegel = sql(`select pg_get_constraintdef(oid) from pg_constraint where conname='benutzer_ansicht_check';`);
   for (const f of ['A', 'B'] as const) for (const r of ['buero', 'chef', 'monteur'] as const) c[`${f}.${r}`] = await anmelden(f, r);
 }, 120_000);
@@ -71,7 +72,7 @@ describe('Spalte, Tabelle, Arbeitszeit auf dem Server', () => {
 
   it('echtes Fenster: Arbeitstag ab Arbeitsbeginn bis vor Feierabend (Zürcher Zeit), nie Wochenende/Feiertag', () => {
     sql(fensterEcht + ';');
-    const offen = (zeit: string) => sql(`select standort_fenster_offen('${F.A.firma}', '${zeit}'::timestamptz);`);
+    const offen = (zeit: string) => sql(`select standort_fenster_offen_intern('${F.A.firma}', '${zeit}'::timestamptz);`);
     expect(offen('2026-12-03 06:59 Europe/Zurich')).toBe('f');
     expect(offen('2026-12-03 07:00 Europe/Zurich')).toBe('t');
     expect(offen('2026-12-03 17:59 Europe/Zurich')).toBe('t');
@@ -84,7 +85,49 @@ describe('Spalte, Tabelle, Arbeitszeit auf dem Server', () => {
     expect(offen('2026-12-03 06:30 Europe/Zurich')).toBe('t');
     expect(offen('2026-12-03 17:00 Europe/Zurich')).toBe('f');
     sql(`update firma set arbeitsbeginn_min=420, feierabend_min=1080 where id='${F.A.firma}';`);
-    expect(sql(`select standort_fenster_offen('00000000-0000-4000-8000-000000000000', now());`)).toBe('f');
+    expect(sql(`select standort_fenster_offen_intern('00000000-0000-4000-8000-000000000000', now());`)).toBe('f');
+  });
+
+  it('Hilfen für die App antworten nur für die EIGENE Firma; die «_intern»-Fassungen erreicht die App nicht', async () => {
+    schalter('A', true); schalter('B', true);
+    const an = async (k: SupabaseClient, f: Firma) => (await k.rpc('standort_an', { p_firma: F[f].firma })).data;
+    const offen = async (k: SupabaseClient, f: Firma) => (await k.rpc('standort_fenster_offen', { p_firma: F[f].firma })).data;
+    expect(await an(c['A.buero'], 'A')).toBe(true);
+    expect(await an(c['A.buero'], 'B')).toBe(false);
+    expect(await an(c['B.chef'], 'A')).toBe(false);
+    expect(await offen(c['A.chef'], 'A')).toBe(true);
+    expect(await offen(c['A.chef'], 'B')).toBe(false);
+    expect(await offen(c['B.buero'], 'A')).toBe(false);
+    expect((await c['A.buero'].rpc('standort_an_intern', { p_firma: F.B.firma })).error).not.toBeNull();
+    expect((await c['A.buero'].rpc('standort_fenster_offen_intern', { p_firma: F.B.firma })).error).not.toBeNull();
+    const anon = createClient(URL_LOKAL, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
+    expect((await anon.rpc('standort_an', { p_firma: F.A.firma })).data ?? false).toBe(false);
+  });
+});
+
+describe('Migration 0067: Schalter beim ersten Lauf bei allen Firmen aus (E-13)', () => {
+  it('erster Lauf schaltet überall aus (auch Demo), ein zweiter Lauf lässt einen bewusst eingeschalteten Schalter stehen', () => {
+    const migration = readFileSync(new URL('../../supabase/migrations/0067_standort.sql', import.meta.url), 'utf8');
+    // Alles in EINER Transaktion, die am Ende zurückgerollt wird: das geteilte Schema bleibt wie es war.
+    // «Erster Lauf» nachgestellt: Spalte feierabend_min weg, wie vor 0067.
+    const aus = execFileSync('docker', ['exec', '-i', 'supabase_db_lokal', 'psql', '-q', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At'], {
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'ignore'],
+      input: `begin;
+        update firma set funk_standort = true, ist_demo = (id = '${F.A.firma}') where id in ('${F.A.firma}', '${F.B.firma}');
+        alter table firma drop column feierabend_min cascade;
+        ${migration}
+        select 'ERSTER:' || count(*) filter (where funk_standort) || ':' || (select count(*) from information_schema.columns where table_name = 'firma' and column_name = 'feierabend_min') from firma;
+        update firma set funk_standort = true where id = '${F.A.firma}';
+        ${migration}
+        select 'ZWEITER:' || string_agg(funk_standort::text, ',' order by (id = '${F.A.firma}') desc) from firma where id in ('${F.A.firma}', '${F.B.firma}');
+        rollback;`,
+    });
+    const zeile = (k: string) => aus.split(/\r?\n/).find((l) => l.startsWith(k + ':'))?.slice(k.length + 1);
+    expect(zeile('ERSTER')).toBe('0:1');           // keine Firma mehr an, Spalte wieder da
+    expect(zeile('ZWEITER')).toBe('true,false');  // A bewusst wieder an → bleibt; B bleibt aus
+    // zurückgerollt: Schema unverändert
+    expect(sql(`select count(*) from information_schema.columns where table_name='firma' and column_name='feierabend_min';`)).toBe('1');
   });
 });
 

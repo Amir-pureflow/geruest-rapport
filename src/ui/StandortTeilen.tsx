@@ -14,18 +14,17 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { MapPin, MapPinOff, Pause, Play } from 'lucide-react';
 import { iso } from '../lib/datum';
 import { standortFenster } from '../lib/einstellungen';
-import { fensterText, imFenster, pauseGilt, runden, sollSenden, TAKT_MS, ZU_UNGENAU_M, type Punkt } from '../lib/standort';
+import {
+  einwilligungZuruecknehmen, EINWILLIGUNG_KEY, fensterText, imFenster, PAUSE_KEY, pauseGilt, runden, sollSenden, standortZustand,
+  TAKT_MS, ZU_UNGENAU_M, type Punkt,
+} from '../lib/standort';
 import { standortMelden, standortPausieren } from '../lib/standort_dienst';
 import { uhrzeit } from '../lib/zeiten';
 
 const TEAM_KEY = 'teamgeraet-team-id';
-const EINWILLIGUNG_KEY = 'standort-einwilligung-v1';
-const PAUSE_KEY = 'standort-pause';
 
 const lies = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 const schreib = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* privat */ } };
-
-type Zustand = 'warten' | 'fragen' | 'nein' | 'teilt' | 'pausiert' | 'blockiert' | 'ohne';
 
 export function StandortTeilen() {
   const [einwilligung, setEinwilligung] = useState(() => lies(EINWILLIGUNG_KEY));
@@ -106,12 +105,7 @@ export function StandortTeilen() {
     return () => status?.removeEventListener('change', pruefen);
   }, [einwilligung, ohneOrtung]);
 
-  const zustand: Zustand = !team || !offen ? 'warten'
-    : einwilligung === null ? 'fragen'
-      : einwilligung !== 'ja' ? 'nein'
-        : ohneOrtung ? 'ohne'
-          : blockiert ? 'blockiert'
-            : pausiert ? 'pausiert' : 'teilt';
+  const zustand = standortZustand({ team, offen, einwilligung, ohneOrtung, blockiert, pausiert });
 
   async function pausieren() {
     schreib(PAUSE_KEY, heute);
@@ -130,7 +124,21 @@ export function StandortTeilen() {
   function einwilligen(ja: boolean) {
     schreib(EINWILLIGUNG_KEY, ja ? 'ja' : 'nein');
     setEinwilligung(ja ? 'ja' : 'nein');
+    setHinweis(null);
   }
+  /** «Nicht mehr teilen»: Einwilligung zurück auf «nein», Ort in der Datenbank sofort weg (E-14) */
+  async function aufhoeren() {
+    setEinwilligung('nein');
+    setPauseTag(null);
+    letzter.current = null;
+    setHinweis(await einwilligungZuruecknehmen(schreib, team, standortPausieren));
+  }
+  // Dezent, zweitrangig neben «Pausieren»/«Wieder teilen» — in der kleinen Zeile darunter
+  const aufhoerenKnopf = (
+    <button type="button" onClick={() => void aufhoeren()} className="-my-0.5 shrink-0 py-0.5 font-medium text-ink3 underline-offset-2 hover:text-ink2 hover:underline">
+      Nicht mehr teilen
+    </button>
+  );
 
   if (zustand === 'warten') return null;
   const fenster = standortFenster();
@@ -147,7 +155,7 @@ export function StandortTeilen() {
             <li>Das Büro sieht auf der Karte, wo euer Team gerade arbeitet — auf etwa 50 Meter genau.</li>
             <li>Nur während der Arbeitszeit und nur, solange Rapporto offen ist.</li>
             <li>Kein Verlauf: gespeichert ist nur der letzte Ort. Nach Feierabend ist er gelöscht.</li>
-            <li>Pausieren geht jederzeit.</li>
+            <li>Pausieren oder ganz aufhören geht jederzeit.</li>
           </ul>
           <p className="text-xs text-ink3">Arbeitszeit {fensterText(fenster)}</p>
           <div className="grid grid-cols-2 gap-2">
@@ -172,8 +180,12 @@ export function StandortTeilen() {
         <span className="standort-puls" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold text-good-deep">Standort wird geteilt (Arbeitszeit)</span>
-          <span className="block truncate text-[11.5px] text-ink3">
-            {hinweis ?? (zuletzt ? <>zuletzt gesendet <span>{uhrzeit(new Date(zuletzt).getHours() * 60 + new Date(zuletzt).getMinutes())}</span></> : <span>bis {uhrzeit(fenster.feierabend)}</span>)}
+          <span className="flex items-center gap-1.5 text-[11.5px] text-ink3">
+            <span className="min-w-0 truncate">
+              {hinweis ?? (zuletzt ? <>zuletzt gesendet <span>{uhrzeit(new Date(zuletzt).getHours() * 60 + new Date(zuletzt).getMinutes())}</span></> : <span>bis {uhrzeit(fenster.feierabend)}</span>)}
+            </span>
+            <span aria-hidden="true">·</span>
+            {aufhoerenKnopf}
           </span>
         </span>
         <button type="button" onClick={() => void pausieren()} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line-strong bg-white px-2.5 py-1 text-xs font-semibold text-ink2 hover:bg-surface-2">
@@ -189,7 +201,11 @@ export function StandortTeilen() {
         <Pause size={14} className="shrink-0 text-ink3" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold text-ink">Standort pausiert</span>
-          <span className="block text-[11.5px] text-ink3">{hinweis ?? 'Das Büro sieht «pausiert» statt eures Orts.'}</span>
+          <span className="flex items-center gap-1.5 text-[11.5px] text-ink3">
+            <span className="min-w-0 truncate">{hinweis ?? 'Das Büro sieht «pausiert» statt eures Orts.'}</span>
+            <span aria-hidden="true">·</span>
+            {aufhoerenKnopf}
+          </span>
         </span>
         <button type="button" onClick={weiter} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line-strong bg-white px-2.5 py-1 text-xs font-semibold text-ink2 hover:bg-surface-2">
           <Play size={12} aria-hidden="true" />Wieder teilen
@@ -217,7 +233,10 @@ export function StandortTeilen() {
   return zeile(
     <>
       <MapPinOff size={14} className="shrink-0 text-ink3" aria-hidden="true" />
-      <span className="min-w-0 flex-1 text-ink3">Standort wird nicht geteilt.</span>
+      <span className="min-w-0 flex-1 text-ink3">
+        <span className="block">Standort wird nicht geteilt.</span>
+        {hinweis && <span className="block truncate text-[11.5px]">{hinweis}</span>}
+      </span>
       <button type="button" onClick={() => einwilligen(true)} className="shrink-0 text-xs font-semibold text-steel hover:underline">Doch teilen</button>
     </>,
     'border-line bg-surface',

@@ -16,7 +16,25 @@
 --   * Pausieren: das Teamgerät kann jederzeit pausieren; das Büro sieht dann «pausiert» ohne Ort.
 -- Demo: `standort_demo()` setzt in der Demo-Firma (`ist_demo`, Schalter an) erfundene Punkte bei den heutigen
 -- Baustellen — auch ausserhalb der Arbeitszeit, wie die Demo-Ausnahmen in 0060/0061.
+-- Beim ersten Lauf ist der Schalter bei ALLEN Firmen aus, auch in der Demo (Entscheid Amir 04.12.2026) — wer ihn danach
+-- bewusst einschaltet, behält ihn auch über einen zweiten Lauf (Abschnitt 0).
 -- Wiederholbar.
+
+-- ────────────────────────────────────────────────────────────────────────────────────────────
+-- 0. Erster Lauf: Live-Standort bei allen Firmen aus (E-13)
+-- ────────────────────────────────────────────────────────────────────────────────────────────
+-- Bis hier hatte `funk_standort` keine Wirkung; live stand er bei der Demo-Firma We-Plan trotzdem auf an. Mit 0067 wird
+-- er wirksam — darum einmal alles aus. «Erster Lauf» = die Spalte `feierabend_min` (unten neu) gibt es noch nicht; ein
+-- zweiter Lauf lässt einen inzwischen bewusst eingeschalteten Schalter stehen.
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+     where table_schema = 'public' and table_name = 'firma' and column_name = 'feierabend_min'
+  ) then
+    update firma set funk_standort = false where funk_standort;
+  end if;
+end $$;
 
 -- ────────────────────────────────────────────────────────────────────────────────────────────
 -- 1. Feierabend je Firma (Ende des Fensters, in dem der Standort geteilt wird)
@@ -58,7 +76,11 @@ grant select on standort to authenticated;
 -- ────────────────────────────────────────────────────────────────────────────────────────────
 -- 3. Hilfen: Fenster offen? Schalter an?
 -- ────────────────────────────────────────────────────────────────────────────────────────────
-create or replace function standort_fenster_offen(p_firma uuid, p_jetzt timestamptz default now())
+-- Die «_intern»-Fassungen nehmen jede Firma und sind nur für die Funktionen hier (security definer) und den Zeitplan
+-- (pg_cron hat keine Sitzung, also keine eigene Firma). Die App bekommt nur die Fassungen ohne «_intern»: sie
+-- antworten nur für die EIGENE Firma, für jede andere `false` — sonst liesse sich über die API Arbeitszeit und
+-- Schalter fremder Firmen abfragen.
+create or replace function standort_fenster_offen_intern(p_firma uuid, p_jetzt timestamptz default now())
 returns boolean
 language sql
 stable
@@ -72,7 +94,7 @@ as $$
       from firma f where f.id = p_firma), false);
 $$;
 
-create or replace function standort_an(p_firma uuid)
+create or replace function standort_an_intern(p_firma uuid)
 returns boolean
 language sql
 stable
@@ -82,10 +104,34 @@ as $$
   select coalesce((select f.funk_standort and f.aktiv from firma f where f.id = p_firma), false);
 $$;
 
+revoke all on function standort_fenster_offen_intern(uuid, timestamptz) from public, anon, authenticated;
+revoke all on function standort_an_intern(uuid) from public, anon, authenticated;
+
+-- Für die App und die Leseregel: nur die eigene Firma (aus der Sitzung), sonst false
+create or replace function standort_fenster_offen(p_firma uuid, p_jetzt timestamptz default now())
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p_firma is not null and p_firma = aktuelle_firma() and standort_fenster_offen_intern(p_firma, p_jetzt);
+$$;
+
+create or replace function standort_an(p_firma uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p_firma is not null and p_firma = aktuelle_firma() and standort_an_intern(p_firma);
+$$;
+
 revoke all on function standort_fenster_offen(uuid, timestamptz) from public, anon;
 revoke all on function standort_an(uuid) from public, anon;
-grant execute on function standort_fenster_offen(uuid, timestamptz) to authenticated, service_role;
-grant execute on function standort_an(uuid) to authenticated, service_role;
+grant execute on function standort_fenster_offen(uuid, timestamptz) to authenticated;
+grant execute on function standort_an(uuid) to authenticated;
 
 -- ────────────────────────────────────────────────────────────────────────────────────────────
 -- 4. Lesen: nur Büro der eigenen Firma, nur mit Schalter, nur frische Punkte (pausiert: nur heute)
@@ -123,7 +169,7 @@ begin
        or (not s.pausiert and s.zeit < now() - interval '15 minutes')
        or (s.zeit at time zone 'Europe/Zurich')::date < heute_ch()
        -- nach Feierabend und am Wochenende/Feiertag: weg (die Demo-Firma behält ihre Beispielpunkte bis sie veralten)
-       or (not f.ist_demo and not standort_fenster_offen(f.id))
+       or (not f.ist_demo and not standort_fenster_offen_intern(f.id))
      );
   get diagnostics n = row_count;
   -- Punkte ohne Firma (z. B. nach Löschen mit abgeschalteten Auslösern)
@@ -177,7 +223,7 @@ begin
   if v_team_firma is null or v_team_firma <> v_firma then
     raise exception 'Dieses Team gibt es hier nicht.' using errcode = '42501';
   end if;
-  if not standort_an(v_firma) then
+  if not standort_an_intern(v_firma) then
     raise exception 'Live-Standort ist für diese Firma nicht eingeschaltet.' using errcode = '42501';
   end if;
   if v_rolle = 'chef' and v_person is not null and (
@@ -209,7 +255,7 @@ declare
   v_genau int;
   v_zeit timestamptz := now();
 begin
-  if not standort_fenster_offen(v_firma) then
+  if not standort_fenster_offen_intern(v_firma) then
     raise exception 'Ausserhalb der Arbeitszeit wird kein Standort gespeichert.' using errcode = 'RPS01';
   end if;
   if p_lat is null or p_lon is null or p_lat = 'NaN'::float8 or p_lon = 'NaN'::float8 then
@@ -239,7 +285,7 @@ declare
   v_firma uuid := standort_darf_senden(p_team);
   v_zeit timestamptz := now();
 begin
-  if not standort_fenster_offen(v_firma) then
+  if not standort_fenster_offen_intern(v_firma) then
     raise exception 'Ausserhalb der Arbeitszeit wird kein Standort gespeichert.' using errcode = 'RPS01';
   end if;
   perform standort_aufraeumen();
@@ -275,7 +321,7 @@ begin
      or not coalesce((select ist_demo from firma where id = v_firma), false) then
     raise exception 'Beispiel-Standorte gibt es nur in der Demo-Firma.' using errcode = '42501';
   end if;
-  if not standort_an(v_firma) then
+  if not standort_an_intern(v_firma) then
     raise exception 'Live-Standort ist für diese Firma nicht eingeschaltet.' using errcode = '42501';
   end if;
   delete from standort where firma_id = v_firma;

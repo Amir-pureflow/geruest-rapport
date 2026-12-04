@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  abstandM, fensterText, genauRunden, gueltigerFeierabend, HERZSCHLAG_MS, imFenster, pauseGilt, runden, sichtbareStandorte,
-  sollSenden, veraltet, vorText,
+  abstandM, einwilligungZuruecknehmen, EINWILLIGUNG_KEY, fensterText, genauRunden, gueltigerFeierabend, HERZSCHLAG_MS, imFenster,
+  PAUSE_KEY, pauseGilt, runden, sichtbareStandorte, sollSenden, standortZustand, veraltet, vorText,
 } from './standort';
 import { MUSTER, WOERTER } from './albanisch_woerter';
 import { textUebersetzen } from './uebersetzer';
@@ -127,6 +127,60 @@ describe('Veraltung — nach 15 Minuten nicht mehr zeigen', () => {
   });
 });
 
+describe('Einwilligung zurücknehmen — «Nicht mehr teilen» (E-14)', () => {
+  const basis = { team: 't1', offen: true, einwilligung: 'ja' as string | null, ohneOrtung: false, blockiert: false, pausiert: false };
+  const speicher = () => {
+    const m = new Map<string, string>([[EINWILLIGUNG_KEY, 'ja'], [PAUSE_KEY, '2026-12-03']]);
+    const reihe: string[] = [];
+    const schreib = (k: string, v: string | null) => { reihe.push(`${k}=${v}`); if (v === null) m.delete(k); else m.set(k, v); };
+    return { m, reihe, schreib };
+  };
+
+  it('Zustand: «teilt», nach dem Zurücknehmen «nein» (stille Zeile «Doch teilen»), nie wieder «fragen»', () => {
+    expect(standortZustand(basis)).toBe('teilt');
+    expect(standortZustand({ ...basis, pausiert: true })).toBe('pausiert');
+    expect(standortZustand({ ...basis, einwilligung: 'nein' })).toBe('nein');
+    expect(standortZustand({ ...basis, einwilligung: 'nein', pausiert: true })).toBe('nein');
+    expect(standortZustand({ ...basis, einwilligung: null })).toBe('fragen');
+    expect(standortZustand({ ...basis, offen: false })).toBe('warten');
+    expect(standortZustand({ ...basis, team: null })).toBe('warten');
+    expect(standortZustand({ ...basis, blockiert: true })).toBe('blockiert');
+    expect(standortZustand({ ...basis, ohneOrtung: true })).toBe('ohne');
+  });
+
+  it('setzt die Einwilligung im Gerät auf «nein», hebt die Pause auf und löscht den Ort sofort über standort_pausieren', async () => {
+    const s = speicher();
+    const aufrufe: string[] = [];
+    const hinweis = await einwilligungZuruecknehmen(s.schreib, 't1', async (team) => {
+      // Das Gerät hat schon «nein», bevor die Datenbank gefragt wird — ohne Netz sendet es trotzdem nichts mehr
+      aufrufe.push(`${team}:${s.m.get(EINWILLIGUNG_KEY)}`);
+      return { ok: true };
+    });
+    expect(hinweis).toBeNull();
+    expect(aufrufe).toEqual(['t1:nein']);
+    expect(s.m.get(EINWILLIGUNG_KEY)).toBe('nein');
+    expect(s.m.has(PAUSE_KEY)).toBe(false);
+  });
+
+  it('kein Netz: trotzdem «nein» im Gerät, Hinweis wie beim Pausieren; ausserhalb der Arbeitszeit still', async () => {
+    const s = speicher();
+    expect(await einwilligungZuruecknehmen(s.schreib, 't1', async () => ({ ok: false, grund: 'netz', text: 'Keine Verbindung.' })))
+      .toBe('Kein Netz — das Büro sieht den letzten Ort noch höchstens 15 Minuten.');
+    expect(s.m.get(EINWILLIGUNG_KEY)).toBe('nein');
+    expect(await einwilligungZuruecknehmen(s.schreib, 't1', async () => ({ ok: false, grund: 'zeit', text: 'x' }))).toBeNull();
+    expect(await einwilligungZuruecknehmen(s.schreib, 't1', async () => ({ ok: false, grund: 'recht', text: 'Den Standort sendet nur das Teamgerät.' })))
+      .toBe('Den Standort sendet nur das Teamgerät.');
+  });
+
+  it('ohne Team: nur im Gerät, keine Anfrage', async () => {
+    const s = speicher();
+    let gefragt = false;
+    expect(await einwilligungZuruecknehmen(s.schreib, null, async () => { gefragt = true; return { ok: true }; })).toBeNull();
+    expect(gefragt).toBe(false);
+    expect(s.m.get(EINWILLIGUNG_KEY)).toBe('nein');
+  });
+});
+
 describe('Albanische Oberfläche: Live-Standort', () => {
   const sq = (t: string) => textUebersetzen(t, { woerter: WOERTER, muster: MUSTER });
   it('Anzeige und Einwilligung sind übersetzt', () => {
@@ -136,5 +190,11 @@ describe('Albanische Oberfläche: Live-Standort', () => {
     expect(sq('bis 18:00')).toBe('deri në 18:00');
     expect(sq('Pausieren')).toBe('Ndalo');
     expect(sq('Standort im Browser blockiert')).toBe('Vendndodhja është e bllokuar në shfletues');
+  });
+  it('«Nicht mehr teilen» und die stille Zeile danach sind übersetzt', () => {
+    expect(sq('Nicht mehr teilen')).toBe('Mos e ndaj më');
+    expect(sq('Pausieren oder ganz aufhören geht jederzeit.')).toBe('Mund ta ndaloni përkohësisht ose plotësisht në çdo kohë.');
+    expect(sq('Standort wird nicht geteilt.')).toBe('Vendndodhja nuk po ndahet.');
+    expect(sq('Doch teilen')).toBe('Ndaje gjithsesi');
   });
 });
