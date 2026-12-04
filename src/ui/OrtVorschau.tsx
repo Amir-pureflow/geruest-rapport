@@ -26,7 +26,8 @@ export function OrtVorschau({ lat, lon, titel }: { lat: number; lon: number; tit
     try {
       m = new maplibregl.Map({
         container: box.current, style: STIL_KARTE, center: [lon, lat], zoom: 15.5, interactive: false,
-        attributionControl: { compact: true },
+        // Nicht kompakt: «© swisstopo» steht immer lesbar da, ohne «i»-Knopf, der den kleinen Ausschnitt verdeckt
+        attributionControl: { compact: false },
       });
     } catch {
       setOhneWebgl(true);

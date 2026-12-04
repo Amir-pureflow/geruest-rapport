@@ -367,7 +367,8 @@ export function Shell({
     <div className={'min-h-screen ' + (buero ? (vollbild ? 'lg:grid lg:grid-cols-[64px_minmax(0,1fr)]' : 'lg:grid lg:grid-cols-[236px_minmax(0,1fr)]') : '')}>
       {/* Vollbild (Baustellen-Chat, Konzept B): schmale Leiste nur mit Zeichen — die Breite gehört Liste, Gespräch, Infos */}
       {buero && nav && vollbild && (
-        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:items-center lg:gap-3.5 lg:border-r lg:border-line lg:bg-surface lg:py-4">
+        // z-30: das Konto-Menü geht aus der Leiste über Liste und Gespräch auf (E-21) — sonst läge es darunter
+        <aside className="hidden lg:sticky lg:top-0 lg:z-30 lg:flex lg:h-screen lg:flex-col lg:items-center lg:gap-3.5 lg:border-r lg:border-line lg:bg-surface lg:py-4">
           <Link to="/" className="mb-2" aria-label="Zur Übersicht" title="Übersicht">
             <Marke className="h-[30px] w-[30px]" />
           </Link>
