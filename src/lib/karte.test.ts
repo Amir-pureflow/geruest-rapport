@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { punktPasst, punkteAm, wegeAm } from './karte';
+import { beginnText, kurzOrt, liveStatus, punktPasst, punkteAm, teamKarten, wegeAm } from './karte';
+import { teamKurz, teamTon, TEAM_TOENE } from './teamStil';
 
 const B1 = { id: 'b1', konto_nr: '901675', bezeichnung: 'Wohnüberbauung Brünnenpark, Haus B', strasse: 'Brünnenstrasse 120', plz: '3018', ort: 'Bern', lat: 46.94, lon: 7.39 };
 const B2 = { id: 'b2', konto_nr: '902583', bezeichnung: 'Fassade Monbijoustrasse 55', strasse: null, plz: null, ort: null, lat: null, lon: null };
@@ -60,5 +61,66 @@ describe('Team auf mehreren Baustellen (21.11.2026)', () => {
   it('ohne Uhrzeit kommt zuletzt', () => {
     const r = punkteAm({ einsaetze: [{ team_id: 't1', baustelle: A }, { team_id: 't1', baustelle: B, beginn_min: 600 }], teams, leute: new Map() });
     expect(r.mitOrt.find((p) => p.baustelle.id === 'b')!.teams[0].reihe).toBe(1);
+  });
+});
+
+describe('Teamkarten neben der Karte (T-23, Konzept C)', () => {
+  const r = punkteAm({
+    einsaetze: [
+      { team_id: 't2', beginn_min: 390, baustelle: B1 },
+      { team_id: 't1', beginn_min: null, baustelle: B1 },
+      { team_id: 't10', beginn_min: null, baustelle: B2 },
+    ],
+    teams, leute: new Map([['t1', 3], ['t2', 2], ['t10', 1]]),
+  });
+
+  it('eine Karte je Team, nach Teamnummer', () => {
+    const k = teamKarten([...r.mitOrt, ...r.ohneOrt]);
+    expect(k.map((x) => x.team.team)).toEqual(['Team 1', 'Team 2', 'Team 10']);
+    expect(k[1].punkt.baustelle.id).toBe('b1');
+    expect(new Set(k.map((x) => x.key)).size).toBe(3);
+  });
+
+  it('Beginn: eigener des Einsatzes, sonst Arbeitsbeginn der Firma — nie «–»', () => {
+    expect(beginnText(390, 420)).toBe('Beginn 6:30');
+    expect(beginnText(null, 420)).toBe('Beginn 7:00');
+    expect(beginnText(undefined, 450)).toBe('Beginn 7:30');
+    for (const b of [null, 0, 390, 780]) expect(beginnText(b, 420)).not.toMatch(/–|-/);
+  });
+
+  it('Live-Status: ohne Schalter nichts, sonst «gerade eben» / «vor n Min.» / «pausiert» / «kein Standort»', () => {
+    const jetzt = Date.parse('2026-12-04T09:00:00Z');
+    const s = (min: number, x: Partial<{ pausiert: boolean; lat: number | null; lon: number | null }> = {}) =>
+      ({ pausiert: false, lat: 46.9, lon: 7.4, zeit: new Date(jetzt - min * 60_000).toISOString(), ...x });
+    expect(liveStatus(false, s(0), jetzt)).toBeNull();
+    expect(liveStatus(true, s(0), jetzt)).toEqual({ art: 'live', text: 'gerade eben' });
+    expect(liveStatus(true, s(4), jetzt)).toEqual({ art: 'live', text: 'vor 4 Min.' });
+    expect(liveStatus(true, s(2, { pausiert: true, lat: null, lon: null }), jetzt)).toEqual({ art: 'pause', text: 'pausiert' });
+    expect(liveStatus(true, undefined, jetzt)).toEqual({ art: 'aus', text: 'kein Standort' });
+    expect(liveStatus(true, s(16), jetzt)).toEqual({ art: 'aus', text: 'kein Standort' }); // veraltet
+  });
+
+  it('Standorte nicht geladen (offline, Fehler, noch am Laden): kein Status — nie «kein Standort» für alle (E-19)', () => {
+    const jetzt = Date.parse('2026-12-04T09:00:00Z');
+    expect(liveStatus(true, undefined, jetzt, false)).toBeNull();
+    expect(liveStatus(true, { pausiert: false, lat: 46.9, lon: 7.4, zeit: new Date(jetzt).toISOString() }, jetzt, false)).toBeNull();
+    expect(liveStatus(true, undefined, jetzt, true)).toEqual({ art: 'aus', text: 'kein Standort' });
+  });
+
+  it('Teamfarbe wie im Konzept (Team 2 blau … Team 5 lila), Kürzel «T2»', () => {
+    expect(['Team 2', 'Team 3', 'Team 4', 'Team 5'].map(teamTon)).toEqual(['#2b6cb0', '#1f9d55', '#d9930f', '#7c5cc4']);
+    expect(TEAM_TOENE).toContain(teamTon('Montage Nord'));
+    expect(teamTon('Montage Nord')).toBe(teamTon('Montage Nord'));
+    expect(teamKurz('Team 12')).toBe('T12');
+    expect(teamKurz('Montage Nord')).toBe('MN');
+  });
+
+  it('Ort kurz für die Fahne', () => {
+    expect(kurzOrt({ strasse: 'Monbijoustrasse 55', bezeichnung: 'x', konto_nr: '1' })).toBe('Monbijoustr.');
+    expect(kurzOrt({ strasse: 'Kramgasse 41', bezeichnung: null, konto_nr: '1' })).toBe('Kramgasse');
+    expect(kurzOrt({ strasse: null, bezeichnung: 'Fassade Monbijoustrasse 55', konto_nr: '1' })).toBe('Monbijoustr.');
+    expect(kurzOrt({ strasse: null, bezeichnung: 'Siedlung Holenacker, Etappe 2', konto_nr: '1' })).toBe('Holenacker');
+    expect(kurzOrt({ strasse: null, bezeichnung: 'Neubau Wankdorffeld, Baufeld C', konto_nr: '1' })).toBe('Wankdorffeld');
+    expect(kurzOrt({ strasse: '', bezeichnung: '', konto_nr: '902424' })).toBe('902424');
   });
 });

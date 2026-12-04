@@ -8,33 +8,29 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { wegeAm, type KartenPunkt } from '../lib/karte';
-import { uhrzeit } from '../lib/zeiten';
+import { kurzOrt, wegeAm, type KartenPunkt } from '../lib/karte';
+import { teamKurz, teamTon } from '../lib/teamStil';
 // Bibliothek, Worker und Kartenstile gemeinsam mit dem Ort der Baustelle (Verwaltung)
 import { maplibregl, START, STIL_KARTE as KARTE, STIL_LUFTBILD as LUFTBILD } from './kartenstil';
 
 const schutz = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /**
- * Punkt einer Baustelle: Hülle ohne Grösse genau auf dem Ort (MapLibre verschiebt sie), darin die Fahne wie bisher
- * (`.rp-pin` in index.css, Spitze auf dem Ort).
+ * Punkt einer Baustelle: Hülle ohne Grösse genau auf dem Ort (MapLibre verschiebt sie), darin die Fahne (`.rp-pin` in
+ * index.css). T-23 (Konzept C, 04.12.2026): je Team ein Kreis in der Teamfarbe mit Kürzel — dieselbe Farbe wie das
+ * Kürzel in der Liste —, dahinter der Ort kurz. Beginn und Leute stehen in der Liste und in der Blase.
  */
 function pinElement(p: KartenPunkt, an: boolean, wahl: () => void): HTMLElement {
   const h = document.createElement('div');
   h.className = 'rp-icon';
-  // 21.11.2026 (Amir: zweimal «Team 1 · 2» verwirrt): Reihenfolge im roten Feld, dahinter die Uhrzeit,
-  // die Personenzahl klein und grau mit Symbol — die rote Zahl sah aus wie «zweiter Einsatz»
+  // Team auf mehreren Baustellen (21.11.2026): die Reihenfolge als kleine rote Zahl vor dem Kreis
   const teams = p.teams.map((t) =>
     (t.stopps && t.stopps > 1 && t.reihe ? `<span class="rp-pin-nr">${t.reihe}</span>` : '')
-    + `<span class="rp-pin-team">${schutz(t.team)}</span>`
-    + (t.beginn_min !== null ? `<span class="rp-pin-trenn">·</span><span class="rp-pin-zeit">${uhrzeit(t.beginn_min)}</span>` : '')).join('<span class="rp-pin-trenn">|</span>');
-  const mitNr = p.teams[0]?.stopps && p.teams[0].stopps > 1;
-  h.innerHTML = `<div class="rp-pin${an ? ' rp-pin-an' : ''}${mitNr ? ' rp-pin-mitnr' : ''}" title="${schutz(p.baustelle.bezeichnung ?? '')}">${teams}<span class="rp-pin-leute" title="${p.leute} ${p.leute === 1 ? 'Person' : 'Leute'}">${LEUTE_SVG}${p.leute}</span></div>`;
+    + `<i class="rp-pin-kreis" style="background:${teamTon(t.team)}" title="${schutz(t.team)}">${schutz(teamKurz(t.team))}</i>`).join('');
+  h.innerHTML = `<div class="rp-pin${an ? ' rp-pin-an' : ''}" title="${schutz(p.baustelle.bezeichnung ?? '')}"><span class="rp-pin-teams">${teams}</span>${schutz(kurzOrt(p.baustelle))}</div>`;
   h.addEventListener('click', (e) => { e.stopPropagation(); wahl(); });
   return h;
 }
-
-const LEUTE_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
 
 /** Gestrichelte Linie je Team mit mehreren Baustellen am Tag, in der Reihenfolge nach Beginn (21.11.2026) */
 function wegeZeichnen(m: maplibregl.Map, punkte: KartenPunkt[]) {
@@ -66,7 +62,7 @@ export interface TeamPunkt { id: string; team: string; lat: number; lon: number;
 function teamElement(t: TeamPunkt): HTMLElement {
   const h = document.createElement('div');
   h.className = 'rp-icon';
-  h.innerHTML = `<div class="rp-team${t.alt ? ' rp-team-alt' : ''}" title="${schutz(`${t.team} · ${t.text}`)}"><span class="rp-team-punkt"></span><span class="rp-team-schild">${schutz(t.team)}<small>${schutz(t.text)}</small></span></div>`;
+  h.innerHTML = `<div class="rp-team${t.alt ? ' rp-team-alt' : ''}" title="${schutz(`${t.team} · ${t.text}`)}"><span class="rp-team-punkt" style="background:${teamTon(t.team)}"></span><span class="rp-team-schild">${schutz(t.team)}<small>${schutz(t.text)}</small></span></div>`;
   return h;
 }
 
@@ -234,8 +230,8 @@ export function Landkarte({ punkte, werkhof, wartet = false, auswahl, onAuswahl,
     for (const p of punkte) {
       const an = p.baustelle.id === auswahl;
       const el = pinElement(p, an, () => wahl.current(p.baustelle.id));
-      // Gewählte Baustelle über den anderen
-      if (an) el.style.zIndex = '2';
+      // Über den Live-Punkten der Teams, die gewählte Baustelle über den anderen
+      el.style.zIndex = an ? '2' : '1';
       marken.current.push(new maplibregl.Marker({ element: el }).setLngLat([p.baustelle.lon!, p.baustelle.lat!]).addTo(m));
     }
     if (schluessel !== letzterSchluessel.current) {
@@ -252,7 +248,13 @@ export function Landkarte({ punkte, werkhof, wartet = false, auswahl, onAuswahl,
     const m = karte.current;
     if (!m) return;
     for (const x of teamMarken.current) x.remove();
-    teamMarken.current = teams.map((t) => new maplibregl.Marker({ element: teamElement(t) }).setLngLat([t.lon, t.lat]).addTo(m));
+    // Unter den Fahnen der Baustellen (T-23): steht das Team auf seiner Baustelle, zählt die Fahne — der Live-Status steht
+    // in der Teamkarte links; nur ein Team anderswo ist als eigener Punkt zu sehen
+    teamMarken.current = teams.map((t) => {
+      const el = teamElement(t);
+      el.style.zIndex = '0';
+      return new maplibregl.Marker({ element: el }).setLngLat([t.lon, t.lat]).addTo(m);
+    });
   }, [teamSchluessel]); // eslint-disable-line react-hooks/exhaustive-deps -- Schlüssel enthält alles, was gezeichnet wird
 
   // Baustellen da (nach dem Sprung oben): beim nächsten Bild prüfen, ob alles steht
@@ -277,8 +279,8 @@ export function Landkarte({ punkte, werkhof, wartet = false, auswahl, onAuswahl,
     const zu = () => { if (popup.current) { selbstZu.current = true; popup.current.remove(); selbstZu.current = false; } };
     if (!m || !p || !blase) { zu(); return; }
     if (!popup.current) {
-      // Über der Fahne (die steht ~40 px über dem Ort); schliessen per × oder Klick daneben
-      popup.current = new maplibregl.Popup({ anchor: 'bottom', offset: [0, -44], closeButton: true, closeOnClick: true, maxWidth: '330px', className: 'rp-blase', focusAfterOpen: false })
+      // Über der Fahne (sie sitzt mitten auf dem Ort, ~16 px hoch); schliessen per × oder Klick daneben
+      popup.current = new maplibregl.Popup({ anchor: 'bottom', offset: [0, -20], closeButton: true, closeOnClick: true, maxWidth: '330px', className: 'rp-blase', focusAfterOpen: false })
         .setDOMContent(blasenInhalt.current);
       popup.current.on('close', () => { if (!selbstZu.current) schliessen.current?.(); });
     }

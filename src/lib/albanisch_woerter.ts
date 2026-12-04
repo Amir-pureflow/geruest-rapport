@@ -135,6 +135,9 @@ export const WOERTER = new Map<string, string>(Object.entries({
     'Ndryshimet e shefit të kantierit nuk u ngarkuan — orët më poshtë janë ato të raportuara.',
 
   // ── Posteingang ──
+  // Filter und Gruppen (T-23): «Alle / Regie / Team / Chat / Plan», «Heute / Früher» — «Alle» steht unter MUSTER
+  // (T-22 trägt 'Alle' mit demselben Wert ins Wörterbuch ein; so gibt es beim Zusammenführen keinen Doppelschlüssel)
+  'Plan': 'Plani', 'Chat': 'Biseda', 'Gelesen': 'Lexuar',
   'Nichts Neues': 'Asgjë e re', '1 neu': '1 e re', 'Alle gelesen': 'Të gjitha të lexuara', 'Einträge der letzten 30 Tage.': 'Njoftimet e 30 ditëve të fundit.',
   'Posteingang konnte gerade nicht geladen werden.': 'Njoftimet nuk u ngarkuan.', 'Ohne Netz — gezeigt wird der letzte Stand.': 'Pa internet — shfaqet gjendja e fundit.',
   'Hier erscheint, wenn das Büro den Plan für heute oder den nächsten Arbeitstag ändert, jemand fehlt oder Stunden korrigiert werden.':
@@ -457,6 +460,9 @@ export const MUSTER: Muster[] = [
   [/^Alle (\d+) Baustellen ›$/, 'Të gjithë $1 kantieret ›'],
   [/^\+ (\d+) weitere Baustellen$/, '+ $1 kantiere të tjerë'],
   [/^(\d+|99\+) neu$/, '$1 të reja'],
+  [/^Alle$/, 'Të gjitha'],
+  // Zeit rechts in der Zeile des Posteingangs (T-23): «Mi»
+  [/^(Mo|Di|Mi|Do|Fr|Sa|So)$/, (_m, t) => TAG_KURZ[t]],
   [/^(\d+) Unterlagen?$/, (_m, n) => `${n} ${n === '1' ? 'dokument' : 'dokumente'}`],
   [/^Zu gross \((.+)\) — höchstens 20 MB\.$/, 'Shumë i madh ($1) — maksimumi 20 MB.'],
   [/^Konnte nicht auf dem Gerät abgelegt werden: (.+)$/, 'Nuk mund të ruhej në pajisje: $1'],

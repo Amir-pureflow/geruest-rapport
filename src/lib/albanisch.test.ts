@@ -71,4 +71,9 @@ describe('Albanische Oberfläche (Baustelle)', () => {
     // Was das Team bestellt, bleibt, wie es getippt wurde
     expect(sq('Rahmen 2.0 m')).toBeNull();
   });
+
+  it('Posteingang: Filter und Zeit in der Zeile (T-23)', () => {
+    expect(['Alle', 'Regie', 'Team', 'Chat', 'Plan'].map((t) => sq(t) ?? t)).toEqual(['Të gjitha', 'Regie', 'Ekipi', 'Biseda', 'Plani']);
+    expect(['Heute', 'Früher', 'Gestern', 'Mi', 'Gelesen', 'Erledigt'].map(sq)).toEqual(['Sot', 'Më parë', 'Dje', 'Mër', 'Lexuar', 'U krye']);
+  });
 });

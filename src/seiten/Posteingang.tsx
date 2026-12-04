@@ -1,68 +1,138 @@
 /**
- * Posteingang (24.10.2026, Migration 0051): alles, was sich für diese Ansicht geändert hat — neu oben, darunter
- * «Früher». Ein Tipp markiert den Eintrag als gelesen und führt dorthin, wo man handelt (Startseite des Teams,
- * Regierapport, Wochenübersicht). Texte aus `eintragText()` (lib/posteingang.ts).
+ * Posteingang (24.10.2026, Migration 0051): alles, was sich für diese Ansicht geändert hat. Texte aus `eintragText()`
+ * (lib/posteingang.ts).
+ *
+ * T-23 (Konzept A «Liste und Vorschau», Amir 04.12.2026 — vorher «zu schmal, nicht clean»): Büro ab 1024 px wie ein
+ * E-Mail-Programm über die volle Breite — links die Liste (400 px) mit Filter «Alle / Regie / Team / Chat / Plan» (nur
+ * was es gibt), Gruppen «Heute / Früher», je Eintrag ein Zeichen in der Farbe der Art; rechts die Vorschau mit dem
+ * nächsten Schritt als Knopf. Wählen markiert gelesen. Schmaler (Handy, Teamgerät): dieselbe Liste, Tippen markiert
+ * gelesen und führt direkt dorthin, wo man handelt.
  */
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlarmClock, CalendarClock, CheckCircle2, ClipboardPen, FileSignature, Inbox, MessageCircleQuestion, MessagesSquare, TriangleAlert, UserRound, UserX, type LucideIcon } from 'lucide-react';
+import { Calendar, Check, CheckCircle2, ClipboardPen, Clock, FileText, Inbox, MessageSquare, TriangleAlert, UserRound, X, type LucideIcon } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { useAnsicht } from '../lib/ansicht';
 import { iso } from '../lib/datum';
-import { alsGelesen, eintragText, istNeu, usePosteingang, wannText, type Eintrag } from '../lib/posteingang';
+import {
+  alsGelesen, ART_NAME, einzeiler, eintragText, FILTER_TEXT, FILTER_VON, filterDa, istNeu, istVonHeute, listenZeit,
+  naechsterSchritt, usePosteingang, vorschau, zeichenVon, zeitLang, type Eintrag, type PostFilter, type Zeichen,
+} from '../lib/posteingang';
 
-const ICON: Record<Eintrag['art'], LucideIcon> = {
-  plan: CalendarClock, korrektur: ClipboardPen, rueckfrage: MessageCircleQuestion, bestaetigt: CheckCircle2, frist: AlarmClock, abweichung: TriangleAlert, fehlt: UserX, nachtrag: FileSignature, chat: MessagesSquare,
+const ZEICHEN: Record<Zeichen, { icon: LucideIcon; ton: string }> = {
+  regie: { icon: FileText, ton: 'bg-steel-soft text-steel' },
+  ok: { icon: Check, ton: 'bg-good-soft text-good' },
+  chat: { icon: MessageSquare, ton: 'bg-lila-soft text-lila' },
+  fehlt: { icon: UserRound, ton: 'bg-amber-soft text-amber-deep' },
+  abweichung: { icon: TriangleAlert, ton: 'bg-amber-soft text-amber-deep' },
+  frist: { icon: Clock, ton: 'bg-accent-soft text-accent' },
+  abgelehnt: { icon: X, ton: 'bg-accent-soft text-accent' },
+  plan: { icon: Calendar, ton: 'bg-surface-2 text-ink2' },
+  korrektur: { icon: ClipboardPen, ton: 'bg-steel-soft text-steel' },
 };
 
-/** Bernstein für Hinweise (Plan, Abweichung, Frist), Rot nur, wo jemand handeln muss (Rückfrage), Grün für erledigt */
-const TON: Record<Eintrag['art'], string> = {
-  plan: 'bg-amber-soft text-amber-deep', abweichung: 'bg-amber-soft text-amber-deep', frist: 'bg-amber-soft text-amber-deep',
-  rueckfrage: 'bg-accent-soft text-accent-deep', korrektur: 'bg-steel-soft text-steel', bestaetigt: 'bg-good-soft text-good-deep',
-  // Jemand fehlt: das Büro muss handeln (Ersatz) — Rot wie die Rückfrage
-  fehlt: 'bg-accent-soft text-accent-deep',
-  // Nachtrag (0063): unterschrieben = einplanen (Grün), abgelehnt = anrufen (Rot) — siehe tonVon()
-  nachtrag: 'bg-good-soft text-good-deep',
-  // Baustellen-Chat (0066): Information, Stahlblau
-  chat: 'bg-steel-soft text-steel',
-};
-
-function tonVon(e: Eintrag): string {
-  if (e.art === 'nachtrag' && e.inhalt.ergebnis === 'abgelehnt') return 'bg-accent-soft text-accent-deep';
-  return TON[e.art];
+function ZeichenFeld({ e }: { e: Eintrag }) {
+  const z = ZEICHEN[zeichenVon(e)];
+  return (
+    <span className={'grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] ' + z.ton} aria-hidden="true">
+      <z.icon size={17} strokeWidth={1.8} />
+    </span>
+  );
 }
 
-function Zeile({ e, heuteIso, jetzt, onWahl }: { e: Eintrag; heuteIso: string; jetzt: Date; onWahl: (e: Eintrag, ziel: string) => void }) {
+/** Rückfrage, Frist, Abweichung, fehlt und abgelehnter Nachtrag zeigen, wenn sie erledigt sind */
+const zeigtErledigt = (e: Eintrag) => !!e.erledigt_am && (e.art === 'rueckfrage' || e.art === 'frist' || e.art === 'abweichung' || e.art === 'fehlt' || (e.art === 'nachtrag' && e.inhalt.ergebnis === 'abgelehnt'));
+
+const BREIT = '(min-width: 1024px)';
+function abonnierenBreite(cb: () => void) {
+  const m = window.matchMedia(BREIT);
+  m.addEventListener('change', cb);
+  return () => m.removeEventListener('change', cb);
+}
+const istBreit = () => window.matchMedia(BREIT).matches;
+
+function Zeile({ e, an, zweiSpalten, heuteIso, jetzt, onWahl }: { e: Eintrag; an: boolean; zweiSpalten: boolean; heuteIso: string; jetzt: Date; onWahl: (e: Eintrag) => void }) {
   const t = eintragText(e, heuteIso);
   const neu = istNeu(e);
-  const Icon = e.art === 'plan' && e.an === 'person' ? UserRound : ICON[e.art];
+  const zeile = einzeiler(e, t);
   return (
     <li>
       <button
         type="button"
-        onClick={() => onWahl(e, t.ziel)}
-        className="flex w-full items-start gap-3 rounded-[12px] px-3 py-3 text-left transition-colors hover:bg-surface-2"
+        onClick={() => onWahl(e)}
+        aria-current={an || undefined}
+        className={'flex w-full items-start gap-3 px-4 py-3 text-left transition-colors '
+          + (an ? 'bg-[#fbf3f1] shadow-[inset_3px_0_0_var(--color-accent)]' : 'hover:bg-ground')}
       >
-        <span className={'mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full ' + (neu ? tonVon(e) : 'bg-surface-2 text-ink3')}>
-          <Icon size={16} strokeWidth={1.9} aria-hidden="true" />
-        </span>
+        <ZeichenFeld e={e} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-3">
-            <span className={'text-[14.5px] leading-snug ' + (neu ? 'font-semibold text-ink' : 'text-ink2')}>{t.titel}</span>
-            <span className="shrink-0 text-[11.5px] text-ink3">{wannText(e.geaendert_am, jetzt)}</span>
+          {/* Titel darf umbrechen (E-18): am Handy bis 3, am PC bis 2 Zeilen — sonst fehlt das Wichtige («… korri…»).
+              Zeilenhöhe wie im Konzept (13.5 px auf 19 px); der rote Punkt steht hinter dem letzten Wort */}
+          <span className={'text-[13.5px] leading-[19px] text-ink ' + (zweiSpalten ? 'line-clamp-2 ' : 'line-clamp-3 ') + (neu ? 'font-semibold' : 'font-medium')}>
+            {neu ? (() => {
+              // Punkt hängt am letzten Wort — sonst rutscht er allein in die nächste Zeile
+              const i = t.titel.lastIndexOf(' ');
+              return <>{t.titel.slice(0, i + 1)}<span className="whitespace-nowrap">{t.titel.slice(i + 1)}<span className="pe-neu align-[1px]" role="img" aria-label="neu" /></span></>;
+            })() : t.titel}
           </span>
-          {t.zeilen.length > 0 && (
+          {zeile && (
             // Chat: Nachricht bleibt wie geschrieben (auch in der albanischen Oberfläche)
-            <span className="mt-0.5 block space-y-0.5" {...(e.art === 'chat' ? { 'data-bleibt-deutsch': '' } : {})}>
-              {t.zeilen.map((z, i) => <span key={i} className={'block text-[13.5px] leading-snug ' + (neu ? 'text-ink2' : 'text-ink3')}>{z}</span>)}
-            </span>
+            <span className="mt-0.5 block truncate text-[12.5px] leading-[1.45] text-ink3" {...(e.art === 'chat' ? { 'data-bleibt-deutsch': '' } : {})}>{zeile}</span>
           )}
-          {e.erledigt_am && (e.art === 'rueckfrage' || e.art === 'frist' || e.art === 'abweichung' || e.art === 'fehlt' || (e.art === 'nachtrag' && e.inhalt.ergebnis === 'abgelehnt')) && (
+          {zeigtErledigt(e) && (
             <span className="mt-1 inline-flex items-center gap-1 text-[11.5px] text-good-deep"><CheckCircle2 size={12} aria-hidden="true" /> erledigt</span>
           )}
         </span>
-        {neu && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-accent" aria-label="neu" />}
+        <time className="shrink-0 whitespace-nowrap text-[11.5px] text-ink3" dateTime={e.geaendert_am}>{listenZeit(e.geaendert_am, jetzt)}</time>
       </button>
     </li>
+  );
+}
+
+function Vorschau({ e, heuteIso, jetzt, onZiel }: { e: Eintrag | null; heuteIso: string; jetzt: Date; onZiel: (ziel: string) => void }) {
+  if (!e) {
+    return (
+      <div className="m-auto flex max-w-xs flex-col items-center gap-2 text-center text-ink3">
+        <Inbox size={22} strokeWidth={1.7} aria-hidden="true" />
+        <p className="text-[13.5px]">Einen Eintrag links wählen — hier steht dann der Inhalt und der nächste Schritt.</p>
+      </div>
+    );
+  }
+  const t = eintragText(e, heuteIso);
+  const v = vorschau(e, t);
+  const bleibt = e.art === 'chat' ? { 'data-bleibt-deutsch': '' } : {};
+  return (
+    <>
+      <div className="flex items-center gap-3">
+        <ZeichenFeld e={e} />
+        <div className="min-w-0">
+          <p className="text-[12px] text-ink3">{ART_NAME[e.art]} · {zeitLang(e.geaendert_am, jetzt)}</p>
+          <h2 className="text-[19px] font-semibold leading-[normal] tracking-[-0.01em] text-ink">{t.titel}</h2>
+        </div>
+      </div>
+      <div className="rounded-[16px] bg-white px-[22px] py-5 shadow-[0_1px_2px_rgb(17_17_19/0.04),0_14px_32px_-18px_rgb(17_17_19/0.22)]">
+        {v.kopf && <p className="mb-1.5 text-[12px] text-ink3">{v.kopf}</p>}
+        {v.zeilen.length > 0
+          ? <div className="space-y-1 text-[15px] leading-[1.55] text-ink" {...bleibt}>{v.zeilen.map((z, i) => <p key={i}>{z}</p>)}</div>
+          : <p className="text-[15px] leading-[1.55] text-ink3">Keine weiteren Angaben.</p>}
+        {(v.konto || v.fuss.length > 0) && (
+          <p className="mt-4 border-t border-line pt-3 text-[12.5px] text-ink3">
+            {v.konto && <span className="knr !text-[12.5px] !font-normal">{v.konto}</span>}{v.konto && v.fuss.length > 0 ? ' ' : ''}{v.fuss.join(' · ')}
+          </p>
+        )}
+      </div>
+      <div className="flex items-center gap-4">
+        <button type="button" onClick={() => onZiel(t.ziel)}
+          className="cta !inline-block !w-auto shrink-0 whitespace-nowrap !rounded-[12px] !px-[18px] !py-[10px] !text-[13.5px] !tracking-normal ![background:var(--color-accent)] !shadow-none hover:!shadow-[0_10px_22px_-10px_rgb(224_48_30/0.6)]">
+          {naechsterSchritt(e)}
+        </button>
+        {/* Zustand, kein Knopf: gelesen wird ein Eintrag beim Wählen; erledigt setzt die Datenbank (neu gesendet, bestätigt …) */}
+        <span className={'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] ' + (e.erledigt_am ? 'text-good-deep' : 'text-ink3')}>
+          <Check size={14} aria-hidden="true" />
+          {e.erledigt_am ? 'Erledigt' : 'Gelesen'}
+        </span>
+      </div>
+    </>
   );
 }
 
@@ -72,13 +142,26 @@ export function Posteingang() {
   const p = usePosteingang(ansicht);
   const jetzt = new Date();
   const heuteIso = iso(jetzt);
-  const neu = p.eintraege.filter(istNeu);
-  const frueher = p.eintraege.filter((e) => !istNeu(e));
   const buero = ansicht === 'bauf' || ansicht === 'sekretariat';
+  // Liste und Vorschau nebeneinander nur im Büro und ab 1024 px; Teamgerät und Handy führen direkt zum Ziel
+  const breitSchirm = useSyncExternalStore(abonnierenBreite, istBreit, () => false);
+  const zweiSpalten = buero && breitSchirm;
+  const [filter, setFilter] = useState<PostFilter | null>(null);
+  const [wahlId, setWahlId] = useState<string | null>(null);
 
-  function waehlen(e: Eintrag, ziel: string) {
+  const filterListe = filterDa(p.eintraege);
+  const aktiv = filter && filterListe.length >= 2 && filterListe.includes(filter) ? filter : null;
+  useEffect(() => { if (filter && !filterListe.includes(filter)) setFilter(null); }, [filter, filterListe]);
+  const gezeigt = aktiv ? p.eintraege.filter((e) => FILTER_VON[e.art] === aktiv) : p.eintraege;
+  const heute = gezeigt.filter((e) => istVonHeute(e, jetzt));
+  const frueher = gezeigt.filter((e) => !istVonHeute(e, jetzt));
+  const neu = p.eintraege.filter(istNeu);
+  const gewaehlt = zweiSpalten ? p.eintraege.find((e) => e.id === wahlId) ?? null : null;
+
+  function waehlen(e: Eintrag) {
     void alsGelesen([e.id]);
-    navigate(ziel);
+    if (zweiSpalten) setWahlId(e.id);
+    else navigate(eintragText(e, heuteIso).ziel);
   }
 
   const leer = buero
@@ -87,56 +170,80 @@ export function Posteingang() {
       ? 'Hier erscheint, wenn das Büro den Plan für heute oder den nächsten Arbeitstag ändert, jemand fehlt oder Stunden korrigiert werden.'
       : 'Hier erscheint, wenn du in einem anderen Team eingeteilt wirst oder das Büro deine Stunden korrigiert.';
 
-  return (
-    <Shell schmal>
-      <div className="space-y-5">
-        <header className="flex items-end justify-between gap-3">
+  const gruppe = (titel: string, liste: Eintrag[]) => liste.length > 0 && (
+    <section aria-label={titel}>
+      <h2 className="px-[18px] pt-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink3">{titel}</h2>
+      <ul>
+        {liste.map((e) => <Zeile key={e.id} e={e} an={gewaehlt?.id === e.id} zweiSpalten={zweiSpalten} heuteIso={heuteIso} jetzt={jetzt} onWahl={waehlen} />)}
+      </ul>
+    </section>
+  );
+
+  const liste = (
+    <>
+      <div className="px-[18px] pt-[18px] pb-[10px]">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="font-display text-2xl font-semibold">Posteingang</h1>
-            <p className="text-sm text-ink3">{neu.length === 0 ? 'Nichts Neues' : neu.length === 1 ? '1 neu' : `${neu.length} neu`}</p>
+            <h1 className="text-[17px] font-bold leading-[normal] tracking-normal text-ink">Posteingang</h1>
+            <p className="mt-0.5 text-[12.5px] text-ink3">{neu.length === 0 ? 'Nichts Neues' : neu.length === 1 ? '1 neu' : `${neu.length} neu`}</p>
           </div>
           {neu.length > 0 && (
-            <button type="button" className="btn-ghost shrink-0 whitespace-nowrap text-xs" onClick={() => void alsGelesen(neu.map((e) => e.id))}>
+            <button type="button" className="shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-medium text-ink2 transition-colors hover:bg-surface-2 hover:text-ink" onClick={() => void alsGelesen(neu.map((e) => e.id))}>
               Alle gelesen
             </button>
           )}
-        </header>
-
-        {p.fehler && (
-          <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="status">
-            {navigator.onLine ? 'Posteingang konnte gerade nicht geladen werden.' : 'Ohne Netz — gezeigt wird der letzte Stand.'}
-          </p>
+        </div>
+        {/* Filter erst ab zwei Arten (Monteur mit nur «Team»-Einträgen braucht keinen Filter) */}
+        {filterListe.length >= 2 && (
+          <div className="mt-2.5 flex flex-wrap gap-1" role="group" aria-label="Filter">
+            {([null, ...filterListe] as (PostFilter | null)[]).map((f) => (
+              <button key={f ?? 'alle'} type="button" aria-pressed={aktiv === f} onClick={() => setFilter(f)}
+                className={'rounded-full px-2.5 py-[5px] text-[12px] transition-colors ' + (aktiv === f ? 'bg-ink text-white' : 'text-ink2 hover:bg-surface-2')}>
+                {f ? FILTER_TEXT[f] : 'Alle'}
+              </button>
+            ))}
+          </div>
         )}
+      </div>
 
+      {p.fehler && (
+        <p className="mx-[18px] my-2 rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="status">
+          {navigator.onLine ? 'Posteingang konnte gerade nicht geladen werden.' : 'Ohne Netz — gezeigt wird der letzte Stand.'}
+        </p>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto pb-3">
         {!p.geladen ? (
-          <p className="card text-sm text-ink3">Lädt …</p>
+          <p className="px-[18px] py-6 text-sm text-ink3">Lädt …</p>
         ) : p.eintraege.length === 0 ? (
-          <div className="card flex items-start gap-3">
+          <div className="flex items-start gap-3 px-[18px] py-4">
             <Inbox size={20} className="mt-0.5 shrink-0 text-ink3" aria-hidden="true" />
             <p className="text-sm text-ink2">{leer}</p>
           </div>
         ) : (
           <>
-            {neu.length > 0 && (
-              <section aria-label="Neu">
-                <h2 className="mb-1.5 px-1 text-xs font-medium text-ink3">Neu</h2>
-                <ul className="card divide-y divide-line p-1.5">
-                  {neu.map((e) => <Zeile key={e.id} e={e} heuteIso={heuteIso} jetzt={jetzt} onWahl={waehlen} />)}
-                </ul>
-              </section>
-            )}
-            {frueher.length > 0 && (
-              <section aria-label="Früher">
-                <h2 className="mb-1.5 px-1 text-xs font-medium text-ink3">Früher</h2>
-                <ul className="card divide-y divide-line p-1.5">
-                  {frueher.map((e) => <Zeile key={e.id} e={e} heuteIso={heuteIso} jetzt={jetzt} onWahl={waehlen} />)}
-                </ul>
-              </section>
-            )}
-            <p className="px-1 text-xs text-ink3">Einträge der letzten 30 Tage.</p>
+            {gruppe('Heute', heute)}
+            {gruppe('Früher', frueher)}
+            <p className="px-[18px] pt-3 text-[11.5px] text-ink3">Einträge der letzten 30 Tage.</p>
           </>
         )}
       </div>
+    </>
+  );
+
+  const flaeche = 'overflow-hidden rounded-[14px] leading-[normal] shadow-[0_30px_60px_-30px_rgb(17_17_19/0.35)]';
+  return (
+    <Shell schmal={!zweiSpalten} breit={zweiSpalten}>
+      {zweiSpalten ? (
+        <div className={flaeche + ' flex h-[calc(100vh-150px)] min-h-[560px] bg-ground'}>
+          <div className="flex w-[400px] shrink-0 flex-col border-r border-line bg-white">{liste}</div>
+          <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-9 py-7">
+            <Vorschau e={gewaehlt} heuteIso={heuteIso} jetzt={jetzt} onZiel={(z) => navigate(z)} />
+          </div>
+        </div>
+      ) : (
+        <div className={flaeche + ' flex flex-col bg-white'}>{liste}</div>
+      )}
     </Shell>
   );
 }
