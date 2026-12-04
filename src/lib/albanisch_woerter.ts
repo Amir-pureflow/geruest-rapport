@@ -293,10 +293,52 @@ export const WOERTER = new Map<string, string>(Object.entries({
     'Mesazhi zanor nuk mund të lidhej: raporti nuk gjendet në server. Mbetet në pajisje.',
   'Keine Datenverbindung.': 'Nuk ka lidhje interneti.',
 
+  // ── Baustellen-Chat (T-19, 0066) — Nachrichten selbst bleiben, wie sie geschrieben wurden ──
+  'Baustellen-Chat': 'Biseda e kantierit', 'Nachrichten': 'Mesazhet', 'Unterlagen': 'Dokumentet', 'Unterlage': 'Dokument',
+  'Nachricht': 'Mesazh', 'Nachricht schreiben': 'Shkruaj mesazh', 'Senden': 'Dërgo', 'Datei': 'Skedar', 'Büro': 'Zyra',
+  'Foto aufnehmen': 'Bëj foto', 'Datei anhängen': 'Bashkëngjit skedar', 'Datei oder Plan (bis 20 MB)': 'Skedar ose plan (deri 20 MB)',
+  'Gestern': 'Dje', 'Öffnen': 'Hap', 'Zur Liste': 'Te lista', 'Zur Startseite': 'Te faqja kryesore',
+  'Zuerst das Team wählen': 'Zgjidh fillimisht ekipin', 'Der Chat zeigt die Baustellen deines Teams.': 'Biseda tregon kantieret e ekipit tënd.',
+  'Nachrichten und Unterlagen vom Büro — je Baustelle.': 'Mesazhe dhe dokumente nga zyra — për çdo kantier.',
+  'Nachrichten und Pläne vom Büro — je Baustelle.': 'Mesazhe dhe plane nga zyra — për çdo kantier.',
+  'Hier erscheinen die Baustellen, auf denen euer Team eingeplant ist.': 'Këtu shfaqen kantieret ku është planifikuar ekipi juaj.',
+  'Noch keine Nachricht': 'Ende asnjë mesazh', 'Heute eingeplant — noch keine Nachricht': 'Planifikuar sot — ende asnjë mesazh',
+  'Noch keine Nachricht. Was hier steht, sieht das Büro sofort.': 'Ende asnjë mesazh. Atë që shkruhet këtu, zyra e sheh menjëherë.',
+  'Nachricht zurückgezogen': 'Mesazhi u tërhoq', 'zurückgezogen': 'u tërhoq',
+  'wartet — geht raus, sobald Netz da ist': 'në pritje — dërgohet sapo të ketë internet',
+  'Nachricht zurückziehen?': 'Ta tërheqësh mesazhin?', 'Zurückziehen': 'Tërhiq', 'Zurückziehen?': 'Ta tërheqësh?',
+  'Sie bleibt durchgestrichen sichtbar — gelöscht wird nichts.': 'Mbetet e dukshme e vizatuar — nuk fshihet asgjë.',
+  'Ältere Nachrichten laden': 'Ngarko mesazhet e vjetra', 'Kein Zugang zu dieser Baustelle.': 'Nuk ke qasje në këtë kantier.',
+  'Ohne Netz — gezeigt wird der letzte Stand. Neue Nachrichten gehen raus, sobald Netz da ist.':
+    'Pa internet — shfaqet gjendja e fundit. Mesazhet e reja dërgohen sapo të ketë internet.',
+  'Das Büro hat noch keine Unterlagen abgelegt.': 'Zyra ende nuk ka vendosur dokumente.',
+  'Ohne Netz — zum Öffnen braucht es Netz.': 'Pa internet — për ta hapur duhet internet.',
+  'Das Bild liess sich nicht lesen.': 'Fotoja nuk mund të lexohej.', 'Die Datei ist leer.': 'Skedari është bosh.',
+  'Diese Art Datei geht nicht — bitte als PDF oder Bild schicken.': 'Ky lloj skedari nuk shkon — të lutem dërgoje si PDF ose foto.',
+  'Zurückziehen geht nur in den ersten 5 Minuten.': 'Tërheqja është e mundur vetëm në 5 minutat e para.',
+  'Keine Verbindung — später nochmals.': 'Nuk ka lidhje — provo më vonë.',
+  'Der Baustellen-Chat ist ausgeschaltet — die Nachricht bleibt auf dem Gerät.': 'Biseda e kantierit është e fikur — mesazhi mbetet në pajisje.',
+  'Die Baustelle gibt es auf dem Server nicht mehr — die Nachricht bleibt auf dem Gerät.': 'Kantieri nuk ekziston më në server — mesazhi mbetet në pajisje.',
+  'Euer Team ist auf dieser Baustelle nicht (mehr) eingeplant — bitte Büro anrufen.': 'Ekipi juaj nuk është (më) i planifikuar në këtë kantier — të lutem telefono zyrën.',
+  'Die Nachricht ist zu lang oder unvollständig.': 'Mesazhi është shumë i gjatë ose i paplotë.',
+  'Nachrichten, Fotos und Pläne mit dem Büro': 'Mesazhe, foto dhe plane me zyrën',
+  // E-12: Stand einer Nachricht und Fehler beim Laden (der Grund dahinter ist ein eigener Textknoten)
+  'Nicht gesendet:': 'Nuk u dërgua:', '· öffnen': '· hap',
+  'Liste konnte nicht geladen werden.': 'Lista nuk mund të ngarkohej.',
+  'Chat konnte nicht geladen werden.': 'Biseda nuk mund të ngarkohej.',
+  'Keine Verbindung zum Server — die Nachricht bleibt auf dem Gerät und geht automatisch raus.':
+    'Nuk ka lidhje me serverin — mesazhi mbetet në pajisje dhe dërgohet automatikisht.',
+  'Die Datei ist zu gross für den Server.': 'Skedari është shumë i madh për serverin.',
+  'Diese Art Datei nimmt der Server nicht an.': 'Serveri nuk e pranon këtë lloj skedari.',
+  'Der Server nimmt die Datei nicht an (Chat ausgeschaltet oder kein Zugang) — bitte Büro anrufen.':
+    'Serveri nuk e pranon skedarin (biseda e fikur ose pa qasje) — të lutem telefono zyrën.',
+  // Schnellantworten: die Taste zeigt Albanisch, geschickt wird der deutsche Text (das Büro liest Deutsch)
+  'Verstanden': 'Kuptova', 'Wir sind unterwegs': 'Jemi rrugës', 'Bitte zurückrufen': 'Të lutem më telefono', 'Material fehlt': 'Mungon materiali',
+
   // ── Startseite (Wahl der Ansicht) ──
   'Tagesmeldung, Stunden und Freigabe — ohne Papier, ohne Suchen.': 'Raporti ditor, orët dhe aprovimi — pa letra, pa kërkuar.',
 
-  // ── Materialliste und Lager (T-17, 04.12.2026) ──
+  // ── Materialliste und Lager (T-17, 04.12.2026) — «Zur Startseite», «Verstanden», «Zurückziehen», «Gestern» stehen beim Chat ──
   'Material': 'Materiali',
   'Materiallisten': 'Listat e materialit',
   'Lager': 'Magazina',
@@ -313,15 +355,12 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Andere App …': 'Aplikacion tjetër …',
   'Teilen — Mail oder WhatsApp': 'Ndaj — email ose WhatsApp',
   'Zuerst auf der Startseite das Team wählen.': 'Së pari zgjidh ekipin në faqen kryesore.',
-  'Zur Startseite': 'Te faqja kryesore',
   'Was ihr vom Lager braucht — für heute oder den nächsten Arbeitstag.': 'Çfarë ju duhet nga magazina — për sot ose për ditën e ardhshme të punës.',
   'Eine Änderung kam nicht durch.': 'Një ndryshim nuk kaloi.',
-  'Verstanden': 'Kuptova',
   'Material bestellen': 'Porosit materialin',
   'Beim Lager bestellen': 'Porosit te magazina',
   'Noch keine Liste für heute oder morgen.': 'Ende asnjë listë për sot ose nesër.',
   'Abgehakte Listen lassen sich nicht mehr ändern — für Nachschub eine neue Liste.': 'Listat e shënuara nuk mund të ndryshohen më — për material shtesë bëj një listë të re.',
-  'Zurückziehen': 'Tërhiq',
   'Liste zurückziehen?': 'Ta tërheq listën?',
   'Ja': 'Po',
   'Nein': 'Jo',
@@ -348,11 +387,22 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Diese Baustelle gibt es auf dem Server nicht mehr — bitte Büro anrufen.': 'Ky kantier nuk ekziston më në server — të lutem telefono zyrën.',
   'Die Materialliste ist für eure Firma nicht eingeschaltet.': 'Lista e materialit nuk është e aktivizuar për firmën tuaj.',
   'Keine Verbindung zum Server — die Liste bleibt auf dem Gerät und geht automatisch raus.': 'Nuk ka lidhje me serverin — lista mbetet në pajisje dhe dërgohet automatikisht.',
-  'Gestern': 'Dje',
   'offen': 'të hapura',
 }));
 
 export const MUSTER: Muster[] = [
+  // Baustellen-Chat (T-19): Posteingang, Karte, Liste — Baustelle und Text bleiben, wie sie dastehen
+  [/^Neue Nachricht · (.+)$/, 'Mesazh i ri · $1'],
+  [/^(\d+) neue Nachrichten · (.+)$/, '$1 mesazhe të reja · $2'],
+  [/^Alle (\d+) Baustellen ›$/, 'Të gjithë $1 kantieret ›'],
+  [/^(\d+|99\+) neu$/, '$1 të reja'],
+  [/^(\d+) Unterlagen?$/, (_m, n) => `${n} ${n === '1' ? 'dokument' : 'dokumente'}`],
+  [/^Zu gross \((.+)\) — höchstens 20 MB\.$/, 'Shumë i madh ($1) — maksimumi 20 MB.'],
+  [/^Konnte nicht auf dem Gerät abgelegt werden: (.+)$/, 'Nuk mund të ruhej në pajisje: $1'],
+  [/^Datei im Chat konnte nicht hochgeladen werden: (.+)$/, 'Skedari i bisedës nuk mund të ngarkohej: $1'],
+  [/^Hochladen ging nicht: (.+)$/, 'Ngarkimi nuk funksionoi: $1'],
+  [/^(\d+) ungelesen$/, (_m, n) => `${n} ${n === '1' ? 'e palexuar' : 'të palexuara'}`],
+  [/^geschrieben (\d{1,2}:\d{2}) ·$/, 'shkruar $1 ·'],
   // Materialliste (T-17): «3 offen», «2 bereit», «Erledigt 06:40», «Lager · Mo 7.12.», kurzer Tag einer Liste
   [/^(\d+) offen$/, '$1 të hapura'],
   [/^(\d+) bereit$/, '$1 gati'],

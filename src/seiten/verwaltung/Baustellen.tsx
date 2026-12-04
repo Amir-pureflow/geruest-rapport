@@ -1,5 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { MapPin, Navigation, Plus } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { MapPin, MessagesSquare, Navigation, Plus } from 'lucide-react';
+import { funktion } from '../../lib/einstellungen';
 import { supabase } from '../../lib/supabase';
 import { gemerkt, merken } from '../../lib/merker';
 import { alle } from '../../lib/abfrage';
@@ -306,6 +308,12 @@ export function Baustellen() {
                   <Auswahl label="Kunde / Bauleitung" wert={b.kunde_id ?? ''} aendern={(k) => void aendern(b.id, { kunde_id: k || null })} leer="Kein Kunde gefunden."
                     optionen={[{ wert: '', text: 'Kein Kunde', trenner: true }, ...kunden.map((k) => ({ wert: k.id, text: k.name }))]} />
                 </div>
+                {/* Baustellen-Chat und Unterlagen (T-19, nur mit funk_chat) */}
+                {funktion('chat') && (
+                  <Link to={`/chat/${b.id}?tab=unterlagen`} className="flex items-center gap-2 rounded-[10px] bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-ground">
+                    <MessagesSquare size={16} className="text-ink3" aria-hidden="true" /> Chat und Unterlagen <span className="ml-auto text-ink3" aria-hidden="true">›</span>
+                  </Link>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {b.status === 'aktiv' && (
                     <button type="button" onClick={() => void aendern(b.id, { status: 'fertig_gemeldet', fertigstellung_am: iso(new Date()) })} className="cta w-auto px-4 py-2.5 text-sm">Fertigstellung melden</button>

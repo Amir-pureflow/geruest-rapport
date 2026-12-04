@@ -98,13 +98,15 @@ const SEITEN_BASIS: Record<Ansicht, string[]> = {
  * MODUS_SEKRETARIAT = voll  → das Sekretariat sieht dasselbe wie der Bauführer (ohne Teamgerät).
  */
 export function seitenFuer(a: Ansicht): string[] {
-  const basis = seitenOhneMaterial(a);
+  const s = [...seitenBasis(a)];
   // Materialliste (T-17, Zusatzfunktion `funk_material`): Chefmonteur meldet, Büro und Lager sehen und haken ab
-  if (!funktion('material') || a === 'monteur' || a === 'kunde') return basis;
-  return [...basis, 'material'];
+  if (funktion('material') && a !== 'monteur' && a !== 'kunde') s.push('material');
+  // Baustellen-Chat (T-19, 0066, Schalter `funk_chat`): Büro und Chefmonteur, nie Monteur oder Lager
+  if (funktion('chat') && (a === 'bauf' || a === 'chef' || (a === 'sekretariat' && einstellungen().sekretariat === 'voll'))) s.push('chat');
+  return s;
 }
 
-function seitenOhneMaterial(a: Ansicht): string[] {
+function seitenBasis(a: Ansicht): string[] {
   const e = einstellungen();
   const regie = e.erfassung === 'regie';
   if (a === 'bauf') return regie ? ['zusatzauftrag', 'erfassung', 'heute', 'cockpit', 'regie', 'auswertung', 'planung', 'verwaltung'] : SEITEN_BASIS.bauf;

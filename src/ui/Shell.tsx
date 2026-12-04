@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ANSICHT_LABEL, festeAnsicht, useAnsicht, type Ansicht } from '../lib/ansicht';
-import { ChevronRight, ChevronDown, LayoutDashboard, CalendarDays, CalendarRange, Download, Settings, PhoneCall, FileText, BarChart3, CalendarPlus, ArrowLeftRight, LogOut, Map as KarteIcon, Bell, Inbox, Package, type LucideIcon } from 'lucide-react';
+import { ChevronRight, ChevronDown, LayoutDashboard, CalendarDays, CalendarRange, Download, Settings, PhoneCall, FileText, BarChart3, CalendarPlus, ArrowLeftRight, LogOut, Map as KarteIcon, Bell, Inbox, Package, MessagesSquare, type LucideIcon } from 'lucide-react';
 import { einstellungen, funktion } from '../lib/einstellungen';
 import { abmelden, ungesendet } from '../lib/konto';
 import { eigeneFirma } from '../lib/einstellungen';
@@ -227,6 +227,8 @@ export function navFuer(a: 'bauf' | 'sekretariat'): NavGruppe[] {
         // Zusatzauftrag: der Kunde bestellt am Telefon — seit 08.10.2026 auch ohne Regie (Rapport dann in SORBA);
         // seit 13.10.2026 zuunterst (Amir)
         { zu: '/zusatzauftrag', label: 'Zusatzauftrag', icon: PhoneCall },
+        // Baustellen-Chat und Unterlagen (T-19, 0066) — nur mit Schalter funk_chat
+        ...(funktion('chat') ? [{ zu: '/chat', label: 'Baustellen-Chat', icon: MessagesSquare }] : []),
       ],
     },
     ...(regie
@@ -289,6 +291,7 @@ const TITEL: Record<string, string> = {
   '/karte': 'Karte',
   '/posteingang': 'Posteingang',
   '/material': 'Material',
+  '/chat': 'Baustellen-Chat',
 };
 
 /** Brotkrumen: Übersicht › Wochenübersicht. Jede Stufe ist anklickbar, die letzte nicht. */

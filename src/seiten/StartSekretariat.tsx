@@ -57,6 +57,7 @@ const SEKRETARIAT_TEXT: Record<string, string> = {
   '/auswertung': 'Regie pro Baustelle und Kunde, pro Monat',
   '/board': 'Jahresplan — welches Team wann wo',
   '/material': 'Materiallisten der Teams, offen und erledigt',
+  '/chat': 'Nachrichten, Fotos und Pläne mit den Chefmonteuren',
 };
 
 export function StartSekretariat() {

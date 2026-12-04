@@ -308,16 +308,19 @@ export function baustelleFrage(name: string, entscheid: Entscheid, plaene: numbe
 export async function baustellePruefen(b: { id: string; konto_nr: string; bezeichnung: string | null }): Promise<Rueckfrage | { fehler: string }> {
   if (!supabase) return { fehler: KEINE_VERBINDUNG };
   const zaehle = (t: string) => supabase!.from(t).select('id', { count: 'exact', head: true }).eq('baustelle_id', b.id);
-  const [m, z, a, r, p] = await Promise.all([zaehle('tagesmeldung'), zaehle('zeiteintrag'), zaehle('zusatzauftrag'), zaehle('regierapport'), zaehle('jahresplan')]);
+  const [m, z, a, r, p, c, u] = await Promise.all([zaehle('tagesmeldung'), zaehle('zeiteintrag'), zaehle('zusatzauftrag'), zaehle('regierapport'), zaehle('jahresplan'), zaehle('chat_nachricht'), zaehle('baustelle_unterlage')]);
   const e = m.error ?? z.error ?? a.error ?? r.error ?? p.error;
   if (e) return { fehler: fehlerText(e) };
+  // Baustellen-Chat (0066) — fehlt die Tabelle (Migration nicht eingespielt) oder sieht die Rolle sie nicht, zählt 0
+  const chat = (c.error ? 0 : c.count ?? 0) + (u.error ? 0 : u.count ?? 0);
   const was = [
     ...((m.count ?? 0) + (z.count ?? 0) > 0 ? ['Meldungen'] : []),
     ...((a.count ?? 0) > 0 ? ['einen Zusatzauftrag'] : []),
     ...((r.count ?? 0) > 0 ? ['einen Regierapport'] : []),
+    ...(chat > 0 ? ['Nachrichten oder Unterlagen im Baustellen-Chat'] : []),
   ];
   const name = b.bezeichnung || b.konto_nr;
-  return baustelleFrage(name, baustelleEntscheid({ belege: (m.count ?? 0) + (z.count ?? 0) + (a.count ?? 0) + (r.count ?? 0) }), p.count ?? 0, was);
+  return baustelleFrage(name, baustelleEntscheid({ belege: (m.count ?? 0) + (z.count ?? 0) + (a.count ?? 0) + (r.count ?? 0) + chat }), p.count ?? 0, was);
 }
 
 /** Baustelle samt geplanten Einsätzen löschen — nur nach `baustellePruefen` mit Entscheid «loeschen». */

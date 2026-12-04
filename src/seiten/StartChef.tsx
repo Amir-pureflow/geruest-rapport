@@ -15,6 +15,7 @@ import { supabase } from '../lib/supabase';
 import { addTage, iso, kurz, kw, montag, stunden, WOCHENTAGE } from '../lib/datum';
 import { kennzeichen } from '../lib/fahrzeug';
 import { arbeitstag, einstellungen, funktion } from '../lib/einstellungen';
+import { ChatKarte } from '../ui/ChatKarte';
 import { stand as materialStand, type Materialliste } from '../lib/material';
 import { adresseText, hatKoordinaten, istApple, navigationsLink } from '../lib/adresse';
 import { leuteAm, tagTitel, teilenText, type KartenEinsatz, type KartenPerson, type TagesKarte } from '../lib/tageskarte';
@@ -872,6 +873,8 @@ export function StartChef() {
 
         {/* Materialliste (T-17, Zusatzfunktion funk_material): was das Team vom Lager braucht */}
         {istDieseWoche && funktion('material') && teamId && <MaterialKarte teamId={teamId} />}
+        {/* Baustellen-Chat (T-19, nur mit funk_chat): Nachrichten und Unterlagen vom Büro */}
+        {funktion('chat') && teamId && <ChatKarte team={teamId} />}
 
         {/* Woche: ein Tag = eine Zeile, Stunden je Person, Stand als Zeichen statt Wort */}
         <section className="space-y-2">

@@ -104,6 +104,7 @@ const BEREICH_TEXT: Record<string, string> = {
   '/cockpit': 'Prüfen und freigeben, statt telefonieren',
   '/material': 'Materiallisten der Teams, offen und erledigt',
   '/verwaltung': 'Mitarbeitende, Teams, Kunden, Baustellen',
+  '/chat': 'Nachrichten, Fotos und Pläne mit den Chefmonteuren',
   '/erfassung?wahl': 'Teamgerät — ein Knopf für den normalen Tag',
 };
 
