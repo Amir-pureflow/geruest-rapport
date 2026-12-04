@@ -10,9 +10,10 @@ import { terminFehler, terminText } from '../lib/termin';
  * - Umschalter «Ein Tag | Mehrere Tage» im Stil der übrigen Segment-Schalter der Seite. Zurück auf «Ein Tag» leert «bis».
  * - «bis» lässt im Kalender nichts vor dem ersten Tag zu; wird danach der erste Tag verschoben, steht ein Hinweis da.
  * - `daneben` (z. B. die Notiz): bei einem Tag rechts neben dem Datum (wie bisher), bei mehreren Tagen darunter.
+ * - `ohneSchalter` (PC-Formularzeile, T-26): der Umschalter steht beim Aufrufer (neben «Wann?»), hier nur die Felder.
  */
 export function TerminWahl({
-  von, bis, aendernVon, aendernBis, mehrere, setMehrere, mitBis, label, daneben,
+  von, bis, aendernVon, aendernBis, mehrere, setMehrere, mitBis, label, daneben, ohneSchalter = false, platzhalter = 'Tag wählen',
 }: {
   von: string;
   bis: string;
@@ -23,14 +24,17 @@ export function TerminWahl({
   mitBis: boolean;
   label: string;
   daneben?: ReactNode;
+  ohneSchalter?: boolean;
+  /** Platzhalter für einen Tag (PC-Formularzeile 1024–1279 px: «Tag», sonst abgeschnitten) */
+  platzhalter?: string;
 }) {
   const zeitraum = mitBis && mehrere;
   const fehler = zeitraum ? terminFehler(von, bis) : null;
-  const vonFeld = <DatumWahl wert={von} aendern={aendernVon} label={zeitraum ? `${label}: erster Tag` : label} platzhalter={zeitraum ? 'Erster Tag' : 'Tag wählen'} />;
+  const vonFeld = <DatumWahl wert={von} aendern={aendernVon} label={zeitraum ? `${label}: erster Tag` : label} platzhalter={zeitraum ? 'Erster Tag' : platzhalter} />;
 
   return (
     <div className="space-y-2">
-      {mitBis && (
+      {mitBis && !ohneSchalter && (
         <div className="grid grid-cols-2 gap-1.5 rounded-[14px] bg-surface-2 p-1" role="group" aria-label="Ein Tag oder mehrere">
           {([[false, 'Ein Tag'], [true, 'Mehrere Tage']] as const).map(([wert, text]) => {
             const an = mehrere === wert;

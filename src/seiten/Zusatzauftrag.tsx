@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarCheck, CalendarRange, Check, Trash2, ClipboardList, ClipboardPlus, CloudOff, Ellipsis, FileSignature, Mail, MapPin, MoveHorizontal, Phone, Search, Sparkles, SquareMinus, SquarePlus, TriangleAlert, Wrench, type LucideIcon } from 'lucide-react';
 import { Shell } from '../ui/Shell';
@@ -21,6 +21,7 @@ import {
   type LokalerAuftrag,
 } from '../lib/db';
 import { baustellenSuchen } from '../lib/suche';
+import { ZusatzauftragPc } from './ZusatzauftragPc';
 
 /**
  * Stufe 1 — der Geldwert: Die Kundenbestellung wird eingetippt,
@@ -28,7 +29,7 @@ import { baustellenSuchen } from '../lib/suche';
  * Schreibt in die Offline-Queue (CLAUDE.md #4) und sendet sofort, wenn Netz da ist.
  */
 
-interface Baustelle {
+export interface Baustelle {
   id: string;
   konto_nr: string;
   bezeichnung: string | null;
@@ -37,14 +38,14 @@ interface Baustelle {
 }
 
 /** Was auf dem Gerät wartet — dieselben Felder, die enqueueZusatzauftrag bekommt */
-interface LokalPayload {
+export interface LokalPayload {
   baustelle_id?: string;
   besteller_name?: string;
   taetigkeit?: string;
 }
 
 /** Zeile aus der Sicht zusatzauftrag_stand — der Stand ist abgeleitet, nicht geklickt. */
-interface Auftrag {
+export interface Auftrag {
   id: string;
   besteller_name: string;
   kanal: string;
@@ -76,7 +77,7 @@ interface Auftrag {
 }
 
 
-const KANAELE = [
+export const KANAELE = [
   ['telefon', 'Telefon'],
   ['mail', 'Mail'],
   ['vor_ort', 'vor Ort'],
@@ -126,7 +127,7 @@ const GRUND_LABEL: Record<string, string> = Object.fromEntries(GRUENDE_BASIS);
 // Kommt Netz zurück, wird der Cache beim nächsten Laden erneuert. v2: mit Kunde.
 const CACHE_KEY = 'baustellen-cache-v2';
 
-type Rueckmeldung = { art: 'gesendet' | 'wartet'; text: string };
+export type Rueckmeldung = { art: 'gesendet' | 'wartet'; text: string };
 
 const SPALTEN_OHNE_NACHTRAG = 'id,besteller_name,kanal,taetigkeit,geplant_fuer,bestellt_am,status,notiz,konto_nr,baustelle_id,baustelle_bezeichnung,stand,gemeldet_am,gemeldet_von_team,regierapport_id,regierapport_nummer,regierapport_status,ohne_meldung,erledigt_grund,erledigt_am,kunde_name,kunde_email,kunde_ansprechperson';
 /** 0063: mit dem Stand des Nachtrags */
@@ -146,7 +147,7 @@ const OFFEN_STAENDE: readonly Auftrag['stand'][] = ['wartet_unterschrift', 'abge
 const istOffen = (a: Auftrag) => OFFEN_STAENDE.includes(a.stand);
 
 /** Nachtrag, wie ihn das Büro liest (Tabelle `nachtrag`, 0063 — Chefmonteur und Monteur lesen sie nicht). */
-interface NachtragInfo {
+export interface NachtragInfo {
   zusatzauftrag_id: string;
   kunde_email: string | null;
   versendet_am: string | null;
@@ -160,7 +161,7 @@ interface NachtragInfo {
 /** Sicht noch ohne 0011 (Kundenspalten) */
 const SPALTEN_ALT = 'id,besteller_name,kanal,taetigkeit,geplant_fuer,bestellt_am,status,notiz,konto_nr,baustelle_bezeichnung,stand,gemeldet_am,gemeldet_von_team,regierapport_id,regierapport_nummer,regierapport_status,ohne_meldung,erledigt_grund,erledigt_am';
 /** Erledigte: nur die jüngsten — offene (bestellt, gemeldet) kommen immer alle */
-const ERLEDIGT_ANZAHL = 50;
+export const ERLEDIGT_ANZAHL = 50;
 
 /** «Alles Offene» braucht für Nachträge mehr Stände; ältere Sicht (ohne 0063) kennt sie nicht — dann eben nicht. */
 const OFFEN_FILTER = OFFEN_STAENDE.join(',');
@@ -186,7 +187,17 @@ async function meldungenZu<T>(c: SupabaseClient, baustellen: string[], spalten: 
 }
 
 
+/** Am PC (ab lg) die Tabelle nach Konzept B (T-26) — Handy und iPad behalten die Karten. */
+const PC = '(min-width: 1024px)';
+function abonnierenPc(cb: () => void) {
+  const m = typeof window !== 'undefined' ? window.matchMedia?.(PC) : undefined;
+  m?.addEventListener('change', cb);
+  return () => m?.removeEventListener('change', cb);
+}
+const istPc = () => typeof window !== 'undefined' && !!window.matchMedia?.(PC).matches;
+
 export function Zusatzauftrag() {
+  const breit = useSyncExternalStore(abonnierenPc, istPc, () => false);
   // Ohne Regie gibt es in der App keinen Regierapport: Bestellt → Gemeldet → Erledigt (in SORBA rapportiert)
   const regie = einstellungen().erfassung === 'regie';
   // Nachtrag (T-9, 0063): nur mit Regie und Schalter; geprüft wird nochmals auf dem Server (RPC und Edge Function)
@@ -252,12 +263,20 @@ export function Zusatzauftrag() {
    * Tag wird hier trotzdem genannt — sonst stünde «wartet auf die Meldung», obwohl das Team gemeldet hat.
    */
   const [normalGemeldet, setNormalGemeldet] = useState<Record<string, { datum: string; team: string; link: string }>>({});
+  /** E-28: Meldungen geladen? Vorher zeigt die PC-Tabelle keinen Meldungshinweis (sonst blitzte «keine Meldung» falsch auf). */
+  const [meldungenGeladen, setMeldungenGeladen] = useState(false);
+  // Jede Ladung bekommt eine Nummer: nur die jüngste darf den Hinweis setzen (überholte Antworten fallen weg)
+  const meldungenLauf = useRef(0);
   async function normalGemeldetLaden(auftraege: Auftrag[]) {
     if (!supabase) return;
+    // E-29: auch beim NEU-Laden (wieder öffnen, nach dem Erfassen) zuerst «nicht geladen» — sonst stand mit den alten
+    // Meldungen kurz «keine Meldung», obwohl das Team gemeldet hat
+    const lauf = ++meldungenLauf.current;
+    setMeldungenGeladen(false);
     const heute = isoDatum(new Date());
     const ab = (a: Auftrag) => a.geplant_fuer ?? a.bestellt_am.slice(0, 10);
     const bestellt = auftraege.filter((a) => a.stand === 'bestellt' && a.baustelle_id && ab(a) <= heute);
-    if (bestellt.length === 0) { setNormalGemeldet({}); return; }
+    if (bestellt.length === 0) { if (lauf === meldungenLauf.current) { setNormalGemeldet({}); setMeldungenGeladen(true); } return; }
     let data: { id: string; team_id: string; datum: string; baustelle_id: string; team: { bezeichnung: string } | null }[];
     try {
       data = await meldungenZu(supabase, [...new Set(bestellt.map((a) => a.baustelle_id as string))], 'id,team_id,datum,baustelle_id,team:team_id(bezeichnung)', bestellt.map(ab).sort()[0], heute);
@@ -269,7 +288,9 @@ export function Zusatzauftrag() {
       const m = data.find((x) => x.baustelle_id === a.baustelle_id && x.datum >= ab(a));
       if (m) treffer[a.id] = { datum: m.datum, team: m.team?.bezeichnung ?? 'Das Team', link: `/cockpit?woche=${m.datum}&tag=${m.datum}&team=${m.team_id}&meldung=${m.id}` };
     }
+    if (lauf !== meldungenLauf.current) return;
     setNormalGemeldet(treffer);
+    setMeldungenGeladen(true);
   }
 
   async function ladeListe() {
@@ -600,6 +621,180 @@ export function Zusatzauftrag() {
   const ohneMeldung = offene.filter((a) => a.ohne_meldung).length;
   const sichtbar = zeigeErledigte ? erledigte : offene;
 
+  // ── Teile einer Auftragskarte — am Handy/iPad in der Karte, am PC in der aufgeklappten Tabellenzeile (T-26) ─────
+  const merkmale = (a: Auftrag) => ({
+    n: nachtraege[a.id] as NachtragInfo | undefined,
+    offen: a.stand === 'bestellt' || a.stand === 'gemeldet',
+    // Nachtrag (0063): vor der Unterschrift ist der Auftrag nicht freigegeben
+    vorUnterschrift: a.stand === 'wartet_unterschrift' || a.stand === 'abgelehnt',
+    unterschrieben: a.nachtrag_stand === 'unterschrieben',
+  });
+
+  /** Woher der Stand kommt (benannte Quelle statt Urteil). */
+  const quelle = (a: Auftrag) => {
+    const { vorUnterschrift } = merkmale(a);
+    return (
+      <>
+        {a.stand === 'gemeldet' && a.gemeldet_am && (
+          <>
+            gemeldet am {kurz(ausIso(a.gemeldet_am))}{a.gemeldet_von_team ? ` von ${a.gemeldet_von_team}` : ''} ·{' '}
+            {meldungLinks[a.id]
+              ? <Link to={meldungLinks[a.id]} className="font-semibold text-steel" title="Meldung ansehen und Regierapport vorrechnen">Meldung ansehen ›</Link>
+              : <Link to={`/cockpit?woche=${a.gemeldet_am}&tag=${a.gemeldet_am}`} className="font-semibold text-steel">in der Wochenübersicht ansehen ›</Link>}
+          </>
+        )}
+        {(a.stand === 'im_regierapport' || a.stand === 'beim_kunden' || a.stand === 'bestaetigt') && a.regierapport_id && (
+          <Link to={`/regie/${a.regierapport_id}`} className="font-semibold text-steel">Regierapport {a.regierapport_nummer ?? ''} ›</Link>
+        )}
+        {a.stand === 'bestellt' && normalGemeldet[a.id] && (
+          <>
+            {normalGemeldet[a.id].team} hat am {kurz(ausIso(normalGemeldet[a.id].datum))} hier gemeldet — ohne Überstunden ·{' '}
+            <Link to={normalGemeldet[a.id].link} className="font-semibold text-steel" title="Meldung ansehen: Zusatzarbeit gemacht?">Meldung ansehen ›</Link>
+          </>
+        )}
+        {a.stand === 'bestellt' && !normalGemeldet[a.id] && a.ohne_meldung && (
+          <span className="font-semibold text-amber-deep">{istZeitraum(a.geplant_fuer, a.geplant_bis) ? 'Geplante Tage vorbei' : 'Geplanter Tag vorbei'}, noch keine Meldung vom Team — nachfragen?</span>
+        )}
+        {a.stand === 'bestellt' && !normalGemeldet[a.id] && !a.ohne_meldung && <>wartet auf die Meldung des Teams</>}
+        {a.stand === 'erledigt_ohne_regie' && (
+          <>{GRUND_LABEL[a.erledigt_grund ?? ''] ?? a.erledigt_grund}{a.erledigt_am ? ` · ${kurz(new Date(a.erledigt_am))}` : ''}</>
+        )}
+        {vorUnterschrift && <>Erst mit der Unterschrift fürs Team freigegeben</>}
+      </>
+    );
+  };
+
+  const anpassenOeffnen = (a: Auftrag, n: NachtragInfo | undefined) => {
+    setNeuSendenFehler('');
+    setNeuSenden({ id: a.id, text: a.notiz ?? '', mail: n?.kunde_email ?? a.kunde_email ?? '' });
+  };
+
+  /** Die Handgriffe: löschen, (neu) senden, ohne Regie erledigen, abhaken, wieder öffnen. */
+  const aktionen = (a: Auftrag) => {
+    const { n, offen, vorUnterschrift, unterschrieben } = merkmale(a);
+    return (
+      <>
+        {/* Unterschriebener Nachtrag bleibt als Beleg — kein Löschen (die Datenbank lehnt es auch ab) */}
+        {!a.regierapport_id && !unterschrieben && loeschFrage !== a.id && (
+          <button type="button" onClick={() => { setLoeschFrage(a.id); setLoeschFehler(''); }} aria-label="Auftrag löschen" title="Auftrag löschen"
+            className="grid h-8 w-8 place-items-center rounded-full text-ink3 transition hover:bg-accent-soft hover:text-accent-deep">
+            <Trash2 size={15} aria-hidden="true" />
+          </button>
+        )}
+        {vorUnterschrift && neuSenden?.id !== a.id && (
+          a.nachtrag_stand === 'entwurf' ? (
+            <button type="button" disabled={sendetNeu === a.id} onClick={() => void nochmalsSenden(a)}
+              className="rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-accent-deep disabled:opacity-60">
+              {sendetNeu === a.id ? 'Sendet …' : 'An den Kunden senden'}
+            </button>
+          ) : (
+            <button type="button" onClick={() => anpassenOeffnen(a, n)}
+              className={a.stand === 'abgelehnt'
+                ? 'rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-accent-deep'
+                : 'rounded-full px-2.5 py-1.5 font-semibold text-steel transition hover:bg-steel-soft'}>
+              {a.stand === 'abgelehnt' ? 'Anpassen und neu senden' : 'nochmals senden …'}
+            </button>
+          )
+        )}
+        {(offen || vorUnterschrift) && erledigen !== a.id && neuSenden?.id !== a.id && (
+          <button type="button" onClick={() => setErledigen(a.id)} className="rounded-full px-2.5 py-1.5 font-medium text-ink3 transition hover:bg-surface-2 hover:text-ink">{regie ? 'erledigt ohne Regie …' : 'anderer Grund …'}</button>
+        )}
+        {/* Ohne Regie: abhaken mit einem Klick */}
+        {!regie && offen && erledigen !== a.id && (
+          <button type="button" onClick={() => void ohneRegieErledigen(a, 'sorba')} className="inline-flex items-center gap-1 rounded-full bg-good px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-good-deep">
+            <Check size={13} strokeWidth={3} aria-hidden="true" />Erledigt
+          </button>
+        )}
+        {a.stand === 'erledigt_ohne_regie' && (
+          <button type="button" onClick={() => void wiederOeffnen(a)} className="rounded-full px-2.5 py-1.5 font-semibold text-steel transition hover:bg-steel-soft">wieder öffnen</button>
+        )}
+      </>
+    );
+  };
+
+  /** Text und Adresse anpassen, dann neu senden (vor der Unterschrift). */
+  const neuSendenBox = (a: Auftrag, rahmen = 'mx-4 mb-3') => neuSenden?.id === a.id && (
+    <div className={rahmen + ' space-y-2 rounded-[12px] bg-ground p-3'}>
+      <label className="lbl" htmlFor={`neu-text-${a.id}`}>Text für den Kunden</label>
+      <textarea id={`neu-text-${a.id}`} value={neuSenden.text} onChange={(e) => setNeuSenden({ ...neuSenden, text: e.target.value })} rows={3} maxLength={1000} className="field resize-none" />
+      <label className="lbl" htmlFor={`neu-mail-${a.id}`}>E-Mail des Kunden</label>
+      <input id={`neu-mail-${a.id}`} type="email" value={neuSenden.mail} onChange={(e) => setNeuSenden({ ...neuSenden, mail: e.target.value })} className="field" />
+      {neuSendenFehler && <p className="text-xs font-semibold text-accent-deep" role="alert">{neuSendenFehler}</p>}
+      <div className="flex items-center justify-end gap-2">
+        <button type="button" onClick={() => { setNeuSenden(null); setNeuSendenFehler(''); }} className="text-xs font-semibold text-ink3 hover:text-ink">Abbrechen</button>
+        <button type="button" disabled={sendetNeu === a.id} onClick={() => void nochmalsSenden(a, neuSenden.text, neuSenden.mail)}
+          className="rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-accent-deep disabled:opacity-60">
+          {sendetNeu === a.id ? 'Sendet …' : 'Neu senden'}
+        </button>
+      </div>
+    </div>
+  );
+
+  /** Grund wählen: erledigt ohne Regie / anderer Grund. */
+  const erledigenBox = (a: Auftrag, rahmen = 'mx-4 mb-3') => erledigen === a.id && (
+    <div className={rahmen + ' space-y-2 rounded-[12px] bg-ground p-3'}>
+      <p className="text-xs font-semibold">{regie ? 'Warum gibt es keine Regie?' : 'Warum fällt der Auftrag weg?'}</p>
+      <div className="grid grid-cols-2 gap-1.5">
+        {GRUENDE.map(([code, text]) => (
+          <button key={code} type="button" onClick={() => void ohneRegieErledigen(a, code)} className="chip text-xs">{text}</button>
+        ))}
+      </div>
+      <button type="button" onClick={() => setErledigen(null)} className="text-xs text-ink3">Abbrechen</button>
+    </div>
+  );
+
+  /** Rückfrage vor dem Löschen. */
+  const loeschLeiste = (a: Auftrag, rahmen = 'border-t border-accent/30') => loeschFrage === a.id && (
+    <div className={rahmen + ' flex flex-wrap items-center justify-between gap-2 bg-accent-soft px-4 py-2.5 text-xs'}>
+      <span className="font-semibold text-accent-deep">{loeschFehler || 'Diesen Auftrag löschen? Das lässt sich nicht rückgängig machen.'}</span>
+      <span className="flex items-center gap-2">
+        <button type="button" onClick={() => { setLoeschFrage(null); setLoeschFehler(''); }} className="font-semibold text-ink3 hover:text-ink">Abbrechen</button>
+        <button type="button" onClick={() => void loeschen(a)} className="rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white shadow-sm hover:bg-accent-deep">Löschen</button>
+      </span>
+    </div>
+  );
+
+  /** «Unterschrieben von … · Zeit · PDF ›» */
+  const unterschriftZeile = (a: Auftrag) => {
+    const { n, unterschrieben } = merkmale(a);
+    return unterschrieben && n?.unterschrieben_am && (
+      <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-good-deep">
+        <span><Check size={13} strokeWidth={3} className="-mt-0.5 mr-1 inline" aria-hidden="true" />Unterschrieben von <strong className="font-semibold">{n.unterschrieben_von}</strong> · {zeitCh(n.unterschrieben_am)} Uhr</span>
+        {n.pdf_pfad && <button type="button" onClick={() => void pdfOeffnen(n.pdf_pfad as string)} className="font-semibold text-steel">PDF ›</button>}
+      </p>
+    );
+  };
+
+  // PC-Ansicht (T-26, E-26): «Weiter ›» aufgeklappt und die offene Tabellenzeile hier halten statt in ZusatzauftragPc —
+  // fällt die Breite kurz unter 1024 px (Zoom, Fenster einrasten), überstehen sie den Wechsel Handy ↔ PC.
+  const [pcAufgeklappt, setPcAufgeklappt] = useState(false);
+  const [pcOffenId, setPcOffenId] = useState<string | null>(null);
+  // Aus dem Posteingang (?auftrag=…): die Zeile gleich aufgeklappt zeigen; «Anpassen und neu senden» braucht sie auch
+  useEffect(() => { if (hervor) setPcOffenId(hervor); }, [hervor]);
+  const neuSendenId = neuSenden?.id ?? null;
+  useEffect(() => { if (neuSendenId) setPcOffenId(neuSendenId); }, [neuSendenId]);
+
+  if (breit) {
+    return (
+      <Shell zurueck breitAbPc>
+        <ZusatzauftragPc
+          regie={regie} mitNachtrag={mitNachtrag} nachtragJetzt={nachtragJetzt}
+          formular={{
+            suche, setSuche, treffer, gewaehlt, setGewaehlt, besteller, setBesteller, kanal, setKanal, taetigkeit, setTaetigkeit,
+            geplant, setGeplant, geplantBis, setGeplantBis, mehrereTage, setMehrereTage, bisDa, notiz, setNotiz, alsNachtrag, setAlsNachtrag, nachtragText, setNachtragText, kundeMail, setKundeMail,
+            setKundeMailBeruehrt, mailVorschlaege, fehler, setFehler, rueckmeldung, speichert, speichern,
+            aufgeklappt: pcAufgeklappt, setAufgeklappt: setPcAufgeklappt,
+          }}
+          liste={{
+            offene, erledigte, lokal, baustellen, zeigeErledigte, setZeigeErledigte, listeFehler, nachtraege, heuteIso, hervor,
+            anpassenOeffnen, pdfOeffnen, ohneRegieErledigen, normalGemeldet, meldungenGeladen, offenId: pcOffenId, setOffenId: setPcOffenId,
+          }}
+          teile={{ merkmale, quelle, aktionen, neuSendenBox, erledigenBox, loeschLeiste, unterschriftZeile }}
+        />
+      </Shell>
+    );
+  }
+
   return (
     <Shell zurueck>
       <div className="space-y-6">
@@ -822,11 +1017,7 @@ export function Zusatzauftrag() {
 
             {sichtbar.map((a) => {
               const KanalIcon = KANAL_ICON[a.kanal] ?? Phone;
-              const offen = a.stand === 'bestellt' || a.stand === 'gemeldet';
-              // Nachtrag (0063): vor der Unterschrift ist der Auftrag nicht freigegeben
-              const n = nachtraege[a.id];
-              const vorUnterschrift = a.stand === 'wartet_unterschrift' || a.stand === 'abgelehnt';
-              const unterschrieben = a.nachtrag_stand === 'unterschrieben';
+              const { n, vorUnterschrift } = merkmale(a);
               const standText = a.stand === 'wartet_unterschrift' && a.nachtrag_stand === 'entwurf' ? 'noch nicht gesendet'
                 : !regie && a.stand === 'erledigt_ohne_regie' ? 'erledigt' : (STAND_LABEL[a.stand] ?? a.stand);
               return (
@@ -857,119 +1048,19 @@ export function Zusatzauftrag() {
                       {/* Ohne Regie ist der Auftrag eine Notiz — kein Fortschritt über Rapport und Kunde */}
                       {regie && a.stand !== 'erledigt_ohne_regie' && !vorUnterschrift && <Fortschritt stand={a.stand} />}
                       {vorUnterschrift && <NachtragStand a={a} n={n} />}
-                      {unterschrieben && n?.unterschrieben_am && (
-                        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-good-deep">
-                          <span><Check size={13} strokeWidth={3} className="-mt-0.5 mr-1 inline" aria-hidden="true" />Unterschrieben von <strong className="font-semibold">{n.unterschrieben_von}</strong> · {zeitCh(n.unterschrieben_am)} Uhr</span>
-                          {n.pdf_pfad && <button type="button" onClick={() => void pdfOeffnen(n.pdf_pfad as string)} className="font-semibold text-steel">PDF ›</button>}
-                        </p>
-                      )}
+                      {unterschriftZeile(a)}
                     </div>
                   </div>
 
-                  {neuSenden?.id === a.id && (
-                    <div className="mx-4 mb-3 space-y-2 rounded-[12px] bg-ground p-3">
-                      <label className="lbl" htmlFor={`neu-text-${a.id}`}>Text für den Kunden</label>
-                      <textarea id={`neu-text-${a.id}`} value={neuSenden.text} onChange={(e) => setNeuSenden({ ...neuSenden, text: e.target.value })} rows={3} maxLength={1000} className="field resize-none" />
-                      <label className="lbl" htmlFor={`neu-mail-${a.id}`}>E-Mail des Kunden</label>
-                      <input id={`neu-mail-${a.id}`} type="email" value={neuSenden.mail} onChange={(e) => setNeuSenden({ ...neuSenden, mail: e.target.value })} className="field" />
-                      {neuSendenFehler && <p className="text-xs font-semibold text-accent-deep" role="alert">{neuSendenFehler}</p>}
-                      <div className="flex items-center justify-end gap-2">
-                        <button type="button" onClick={() => { setNeuSenden(null); setNeuSendenFehler(''); }} className="text-xs font-semibold text-ink3 hover:text-ink">Abbrechen</button>
-                        <button type="button" disabled={sendetNeu === a.id} onClick={() => void nochmalsSenden(a, neuSenden.text, neuSenden.mail)}
-                          className="rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-accent-deep disabled:opacity-60">
-                          {sendetNeu === a.id ? 'Sendet …' : 'Neu senden'}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {erledigen === a.id && (
-                    <div className="mx-4 mb-3 space-y-2 rounded-[12px] bg-ground p-3">
-                      <p className="text-xs font-semibold">{regie ? 'Warum gibt es keine Regie?' : 'Warum fällt der Auftrag weg?'}</p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {GRUENDE.map(([code, text]) => (
-                          <button key={code} type="button" onClick={() => void ohneRegieErledigen(a, code)} className="chip text-xs">{text}</button>
-                        ))}
-                      </div>
-                      <button type="button" onClick={() => setErledigen(null)} className="text-xs text-ink3">Abbrechen</button>
-                    </div>
-                  )}
+                  {neuSendenBox(a)}
+                  {erledigenBox(a)}
 
                   {/* Fusszeile: woher der Stand kommt (benannte Quelle statt Urteil) und der eine Handgriff */}
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line bg-surface-2/40 px-4 py-2.5 text-xs">
-                    <span className="min-w-0 text-ink3">
-                      {a.stand === 'gemeldet' && a.gemeldet_am && (
-                        <>
-                          gemeldet am {kurz(ausIso(a.gemeldet_am))}{a.gemeldet_von_team ? ` von ${a.gemeldet_von_team}` : ''} ·{' '}
-                          {meldungLinks[a.id]
-                            ? <Link to={meldungLinks[a.id]} className="font-semibold text-steel" title="Meldung ansehen und Regierapport vorrechnen">Meldung ansehen ›</Link>
-                            : <Link to={`/cockpit?woche=${a.gemeldet_am}&tag=${a.gemeldet_am}`} className="font-semibold text-steel">in der Wochenübersicht ansehen ›</Link>}
-                        </>
-                      )}
-                      {(a.stand === 'im_regierapport' || a.stand === 'beim_kunden' || a.stand === 'bestaetigt') && a.regierapport_id && (
-                        <Link to={`/regie/${a.regierapport_id}`} className="font-semibold text-steel">Regierapport {a.regierapport_nummer ?? ''} ›</Link>
-                      )}
-                      {a.stand === 'bestellt' && normalGemeldet[a.id] && (
-                        <>
-                          {normalGemeldet[a.id].team} hat am {kurz(ausIso(normalGemeldet[a.id].datum))} hier gemeldet — ohne Überstunden ·{' '}
-                          <Link to={normalGemeldet[a.id].link} className="font-semibold text-steel" title="Meldung ansehen: Zusatzarbeit gemacht?">Meldung ansehen ›</Link>
-                        </>
-                      )}
-                      {a.stand === 'bestellt' && !normalGemeldet[a.id] && a.ohne_meldung && (
-                        <span className="font-semibold text-amber-deep">{istZeitraum(a.geplant_fuer, a.geplant_bis) ? 'Geplante Tage vorbei' : 'Geplanter Tag vorbei'}, noch keine Meldung vom Team — nachfragen?</span>
-                      )}
-                      {a.stand === 'bestellt' && !normalGemeldet[a.id] && !a.ohne_meldung && <>wartet auf die Meldung des Teams</>}
-                      {a.stand === 'erledigt_ohne_regie' && (
-                        <>{GRUND_LABEL[a.erledigt_grund ?? ''] ?? a.erledigt_grund}{a.erledigt_am ? ` · ${kurz(new Date(a.erledigt_am))}` : ''}</>
-                      )}
-                      {vorUnterschrift && <>Erst mit der Unterschrift fürs Team freigegeben</>}
-                    </span>
-                    <span className="ml-auto flex shrink-0 items-center gap-1.5">
-                      {/* Unterschriebener Nachtrag bleibt als Beleg — kein Löschen (die Datenbank lehnt es auch ab) */}
-                      {!a.regierapport_id && !unterschrieben && loeschFrage !== a.id && (
-                        <button type="button" onClick={() => { setLoeschFrage(a.id); setLoeschFehler(''); }} aria-label="Auftrag löschen" title="Auftrag löschen"
-                          className="grid h-8 w-8 place-items-center rounded-full text-ink3 transition hover:bg-accent-soft hover:text-accent-deep">
-                          <Trash2 size={15} aria-hidden="true" />
-                        </button>
-                      )}
-                      {vorUnterschrift && neuSenden?.id !== a.id && (
-                        a.nachtrag_stand === 'entwurf' ? (
-                          <button type="button" disabled={sendetNeu === a.id} onClick={() => void nochmalsSenden(a)}
-                            className="rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-accent-deep disabled:opacity-60">
-                            {sendetNeu === a.id ? 'Sendet …' : 'An den Kunden senden'}
-                          </button>
-                        ) : (
-                          <button type="button" onClick={() => { setNeuSendenFehler(''); setNeuSenden({ id: a.id, text: a.notiz ?? '', mail: n?.kunde_email ?? a.kunde_email ?? '' }); }}
-                            className={a.stand === 'abgelehnt'
-                              ? 'rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-accent-deep'
-                              : 'rounded-full px-2.5 py-1.5 font-semibold text-steel transition hover:bg-steel-soft'}>
-                            {a.stand === 'abgelehnt' ? 'Anpassen und neu senden' : 'nochmals senden …'}
-                          </button>
-                        )
-                      )}
-                      {(offen || vorUnterschrift) && erledigen !== a.id && neuSenden?.id !== a.id && (
-                        <button type="button" onClick={() => setErledigen(a.id)} className="rounded-full px-2.5 py-1.5 font-medium text-ink3 transition hover:bg-surface-2 hover:text-ink">{regie ? 'erledigt ohne Regie …' : 'anderer Grund …'}</button>
-                      )}
-                      {/* Ohne Regie: abhaken mit einem Klick */}
-                      {!regie && offen && erledigen !== a.id && (
-                        <button type="button" onClick={() => void ohneRegieErledigen(a, 'sorba')} className="inline-flex items-center gap-1 rounded-full bg-good px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-good-deep">
-                          <Check size={13} strokeWidth={3} aria-hidden="true" />Erledigt
-                        </button>
-                      )}
-                      {a.stand === 'erledigt_ohne_regie' && (
-                        <button type="button" onClick={() => void wiederOeffnen(a)} className="rounded-full px-2.5 py-1.5 font-semibold text-steel transition hover:bg-steel-soft">wieder öffnen</button>
-                      )}
-                    </span>
+                    <span className="min-w-0 text-ink3">{quelle(a)}</span>
+                    <span className="ml-auto flex shrink-0 items-center gap-1.5">{aktionen(a)}</span>
                   </div>
-                  {loeschFrage === a.id && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-accent/30 bg-accent-soft px-4 py-2.5 text-xs">
-                      <span className="font-semibold text-accent-deep">{loeschFehler || 'Diesen Auftrag löschen? Das lässt sich nicht rückgängig machen.'}</span>
-                      <span className="flex items-center gap-2">
-                        <button type="button" onClick={() => { setLoeschFrage(null); setLoeschFehler(''); }} className="font-semibold text-ink3 hover:text-ink">Abbrechen</button>
-                        <button type="button" onClick={() => void loeschen(a)} className="rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white shadow-sm hover:bg-accent-deep">Löschen</button>
-                      </span>
-                    </div>
-                  )}
+                  {loeschLeiste(a)}
                 </article>
               );
             })}
@@ -981,13 +1072,13 @@ export function Zusatzauftrag() {
   );
 }
 
-const KANAL_ICON: Record<string, LucideIcon> = { telefon: Phone, mail: Mail, vor_ort: MapPin };
-const TAETIGKEIT_ICON: Record<string, LucideIcon> = {
+export const KANAL_ICON: Record<string, LucideIcon> = { telefon: Phone, mail: Mail, vor_ort: MapPin };
+export const TAETIGKEIT_ICON: Record<string, LucideIcon> = {
   versetzen: MoveHorizontal, ergaenzen: SquarePlus, reparieren: Wrench, teilabbau: SquareMinus, reinigen: Sparkles, anderes: Ellipsis,
 };
 
 /** Wo der Nachtrag steht, solange der Kunde nicht unterschrieben hat (0063). */
-function NachtragStand({ a, n }: { a: Auftrag; n: NachtragInfo | undefined }) {
+export function NachtragStand({ a, n }: { a: Auftrag; n: NachtragInfo | undefined }) {
   if (a.stand === 'abgelehnt') {
     return (
       <div className="mt-2.5 rounded-[12px] bg-amber-soft px-3 py-2 text-xs text-amber-deep">
@@ -1047,7 +1138,7 @@ const STUFEN: { stand: Auftrag['stand']; label: string }[] = [
 ];
 
 /** Wo der Auftrag steht — fünf Stufen, die erreichten ausgefüllt. */
-function Fortschritt({ stand, stufen = STUFEN }: { stand: Auftrag['stand']; stufen?: typeof STUFEN }) {
+export function Fortschritt({ stand, stufen = STUFEN }: { stand: Auftrag['stand']; stufen?: typeof STUFEN }) {
   const erreicht = stufen.findIndex((s) => s.stand === stand);
   const fertig = erreicht === stufen.length - 1;
   return (
