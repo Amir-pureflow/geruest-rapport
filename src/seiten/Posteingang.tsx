@@ -51,7 +51,7 @@ function abonnierenBreite(cb: () => void) {
 }
 const istBreit = () => window.matchMedia(BREIT).matches;
 
-function Zeile({ e, an, heuteIso, jetzt, onWahl }: { e: Eintrag; an: boolean; heuteIso: string; jetzt: Date; onWahl: (e: Eintrag) => void }) {
+function Zeile({ e, an, zweiSpalten, heuteIso, jetzt, onWahl }: { e: Eintrag; an: boolean; zweiSpalten: boolean; heuteIso: string; jetzt: Date; onWahl: (e: Eintrag) => void }) {
   const t = eintragText(e, heuteIso);
   const neu = istNeu(e);
   const zeile = einzeiler(e, t);
@@ -66,10 +66,14 @@ function Zeile({ e, an, heuteIso, jetzt, onWahl }: { e: Eintrag; an: boolean; he
       >
         <ZeichenFeld e={e} />
         <span className="min-w-0 flex-1">
-          {/* Zeilenhöhe wie im Konzept (Titel 13.5 px auf 19 px Zeile) */}
-          <span className="flex h-[19px] min-w-0 items-center">
-            <span className={'truncate text-[13.5px] text-ink ' + (neu ? 'font-semibold' : 'font-medium')}>{t.titel}</span>
-            {neu && <span className="pe-neu" role="img" aria-label="neu" />}
+          {/* Titel darf umbrechen (E-18): am Handy bis 3, am PC bis 2 Zeilen — sonst fehlt das Wichtige («… korri…»).
+              Zeilenhöhe wie im Konzept (13.5 px auf 19 px); der rote Punkt steht hinter dem letzten Wort */}
+          <span className={'block text-[13.5px] leading-[19px] text-ink ' + (zweiSpalten ? 'line-clamp-2 ' : 'line-clamp-3 ') + (neu ? 'font-semibold' : 'font-medium')}>
+            {neu ? (() => {
+              // Punkt hängt am letzten Wort — sonst rutscht er allein in die nächste Zeile
+              const i = t.titel.lastIndexOf(' ');
+              return <>{t.titel.slice(0, i + 1)}<span className="whitespace-nowrap">{t.titel.slice(i + 1)}<span className="pe-neu align-[1px]" role="img" aria-label="neu" /></span></>;
+            })() : t.titel}
           </span>
           {zeile && (
             // Chat: Nachricht bleibt wie geschrieben (auch in der albanischen Oberfläche)
@@ -117,14 +121,14 @@ function Vorschau({ e, heuteIso, jetzt, onZiel }: { e: Eintrag | null; heuteIso:
           </p>
         )}
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex items-center gap-4">
         <button type="button" onClick={() => onZiel(t.ziel)}
-          className="cta !inline-block !w-auto !rounded-[12px] !px-[18px] !py-[10px] !text-[13.5px] !tracking-normal ![background:var(--color-accent)] !shadow-none hover:!shadow-[0_10px_22px_-10px_rgb(224_48_30/0.6)]">
+          className="cta !inline-block !w-auto shrink-0 whitespace-nowrap !rounded-[12px] !px-[18px] !py-[10px] !text-[13.5px] !tracking-normal ![background:var(--color-accent)] !shadow-none hover:!shadow-[0_10px_22px_-10px_rgb(224_48_30/0.6)]">
           {naechsterSchritt(e)}
         </button>
-        {/* Gelesen wird ein Eintrag beim Wählen; erledigt setzt die Datenbank (neu gesendet, bestätigt, Ersatz eingetragen …) */}
-        <span className="inline-flex items-center gap-1.5 rounded-[12px] border border-line bg-white px-3.5 py-[10px] text-[13.5px] text-ink2">
-          <Check size={14} className={e.erledigt_am ? 'text-good' : 'text-ink3'} aria-hidden="true" />
+        {/* Zustand, kein Knopf: gelesen wird ein Eintrag beim Wählen; erledigt setzt die Datenbank (neu gesendet, bestätigt …) */}
+        <span className={'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] ' + (e.erledigt_am ? 'text-good-deep' : 'text-ink3')}>
+          <Check size={14} aria-hidden="true" />
           {e.erledigt_am ? 'Erledigt' : 'Gelesen'}
         </span>
       </div>
@@ -146,7 +150,7 @@ export function Posteingang() {
   const [wahlId, setWahlId] = useState<string | null>(null);
 
   const filterListe = filterDa(p.eintraege);
-  const aktiv = filter && filterListe.includes(filter) ? filter : null;
+  const aktiv = filter && filterListe.length >= 2 && filterListe.includes(filter) ? filter : null;
   useEffect(() => { if (filter && !filterListe.includes(filter)) setFilter(null); }, [filter, filterListe]);
   const gezeigt = aktiv ? p.eintraege.filter((e) => FILTER_VON[e.art] === aktiv) : p.eintraege;
   const heute = gezeigt.filter((e) => istVonHeute(e, jetzt));
@@ -170,7 +174,7 @@ export function Posteingang() {
     <section aria-label={titel}>
       <h2 className="px-[18px] pt-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink3">{titel}</h2>
       <ul>
-        {liste.map((e) => <Zeile key={e.id} e={e} an={gewaehlt?.id === e.id} heuteIso={heuteIso} jetzt={jetzt} onWahl={waehlen} />)}
+        {liste.map((e) => <Zeile key={e.id} e={e} an={gewaehlt?.id === e.id} zweiSpalten={zweiSpalten} heuteIso={heuteIso} jetzt={jetzt} onWahl={waehlen} />)}
       </ul>
     </section>
   );
@@ -189,7 +193,8 @@ export function Posteingang() {
             </button>
           )}
         </div>
-        {filterListe.length > 0 && (
+        {/* Filter erst ab zwei Arten (Monteur mit nur «Team»-Einträgen braucht keinen Filter) */}
+        {filterListe.length >= 2 && (
           <div className="mt-2.5 flex flex-wrap gap-1" role="group" aria-label="Filter">
             {([null, ...filterListe] as (PostFilter | null)[]).map((f) => (
               <button key={f ?? 'alle'} type="button" aria-pressed={aktiv === f} onClick={() => setFilter(f)}

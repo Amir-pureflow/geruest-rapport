@@ -100,6 +100,13 @@ describe('Teamkarten neben der Karte (T-23, Konzept C)', () => {
     expect(liveStatus(true, s(16), jetzt)).toEqual({ art: 'aus', text: 'kein Standort' }); // veraltet
   });
 
+  it('Standorte nicht geladen (offline, Fehler, noch am Laden): kein Status — nie «kein Standort» für alle (E-19)', () => {
+    const jetzt = Date.parse('2026-12-04T09:00:00Z');
+    expect(liveStatus(true, undefined, jetzt, false)).toBeNull();
+    expect(liveStatus(true, { pausiert: false, lat: 46.9, lon: 7.4, zeit: new Date(jetzt).toISOString() }, jetzt, false)).toBeNull();
+    expect(liveStatus(true, undefined, jetzt, true)).toEqual({ art: 'aus', text: 'kein Standort' });
+  });
+
   it('Teamfarbe wie im Konzept (Team 2 blau … Team 5 lila), Kürzel «T2»', () => {
     expect(['Team 2', 'Team 3', 'Team 4', 'Team 5'].map(teamTon)).toEqual(['#2b6cb0', '#1f9d55', '#d9930f', '#7c5cc4']);
     expect(TEAM_TOENE).toContain(teamTon('Montage Nord'));

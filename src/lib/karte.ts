@@ -107,14 +107,19 @@ export function beginnText(beginn: number | null | undefined, firmaBeginn: numbe
   return `Beginn ${uhrzeit(beginn ?? firmaBeginn)}`;
 }
 
-/** Live-Status in der untersten Zeile der Teamkarte — nur mit `funk_standort` (sonst null = Zeile ohne Status). */
+/**
+ * Live-Status in der untersten Zeile der Teamkarte — nur mit `funk_standort` (sonst null = Zeile ohne Status).
+ * `bekannt` = die Standorte sind geladen und ohne Fehler. Sonst (noch nicht geladen, offline, Fehler) ebenfalls null:
+ * sonst stünde bei jedem Team «kein Standort», obwohl wir es nicht wissen (E-19).
+ */
 export type LiveStatus = { art: 'live'; text: string } | { art: 'pause'; text: string } | { art: 'aus'; text: string };
 export function liveStatus(
   mitStandort: boolean,
   s: { pausiert: boolean; zeit: string; lat: number | null; lon: number | null } | undefined,
   jetzt: number,
+  bekannt = true,
 ): LiveStatus | null {
-  if (!mitStandort) return null;
+  if (!mitStandort || !bekannt) return null;
   if (!s) return { art: 'aus', text: 'kein Standort' };
   if (s.pausiert) return { art: 'pause', text: 'pausiert' };
   if (s.lat === null || s.lon === null || veraltet(s.zeit, jetzt)) return { art: 'aus', text: 'kein Standort' };

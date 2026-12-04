@@ -138,15 +138,18 @@ export function Karte() {
   const mitStandort = funktion('standort') && tag === heuteIso;
   const [standorte, setStandorte] = useState<TeamStandort[]>([]);
   const [standortFehler, setStandortFehler] = useState<string | null>(null);
+  // Erst nach dem ersten erfolgreichen Laden weiss die Liste, wer keinen Standort hat (E-19)
+  const [standortGeladen, setStandortGeladen] = useState(false);
   const [jetzt, setJetzt] = useState(() => Date.now());
   useEffect(() => {
-    if (!mitStandort) { setStandorte([]); return; }
+    if (!mitStandort) { setStandorte([]); setStandortGeladen(false); return; }
     let weg = false;
     // Demo: Beispiel-Standorte höchstens einmal je Seitenbesuch nachsetzen (sie veralten nach 15 Min. wie echte)
     let demoGesetzt = false;
     const holen = async () => {
       if (document.visibilityState !== 'visible') return;
-      let r = await standorteLaden();
+      // Netzfehler werfen in seltenen Fällen statt einen Fehler zu melden — dann gilt es als nicht geladen (E-19)
+      let r = await standorteLaden().catch(() => ({ daten: [] as TeamStandort[], fehler: 'Standorte konnten nicht geladen werden.' }));
       // Demo-Firma: sind keine (mehr) da, einmal Beispiel-Standorte bei den heutigen Baustellen setzen
       if (!weg && !r.fehler && r.daten.length === 0 && istDemoFirma() && !demoGesetzt) {
         demoGesetzt = true;
@@ -154,7 +157,8 @@ export function Karte() {
         if (!d.fehler && d.anzahl > 0) r = await standorteLaden();
       }
       if (weg) return;
-      setStandorte(r.daten);
+      // Fehler (offline …): letzten Stand behalten, der Status in den Karten fällt weg (bekannt = false)
+      if (!r.fehler) { setStandorte(r.daten); setStandortGeladen(true); }
       setStandortFehler(r.fehler);
       setJetzt(Date.now());
     };
@@ -230,7 +234,7 @@ export function Karte() {
               )}
               {karten.map((k) => (
                 <TeamKarteZeile key={k.key} k={k} an={auswahl === k.punkt.baustelle.id} firmaBeginn={firmaBeginn}
-                  status={liveStatus(mitStandort, standortJe.get(k.team.teamId), jetzt)}
+                  status={liveStatus(mitStandort, standortJe.get(k.team.teamId), jetzt, standortGeladen && !standortFehler)}
                   onWahl={() => setAuswahl(auswahl === k.punkt.baustelle.id ? null : k.punkt.baustelle.id)} />
               ))}
               {ohneOrt.length > 0 && (
