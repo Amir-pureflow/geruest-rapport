@@ -48,6 +48,8 @@ export interface PcListe {
   offenId: string | null; setOffenId: (id: string | null) => void;
   /** Team hat normal (ohne Überstunden) gemeldet — dieselbe Quelle wie die Handy-Karte (E-25) */
   normalGemeldet: Record<string, { datum: string; team: string; link: string }>;
+  /** E-28: erst nach dem Laden der Meldungen einen Meldungshinweis zeigen */
+  meldungenGeladen: boolean;
   anpassenOeffnen: (a: Auftrag, n: NachtragInfo | undefined) => void;
   pdfOeffnen: (pfad: string) => Promise<void>;
   ohneRegieErledigen: (a: Auftrag, grund: string) => Promise<void>;
@@ -211,6 +213,8 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
   const spalten = 4 + (xl ? 1 : 0) + (xl && mitUnterschrift ? 1 : 0);
   const vorschlag = f.gewaehlt?.kunde?.ansprechperson?.trim() ?? '';
   const bsOffen = f.treffer.length > 0 && !bsZu;
+  // Nach der Wahl weiter zum nächsten Feld (E-28) — das Suchfeld verschwindet, der Fokus fiele sonst auf die Seite
+  const waehleBaustelle = (b: Baustelle) => { f.setGewaehlt(b); setBsAktiv(-1); requestAnimationFrame(() => document.getElementById('taetigkeit')?.focus()); };
   const werOffen = werFokus && !werZu && !!vorschlag && f.besteller.trim() !== vorschlag;
 
   return (
@@ -242,13 +246,13 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
               <div className="relative">
                 {/* Combobox (E-27): Pfeile wählen, Enter übernimmt, Esc schliesst die Trefferliste; der Fokus bleibt im Feld */}
                 <input id="baustelle-suche" value={f.suche} onChange={(e) => { f.setSuche(e.target.value); setBsZu(false); setBsAktiv(-1); }}
-                  placeholder={xl ? 'Name, Strasse, Konto-Nr.' : 'Baustelle suchen …'} className="field" autoComplete="off"
+                  placeholder={xl ? 'Name, Strasse, Konto-Nr.' : 'Baustelle …'} className="field" autoComplete="off"
                   role="combobox" aria-autocomplete="list" aria-expanded={bsOffen} aria-controls="baustelle-treffer"
                   aria-activedescendant={bsOffen && bsAktiv >= 0 ? `baustelle-treffer-${bsAktiv}` : undefined}
                   onBlur={() => setBsZu(true)} onFocus={() => setBsZu(false)}
                   onKeyDown={(e) => {
                     if (e.key === 'Escape' && bsOffen) { e.preventDefault(); setBsZu(true); setBsAktiv(-1); return; }
-                    if (e.key === 'Enter' && bsOffen && bsAktiv >= 0 && bsAktiv < f.treffer.length) { e.preventDefault(); f.setGewaehlt(f.treffer[bsAktiv]); setBsAktiv(-1); return; }
+                    if (e.key === 'Enter' && bsOffen && bsAktiv >= 0 && bsAktiv < f.treffer.length) { e.preventDefault(); waehleBaustelle(f.treffer[bsAktiv]); return; }
                     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
                     e.preventDefault();
                     if (!bsOffen) { setBsZu(false); return; }
@@ -260,7 +264,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
                     className="absolute left-0 top-full z-30 mt-1.5 w-full min-w-[340px] overflow-hidden rounded-[14px] border border-line bg-white shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
                     {f.treffer.map((b, i) => (
                       <li key={b.id} id={`baustelle-treffer-${i}`} role="option" aria-selected={i === bsAktiv}
-                        onMouseDown={(e) => e.preventDefault()} onClick={() => { f.setGewaehlt(b); setBsAktiv(-1); }} onMouseEnter={() => setBsAktiv(i)}
+                        onMouseDown={(e) => e.preventDefault()} onClick={() => waehleBaustelle(b)} onMouseEnter={() => setBsAktiv(i)}
                         className={'flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left text-sm ' + (i === bsAktiv ? 'bg-ground' : '')}>
                         <span className="knr">{b.konto_nr}</span>
                         <span className="truncate font-medium">{b.bezeichnung}</span>
@@ -462,7 +466,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
               const baustelle = a.baustelle_bezeichnung ?? a.konto_nr;
               const termin = auftragTermin(a.geplant_fuer, a.geplant_bis, l.heuteIso);
               // E-25: dieselbe Quelle wie die Handy-Karte — «keine Meldung» nur ohne jede Meldung
-              const meldung = meldungHinweis(a.stand, a.ohne_meldung, l.normalGemeldet[a.id], istZeitraum(a.geplant_fuer, a.geplant_bis));
+              const meldung = meldungHinweis(a.stand, a.ohne_meldung, l.normalGemeldet[a.id], istZeitraum(a.geplant_fuer, a.geplant_bis), l.meldungenGeladen);
               const unterschrift = unterschrieben && n?.unterschrieben_von ? (
                 <span className="inline-flex flex-col items-start">
                   <span className="inline-flex max-w-full items-center gap-1 whitespace-nowrap text-[13px] text-good-deep" title={`Unterschrieben von ${n.unterschrieben_von}`}>

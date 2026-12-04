@@ -77,6 +77,11 @@ describe('meldungHinweis (E-25: dieselbe Quelle wie die Handy-Karte)', () => {
     expect(meldungHinweis('bestellt', true, null, true)?.titel).toBe('Geplante Tage vorbei, noch keine Meldung vom Team');
     expect(meldungHinweis('bestellt', false, undefined)).toBeNull();
   });
+  it('E-28: solange die Meldungen nicht geladen sind, gar kein Hinweis (weder «keine Meldung» noch «normal gemeldet»)', () => {
+    expect(meldungHinweis('bestellt', true, undefined, false, false)).toBeNull();
+    expect(meldungHinweis('bestellt', false, normal, false, false)).toBeNull();
+    expect(meldungHinweis('bestellt', true, undefined, false, true)?.text).toBe('keine Meldung');
+  });
   it('normale Meldung zählt nur bei «bestellt» (bei «gemeldet» steht die Überstunden-Meldung schon im Stand)', () => {
     expect(meldungHinweis('gemeldet', false, normal)).toBeNull();
   });

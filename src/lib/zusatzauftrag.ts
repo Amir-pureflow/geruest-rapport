@@ -101,11 +101,14 @@ export function kurzName(name: string): string {
 /**
  * Hinweis zur Meldung in der PC-Tabelle (T-26, E-25) — dieselbe Quelle wie die Handy-Karte: Hat das Team ab dem
  * geplanten Tag auf der Baustelle normal gemeldet (ohne Überstunden, `normal`), steht ruhig «normal gemeldet 3.12.» (passt in die feste Spalte; der Tooltip nennt Team und «ohne Überstunden»). «keine
- * Meldung» (bernstein) nur, wenn wirklich keine Meldung da ist.
+ * Meldung» (bernstein) nur, wenn wirklich keine Meldung da ist — und erst, wenn die Meldungen geladen sind (`geladen`).
  */
 export function meldungHinweis(
   stand: string, ohneMeldung: boolean, normal: { datum: string; team: string } | null | undefined, zeitraum = false,
+  geladen = true,
 ): { text: string; titel: string; warn: boolean } | null {
+  // E-28: Solange die Meldungen noch nicht geladen sind, gar keinen Hinweis — sonst blitzte «keine Meldung» falsch auf
+  if (!geladen) return null;
   if (stand === 'bestellt' && normal) {
     const [, m, t] = normal.datum.split('-');
     const tag = `${Number(t)}.${Number(m)}.`;
