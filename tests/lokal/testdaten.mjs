@@ -51,6 +51,8 @@ export async function testdatenAnlegen() {
       delete from storage.objects where bucket_id = 'anhaenge' and (name like 'baustellen/${F.A.baustelle}/%' or name like 'baustellen/${F.B.baustelle}/%');
     exception when others then null; end $$;
     delete from posteingang where firma_id in ('${F.A.firma}','${F.B.firma}');
+    do $$ begin if to_regclass('public.standort') is not null then
+      delete from standort where firma_id in ('${F.A.firma}','${F.B.firma}'); end if; end $$;
     delete from zusatzauftrag where firma_id in ('${F.A.firma}','${F.B.firma}');
     delete from zeiteintrag where firma_id in ('${F.A.firma}','${F.B.firma}');
     delete from tagesmeldung where firma_id in ('${F.A.firma}','${F.B.firma}');

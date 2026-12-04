@@ -7,6 +7,7 @@ import { abmelden, ungesendet } from '../lib/konto';
 import { eigeneFirma } from '../lib/einstellungen';
 import { empfaengerFuer, usePosteingang } from '../lib/posteingang';
 import { SpracheKnopf } from './SpracheKnopf';
+import { StandortTeilen } from './StandortTeilen';
 
 /**
  * Bildmarke: Gerüst als Netz — zwei Stiele, zwei Lagen, eine Strebe, und an den Knoten leuchtende Punkte
@@ -395,6 +396,9 @@ export function Shell({
               {wechsel}
             </span>
           </div>
+          {/* Live-Standort (T-20, 0067): nur Teamgerät (Ansicht Chefmonteur) und nur mit Schalter — sonst nicht eingebunden,
+              kein Code fragt dann den Ort ab. Sitzt im klebenden Kopf: «wird geteilt» bleibt beim Scrollen sichtbar. */}
+          {ansicht === 'chef' && funktion('standort') && <StandortTeilen />}
           {buero && nav && (
             /* iPad hochkant: alle Bereiche in einer Leiste, quer scrollbar — am Handy reichen die Karten der Startseite, am PC die Seitenleiste */
             <nav className="hidden border-t border-line/70 md:block lg:hidden" aria-label="Bereiche">

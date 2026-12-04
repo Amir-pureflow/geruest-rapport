@@ -12,6 +12,7 @@
  */
 import { supabase } from './supabase';
 import { NORMALTAG_MIN } from './datum';
+import { FEIERABEND_STANDARD, gueltigerFeierabend, type Fenster } from './standort';
 import { ARBEITSTAG_STANDARD, ZNUENI_STANDARD, gueltigerArbeitstag, markiertePersonen, pausePasst, uhrzeit, type Arbeitstag, type Znueni } from './zeiten';
 
 export interface Einstellungen {
@@ -48,6 +49,8 @@ export interface Einstellungen {
   /** Mittag von–bis in Minuten (0047), unbezahlt, im Teamgerät als Lücke vorgegeben. Standard 720–780 = 12:00–13:00. */
   mittagVonMin: number;
   mittagBisMin: number;
+  /** Feierabend in Minuten (Migration 0067): bis dann teilt das Teamgerät den Live-Standort. Standard 1080 = 18:00. */
+  feierabendMin: number;
   /**
    * Zusatzfunktionen (Migration 0061, 03.12.2026): so, wie sie in der Datenbank stehen. Abfragen immer über
    * `funktion()` — dort gilt auch, dass Unterschrift und Nachtrag nur mit Regie wirken.
@@ -88,6 +91,7 @@ export const STANDARD: Einstellungen = {
   znueniVonMin: ZNUENI_STANDARD.von, znueniBisMin: ZNUENI_STANDARD.bis, znueniImmer: false, lieferwagenTagRp: null,
   notizPflichtAbMin: NOTIZ_PFLICHT_STANDARD,
   arbeitsbeginnMin: ARBEITSTAG_STANDARD.beginn, mittagVonMin: ARBEITSTAG_STANDARD.mittagVon, mittagBisMin: ARBEITSTAG_STANDARD.mittagBis,
+  feierabendMin: FEIERABEND_STANDARD,
   funktionen: FUNKTIONEN_AUS,
 };
 
@@ -151,6 +155,7 @@ const SPALTE = {
   arbeitsbeginnMin: 'arbeitsbeginn_min',
   mittagVonMin: 'mittag_von_min',
   mittagBisMin: 'mittag_bis_min',
+  feierabendMin: 'feierabend_min',
 } as const;
 
 /** Kam der Arbeitstag (Beginn, Mittag) aus der Datenbank? `false` = Migration 0047 fehlt, es gilt 7:00 / 12–13. */
@@ -166,6 +171,8 @@ let normaltagGelesen: boolean | null = null;
 let markierenGelesen: boolean | null = null;
 /** Kamen die Zusatzfunktionen aus der Datenbank? `false` = Migration 0061 fehlt, alle sind aus. */
 let funktionenGelesen: boolean | null = null;
+/** Kam der Feierabend (Live-Standort) aus der Datenbank? `false` = Migration 0067 fehlt, es gilt 18:00. */
+let feierabendGelesen: boolean | null = null;
 
 let zwischenspeicher: Einstellungen = lesenLokal();
 /** Hat die Datenbank beim letzten Versuch geliefert? null = noch nicht versucht oder offline. */
@@ -226,6 +233,7 @@ function lesenLokal(): Einstellungen {
           notizPflichtAbMin: gueltigeNotizSchwelle(x.notizPflichtAbMin) === undefined ? NOTIZ_PFLICHT_STANDARD : gueltigeNotizSchwelle(x.notizPflichtAbMin) as number | null,
           // Zwischenspeicher von vor 0061 kennt sie nicht → alle aus
           funktionen: funktionenAus(x.funktionen),
+          feierabendMin: gueltigerFeierabend(x.feierabendMin) ?? FEIERABEND_STANDARD,
         }
       : STANDARD;
   } catch {
@@ -264,6 +272,19 @@ export function markierenAusDatenbank(): boolean | null {
 /** Arbeitstag dieser Firma (0047): Arbeitsbeginn und Mittag — Vorgabe, Zeilennamen und Mittag-Hinweis im Teamgerät. */
 export function arbeitstag(): Arbeitstag {
   return arbeitstagAus(zwischenspeicher);
+}
+
+/**
+ * Fenster für den Live-Standort (0067): Arbeitsbeginn (0047) bis Feierabend der Firma. Gilt nur an Arbeitstagen —
+ * das prüft `imFenster()` in standort.ts; die Datenbank prüft dasselbe noch einmal.
+ */
+export function standortFenster(): Fenster {
+  return { beginn: arbeitstag().beginn, feierabend: gueltigerFeierabend(zwischenspeicher.feierabendMin) ?? FEIERABEND_STANDARD };
+}
+
+/** Stand der Feierabend in der Datenbank? `false` = Migration 0067 fehlt noch. */
+export function feierabendAusDatenbank(): boolean | null {
+  return feierabendGelesen;
 }
 
 /** Stand der Arbeitstag in der Datenbank? `false` = Migration 0047 fehlt noch. */
@@ -439,6 +460,10 @@ export async function einstellungenLaden(): Promise<Einstellungen> {
   const funktionen = fkZeile
     ? funktionenAus(fkZeile, (f) => FUNKTION_SPALTE[f])
     : fkSpalteFehlt ? FUNKTIONEN_AUS : zwischenspeicher.funktionen;
+  // Feierabend (0067, Live-Standort) für sich: fehlt die Spalte, gilt 18:00; kurz kein Netz = letzter Stand
+  const fa = await supabase.from('firma').select('feierabend_min').eq('id', r.id).limit(1);
+  const faWert = !fa.error && fa.data?.[0] ? gueltigerFeierabend((fa.data[0] as { feierabend_min: unknown }).feierabend_min) : null;
+  feierabendGelesen = faWert !== null ? true : fa.error && /fetch|network|kein Netz/i.test(fa.error.message) ? null : false;
   const neu: Einstellungen = {
     erfassung: r.modus_erfassung === 'regie' ? 'regie' : 'wochenblatt',
     sekretariat: r.modus_sekretariat === 'voll' ? 'voll' : 'stunden',
@@ -452,6 +477,7 @@ export async function einstellungenLaden(): Promise<Einstellungen> {
     lieferwagenTagRp: znZeile ? gueltigerBetrag(znZeile.lieferwagen_tag_rp) : zn.error && !/fetch|network|kein Netz/i.test(zn.error.message) ? null : zwischenspeicher.lieferwagenTagRp,
     notizPflichtAbMin: npWert !== undefined ? npWert : zwischenspeicher.notizPflichtAbMin,
     arbeitsbeginnMin: tag.beginn, mittagVonMin: tag.mittagVon, mittagBisMin: tag.mittagBis,
+    feierabendMin: faWert ?? (feierabendGelesen === null ? zwischenspeicher.feierabendMin : FEIERABEND_STANDARD),
     funktionen,
   };
   zwischenspeicher = neu;
@@ -531,6 +557,9 @@ export async function einstellungSetzen<K extends EinzelEinstellung>(feld: K, we
     }
     if (feld === 'notizPflichtAbMin' && /notiz_pflicht|does not exist|column/i.test(error.message) && !/check constraint/i.test(error.message)) {
       return 'Die Datenbank kennt «Sprachnotiz Pflicht ab» noch nicht — Migration 0046 fehlt.';
+    }
+    if (feld === 'feierabendMin' && /feierabend|does not exist|column/i.test(error.message) && !/check constraint/i.test(error.message)) {
+      return 'Die Datenbank kennt den Feierabend noch nicht — Migration 0067 fehlt.';
     }
     if ((feld === 'znueniBisMin' || feld === 'znueniImmer' || feld === 'lieferwagenTagRp') && /znueni|lieferwagen|does not exist|column/i.test(error.message) && !/check constraint/i.test(error.message)) {
       return 'Die Datenbank kennt die Pause-Einstellung noch nicht — Migration 0036 fehlt.';
