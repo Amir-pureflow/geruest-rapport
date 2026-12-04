@@ -632,6 +632,10 @@ export function vorschau(e: Eintrag, t: EintragText): { kopf: string | null; zei
     const von = text(i.person) ?? text(i.von);
     return { kopf: von ? `${von} schreibt` : null, zeilen: [text(i.text) ?? ''].filter(Boolean), konto, fuss };
   }
-  const zeilen = t.zeilen.filter((z) => z !== baustelle && !z.endsWith('→'));
+  // Baustelle steht schon unten im Fuss — auch nicht als Anfang einer Zeile («Baustelle · aufbau», Nachtrag) doppelt
+  const vorne = baustelle ? `${baustelle} · ` : null;
+  const zeilen = t.zeilen
+    .map((z) => (vorne && z.startsWith(vorne) ? z.slice(vorne.length) : z))
+    .filter((z) => z !== baustelle && !z.endsWith('→'));
   return { kopf: null, zeilen, konto, fuss };
 }

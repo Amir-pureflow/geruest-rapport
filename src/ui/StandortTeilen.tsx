@@ -135,7 +135,7 @@ export function StandortTeilen() {
   }
   // Dezent, zweitrangig neben «Pausieren»/«Wieder teilen» — in der kleinen Zeile darunter
   const aufhoerenKnopf = (
-    <button type="button" onClick={() => void aufhoeren()} className="-my-0.5 shrink-0 py-0.5 font-medium text-ink3 underline-offset-2 hover:text-ink2 hover:underline">
+    <button type="button" onClick={() => void aufhoeren()} className="-my-1 inline-flex min-h-6 shrink-0 items-center font-medium text-ink3 underline-offset-2 hover:text-ink2 hover:underline">
       Nicht mehr teilen
     </button>
   );
@@ -201,8 +201,9 @@ export function StandortTeilen() {
         <Pause size={14} className="shrink-0 text-ink3" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold text-ink">Standort pausiert</span>
-          <span className="flex items-center gap-1.5 text-[11.5px] text-ink3">
-            <span className="min-w-0 truncate">{hinweis ?? 'Das Büro sieht «pausiert» statt eures Orts.'}</span>
+          {/* Hinweis darf umbrechen — gekürzt fehlte das Wichtige («… statt eu…») */}
+          <span className="flex flex-wrap items-center gap-x-1.5 text-[11.5px] leading-snug text-ink3">
+            <span className="min-w-0">{hinweis ?? 'Das Büro sieht «pausiert» statt eures Orts.'}</span>
             <span aria-hidden="true">·</span>
             {aufhoerenKnopf}
           </span>

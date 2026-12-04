@@ -351,3 +351,16 @@ describe('Erledigt genau einmal, keine falsche Systemhandlung (E-23, E-24)', () 
     }
   });
 });
+
+describe('vorschau: Baustelle nicht doppelt', () => {
+  it('Nachtrag: Baustelle nur im Fuss, nicht am Anfang der Zeile', () => {
+    const e = {
+      id: 'n1', an: 'buero', team_id: null, mitarbeiter_id: null, art: 'nachtrag', tag: null, bezug_id: null,
+      inhalt: { baustelle: 'Skeptikerweg 1, Bern', taetigkeit: 'aufbau', ergebnis: 'abgelehnt', text: 'Hand-Test' },
+      erstellt_am: '2026-12-04T12:53:00Z', geaendert_am: '2026-12-04T12:53:00Z', erledigt_am: null, erledigt_von: null, gelesen: false,
+    } as unknown as Eintrag;
+    const v = vorschau(e, eintragText(e, '2026-12-04'));
+    expect(v.fuss).toContain('Skeptikerweg 1, Bern');
+    expect(v.zeilen.join(' ')).not.toContain('Skeptikerweg');
+  });
+});
