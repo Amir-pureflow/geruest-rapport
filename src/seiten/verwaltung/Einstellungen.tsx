@@ -780,6 +780,7 @@ const ZUSATZ_TEXTE: Record<Zusatzfunktion, { titel: string; text: string }> = {
   chat: { titel: 'Baustellen-Chat und Unterlagen', text: 'Nachrichten, Pläne und Fotos je Baustelle an einem Ort.' },
   standort: { titel: 'Live-Standort', text: 'Das Büro sieht auf der Karte, wo die Teams gerade arbeiten — nur während der Arbeitszeit, nur vom Teamgerät, ohne Verlauf.' },
   leitstand: { titel: 'Startseite als Leitstand', text: 'Am PC zeigt die Startseite des Bauführers die ganze Woche als Tabelle — je Team und Tag die Stunden, freigeben direkt dort. Handy und iPad bleiben wie bisher.' },
+  hintergrund: { titel: 'Klassischer Hintergrund', text: 'Der Seitengrund wie früher: roter Schein oben und ein feines Raster — auf allen Geräten der Firma. Karten und Knöpfe bleiben gleich.' },
 };
 
 /**

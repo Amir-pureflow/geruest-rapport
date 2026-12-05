@@ -53,6 +53,30 @@
     -webkit-font-smoothing: antialiased;
     font-feature-settings: 'cv11', 'ss01';
   }
+  /* Klassischer Hintergrund (T-40, Zusatzfunktion funk_hintergrund_alt, 0072 — Gerüst GmbH): genau der Grund von vor
+     T-34. Warmer Schleier oben (05.10.2026): Firmenrot und Bernstein, die in den Seitengrund (#f7f6f3) auslaufen. */
+  .hintergrund-alt body {
+    background:
+      radial-gradient(1400px 680px at 70% -12%, rgb(224 48 30 / 0.17), transparent 70%),
+      radial-gradient(1050px 580px at 4% -8%, rgb(217 147 15 / 0.14), transparent 64%),
+      linear-gradient(to bottom, rgb(224 48 30 / 0.05), transparent 720px),
+      #f7f6f3;
+  }
+  /* … und das feine Raster im Kopfbereich (wie technisches Millimeterpapier), das nach unten verblasst */
+  .hintergrund-alt body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 440px;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgb(26 25 23 / 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(26 25 23 / 0.045) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: linear-gradient(to bottom, black 10%, transparent);
+    mask-image: linear-gradient(to bottom, black 10%, transparent);
+  }
   h1, h2, h3 {
     letter-spacing: -0.02em;
     line-height: 1.15;

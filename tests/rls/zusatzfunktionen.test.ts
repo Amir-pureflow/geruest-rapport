@@ -1,5 +1,5 @@
 /**
- * Zusatzfunktionen je Firma (Migration 0061, Leitstand 0070): die sieben Schalter `funk_*` in `firma` stellt bei echten Firmen nur
+ * Zusatzfunktionen je Firma (Migration 0061, Leitstand 0070, Hintergrund 0072): die acht Schalter `funk_*` in `firma` stellt bei echten Firmen nur
  * PureFlow per SQL ein. Das Büro der Demo-Firma (`ist_demo`) darf sie umlegen, Chefmonteur und Monteur nie, eine fremde
  * Firma nie. Gegen die LOKALE Supabase, angemeldet so, wie die App schreibt.
  */
@@ -9,13 +9,13 @@ import { execFileSync } from 'node:child_process';
 // @ts-expect-error — .mjs ohne Typen
 import { ANON, F, PASSWORT, URL_LOKAL, konto, testdatenAnlegen } from '../lokal/testdaten.mjs';
 
-const SPALTEN = ['funk_unterschrift', 'funk_nachtrag', 'funk_material', 'funk_serien', 'funk_chat', 'funk_standort', 'funk_leitstand'] as const;
+const SPALTEN = ['funk_unterschrift', 'funk_nachtrag', 'funk_material', 'funk_serien', 'funk_chat', 'funk_standort', 'funk_leitstand', 'funk_hintergrund_alt'] as const;
 type Firma = 'A' | 'B';
 type Rolle = 'buero' | 'chef' | 'monteur';
 
 const sql = (t: string) => execFileSync('docker', ['exec', '-i', 'supabase_db_lokal', 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At'], { input: t, encoding: 'utf8' }).trim();
 const firmaId = (f: Firma): string => F[f].firma;
-/** Die sieben Schalter einer Firma (0061 + funk_leitstand aus 0070), wie sie in der Datenbank stehen: «tffffff». */
+/** Die acht Schalter einer Firma (0061 + funk_leitstand aus 0070 + funk_hintergrund_alt aus 0072), wie sie in der Datenbank stehen: «tfffffff». */
 const stand = (f: Firma) => sql(`select ${SPALTEN.map((s) => `(case when ${s} then 't' else 'f' end)`).join('||')} from firma where id='${firmaId(f)}';`);
 const allesAus = () => sql(`update firma set ${SPALTEN.map((s) => `${s}=false`).join(',')} where id in ('${F.A.firma}','${F.B.firma}');`);
 const demo = (f: Firma, an: boolean) => sql(`update firma set ist_demo=${an} where id='${firmaId(f)}';`);
@@ -51,7 +51,7 @@ afterAll(() => {
 });
 
 describe('Spalten und Standard', () => {
-  it('sieben Spalten (0061 + 0070), boolean, nicht leer, Standard aus', () => {
+  it('acht Spalten (0061 + 0070 + 0072), boolean, nicht leer, Standard aus', () => {
     const zeilen = sql(`select column_name||':'||data_type||':'||is_nullable||':'||column_default from information_schema.columns
       where table_schema='public' and table_name='firma' and column_name like 'funk\\_%' order by column_name;`).split('\n');
     expect(zeilen).toEqual([...SPALTEN].sort().map((s) => `${s}:boolean:NO:false`));
@@ -67,6 +67,17 @@ describe('Spalten und Standard', () => {
     }
   });
 
+  it('0072 hat den klassischen Hintergrund nur bei der Gerüst GmbH eingeschaltet', () => {
+    expect(sql(`select string_agg(name, ',' order by name) from firma where funk_hintergrund_alt;`)).toBe('Gerüst GmbH');
+  });
+
+  it('das Büro liest den Hintergrund-Schalter über die API', async () => {
+    sql(`update firma set funk_hintergrund_alt=true where id='${F.A.firma}';`);
+    const { data, error } = await c['A.buero'].from('firma').select('funk_hintergrund_alt').eq('id', F.A.firma).single();
+    expect(error).toBeNull();
+    expect(data).toEqual({ funk_hintergrund_alt: true });
+  });
+
   it('die Büros lesen ihre eigenen Schalter über die API', async () => {
     sql(`update firma set funk_chat=true where id='${F.A.firma}';`);
     const { data, error } = await c['A.buero'].from('firma').select(SPALTEN.join(',')).eq('id', F.A.firma).single();
@@ -80,14 +91,14 @@ describe('Echte Firma: nur PureFlow per SQL', () => {
     const { error } = await umlegen(c['A.buero'], 'A', spalte, true);
     expect(error?.code).toBe('42501');
     expect(error?.message).toMatch(/nur PureFlow/);
-    expect(stand('A')).toBe('fffffff');
+    expect(stand('A')).toBe('ffffffff');
   });
 
   it('Büro kann eine eingeschaltete Funktion nicht ausschalten', async () => {
     sql(`update firma set funk_material=true where id='${F.A.firma}';`);
     const { error } = await umlegen(c['A.buero'], 'A', 'funk_material', false);
     expect(error?.code).toBe('42501');
-    expect(stand('A')).toBe('fftffff');
+    expect(stand('A')).toBe('fftfffff');
   });
 
   it('Büro ändert die übrigen Einstellungen weiter (gleicher Auslöser)', async () => {
@@ -107,7 +118,7 @@ describe('Echte Firma: nur PureFlow per SQL', () => {
 
   it('PureFlow per SQL darf', () => {
     sql(`update firma set funk_serien=true, funk_standort=true where id='${F.A.firma}';`);
-    expect(stand('A')).toBe('ffftftf');
+    expect(stand('A')).toBe('ffftftff');
   });
 });
 
@@ -120,7 +131,7 @@ describe('Demo-Firma: das Büro darf umschalten', () => {
     expect(sql(`select ${spalte} from firma where id='${F.A.firma}';`)).toBe('t');
     const aus = await umlegen(c['A.buero'], 'A', spalte, false);
     expect(aus.error).toBeNull();
-    expect(stand('A')).toBe('fffffff');
+    expect(stand('A')).toBe('ffffffff');
   });
 
   it('auch in der Demo bleiben Name und Demo-Kennzeichen gesperrt', async () => {
@@ -141,7 +152,7 @@ describe('Chefmonteur und Monteur: nie', () => {
           // Die Regel firma_rolle_aendern lässt keine Zeile durch — mit oder ohne Fehlermeldung, geändert wird nichts
           expect(error === null ? data : [], spalte).toEqual([]);
         }
-        expect(stand('A')).toBe('fffffff');
+        expect(stand('A')).toBe('ffffffff');
       });
     }
   }
@@ -156,7 +167,7 @@ describe('Fremde Firma: nie', () => {
         const { data, error } = await umlegen(c['B.buero'], 'A', spalte, true);
         expect(error === null ? data : [], `${spalte} demoA=${demoA} demoB=${demoB}`).toEqual([]);
       }
-      expect(stand('A')).toBe('fffffff');
+      expect(stand('A')).toBe('ffffffff');
     }
   });
 
@@ -170,6 +181,6 @@ describe('Fremde Firma: nie', () => {
     const anon = createClient(URL_LOKAL, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await umlegen(anon, 'A', 'funk_chat', true);
     expect(error === null ? data : [], 'anon').toEqual([]);
-    expect(stand('A')).toBe('fffffff');
+    expect(stand('A')).toBe('ffffffff');
   });
 });

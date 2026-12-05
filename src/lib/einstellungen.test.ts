@@ -90,14 +90,14 @@ beforeEach(() => {
 describe('Standard: alles aus', () => {
   it('ohne geladene Einstellungen ist jede Zusatzfunktion aus', async () => {
     const e = await laden();
-    expect(e.STANDARD.funktionen).toEqual({ unterschrift: false, nachtrag: false, material: false, serien: false, chat: false, standort: false, leitstand: false });
+    expect(e.STANDARD.funktionen).toEqual({ unterschrift: false, nachtrag: false, material: false, serien: false, chat: false, standort: false, leitstand: false, hintergrund: false });
     for (const f of e.ZUSATZFUNKTIONEN) expect(e.funktion(f)).toBe(false);
     expect(e.funktionenAusDatenbank()).toBeNull();
   });
 
   it('alle sechs in der Reihenfolge der Einstellungen-Seite', async () => {
     const e = await laden();
-    expect(e.ZUSATZFUNKTIONEN).toEqual(['unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'standort', 'leitstand']);
+    expect(e.ZUSATZFUNKTIONEN).toEqual(['unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'standort', 'leitstand', 'hintergrund']);
   });
 
   it('Zwischenspeicher von vor 0061 (ohne Feld) → alle aus, die übrigen Einstellungen bleiben', async () => {
@@ -111,7 +111,7 @@ describe('Standard: alles aus', () => {
   it('Unsinn im Zwischenspeicher zählt nicht als eingeschaltet — nur echtes true', async () => {
     h.speicher.set('firma-einstellungen', JSON.stringify({ funktionen: { chat: 'ja', serien: true, material: 1, standort: null } }));
     const e = await laden();
-    expect(e.einstellungen().funktionen).toEqual({ unterschrift: false, nachtrag: false, material: false, serien: true, chat: false, standort: false, leitstand: false });
+    expect(e.einstellungen().funktionen).toEqual({ unterschrift: false, nachtrag: false, material: false, serien: true, chat: false, standort: false, leitstand: false, hintergrund: false });
   });
 });
 
@@ -156,6 +156,39 @@ describe('Laden aus der Datenbank', () => {
     const e = await laden();
     await e.einstellungenLaden();
     expect(e.funktion('leitstand')).toBe(true);
+  });
+
+  it('Klassischer Hintergrund (0072) eingeschaltet: wirkt mit und ohne Regie, die übrigen bleiben aus', async () => {
+    h.zeile = { ...VOR_0061, ...AUS, modus_erfassung: 'wochenblatt', funk_leitstand: false, funk_hintergrund_alt: true };
+    const e = await laden();
+    await e.einstellungenLaden();
+    expect(e.funktion('hintergrund')).toBe(true);
+    expect(e.funktion('leitstand')).toBe(false);
+    expect(e.funktionenAusDatenbank()).toBe(true);
+    // Neustart offline: der Zwischenspeicher hat den Stand — kein Aufblitzen des grauen Grunds
+    h.netzWeg.select = true;
+    const nachher = await laden();
+    expect(nachher.funktion('hintergrund')).toBe(true);
+  });
+
+  it('nur 0072 fehlt: Hintergrund aus (App läuft weiter), Leitstand und 0061 bleiben gültig', async () => {
+    h.speicher.set('firma-einstellungen', JSON.stringify({ funktionen: { hintergrund: true } }));
+    h.zeile = { ...VOR_0061, ...AUS, funk_chat: true, funk_leitstand: true };
+    const e = await laden();
+    await expect(e.einstellungenLaden()).resolves.toBeTruthy();
+    expect(e.funktion('hintergrund')).toBe(false);
+    expect(e.funktion('leitstand')).toBe(true);
+    expect(e.funktion('chat')).toBe(true);
+    expect(e.funktionenAusDatenbank()).toBe(true);
+  });
+
+  it('kurz kein Netz beim Hintergrund: der letzte bekannte Stand bleibt', async () => {
+    h.speicher.set('firma-einstellungen', JSON.stringify({ funktionen: { hintergrund: true } }));
+    h.zeile = { ...VOR_0061, ...AUS, funk_leitstand: false, funk_hintergrund_alt: false };
+    h.netzWeg.funk = true;
+    const e = await laden();
+    await e.einstellungenLaden();
+    expect(e.funktion('hintergrund')).toBe(true);
   });
 
   it('Spalten fehlen (0061 nicht eingespielt): alles aus, ohne Fehler, die übrigen Einstellungen bleiben', async () => {
@@ -286,5 +319,22 @@ describe('funktionSetzen', () => {
     await e.einstellungenLaden();
     h.updateAntwort = { data: null, error: { message: "Could not find the 'funk_chat' column of 'firma' in the schema cache", code: 'PGRST204' } };
     expect(await e.funktionSetzen('chat', true)).toMatch(/Migration 0061 fehlt/);
+  });
+
+  it('Spalte des Hintergrunds fehlt: nennt 0072', async () => {
+    h.zeile = { ...VOR_0061, ...AUS, funk_leitstand: false };
+    const e = await laden();
+    await e.einstellungenLaden();
+    h.updateAntwort = { data: null, error: { message: "Could not find the 'funk_hintergrund_alt' column of 'firma' in the schema cache", code: 'PGRST204' } };
+    expect(await e.funktionSetzen('hintergrund', true)).toMatch(/Migration 0072 fehlt/);
+  });
+
+  it('Demo-Büro schaltet den Hintergrund: schreibt funk_hintergrund_alt', async () => {
+    h.zeile = { ...VOR_0061, ...AUS, funk_leitstand: false, funk_hintergrund_alt: false };
+    const e = await laden();
+    await e.einstellungenLaden();
+    expect(await e.funktionSetzen('hintergrund', true)).toBeNull();
+    expect(h.updates.at(-1)).toEqual({ funk_hintergrund_alt: true });
+    expect(e.funktion('hintergrund')).toBe(true);
   });
 });
