@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  abhakenLokal, adresseZeile, alphabetisch, betreff, favoritEinfuegen, favoritenSortieren, fehlerDeuten, fortschritt, mailLink,
+  abhakenLokal, adresseZeile, alphabetisch, bestellZeit, betreff, blaetternZiel, boardSpalten, handyStartTag, handyTage, tagTitel, zusammenfassung, favoritEinfuegen, favoritenSortieren, fehlerDeuten, fortschritt, mailLink,
   mitWarteschlange, nachTagUndBaustelle, positionenBereinigen, positionText, stand, tagKurz, tagWahl, tagWort, teilenText,
   verschieben, whatsappLink, zurueckziehbar, type Materialliste,
 } from './material';
 import { erzeugeDemoMaterial, DEMO_FAVORITEN } from './demo_material';
+import { MUSTER as SQ_M, WOERTER as SQ_W } from './albanisch_woerter';
+import { MUSTER as EN_M, WOERTER as EN_W } from './englisch_woerter';
+import { textUebersetzen } from './uebersetzer';
 import { erzeugeDemoBetrieb } from './demo';
 
 const B = { id: 'b1', konto_nr: '903673', bezeichnung: 'Fassade Monbijoustrasse', strasse: 'Monbijoustrasse 55', plz: '3007', ort: 'Bern' };
@@ -212,5 +215,129 @@ describe('Demo', () => {
   });
   it('Favoriten ohne Doppel', () => {
     expect(new Set(DEMO_FAVORITEN.map((x) => x.toLowerCase())).size).toBe(DEMO_FAVORITEN.length);
+  });
+});
+
+describe('Lager: Board, Tagesplan, Kopf (T-29)', () => {
+  const h = new Date(2026, 11, 7, 9); // Montag
+  const pos = (n: number, fertig: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, bezeichnung: `X${i}`, menge: '1', erledigt: i < fertig }));
+  const alle = [
+    liste({ id: 'ueb2', tag: '2026-12-04', erstellt_am: '2026-12-03T15:00:00Z', positionen: pos(3, 2) }),
+    liste({ id: 'ueb1', tag: '2026-12-03', erstellt_am: '2026-12-03T16:00:00Z', positionen: pos(1, 0) }),
+    liste({ id: 'h2', tag: '2026-12-07', erstellt_am: '2026-12-07T06:40:00Z', positionen: pos(5, 0) }),
+    liste({ id: 'h1', tag: '2026-12-07', erstellt_am: '2026-12-07T06:12:00Z', positionen: pos(6, 4) }),
+    liste({ id: 'm1', tag: '2026-12-08', erstellt_am: '2026-12-07T15:48:00Z', positionen: pos(7, 0) }),
+    liste({ id: 'w1', tag: '2026-12-10', erstellt_am: '2026-12-07T16:00:00Z', positionen: pos(2, 0) }),
+    liste({ id: 'e1', tag: '2026-12-04', erledigt_am: '2026-12-04T10:00:00Z', positionen: pos(2, 2) }),
+  ];
+  const offen = alle.filter((l) => !l.erledigt_am);
+
+  it('Tagesüberschrift ohne doppeltes Datum', () => {
+    expect(tagTitel('2026-12-07', h)).toEqual({ wort: 'Heute', datum: 'Mo 7.12.' });
+    expect(tagTitel('2026-12-08', h)).toEqual({ wort: 'Morgen', datum: 'Di 8.12.' });
+    expect(tagTitel('2026-12-04', h)).toEqual({ wort: 'Freitag', datum: '4.12.' });
+    expect(tagTitel('2026-12-10', h)).toEqual({ wort: 'Donnerstag', datum: '10.12.' });
+    for (const t of ['2026-12-04', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-10']) {
+      const x = tagTitel(t, h);
+      expect(x.wort).not.toBe(x.datum);
+      expect(x.wort.includes('.')).toBe(false);
+    }
+  });
+
+  it('Board: Überfällig zuerst (alle Tage vor heute), dann je Tag aufsteigend, darin nach Bestellzeit', () => {
+    const s = boardSpalten(offen, h, 'offen');
+    expect(s.map((x) => x.schluessel)).toEqual(['ueberfaellig', '2026-12-07', '2026-12-08', '2026-12-10']);
+    expect(s[0]).toMatchObject({ ueberfaellig: true, tage: ['2026-12-03', '2026-12-04'], erledigt: 2, total: 4 });
+    expect(s[0].listen.map((l) => l.id)).toEqual(['ueb1', 'ueb2']);
+    expect(s[1].listen.map((l) => l.id)).toEqual(['h1', 'h2']);
+    expect(s[1]).toMatchObject({ erledigt: 4, total: 11 });
+  });
+
+  it('Board: keine Überfällig-Spalte, wenn nichts überfällig ist', () => {
+    const s = boardSpalten(offen.filter((l) => l.tag >= '2026-12-07'), h, 'offen');
+    expect(s.some((x) => x.ueberfaellig)).toBe(false);
+    expect(s[0].schluessel).toBe('2026-12-07');
+  });
+
+  it('Board erledigt: neuester Tag zuerst, nie überfällig', () => {
+    const s = boardSpalten([...alle.filter((l) => l.erledigt_am), liste({ id: 'e2', tag: '2026-12-07', erledigt_am: 'x' })], h, 'erledigt');
+    expect(s.map((x) => x.schluessel)).toEqual(['2026-12-07', '2026-12-04']);
+    expect(s.every((x) => !x.ueberfaellig)).toBe(true);
+  });
+
+  it('Kopf zählt nur offene Listen', () => {
+    expect(zusammenfassung(alle, h)).toEqual({ listen: 6, erledigt: 6, total: 24, ueberfaellig: 2 });
+    expect(zusammenfassung([], h)).toEqual({ listen: 0, erledigt: 0, total: 0, ueberfaellig: 0 });
+  });
+
+  it('Handy: Tage mit Listen, heute immer dabei, vorbei = überfällig; Start bei heute', () => {
+    const t = handyTage(offen, h, 'offen');
+    expect(t).toEqual([
+      { tag: '2026-12-03', anzahl: 1, ueberfaellig: true },
+      { tag: '2026-12-04', anzahl: 1, ueberfaellig: true },
+      { tag: '2026-12-07', anzahl: 2, ueberfaellig: false },
+      { tag: '2026-12-08', anzahl: 1, ueberfaellig: false },
+      { tag: '2026-12-10', anzahl: 1, ueberfaellig: false },
+    ]);
+    expect(handyStartTag(t, h)).toBe('2026-12-07');
+    const leer = handyTage([], h, 'offen');
+    expect(leer).toEqual([{ tag: '2026-12-07', anzahl: 0, ueberfaellig: false }]);
+    const erl = handyTage(alle.filter((l) => l.erledigt_am), h, 'erledigt');
+    expect(erl).toEqual([{ tag: '2026-12-04', anzahl: 1, ueberfaellig: false }]);
+    expect(handyStartTag(erl, h, 'erledigt')).toBe('2026-12-04');
+  });
+
+  it('Handy blättern: zeitlich (‹ früher, › später), an den Enden gesperrt — in Offen und Erledigt', () => {
+    const t = handyTage(offen, h, 'offen');
+    expect(blaetternZiel(t, '2026-12-07', 1)).toBe('2026-12-08');
+    expect(blaetternZiel(t, '2026-12-07', -1)).toBe('2026-12-04');
+    expect(blaetternZiel(t, '2026-12-03', -1)).toBeNull();
+    expect(blaetternZiel(t, '2026-12-10', 1)).toBeNull();
+    expect(blaetternZiel(t, 'gibt-es-nicht', 1)).toBeNull();
+    // Erledigt (E-33): die Kärtchen laufen ebenfalls aufsteigend, Start beim neuesten Tag, «Nächster Tag» = später
+    const erl = handyTage([
+      liste({ id: 'a', tag: '2026-12-02', erledigt_am: 'x' }),
+      liste({ id: 'b', tag: '2026-12-07', erledigt_am: 'x' }),
+      liste({ id: 'c', tag: '2026-12-04', erledigt_am: 'x' }),
+    ], h, 'erledigt');
+    expect(erl.map((x) => x.tag)).toEqual(['2026-12-02', '2026-12-04', '2026-12-07']);
+    const start = handyStartTag(erl, h, 'erledigt');
+    expect(start).toBe('2026-12-07');
+    expect(blaetternZiel(erl, start, 1)).toBeNull();
+    expect(blaetternZiel(erl, start, -1)).toBe('2026-12-04');
+    expect(blaetternZiel(erl, '2026-12-02', -1)).toBeNull();
+  });
+
+  it('Texte mit Zahlen übersetzen sich auf Englisch und Albanisch (E-32)', () => {
+    const en = (x: string) => textUebersetzen(x, { woerter: EN_W, muster: EN_M });
+    const sq = (x: string) => textUebersetzen(x, { woerter: SQ_W, muster: SQ_M });
+    const faelle: [string, string, string][] = [
+      ['7 von 29', '7 of 29', '7 nga 29'],
+      ['10 Listen', '10 lists', '10 lista'],
+      ['1 Liste', '1 list', '1 listë'],
+      ['· 2 überfällig', '· 2 overdue', '· 2 me vonesë'],
+      ['Alles bereit · Team 1', 'All ready · Team 1', 'Gjithçka gati · Team 1'],
+      ['Erledigt 06:58', 'Done 06:58', 'U krye 06:58'],
+      ['Erledigt Fr 06:50', 'Done Fri 06:50', 'U krye Pre 06:50'],
+      ['· bestellt Fr 15:31', '· ordered Fri 15:31', '· porositur Pre 15:31'],
+      ['· Fr 15:31', '· Fri 15:31', '· Pre 15:31'],
+      ['Do 15:31', 'Thu 15:31', 'Enj 15:31'],
+      ['für Fr 4.12.', 'for Fri 4.12.', 'për Pre 4.12.'],
+      ['Sa 5.12.', 'Sat 5.12.', 'Sht 5.12.'],
+      ['Freitag', 'Friday', 'E premte'],
+      ['Positionen bereit', 'items ready', 'pozicione gati'],
+      ['offen ·', 'open ·', 'të hapura ·'],
+      ['Überfällig', 'Overdue', 'Me vonesë'],
+    ];
+    for (const [de, e, a] of faelle) {
+      expect(en(de), de).toBe(e);
+      expect(sq(de), de).toBe(a);
+    }
+  });
+
+  it('Bestellzeit: heute nur Uhrzeit, sonst mit Wochentag', () => {
+    expect(bestellZeit(new Date(2026, 11, 7, 6, 12).toISOString(), h)).toBe('06:12');
+    expect(bestellZeit(new Date(2026, 11, 4, 15, 31).toISOString(), h)).toBe('Fr 15:31');
+    expect(bestellZeit(null, h)).toBe('');
   });
 });

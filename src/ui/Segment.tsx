@@ -81,8 +81,10 @@ export function Blaettern({
   labelZurueck = 'Zurück',
   labelVor = 'Weiter',
   vorGesperrt = false,
+  zurueckGesperrt = false,
   heute,
   breite = 'min-w-[150px]',
+  datumImmer = false,
 }: {
   titel: string;
   zurueck: () => void;
@@ -90,6 +92,10 @@ export function Blaettern({
   labelZurueck?: string;
   labelVor?: string;
   vorGesperrt?: boolean;
+  /** Am Anfang: Pfeil zurück gesperrt (Material, T-29) */
+  zurueckGesperrt?: boolean;
+  /** Teil nach « · » auch unter 400 px zeigen (Material, T-29: «Heute Mo 7.12.» wie Vorlage C) */
+  datumImmer?: boolean;
   /** «Heute»-Knopf: `da` = man ist schon beim heutigen Zeitraum */
   heute?: { da: boolean; los: () => void };
   breite?: string;
@@ -97,11 +103,11 @@ export function Blaettern({
   const [haupt, ...rest] = titel.split(' · ');
   return (
     <div className="leiste inline-flex max-w-full items-center">
-      <button type="button" aria-label={labelZurueck} onClick={zurueck} className="leiste-pfeil"><ChevronLeft size={17} /></button>
+      <button type="button" aria-label={labelZurueck} onClick={zurueck} disabled={zurueckGesperrt} className="leiste-pfeil disabled:opacity-30"><ChevronLeft size={17} /></button>
       <span className={'flex items-center justify-center gap-2 whitespace-nowrap px-2 text-sm font-bold tabular-nums text-ink ' + breite}>
         {haupt}
         {/* Unter 400 px nur «KW 48» — sonst ragte die Leiste mit Datum und «Heute» über den Rand (Prüfung 28.11.2026) */}
-        {rest.length > 0 && <span className="hidden font-medium text-ink3 min-[400px]:inline">{rest.join(' · ')}</span>}
+        {rest.length > 0 && <span className={'font-medium text-ink3 ' + (datumImmer ? 'inline' : 'hidden min-[400px]:inline')}>{rest.join(' · ')}</span>}
       </span>
       <button type="button" aria-label={labelVor} onClick={vor} disabled={vorGesperrt} className="leiste-pfeil disabled:opacity-30"><ChevronRight size={17} /></button>
       {heute && (
