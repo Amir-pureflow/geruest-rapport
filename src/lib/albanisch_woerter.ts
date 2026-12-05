@@ -468,6 +468,15 @@ const MEHRERE_TAGE: Record<string, string> = {
 };
 for (const [de, sq] of Object.entries(MEHRERE_TAGE)) if (!WOERTER.has(de)) WOERTER.set(de, sq);
 
+/** Status-Pillen der Kennzahl-Karten im Leitstand (T-33): «offen», «erledigt», «in der Frist», «Frist!». Nur ergänzt, was fehlt. */
+const LEITSTAND_PILLEN: Record<string, string> = {
+  'offen': 'të hapura',
+  'erledigt': 'u krye',
+  'in der Frist': 'brenda afatit',
+  'Frist!': 'Afati!',
+};
+for (const [de, sq] of Object.entries(LEITSTAND_PILLEN)) if (!WOERTER.has(de)) WOERTER.set(de, sq);
+
 export const MUSTER: Muster[] = [
   // Baustellen-Chat (T-19): Posteingang, Karte, Liste — Baustelle und Text bleiben, wie sie dastehen
   [/^Neue Nachricht · (.+)$/, 'Mesazh i ri · $1'],

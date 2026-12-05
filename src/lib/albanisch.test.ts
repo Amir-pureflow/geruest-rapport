@@ -86,6 +86,12 @@ describe('Posteingang: Als erledigt markieren (T-24)', () => {
   });
 });
 
+describe('Leitstand: Status-Pillen (T-33)', () => {
+  it('offen, erledigt, in der Frist, Frist!', () => {
+    expect(['offen', 'erledigt', 'in der Frist', 'Frist!'].map(sq)).toEqual(['të hapura', 'u krye', 'brenda afatit', 'Afati!']);
+  });
+});
+
 describe('Zusatzauftrag über mehrere Tage (T-25)', () => {
   it('Umschalter, Felder, Hinweise und «für 7.12.–11.12.»', () => {
     expect(['Ein Tag', 'Mehrere Tage', 'Erster Tag', 'Letzter Tag'].map(sq)).toEqual(['Një ditë', 'Disa ditë', 'Dita e parë', 'Dita e fundit']);
