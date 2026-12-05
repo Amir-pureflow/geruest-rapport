@@ -23,6 +23,23 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Woche': 'Week', 'Oktober': 'October', 'September': 'September', 'von': 'of', 'bis': 'to', 'Fr.': 'CHF',
   'offen': 'open', 'freigegeben': 'approved', 'gemeldet': 'reported', 'geplant': 'planned', 'heute geplant': 'planned today',
   'ändern': 'change', '· ändern': '· change', 'temp': 'temp', 'online': 'online', 'Abbrechen': 'Cancel', 'Schliessen': 'Close',
+  // ── Leitstand: Kennzahl-Karten (T-32) ──
+  'Nächster Einsatz': 'Next assignment', 'Zur Freigabe': 'To approve', 'Überstunden Vorwoche': 'Overtime last week',
+  'Regie beim Kunden': 'Extra work with the client', 'melden am Abend': 'report in the evening',
+  'alle haben gemeldet': 'all have reported', 'alles freigegeben': 'all approved', 'noch keine Meldungen': 'no reports yet',
+  'ohne Hinweis': 'without a flag', 'alle ohne Hinweis': 'all without a flag', 'aus der Vorwoche': 'from last week',
+  'wartet auf dich': 'waiting for you', 'warten auf dich': 'waiting for you', 'mit Notiz, noch offen': 'with a note, still open',
+  'alles erledigt': 'all done', 'Konnte nicht laden': "Couldn't load", 'Erneut': 'Retry', 'Freigeben': 'Approve',
+  'Notiz lesen': 'Read the note', 'Kunde nachfragen': 'Follow up with the client', 'keine Rapporte beim Kunden': 'no reports with the client',
+  '1 Rapport, in der Frist': '1 report, within the deadline', 'heute Wochenende': 'weekend today',
+  // ── Leitstand: Wochentabelle (T-32) ──
+  'Keine Tage ohne Hinweis': 'No days without a flag', 'alles frei': 'all approved', 'wartet auf Freigabe': 'waiting for approval',
+  'meldet am Abend': 'reports in the evening', 'noch nicht': 'not yet', 'kein Einsatz': 'no assignment',
+  'Team meldet einen Hinweis — Notiz lesen': 'Team reports a flag — read the note', 'In der Wochenübersicht öffnen ›': 'Open in the week overview ›',
+  'Überstunden · Notiz': 'Overtime · note', 'abends': 'evening', 'Speichert …': 'Saving …',
+  'Zeile überfahren zum Freigeben': 'Hover a row to approve', 'Knopf rechts gibt die Zeile frei': 'The button on the right approves the row',
+  '· Stunden je Team': '· hours per team', 'Wochenübersicht ›': 'Week overview ›', 'Bauführer · Woche': 'Site manager · week',
+  'Nichts offen.': 'Nothing open.', 'Braucht dich': 'Needs you', 'Heute im Einsatz': 'On site today', 'Regie und Zusatz': 'Extra work',
   // ── Übersicht (Bauführer) ──
   'Teams heute': 'Teams today', 'haben schon gemeldet': 'have reported', 'Freigabe': 'Approval', 'Tage warten auf Freigabe': 'days waiting for approval',
   'Tage warten': 'days waiting', 'auf Freigabe': 'for approval', 'Team-': 'team ', 'Überstunden': 'Overtime',
@@ -161,6 +178,27 @@ export const WOERTER = new Map<string, string>(Object.entries({
 
 /** Muster für Texte mit Zahlen, Daten und Namen — der erste Treffer gilt. */
 export const MUSTER: [RegExp, string | ((...m: string[]) => string)][] = [
+  // Leitstand: Kennzahl-Karten (T-32) — vor dem allgemeinen Wochentag-Muster
+  [/^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) geplant$/, (_, t) => `${TAGE_LANG[t]} planned`],
+  [/^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag) noch nichts geplant$/, (_, t) => `${TAGE_LANG[t]} nothing planned yet`],
+  [/^von (\d+)$/, 'of $1'],
+  [/^Team (.+) noch nicht$/, 'Team $1 not yet'],
+  [/^(\d+) noch nicht$/, '$1 not yet'],
+  [/^(\d+) mit Überstunden$/, '$1 with overtime'],
+  [/^(\d+) aus der Vorwoche$/, '$1 from last week'],
+  [/^(\d+) Rapporte?$/, (_, n) => `${n} report${n === '1' ? '' : 's'}`],
+  [/^(\d+) Rapporte, alle in der Frist$/, '$1 reports, all within the deadline'],
+  [/^(\d+) Frist(?:en)? abgelaufen$/, (_, n) => `${n} deadline${n === '1' ? '' : 's'} passed`],
+  [/^(\d+) Tage? ohne Hinweis$/, (_, n) => `${n} day${n === '1' ? '' : 's'} without a flag`],
+  [/^(\d+) Tage? mit Notiz bleib(?:t|en) offen$/, (_, n) => `${n} day${n === '1' ? '' : 's'} with a note stay${n === '1' ? 's' : ''} open`],
+  [/^Alle (\d+) freigeben$/, 'Approve all $1'],
+  [/^(\d+) freigeben$/, 'Approve $1'],
+  [/^(\d+) offen$/, '$1 open'],
+  [/^(\d+) Notiz(?:en)?$/, (_, n) => `${n} note${n === '1' ? '' : 's'}`],
+  [/^([\d.]+) h · (wartet auf Freigabe|freigegeben|Team meldet einen Hinweis — Notiz lesen)$/, (_, h, t) => `${h} h · ${({ 'wartet auf Freigabe': 'waiting for approval', freigegeben: 'approved' } as Record<string, string>)[t] ?? 'Team reports a flag — read the note'}`],
+  [/^Woche (\d+) · Stunden je Team$/, 'Week $1 · hours per team'],
+  [/^(\d+) von (\d+) Tagen freigegeben$/, '$1 of $2 days approved'],
+  [/^Bauführer · Woche (\d+)$/, 'Site manager · week $1'],
   // Material / Lager (T-29)
   [/^· (?:(Mo|Di|Mi|Do|Fr|Sa|So) )?(\d{1,2}:\d{2})$/, (_, t, z) => `· ${t ? `${TAGE[t]} ` : ''}${z}`],
   [/^(\d+) Listen?$/, (_, n) => `${n} list${n === '1' ? '' : 's'}`],

@@ -570,6 +570,18 @@ Regie), «Regie und Zusatz» (nur Regie), «Heute im Einsatz» (gemeldete, sonst
 freigeben» je Team und «N Tage freigeben»: dieselbe Regel und Funktion wie die Wochenübersicht — `lib/freigabe.ts`
 (`hinweisKontext`, `zellStatus`, `teamTage`, `ohneHinweis`, `zeitFreigeben`), Cockpit nutzt sie ebenso. Rechnerei der
 Tabelle in `lib/leitstand.ts`.
+**Kennzahl-Karten und Wochentabelle seit T-32 (Konzept B, Amir 05.12.2026):** statt der Zahlenleiste vier getrennte
+Karten (ohne Regie drei; Raster per subgrid, Zahlen auf einer Linie): Label normal geschrieben, grosse Zahl, eine
+Kontextzeile (bricht um, nie abgeschnitten), keine Balken, kein «›»; ganze Karte = Link. Feine Linie oben: **Blau immer
+bei «Teams heute»/«Nächster Einsatz»** (Amir), Bernstein bei offenen Tagen bzw. Überstunden-Notizen, Rot bei abgelaufener
+Frist — nur dann unten die Handlung («Freigeben →», «Notiz lesen →», «Kunde nachfragen →»). Offene Tage ohne Hinweis
+zählen als Handlungsbedarf. «Team 3 noch nicht» / «Team 3, 5 noch nicht» / «3 noch nicht» aus `teamStand`. Regie-Ladefehler:
+«–», «Konnte nicht laden · Erneut» (Karte dann kein Link). Texte/Zustände: `kennzahlKarten()`, `nochNicht()`, `franken()`.
+Wochentabelle «Aktion beim Hover»: Zellen nur Stunden auf blasser Fläche (Notiz mit Punkt), heute = roter Punkt im Kopf,
+Infokarte beim Überfahren/Tastatur; rechts Marke «N offen» / «N Notiz(en)» / «✓ alles frei», beim Überfahren oder Fokus
+der Zeile der blassrote Knopf «N freigeben» (Touch `(hover:none)`: Knopf immer sichtbar). Sammelleiste oben «N Tage ohne
+Hinweis warten auf dich · M Tag(e) mit Notiz bleibt/bleiben offen» + roter Knopf «Alle N freigeben» — der schwarze Knopf
+unten ist weg. Texte: `zeilenMarke()`, `sammelLeiste()`, `zellStand()`. Freigabe-Logik unverändert aus `lib/freigabe.ts`.
 
 ## Büroseiten am PC breit (T-30, Konzept A «Einfach breiter», Amir 05.12.2026)
 

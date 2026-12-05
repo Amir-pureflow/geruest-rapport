@@ -2,8 +2,8 @@
  * Startseite des Bauführers am PC als «Leitstand» (T-27, Konzept B, Amir 04.12.2026) — nur mit der Zusatzfunktion
  * `funk_leitstand` (0070) und nur ab lg. Handy und iPad zeigen weiter die Kacheln (Start.tsx).
  *
- * Oben eine weisse Zahlenleiste statt vier bunter Kacheln, in der Mitte die Freigabe-Woche als Tabelle (je Team und Tag
- * die Stunden mit Stand), rechts nur, was den Bauführer braucht. «N Tage freigeben» gibt genau die Tage frei, die in der
+ * Oben die Kennzahl-Karten (T-32, Konzept B), in der Mitte die Freigabe-Woche als Tabelle (je Team und Tag die Stunden,
+ * Freigabe beim Überfahren der Zeile — T-32), rechts nur, was den Bauführer braucht. «N Tage freigeben» gibt genau die Tage frei, die in der
  * Wochenübersicht «ohne Hinweis» sind — dieselbe Regel und dieselbe Funktion (lib/freigabe.ts). Masse aus der Vorlage
  * «Konzept B» (Render-Cache/Rapporto Konzepte Startseite).
  *
@@ -12,11 +12,11 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Moon } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { addTage, ausIso, iso, kurz, kw, montag, stunden } from '../lib/datum';
 import { zeitFreigeben, type FreigabeEintrag } from '../lib/freigabe';
-import { freigabeUnter, leitstand as leitstandRechnen, type LeitTeam, type LeitZelle, type ZellArt } from '../lib/leitstand';
+import { kennzahlKarten, leitstand as leitstandRechnen, sammelLeiste, zeilenMarke, zellStand, type KartenTon, type KennzahlKarte, type LeitTeam, type LeitZelle, type ZellArt } from '../lib/leitstand';
 import type { TeamStand } from '../lib/kennzahlen';
 import type { BrauchtDich, RegieKachel, ZusatzUebersicht } from '../lib/zusatzuebersicht';
 
@@ -65,61 +65,96 @@ export function LeitKopf({ heute, rechts }: { heute: Date; rechts?: ReactNode })
   );
 }
 
-/** Eine Zelle der Zahlenleiste: Titel, grosse Zahl, Untertitel, dünner Balken, «›» oben rechts. Die ganze Zelle ist ein Link. */
-function Zahl({ zu, titel, wert, unter, balken, erste }: {
-  zu: string; titel: string; wert: ReactNode; unter: ReactNode; balken: { anteil: number; farbe: string } | null; erste?: boolean;
-}) {
+const TON_LINIE: Record<Exclude<KartenTon, null>, string> = { blau: 'before:bg-steel', bernstein: 'before:bg-amber', rot: 'before:bg-accent' };
+const TON_AKTION: Record<Exclude<KartenTon, null>, string> = { blau: 'text-steel', bernstein: 'text-amber-deep', rot: 'text-accent-deep' };
+/** Karte der Vorlage K_B: weiss, 16 px Radius, schwebt; oben bei Bedarf eine 2 px-Linie (Farbe = Ton). */
+const KARTE_KZ = 'relative row-span-4 grid min-w-0 grid-rows-subgrid gap-y-0 overflow-hidden rounded-[16px] bg-white px-4 pb-4 pt-[18px] text-left xl:px-[22px] xl:pb-[18px] xl:pt-5 ' +
+  'shadow-[0_1px_2px_rgb(17_17_19/0.04),0_8px_24px_-14px_rgb(17_17_19/0.12)] ' +
+  'before:absolute before:inset-x-0 before:top-0 before:h-[2px]';
+
+/**
+ * Eine Kennzahl-Karte (T-32, Konzept B): Label, grosse Zahl, eine Zeile Kontext (bricht um, nie abgeschnitten), unten
+ * die Handlung nur bei Handlungsbedarf. Die ganze Karte ist ein Link. Die vier Zeilen liegen im Raster der Leiste
+ * (subgrid) — so stehen die Zahlen auf einer Linie, auch wenn ein Label bei 1024 px umbricht.
+ */
+function Kennzahl({ karte: c, neuLaden }: { karte: KennzahlKarte; neuLaden: () => void }) {
+  const lang = (c.wert?.zahl.length ?? 0) > 5;
+  const inhalt = (
+    <>
+      <p className="text-[12.5px] font-medium leading-[1.35] text-ink3 xl:text-[13px]">{c.titel}</p>
+      <p className={'mb-2 mt-3.5 self-end whitespace-nowrap font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink ' + (lang ? 'text-[23px] xl:text-[28px]' : 'text-[27px] xl:text-[32px]')}>
+        {c.zustand === 'laedt' ? <span className="inline-block h-[27px] w-28 animate-pulse rounded-lg bg-surface-2 align-middle xl:h-8" aria-busy="true" />
+          : !c.wert ? '–'
+            : (
+              <>
+                {c.wert.vor && <small className="mr-1 text-[15px] font-medium tracking-normal text-ink3">{c.wert.vor}</small>}
+                {c.wert.zahl}
+                {c.wert.nach && <small className={(c.wert.nach.startsWith('.') ? '' : 'ml-1 ') + 'text-[15px] font-medium tracking-normal text-ink3'}>{c.wert.nach}</small>}
+              </>
+            )}
+      </p>
+      <p className="text-[13px] leading-[1.4] text-ink2 [overflow-wrap:anywhere]">
+        {c.kontext}
+        {c.zusatz && (
+          <>
+            {c.kontext && <span className="text-ink3"> · </span>}
+            <span className={c.zusatz.leise ? 'text-ink3' : ''}>{c.zusatz.text}</span>
+          </>
+        )}
+        {c.zustand === 'fehler' && (
+          <>
+            <span className="text-ink3"> · </span>
+            <button type="button" className="font-semibold text-steel hover:underline" onClick={neuLaden}>Erneut</button>
+          </>
+        )}
+      </p>
+      {c.aktion && c.ton ? (
+        <p className={'pt-4 text-[12.5px] font-semibold leading-[1.35] xl:text-[13px] ' + TON_AKTION[c.ton]}>
+          {/* Pfeil im Textfluss: bricht die Handlung bei 1024 px um, bleibt er beim letzten Wort */}
+          {c.aktion}<ArrowRight size={14} strokeWidth={2} className="ml-1.5 inline-block align-[-2px] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+        </p>
+      ) : <span aria-hidden="true" />}
+    </>
+  );
+  const klasse = KARTE_KZ + ' ' + (c.ton ? TON_LINIE[c.ton] : 'before:hidden');
+  // Ladefehler: keine Link-Karte, damit «Erneut» ein eigener Knopf bleibt (kein Knopf im Link)
+  if (c.zustand === 'fehler') return <div className={klasse}>{inhalt}</div>;
   return (
-    <Link to={zu} className={'group relative block min-w-0 px-5 py-5 xl:px-6 transition-colors first:rounded-l-[18px] last:rounded-r-[18px] hover:bg-ground/60 ' + (erste ? '' : 'border-l border-line')}>
-      <p className={LBL + ' pr-4'}>{titel}</p>
-      <p className="mb-1 mt-2 whitespace-nowrap text-[32px] font-semibold leading-none tracking-[-0.035em] tabular-nums text-ink xl:text-[40px]">{wert}</p>
-      <div className="flex min-h-[20px] items-center gap-1.5 text-[13px] text-ink3">{unter}</div>
-      <div className="mt-3.5 h-1 overflow-hidden rounded-[3px] bg-line" aria-hidden="true">
-        {balken && <i className={'block h-full ' + balken.farbe} style={{ width: `${Math.max(0, Math.min(1, balken.anteil)) * 100}%` }} />}
-      </div>
-      <span className="absolute right-5 top-5 text-ink3 transition-transform group-hover:translate-x-0.5" aria-hidden="true">›</span>
+    <Link to={c.zu} className={'group ' + klasse + ' transition duration-150 hover:-translate-y-px hover:shadow-[0_1px_2px_rgb(17_17_19/0.05),0_14px_30px_-14px_rgb(17_17_19/0.22)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-steel'}>
+      {inhalt}
     </Link>
   );
 }
 
-const KLEIN = 'text-[18px] font-medium tracking-normal text-ink3';
-
-/** Zelle der Wochentabelle (.c der Vorlage) */
+/** Zelle der Wochentabelle, Vorlage W_B: nur die Stunden auf einer blassen Fläche, ohne Rahmen und ohne Wort. */
 const ZELLE: Record<ZellArt, string> = {
-  frei: 'bg-good-soft text-good-deep',
-  wartet: 'bg-white text-steel shadow-[inset_0_0_0_1.5px_#9fbfe6]',
-  notiz: 'bg-amber-soft text-amber-deep',
-  abends: 'border-[1.5px] border-dashed border-line-strong text-[12px] font-medium text-ink3',
-  spaeter: 'border-[1.5px] border-dashed border-line text-[12px] font-medium text-ink3/60',
-  leer: 'bg-surface-2 font-medium text-[#bdb8ae]',
+  frei: 'bg-[#eef8f2] text-good-deep hover:bg-[#e2f3e8]',
+  wartet: 'bg-[#f2f6fc] text-steel hover:bg-[#e6eefa]',
+  notiz: 'bg-amber-soft text-amber-deep hover:bg-[#fdebc0] after:h-[5px] after:w-[5px] after:rounded-full after:bg-amber',
+  abends: 'text-[12px] font-medium text-ink3 hover:bg-[#faf9f7]',
+  spaeter: 'bg-[#fbfaf8]',
+  leer: 'font-medium text-[#c5c0b6] hover:bg-[#faf9f7]',
 };
-const ZELL_WORT: Record<ZellArt, string> = { frei: '✓ frei', wartet: 'wartet', notiz: 'Notiz', abends: 'abends', spaeter: '', leer: '–' };
 
+/**
+ * Eine Zelle: Link in die Wochenübersicht auf Tag und Team (wie bisher). Beim Überfahren oder mit der Tastatur
+ * erscheint darunter eine kleine Infokarte (Team, Tag, Stunden, Stand) — W_B_hover.
+ */
 function Zelle({ z, team, tag }: { z: LeitZelle; team: string; tag: string }) {
   const mitZahl = z.art === 'frei' || z.art === 'wartet' || z.art === 'notiz';
-  const titel = `${team}, ${tag}: ` + (mitZahl
-    ? `${stunden(z.min)} h · ${z.art === 'frei' ? 'freigegeben' : z.art === 'notiz' ? 'Team meldet einen Hinweis — Notiz lesen' : 'wartet auf Freigabe'}`
-    : z.art === 'abends' ? 'meldet am Abend' : z.art === 'spaeter' ? 'noch nicht' : 'kein Einsatz');
+  const stand = (mitZahl ? `${stunden(z.min)} h · ` : '') + zellStand(z.art);
   return (
-    <Link to={z.zu} title={titel} aria-label={titel}
-      className={'flex h-[46px] flex-col items-center justify-center rounded-[11px] text-[14px] font-semibold tabular-nums transition hover:-translate-y-px hover:shadow-[0_6px_14px_-8px_rgb(17_17_19/0.35)] ' + ZELLE[z.art]}>
-      {mitZahl ? (
-        <>
-          <span className="leading-tight">{stunden(z.min)}</span>
-          <small className="mt-px text-[10.5px] font-medium leading-tight opacity-85">{ZELL_WORT[z.art]}</small>
-        </>
-      ) : ZELL_WORT[z.art]}
+    <Link to={z.zu} aria-label={`${team}, ${tag}: ${stand}`}
+      className={'group/zelle relative flex h-[42px] items-center justify-center gap-1.5 rounded-[10px] text-[14px] font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-steel ' + ZELLE[z.art]}>
+      {mitZahl ? stunden(z.min) : z.art === 'abends' ? 'abends' : z.art === 'leer' ? '–' : ''}
+      {z.art !== 'spaeter' && (
+        <span role="tooltip" className="pointer-events-none absolute left-1/2 top-[calc(100%+8px)] z-20 hidden -translate-x-1/2 whitespace-nowrap rounded-[10px] bg-white px-[11px] py-2 text-left text-[12px] font-normal leading-[1.4] text-ink2 shadow-[0_0_0_1px_rgb(17_17_19/0.06),0_12px_28px_-10px_rgb(17_17_19/0.28)] group-hover/zelle:block group-focus-visible/zelle:block">
+          <b className="block text-[12.5px] font-semibold text-ink">{team} · {tag}</b>
+          <span className="block">{stand}</span>
+          <span className="block text-[12px] font-semibold text-steel">In der Wochenübersicht öffnen ›</span>
+        </span>
+      )}
     </Link>
-  );
-}
-
-function Knopf({ children, onClick, gesperrt, dunkel }: { children: ReactNode; onClick: () => void; gesperrt: boolean; dunkel?: boolean }) {
-  return (
-    <button type="button" onClick={onClick} disabled={gesperrt}
-      className={'inline-flex items-center gap-2 whitespace-nowrap rounded-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ' +
-        (dunkel ? 'bg-ink px-[15px] py-[9px] text-[13.5px] text-white hover:bg-ink2' : 'border border-line-strong bg-white px-[11px] py-[6px] text-[12.5px] text-ink hover:bg-ground')}>
-      {children}
-    </button>
   );
 }
 
@@ -163,65 +198,56 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
     try { await neuLaden(); } finally { setSpeichert(null); }
   }
 
-  /* ── Zahlenleiste ── */
-  const frank = rz ? Math.floor(rz.kachel.rappen / 100) : 0;
-  const rappen = rz ? String(rz.kachel.rappen % 100).padStart(2, '0') : '00';
-  const stufenSumme = rz ? rz.zusatz.stufen.offen + rz.zusatz.stufen.beim_kunden + rz.zusatz.stufen.bestaetigt : 0;
-  const teamsNaechster = frei ? new Set(frei.einsaetze.map((e) => e.teamId)).size : 0;
-  const freigabeHinweis = !!l && l.hinweisTage > 0 && l.offenTage === k.zuPruefen;
+  /* ── Kennzahl-Karten (T-32, Konzept B) ── */
+  const karten = kennzahlKarten({
+    k, l, regie, darfFreigeben,
+    fehlend: stand ? stand.filter((t) => !t.gemeldetUm).map((t) => t.bezeichnung) : null,
+    frei: frei ? { grund: frei.grund, tag: WOCHENTAG[frei.naechster.getDay()], teams: new Set(frei.einsaetze.map((e) => e.teamId)).size } : null,
+    regieKachel: rz ? rz.kachel : null,
+    regieFehler: !!regieFehler,
+    zu: {
+      teams: '/heute', planung: '/planung',
+      freigabe: `/cockpit?woche=${k.aelterOffen > 0 ? iso(freigabeMo) : iso(montag(heute))}`,
+      ueber: `/cockpit?woche=${vorwoche}`, regie: '/regie',
+    },
+  });
   const leiste = (
-    <div className={KARTE + ' grid ' + (regie ? 'grid-cols-4' : 'grid-cols-3')}>
-      {frei ? (
-        <Zahl erste zu="/planung" titel="Teams heute" wert={<span className="text-[26px] xl:text-[30px]">Kein Einsatz</span>}
-          unter={<span className="truncate">{frei.grund} · {WOCHENTAG[frei.naechster.getDay()]}: {teamsNaechster === 0 ? 'noch nichts geplant' : `${teamsNaechster} ${teamsNaechster === 1 ? 'Team' : 'Teams'} geplant`}</span>}
-          balken={null} />
-      ) : (
-        <Zahl erste zu="/heute" titel="Teams heute"
-          wert={<>{k.teamsGemeldet}<small className={KLEIN}> / {k.teams}</small></>}
-          unter={k.teamsGemeldet === 0
-            ? <><Moon size={14} strokeWidth={1.8} aria-hidden="true" />melden am Abend</>
-            : k.teamsGemeldet >= k.teams
-              ? <span className="flex items-center gap-1.5 text-good-deep"><Check size={14} strokeWidth={2} aria-hidden="true" />alle haben gemeldet</span>
-              : 'haben gemeldet'}
-          balken={{ anteil: k.teams > 0 ? k.teamsGemeldet / k.teams : 0, farbe: 'bg-steel' }} />
-      )}
-      <Zahl zu={`/cockpit?woche=${k.aelterOffen > 0 ? iso(freigabeMo) : iso(montag(heute))}`} titel="Zur Freigabe"
-        wert={<>{k.zuPruefen}<small className={KLEIN}> {k.zuPruefen === 1 ? 'Tag' : 'Tage'}</small></>}
-        unter={<span className={freigabeHinweis ? 'text-amber-deep' : ''}>{freigabeUnter(k, l)}</span>}
-        balken={l && l.gesamtTage > 0 ? { anteil: l.freiTage / l.gesamtTage, farbe: 'bg-good' } : null} />
-      <Zahl zu={`/cockpit?woche=${vorwoche}`} titel="Überstunden Vorwoche" wert={k.ueberOffen}
-        unter={k.ueberOffen === 0
-          ? <span className="flex items-center gap-1.5 text-good-deep"><Check size={14} strokeWidth={2} aria-hidden="true" />alles erledigt</span>
-          : <span className="text-amber-deep">{k.ueberOffen === 1 ? 'Tag' : 'Tage'} — Notiz lesen</span>}
-        balken={{ anteil: 1, farbe: k.ueberOffen === 0 ? 'bg-good' : 'bg-amber' }} />
-      {regie && (
-        <Zahl zu="/regie" titel="Regie beim Kunden"
-          wert={rz
-            ? <><small className="text-[16px] font-medium tracking-normal text-ink3">Fr.&nbsp;</small>{frank.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'")}<small className={KLEIN}>.{rappen}</small></>
-            : regieFehler ? '–' : <span className="inline-block h-[32px] w-32 animate-pulse rounded-lg bg-surface-2 align-middle" />}
-          unter={!rz
-            ? (regieFehler ? 'Konnte nicht laden' : '')
-            : rz.kachel.fristAbgelaufen > 0
-              ? <span className="flex items-center gap-1.5 text-accent"><i className="inline-block h-2 w-2 rounded-full bg-accent" aria-hidden="true" />{rz.kachel.fristAbgelaufen} {rz.kachel.fristAbgelaufen === 1 ? 'Frist' : 'Fristen'} abgelaufen</span>
-              : `${rz.kachel.anzahl} ${rz.kachel.anzahl === 1 ? 'Rapport' : 'Rapporte'} beim Kunden`}
-          balken={rz && stufenSumme > 0 ? { anteil: rz.zusatz.stufen.beim_kunden / stufenSumme, farbe: 'bg-steel' } : null} />
-      )}
+    <div className={'grid grid-rows-[auto_auto_auto_auto] gap-3 xl:gap-4 ' + (karten.length === 4 ? 'grid-cols-4' : 'grid-cols-3')}>
+      {karten.map((c) => <Kennzahl key={c.id} karte={c} neuLaden={() => void neuLaden()} />)}
     </div>
   );
 
-  /* ── Wochentabelle ── */
+  /* ── Wochentabelle (T-32, Konzept B der Wochen-Runde «Aktion beim Hover») ── */
   const mo = freigabeMo;
+  const sammel = l ? sammelLeiste(l) : null;
+  const gesperrt = !userId || speichert !== null;
   const tabelle = (
     <section className={KARTE + ' min-w-0 self-start px-6 pt-5'}>
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <p className={LBL}>Woche {kw(mo)} · Stunden je Team</p>
           <p className="mt-1 text-[15px] font-semibold text-ink">
-            {!l ? ' ' : l.gesamtTage === 0 ? 'In dieser Woche hat noch kein Team gemeldet' : `${l.freiTage} von ${l.gesamtTage} ${l.gesamtTage === 1 ? 'Tag' : 'Tagen'} freigegeben`}
+            {!l ? ' ' : l.gesamtTage === 0 ? 'In dieser Woche hat noch kein Team gemeldet' : `${l.freiTage} von ${l.gesamtTage} ${l.gesamtTage === 1 ? 'Tag' : 'Tagen'} freigegeben`}
           </p>
         </div>
         <Link to={`/cockpit?woche=${iso(mo)}`} className={LNK + ' shrink-0'}>Wochenübersicht ›</Link>
       </div>
+      {sammel && (
+        <div className="mt-4 flex items-center justify-between gap-4 rounded-[12px] border border-line bg-[#faf9f7] py-2.5 pl-4 pr-2.5">
+          <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-ink2">
+            <i className={'inline-block h-1.5 w-1.5 flex-none rounded-full ' + (sammel.knopf ? 'bg-steel' : 'bg-amber')} aria-hidden="true" />
+            <b className="font-semibold text-ink">{sammel.fett}</b>
+            <span>{sammel.text}</span>
+            {sammel.rest && <span className="text-ink3">· {sammel.rest}</span>}
+          </p>
+          {darfFreigeben && sammel.knopf && l && (
+            <button type="button" disabled={gesperrt} onClick={() => void freigeben(l.freigebbar, 'alle', `${l.freigebbarTage} ${l.freigebbarTage === 1 ? 'Tag' : 'Tage'}`)}
+              className="inline-flex flex-none items-center gap-[7px] whitespace-nowrap rounded-[10px] bg-[linear-gradient(180deg,#ef4630,var(--color-accent))] px-3.5 py-[9px] text-[13px] font-semibold leading-none text-white shadow-[0_1px_2px_rgb(196_39_26/0.35),0_6px_14px_-8px_rgb(224_48_30/0.55),inset_0_1px_0_rgb(255_255_255/0.22)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60">
+              <Check size={14} strokeWidth={2.2} aria-hidden="true" />{speichert === 'alle' ? 'Speichert …' : sammel.knopf}
+            </button>
+          )}
+        </div>
+      )}
       {leitFehler && !l && (
         <p className="my-6 text-center text-sm text-ink3">
           Konnte nicht laden: {leitFehler}{' '}
@@ -230,47 +256,68 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
       )}
       {!l && !leitFehler && <div className="my-4 h-[280px] animate-pulse rounded-[12px] bg-surface-2" aria-busy="true" />}
       {l && (
-        <table className="mt-2 w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-[6px]">
+        <table className="mt-2.5 w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-1">
           <colgroup>
-            <col className="w-[120px] xl:w-[150px]" />
-            {l.tage.map((d) => <col key={d} className={d === heuteIso ? 'w-[104px] xl:w-[130px]' : ''} />)}
-            <col className="w-[104px] xl:w-[120px]" />
+            <col className="w-[118px] xl:w-[150px]" />
+            {l.tage.map((d) => <col key={d} />)}
+            <col className="w-[112px] xl:w-[128px]" />
           </colgroup>
           <thead>
             <tr>
-              <th className={LBL + ' px-0 py-1 text-left'}>Team</th>
+              <th />
               {l.tage.map((d) => {
                 const dt = ausIso(d);
-                return <th key={d} className={LBL + ' px-0 py-1 text-center ' + (d === heuteIso ? '!text-ink' : '')}>{wt(dt)} {dt.getDate()}.{d === heuteIso ? ' · heute' : ''}</th>;
+                const heu = d === heuteIso;
+                return (
+                  <th key={d} className={'px-0 py-1 text-center text-[12px] ' + (heu ? 'font-semibold text-ink' : 'font-medium text-ink3')}>
+                    {wt(dt)} {dt.getDate()}.{heu && <><i className="ml-[5px] inline-block h-[5px] w-[5px] -translate-y-0.5 rounded-full bg-accent" aria-hidden="true" /><span className="sr-only"> heute</span></>}
+                  </th>
+                );
               })}
               <th />
             </tr>
           </thead>
           <tbody>
             {l.zeilen.map((z) => {
-              const offenOhne = z.freigebbarTage;
+              const id = z.teamId || 'ohne';
+              const marke = zeilenMarke(z);
               const ersteNotiz = z.zellen.find((c) => c.art === 'notiz');
-              const nichts = z.zellen.every((c) => c.art !== 'frei' && c.art !== 'wartet' && c.art !== 'notiz');
+              const knopf = darfFreigeben && z.freigebbarTage > 0;
+              const laeuft = speichert === id;
+              const hell = 'transition-colors group-hover/zeile:bg-[#faf9f7] group-focus-within/zeile:bg-[#faf9f7]';
               return (
-                <tr key={z.teamId || 'ohne'}>
-                  <td className="pr-2.5 text-left align-middle">
+                <tr key={id} className="group/zeile">
+                  <td className={'rounded-l-[12px] pl-2 pr-2.5 text-left align-middle ' + hell}>
                     <b className="block truncate text-[14px] font-semibold text-ink">{z.team}</b>
-                    <small className="block truncate text-[12px] text-ink3">{z.chef ?? ' '}</small>
+                    <small className="block truncate text-[12px] text-ink3">{z.chef ?? ' '}</small>
                   </td>
                   {z.zellen.map((c) => (
-                    <td key={c.datum} className="px-[3px] text-center"><Zelle z={c} team={z.team} tag={`${wt(ausIso(c.datum))} ${kurz(ausIso(c.datum))}`} /></td>
+                    <td key={c.datum} className={'px-[3px] text-center ' + hell}><Zelle z={c} team={z.team} tag={`${wt(ausIso(c.datum))} ${kurz(ausIso(c.datum))}`} /></td>
                   ))}
-                  <td className="whitespace-nowrap pl-3 text-right">
-                    {darfFreigeben && offenOhne > 0 ? (
-                      <Knopf gesperrt={!userId || speichert !== null} onClick={() => void freigeben(z.freigebbar, z.teamId || 'ohne', `${z.team}: ${offenOhne} ${offenOhne === 1 ? 'Tag' : 'Tage'}`)}>
-                        {speichert === (z.teamId || 'ohne') ? 'Speichert …' : `${offenOhne} freigeben`}
-                      </Knopf>
-                    ) : z.hinweisTage > 0 && ersteNotiz ? (
-                      <Link to={ersteNotiz.zu} className="text-[12.5px] font-semibold text-amber-deep hover:underline">{z.hinweisTage === 1 ? 'Notiz lesen' : `${z.hinweisTage} Notizen`} ›</Link>
-                    ) : offenOhne > 0 ? (
-                      <span className="text-[12.5px] text-ink3">{offenOhne} offen</span>
-                    ) : (
-                      <span className="text-[12.5px] text-ink3">{nichts ? '' : 'alles frei'}</span>
+                  <td className={'whitespace-nowrap rounded-r-[12px] pr-1.5 text-right ' + hell}>
+                    {/* Ruhe: Marke. Überfahren, Tastatur-Fokus in der Zeile oder Touch (kein Hover): der Knopf «N freigeben». */}
+                    {marke.art === 'offen' && (
+                      <span className={'items-center gap-1.5 rounded-full bg-[#f2f6fc] px-2.5 py-1 text-[12.5px] font-semibold text-steel ' +
+                        (knopf ? (laeuft ? 'hidden' : 'inline-flex group-hover/zeile:hidden group-focus-within/zeile:hidden [@media(hover:none)]:hidden') : 'inline-flex')}>
+                        <i className="inline-block h-1.5 w-1.5 rounded-full bg-steel" aria-hidden="true" />{marke.text}
+                      </span>
+                    )}
+                    {knopf && (
+                      <button type="button" disabled={gesperrt}
+                        aria-label={`${z.team}: ${z.freigebbarTage} ${z.freigebbarTage === 1 ? 'Tag' : 'Tage'} ohne Hinweis freigeben`}
+                        onClick={() => void freigeben(z.freigebbar, id, `${z.team}: ${z.freigebbarTage} ${z.freigebbarTage === 1 ? 'Tag' : 'Tage'}`)}
+                        className={'items-center whitespace-nowrap rounded-[10px] bg-accent-soft px-[11px] py-[7px] text-[12.5px] font-semibold leading-none text-accent-deep transition hover:bg-[#fbdcd8] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 ' +
+                          (laeuft ? 'inline-flex' : 'hidden group-hover/zeile:inline-flex group-focus-within/zeile:inline-flex [@media(hover:none)]:inline-flex')}>
+                        {laeuft ? 'Speichert …' : `${z.freigebbarTage} freigeben`}
+                      </button>
+                    )}
+                    {marke.art === 'notiz' && ersteNotiz && (
+                      <Link to={ersteNotiz.zu} className="inline-flex items-center gap-1.5 rounded-full bg-amber-soft px-2.5 py-1 text-[12.5px] font-semibold text-amber-deep hover:underline">
+                        <i className="inline-block h-1.5 w-1.5 rounded-full bg-amber" aria-hidden="true" />{marke.text}
+                      </Link>
+                    )}
+                    {marke.art === 'frei' && (
+                      <span className="inline-flex items-center gap-[5px] text-[12.5px] text-ink3"><Check size={13} strokeWidth={2} className="text-good" aria-hidden="true" />{marke.text}</span>
                     )}
                   </td>
                 </tr>
@@ -279,21 +326,21 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
           </tbody>
         </table>
       )}
-      <div className="mt-2 flex items-center justify-between gap-4 border-t border-line pb-4 pt-3.5">
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink3">
-          <span className="flex items-center gap-1.5"><i className="block h-3 w-3 rounded-[4px] border border-[#b9e2c8] bg-good-soft" />freigegeben</span>
-          <span className="flex items-center gap-1.5"><i className="block h-3 w-3 rounded-[4px] border-[1.5px] border-[#9fbfe6]" />wartet auf dich</span>
-          <span className="flex items-center gap-1.5"><i className="block h-3 w-3 rounded-[4px] bg-amber-soft" />Überstunden</span>
-          <span className="flex items-center gap-1.5"><i className="block h-3 w-3 rounded-[4px] bg-surface-2" />kein Einsatz</span>
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-[18px] pt-3 text-[12px] text-ink3">
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <span className="flex items-center gap-1.5"><i className="block h-3 w-3 rounded-[4px] bg-[#e0f2e7]" />freigegeben</span>
+          <span className="flex items-center gap-1.5"><i className="block h-3 w-3 rounded-[4px] bg-[#e3ecf8]" />wartet auf dich</span>
+          <span className="flex items-center gap-1.5"><i className="block h-3 w-3 rounded-[4px] bg-[#fbe6b5]" />Überstunden · Notiz</span>
         </div>
         {darfFreigeben && l && l.freigebbarTage > 0 && (
-          <Knopf dunkel gesperrt={!userId || speichert !== null} onClick={() => void freigeben(l.freigebbar, 'alle', `${l.freigebbarTage} ${l.freigebbarTage === 1 ? 'Tag' : 'Tage'}`)}>
-            {speichert === 'alle' ? 'Speichert …' : `${l.freigebbarTage} ${l.freigebbarTage === 1 ? 'Tag' : 'Tage'} freigeben`}
-          </Knopf>
+          <>
+            <span className="[@media(hover:none)]:hidden">Zeile überfahren zum Freigeben</span>
+            <span className="hidden [@media(hover:none)]:inline">Knopf rechts gibt die Zeile frei</span>
+          </>
         )}
       </div>
       {meldung && (
-        <p role="status" className={'-mt-1 pb-4 text-right text-[13px] font-semibold ' + (meldung.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>{meldung.text}</p>
+        <p role="status" className={'-mt-2 pb-4 text-right text-[13px] font-semibold ' + (meldung.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>{meldung.text}</p>
       )}
     </section>
   );
