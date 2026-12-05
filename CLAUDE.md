@@ -581,7 +581,7 @@ Farben/F_B*.png) — ersetzt die feine Linie oben:** getöntes Symbol-Quadrat vo
 Rapport) in der Zustandsfarbe, rechts neben der Zahl eine Pille. Blau = Info («Teams heute»/«Nächster Einsatz», keine
 Pille), Bernstein «offen», Grün «erledigt» (auch Zur Freigabe ohne offene Tage und Überstunden Vorwoche mit 0) bzw. «in der
 Frist», Rot «Frist!» NUR bei abgelaufener Frist. Handlung unten grau, nur «Freigeben» grün und «Kunde nachfragen» rot. Unter
-xl (1024 px) keine Pille, das Quadrat trägt die Farbe. In der Wochentabelle nur die Freigabe-Knöpfe grün (Sammelknopf
+xl (1024 px) keine Pille, das Quadrat trägt die Farbe. Passt die Pille nicht neben die Zahl (langer Betrag, Englisch, 1280 px), steht sie rechts in der Titelzeile (gemessen, E-39). «Zur Freigabe» ohne Meldungen in der Woche: weder Pille noch Farbe. In der Wochentabelle nur die Freigabe-Knöpfe grün (Sammelknopf
 kräftig, Zeilenknopf hellgrün) — sonst unverändert. `ton`, `pille`, `aktionFarbe` aus `kennzahlKarten()`. Regie-Ladefehler:
 «–», «Konnte nicht laden · Erneut» (Karte dann kein Link). Texte/Zustände: `kennzahlKarten()`, `nochNicht()`, `franken()`.
 Wochentabelle «Aktion beim Hover»: Zellen nur Stunden auf blasser Fläche (Notiz mit Punkt), heute = roter Punkt im Kopf,

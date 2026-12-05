@@ -218,13 +218,14 @@ export function kennzahlKarten(e: KartenEingabe): KennzahlKarte[] {
   }
 
   // Offene Tage sind Handlungsbedarf — die Freigabe ist die tägliche Arbeit des Bauführers, auch ohne Hinweis.
-  // Nichts offen = grün «erledigt» (T-33).
+  // Nichts offen = grün «erledigt» (T-33) — aber nur, wenn diese Woche schon etwas gemeldet ist; sonst ohne Aussage.
   const offen = k.zuPruefen > 0;
+  const nochNichts = !offen && k.wocheMeldungen === 0;
   karten.push({
     id: 'freigabe', titel: 'Zur Freigabe',
     wert: { zahl: String(k.zuPruefen), nach: tage(k.zuPruefen) },
     kontext: freigabeUnter(k, e.l), zusatz: null,
-    ton: offen ? 'bernstein' : 'gruen', pille: offen ? 'offen' : 'erledigt',
+    ton: offen ? 'bernstein' : nochNichts ? null : 'gruen', pille: offen ? 'offen' : nochNichts ? null : 'erledigt',
     aktion: offen && e.darfFreigeben ? 'Freigeben' : null, aktionFarbe: 'gruen',
     zu: e.zu.freigabe, zustand: 'ok',
   });

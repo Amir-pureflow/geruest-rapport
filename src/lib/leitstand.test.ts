@@ -270,7 +270,7 @@ describe('Kennzahl-Karten (T-32, Konzept B)', () => {
     expect(f({ k: { ...werktag.k, zuPruefen: 15 }, l: { offenTage: 15, hinweisTage: 0 } })).toMatchObject({ kontext: 'alle ohne Hinweis', ton: 'bernstein', aktion: 'Freigeben' });
     expect(f({ darfFreigeben: false })).toMatchObject({ ton: 'bernstein', pille: 'offen', aktion: null });
     expect(f({ k: { ...werktag.k, zuPruefen: 1 }, l: { offenTage: 1, hinweisTage: 0 } })).toMatchObject({ wert: { zahl: '1', nach: 'Tag' }, kontext: 'ohne Hinweis' });
-    expect(f({ k: { ...werktag.k, zuPruefen: 0, wocheMeldungen: 0 } })).toMatchObject({ kontext: 'noch keine Meldungen', ton: 'gruen', pille: 'erledigt', aktion: null });
+    expect(f({ k: { ...werktag.k, zuPruefen: 0, wocheMeldungen: 0 } })).toMatchObject({ kontext: 'noch keine Meldungen', ton: null, pille: null, aktion: null });
     expect(f({ k: { ...werktag.k, zuPruefen: 0 } })).toMatchObject({ kontext: 'alles freigegeben', ton: 'gruen', pille: 'erledigt', aktion: null });
   });
 

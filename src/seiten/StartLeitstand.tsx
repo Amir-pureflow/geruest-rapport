@@ -10,7 +10,7 @@
  * Keine doppelten Zahlen: das Team-Board und die Diagramm-Karten gibt es am PC nicht mehr — die Tabelle zeigt die Woche,
  * «Heute im Einsatz» den Tag.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Calendar, Check, Clock, FileText, SquareCheckBig, Users, type LucideIcon } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -89,6 +89,24 @@ function Kennzahl({ karte: c, neuLaden }: { karte: KennzahlKarte; neuLaden: () =
   // «Nächster Einsatz» zeigt den Kalender, «Teams heute» die Leute
   const Symbol = c.id === 'teams' && c.titel === 'Nächster Einsatz' ? Calendar : SYMBOL[c.id];
   const flaeche = TON_FLAECHE[c.ton ?? 'leer'];
+  const pille = c.pille && c.zustand === 'ok' ? c.pille : null;
+  // Passt die Pille nicht neben die Zahl (langer Betrag, englischer Text, 1280 px), bricht sie in der Zeile um und wäre
+  // abgeschnitten — dann steht sie rechts in der Titelzeile (E-39). Gemessen: ragt sie aus der Zeile, wandert sie hoch.
+  const zeileRef = useRef<HTMLDivElement>(null);
+  const pilleRef = useRef<HTMLSpanElement>(null);
+  const [oben, setOben] = useState(false);
+  useLayoutEffect(() => {
+    const zeile = zeileRef.current, pl = pilleRef.current;
+    if (!zeile || !pl) { setOben(false); return; }
+    const messen = () => setOben(pl.offsetParent === zeile && (pl.offsetTop + pl.offsetHeight > zeile.clientHeight + 0.5 || pl.offsetLeft + pl.offsetWidth > zeile.clientWidth + 0.5));
+    messen();
+    const ro = new ResizeObserver(messen);
+    // auch die Zahl beobachten: kommt der Betrag später (oder länger), ändert sich nur ihre Breite
+    ro.observe(zeile); ro.observe(pl);
+    if (zeile.firstElementChild) ro.observe(zeile.firstElementChild);
+    return () => ro.disconnect();
+  }, [pille]);
+  const pilleKlasse = 'hidden flex-none whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold leading-[1.5] xl:inline-block ' + flaeche;
   const inhalt = (
     <>
       <p className="flex min-w-0 items-center gap-2 text-[12.5px] font-medium leading-[1.35] text-ink3 xl:text-[13px]">
@@ -96,10 +114,11 @@ function Kennzahl({ karte: c, neuLaden }: { karte: KennzahlKarte; neuLaden: () =
           <Symbol strokeWidth={2} className="h-[13px] w-[13px] xl:h-[15px] xl:w-[15px]" />
         </span>
         <span className="min-w-0 flex-1">{c.titel}</span>
+        {pille && oben && <span className={pilleKlasse}>{pille}</span>}
       </p>
       {/* Zahl und Pille in einer Zeile. Reicht der Platz nicht, bricht die Pille in die zweite Zeile und wird
           abgeschnitten — die Zahl nie. Unter xl (1024 px) gibt es keine Pille, das Quadrat trägt die Farbe. */}
-      <div className="mb-2 mt-3.5 flex h-[27px] min-w-0 flex-wrap items-center justify-between gap-x-2 self-end overflow-hidden xl:h-8">
+      <div ref={zeileRef} className="relative mb-2 mt-3.5 flex h-[27px] min-w-0 flex-wrap items-center justify-between gap-x-2 self-end overflow-hidden xl:h-8">
         <p className={'whitespace-nowrap font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink ' + (lang ? 'text-[23px] xl:text-[28px]' : 'text-[27px] xl:text-[32px]')}>
           {c.zustand === 'laedt' ? <span className="inline-block h-[27px] w-28 animate-pulse rounded-lg bg-surface-2 align-middle xl:h-8" aria-busy="true" />
             : !c.wert ? '–'
@@ -111,9 +130,7 @@ function Kennzahl({ karte: c, neuLaden }: { karte: KennzahlKarte; neuLaden: () =
                 </>
               )}
         </p>
-        {c.pille && c.zustand === 'ok' && (
-          <span className={'hidden flex-none whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold leading-[1.5] xl:inline-block ' + flaeche}>{c.pille}</span>
-        )}
+        {pille && <span ref={pilleRef} aria-hidden={oben || undefined} className={pilleKlasse}>{pille}</span>}
       </div>
       <p className="text-[13px] leading-[1.4] text-ink2 [overflow-wrap:anywhere]">
         {c.kontext}
