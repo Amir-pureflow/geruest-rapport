@@ -586,7 +586,7 @@ Pille), Bernstein «offen», Grün «erledigt» (auch Zur Freigabe ohne offene T
 Frist», Rot «Frist!» NUR bei abgelaufener Frist. Handlung unten grau, nur «Freigeben» grün und «Kunde nachfragen» rot. Unter
 xl (1024 px) keine Pille, das Quadrat trägt die Farbe. Passt die Pille nicht neben die Zahl (langer Betrag, Englisch, 1280 px), steht sie rechts in der Titelzeile (gemessen, E-39). «Zur Freigabe» ohne Meldungen in der Woche: weder Pille noch Farbe. In der Wochentabelle nur die Freigabe-Knöpfe grün (Sammelknopf
 kräftig, Zeilenknopf hellgrün) — sonst unverändert. `ton`, `pille`, `aktionFarbe` aus `kennzahlKarten()`. Regie-Ladefehler:
-«–», «Konnte nicht laden · Erneut» (Karte dann kein Link). Texte/Zustände: `kennzahlKarten()`, `nochNicht()`, `franken()`.
+«–», «Konnte nicht laden · Erneut» (Karte dann kein Link). Texte/Zustände: `kennzahlKarten()`, `nochNicht()`, `franken()`. Die Karte selbst ist seit T-35 der gemeinsame Baustein `ui/Kennzahl.tsx` (auch Regierapporte, Auswertung).
 Wochentabelle «Aktion beim Hover»: Zellen nur Stunden auf blasser Fläche (Notiz mit Punkt), heute = roter Punkt im Kopf,
 Infokarte beim Überfahren/Tastatur; rechts Marke «N offen» / «N Notiz(en)» / «✓ alles frei», beim Überfahren oder Fokus
 der Zeile der blassrote Knopf «N freigeben» (Touch `(hover:none)`: Knopf immer sichtbar). Sammelleiste oben «N Tage ohne
@@ -626,7 +626,8 @@ der RegieListe und «Regierapport erstellen ›» im aufgeklappten Tag der Woche
 ## Büroseiten am PC breit (T-30, Konzept A «Einfach breiter», Amir 05.12.2026)
 
 Regierapporte, Regierapport-Detail, Auswertung und Verwaltung (alle Reiter) nutzen `Shell breitAbPc` wie Zusatzaufträge:
-Handy und iPad (unter lg) unverändert, ab lg bis 1204 px. Breite per JS: `useBreite()` in `lib/breite.ts` (PC, XL, 1400).
+Handy und iPad (unter lg) unverändert, ab lg bis 1204 px. **Ausnahme seit T-35 (E-43, Entscheid Lead):** die Auswertung
+nutzt die Kennzahl-Karten und den neuen Stil (Liste, feiner Balken) in allen Breiten, auch am Handy. Breite per JS: `useBreite()` in `lib/breite.ts` (PC, XL, 1400).
 - **Regierapporte** (`RegieTabelle` in `RegieListe.tsx`): die drei farbigen Köpfe als Filter-Bänder (`?stand=…`, Klick =
   nur dieser Stand), Rückfrage als eine Zeile, darunter die nach Stand gruppierte Tabelle (Nummer, Baustelle, Kunde,
   Erstellt · Versand, Frist, Betrag). Kunde kommt aus `baustelle → kunde` (nur gelesen). Konto-Nr. steht unter dem
@@ -636,6 +637,18 @@ Handy und iPad (unter lg) unverändert, ab lg bis 1204 px. Breite per JS: `useBr
 - **Auswertung**: «Pro Baustelle» als Tabelle mit den Spalten der CSV und Totalzeile **erst ab 1280 px** — darunter (auch
   1024) die bisherige Liste, dort bricht der Name um statt gekürzt zu werden (E-37). Ab 1400 px Kunde als Spalte und Balken
   unter dem Namen. Kacheln unter 1280 px zwei je Reihe, «Pro Kunde» erst ab 1280 px daneben.
+- **Stil der Tabellen seit T-35** (Konzept A der Tabellen-Runde, Amir 05.12.2026, Vorlage Render-Cache/Rapporto Konzepte
+  Tabellen/T_A_*.png): über beiden Tabellen **Kennzahl-Karten wie im Leitstand** (gemeinsamer Baustein `ui/Kennzahl.tsx`,
+  `Kennzahl` + `LEISTE_KZ`; der Leitstand nutzt ihn ebenso und sieht gleich aus wie vorher). Regierapporte: je Stand eine
+  Karte (Quadrat bernstein/blau/grün, Betrag mit kleinem «Fr.» und Rappen, Pille «offen» / «Frist!» rot nur bei verstrichener
+  Frist, sonst «Rückfrage» bernstein / «bereit» grün; Klick = `?stand=`, «nur diese →» bzw. «alle zeigen ×»). Gruppen als
+  leichte Überschrift mit kurzem farbigem Strich (keine grauen Bänder), Köpfe normal geschrieben, «Frist verstrichen» Hauch
+  Rosa + roter Rand links + roter Punkt, «Frist heute»/Rückfrage nur Bernstein-Text mit Punkt. Das Datum der Fristspalte wird nie gekürzt
+  (`fristTeile()`, E-44; Englisch «Overdue · 22.11.»); Spalte «Frist» ab 1280 px 192 px (vorher 184), damit «Frist verstrichen · 22.11.» ganz steht. Auswertung: vier Karten
+  (Regie total blau, Entwurf bernstein «offen», Beim Kunden blau «Frist!» nur bei `frist_abgelaufen` im Monat, Bestätigt grün
+  «bereit»; Links auf `/regie?stand=…`). «Frist!» nach derselben Regel wie die Liste (`fristVerstrichen()`: Status oder
+  Frist-Datum vor heute, Monat wie `regie_auswertung` über `auswertungsMonat()`), Tabellenkopf ohne Fläche, Total weiss mit kräftigerer Linie, Balken fein und in Teilen.
+  `Kachel` (ui/Karten.tsx) bleibt für Export, Start, Sekretariat, Zusatzauftrag, Team-Board.
 - **Beträge brechen nie um** (E-36): `whitespace-nowrap tabular-nums`, Geldspalten für «Fr. 99'999.95» bemessen (Regie
   Betrag 148/152 px bei 14 px, Auswertung 136/140 px bei 13 px). Neue Spalten dürfen diese Breiten nicht wegnehmen.
 - **Verwaltung**: Mitarbeitende mit Team (aus `team_mitglied`), Telefon (ab 1400 px) und «zuletzt …» (`letzte_anmeldung`
@@ -1044,6 +1057,7 @@ src/seiten/verwaltung/Konto.tsx   Im Mitarbeiter-Dialog: Benutzerkonto anlegen, 
 src/lib/benutzername.ts           vorname.nachname, Adresse mit Firmen-Domain, Passwortvorschlag (+ Tests)
 src/seiten/verwaltung/Einstellungen.tsx  Die Schalter umlegen (lädt die App danach neu), Zusatzfunktionen (Demo umschaltbar, sonst nur Anzeige)
 src/ui/Karten.tsx                 NavKarte, Kachel (optional `hinweis` = Bernstein-Pille), MONATE — gemeinsam für alle Startseiten
+src/ui/Kennzahl.tsx               Kennzahl-Karte (Symbol-Quadrat, Zahl, Status-Pille, Handlung) + LEISTE_KZ — Leitstand, Regierapporte, Auswertung (T-35)
 src/seiten/Tag.tsx                Tagesübersicht: welche Teams haben gemeldet, welche nicht
 src/seiten/Erfassung.tsx          Teamgerät: Kacheln, Anwesenheit (+ Gäste), Stundenzahl oder Zeiten von–bis, Sprachnotiz als Bemerkung zum Tag, Fotos
 src/seiten/Cockpit.tsx            Wochenübersicht: Raster Team × Tag (Farbe = Stand), Tag öffnen = Personen mit Stunden/Zeiten, Korrektur, Überstunden-Karte, Bemerkung, Freigabe
