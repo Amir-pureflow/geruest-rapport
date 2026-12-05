@@ -164,6 +164,11 @@ Farben (Stil A «Firmenrot, flach», T-34, 05.12.2026, Amir: «bitte A nehmen au
 Rot nur für den Hauptknopf (`.cta` bleibt mit Verlauf/Schatten/Glanz), das Häkchen (`.hak`), den Fokus und Fehler/Fristen.
 Auswahl: grauer Schalter mit weissem gewähltem Teil (`Segment`/`.schiene`), einzelne Kachel `chip-on` = dunkler Rand,
 gewählte Karte `.wahl` + `.hak`, Schrittnummern `ui/Schritt.tsx`. Karten mit feiner Linie, Beträge schwarz. Warnung Bernstein (`amber`).
+Bausteine (T-36): `ui/Schalter.tsx` (`Schalter` = Umschalter, ein dunkel; `Haken` = Kästchen, gewählt rot) statt jeder
+Browser-Checkbox · `ui/Meldung.tsx` = Toast für Rückmeldungen zur ganzen Seite (kein grünes/rotes Band im Seitenfluss;
+Fehler zu einem Feld bleiben beim Feld) · `ui/Wisch.tsx` = wischbare Reihe mit Randmaske. `chip-on` ist graue Fläche
+(kein schwarzer Rahmen); wenige Optionen immer `Segment`. Rundungen nur `rounded-klein|mittel|gross` (8/12/16). Am Handy
+Tippflächen ≥ 44 px (kleine Text-Knöpfe: `.tippflaeche`). Seitenleiste 1024–1199 px nur Symbole (`.buero-raster`).
 
 ## Mehrere Firmen in einer Datenbank (02.10.2026, Migration `0019`)
 
