@@ -263,6 +263,15 @@ function StartBauf() {
       .order('datum', { ascending: true })
       .limit(1);
     if (aelteste?.[0]?.datum) freigabeBezug = new Date(aelteste[0].datum + 'T12:00:00');
+    // Leitstand (T-27) und Regie-Teil laufen gleichzeitig mit Diagramm und Board — eine Wartestufe weniger (Lead E-31).
+    // Jeder Teil hat seinen eigenen Fehler: stolpert einer, bleibt der Rest der Seite stehen.
+    type Ergebnis<T> = { ok: true; wert: T } | { ok: false; fehler: string };
+    const fang = <T,>(p: Promise<T>): Promise<Ergebnis<T>> =>
+      p.then((wert) => ({ ok: true as const, wert }), (e: unknown) => ({ ok: false as const, fehler: e instanceof Error ? e.message : String(e) }));
+    const leitLaden = leitstandAn
+      ? fang(Promise.all([freigabeWoche(c, montag(freigabeBezug), regie), leitTeams(c), einsatzHeute(c, heuteIso)]))
+      : null;
+    const regieLaden = regie ? fang(regieStart(c, heuteIso)) : null;
     const diagramm = await Promise.all([wochenTeams(c, freigabeBezug), teamStand(c, heute)]).catch((e: unknown) => {
       if (aktuell()) setFehler(e instanceof Error ? e.message : String(e));
       return null;
@@ -273,30 +282,26 @@ function StartBauf() {
     setWoche(w);
     setStand(ts);
 
-    // Leitstand (T-27): dieselbe Woche wie die Freigabe-Karte, mit den Regeln der Wochenübersicht. Eigener Fehler —
-    // stolpert er, bleibt der Rest stehen
-    if (leitstandAn) {
-      try {
-        const [ein, tms, plan] = await Promise.all([freigabeWoche(c, montag(freigabeBezug), regie), leitTeams(c), einsatzHeute(c, heuteIso)]);
-        if (!aktuell()) return;
+    if (leitLaden) {
+      const l = await leitLaden;
+      if (!aktuell()) return;
+      if (l.ok) {
+        const [ein, tms, plan] = l.wert;
         setLeit({ eintraege: ein, teams: tms });
         setEinsatz(plan);
         setLeitFehler('');
-      } catch (e: unknown) {
-        if (aktuell()) setLeitFehler(e instanceof Error ? e.message : String(e));
-      }
+      } else setLeitFehler(l.fehler);
     }
 
-    if (!regie) return;
-    // Regie-Teil: eigener Block, eigene Fehlerbehandlung — stolpert er, bleibt der Rest der Seite stehen
-    try {
-      const r = await regieStart(c, heuteIso);
-      if (!aktuell()) return;
-      setRz(r);
+    if (!regieLaden) return;
+    const r = await regieLaden;
+    if (!aktuell()) return;
+    if (r.ok) {
+      setRz(r.wert);
       setRegieFehler('');
-    } catch (e: unknown) {
+    } else {
       // Ein früherer Stand bleibt stehen, aber mit Hinweis (regieZustand → «veraltet»); ohne Stand «–» und Meldung
-      if (aktuell()) setRegieFehler(e instanceof Error ? e.message : String(e));
+      setRegieFehler(r.fehler);
     }
   }, [regie, anfrage, leitstandAn]);
   useEffect(() => { void laden(); }, [laden]);

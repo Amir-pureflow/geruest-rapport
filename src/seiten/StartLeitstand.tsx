@@ -311,7 +311,7 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
   const braucht = [...(regie ? rz?.braucht ?? [] : []), ...hinweise];
   const MAX = 5;
   const brauchtKarte = (
-    <section className={KARTE + ' px-5 py-[18px]'}>
+    <section className={KARTE + ' min-w-0 px-5 py-[18px]'}>
       <p className={LBL + ' mb-1.5'}>Braucht dich{braucht.length > 0 && <span className={braucht.some((b) => b.dringend) ? 'text-accent' : 'text-amber-deep'}> · {braucht.length}</span>}</p>
       {braucht.length === 0 ? (
         <p className="py-3 text-[13px] text-ink3">Nichts offen.</p>
@@ -339,7 +339,7 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
 
   const stufen = rz?.zusatz.stufen;
   const regieKarte = regie && (
-    <section className={KARTE + ' px-5 py-[18px]'}>
+    <section className={KARTE + ' min-w-0 px-5 py-[18px]'}>
       <div className="flex items-center justify-between">
         <p className={LBL}>Regie und Zusatz</p>
         <Link to="/regie" className={LNK}>Alle ›</Link>
@@ -383,7 +383,7 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
       ort: t.gemeldetUm && t.baustelle ? (t.anzahlBaustellen > 1 ? `${t.anzahlBaustellen} Baustellen` : t.baustelle) : (einsatz?.[t.id]?.join(' · ') ?? null),
     }));
   const einsatzKarte = (
-    <section className={KARTE + ' px-5 py-[18px]'}>
+    <section className={KARTE + ' min-w-0 px-5 py-[18px]'}>
       <p className={LBL + ' mb-1.5'}>{frei ? `Nächster Einsatz · ${wt(frei.naechster)} ${kurz(frei.naechster)}` : 'Heute im Einsatz'}</p>
       {einsatzZeilen.length === 0 ? (
         <p className="py-3 text-[13px] text-ink3">{frei ? 'Noch nichts geplant.' : stand ? 'Keine aktiven Teams.' : ' '}</p>
@@ -403,9 +403,9 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
   return (
     <div>
       {leiste}
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
         {tabelle}
-        <div className="grid content-start gap-5 lg:max-xl:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 content-start items-start gap-5 lg:max-xl:grid-cols-2">
           {brauchtKarte}
           {regieKarte}
           {einsatzKarte}
