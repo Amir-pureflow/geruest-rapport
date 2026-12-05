@@ -156,6 +156,7 @@ export const WOERTER = new Map<string, string>(Object.entries({
 /** Muster für Texte mit Zahlen, Daten und Namen — der erste Treffer gilt. */
 export const MUSTER: [RegExp, string | ((...m: string[]) => string)][] = [
   // Material / Lager (T-29)
+  [/^· (?:(Mo|Di|Mi|Do|Fr|Sa|So) )?(\d{1,2}:\d{2})$/, (_, t, z) => `· ${t ? `${TAGE[t]} ` : ''}${z}`],
   [/^(\d+) Listen?$/, (_, n) => `${n} list${n === '1' ? '' : 's'}`],
   [/^· (\d+) überfällig$/, '· $1 overdue'],
   [/^Alles bereit · (.+)$/, 'All ready · $1'],

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  abhakenLokal, adresseZeile, alphabetisch, bestellZeit, betreff, boardSpalten, handyStartTag, handyTage, tagTitel, zusammenfassung, favoritEinfuegen, favoritenSortieren, fehlerDeuten, fortschritt, mailLink,
+  abhakenLokal, adresseZeile, alphabetisch, bestellZeit, betreff, blaetternZiel, boardSpalten, handyStartTag, handyTage, tagTitel, zusammenfassung, favoritEinfuegen, favoritenSortieren, fehlerDeuten, fortschritt, mailLink,
   mitWarteschlange, nachTagUndBaustelle, positionenBereinigen, positionText, stand, tagKurz, tagWahl, tagWort, teilenText,
   verschieben, whatsappLink, zurueckziehbar, type Materialliste,
 } from './material';
 import { erzeugeDemoMaterial, DEMO_FAVORITEN } from './demo_material';
+import { MUSTER as SQ_M, WOERTER as SQ_W } from './albanisch_woerter';
+import { MUSTER as EN_M, WOERTER as EN_W } from './englisch_woerter';
+import { textUebersetzen } from './uebersetzer';
 import { erzeugeDemoBetrieb } from './demo';
 
 const B = { id: 'b1', konto_nr: '903673', bezeichnung: 'Fassade Monbijoustrasse', strasse: 'Monbijoustrasse 55', plz: '3007', ort: 'Bern' };
@@ -281,7 +284,55 @@ describe('Lager: Board, Tagesplan, Kopf (T-29)', () => {
     expect(leer).toEqual([{ tag: '2026-12-07', anzahl: 0, ueberfaellig: false }]);
     const erl = handyTage(alle.filter((l) => l.erledigt_am), h, 'erledigt');
     expect(erl).toEqual([{ tag: '2026-12-04', anzahl: 1, ueberfaellig: false }]);
-    expect(handyStartTag(erl, h)).toBe('2026-12-04');
+    expect(handyStartTag(erl, h, 'erledigt')).toBe('2026-12-04');
+  });
+
+  it('Handy blättern: zeitlich (‹ früher, › später), an den Enden gesperrt — in Offen und Erledigt', () => {
+    const t = handyTage(offen, h, 'offen');
+    expect(blaetternZiel(t, '2026-12-07', 1)).toBe('2026-12-08');
+    expect(blaetternZiel(t, '2026-12-07', -1)).toBe('2026-12-04');
+    expect(blaetternZiel(t, '2026-12-03', -1)).toBeNull();
+    expect(blaetternZiel(t, '2026-12-10', 1)).toBeNull();
+    expect(blaetternZiel(t, 'gibt-es-nicht', 1)).toBeNull();
+    // Erledigt (E-33): die Kärtchen laufen ebenfalls aufsteigend, Start beim neuesten Tag, «Nächster Tag» = später
+    const erl = handyTage([
+      liste({ id: 'a', tag: '2026-12-02', erledigt_am: 'x' }),
+      liste({ id: 'b', tag: '2026-12-07', erledigt_am: 'x' }),
+      liste({ id: 'c', tag: '2026-12-04', erledigt_am: 'x' }),
+    ], h, 'erledigt');
+    expect(erl.map((x) => x.tag)).toEqual(['2026-12-02', '2026-12-04', '2026-12-07']);
+    const start = handyStartTag(erl, h, 'erledigt');
+    expect(start).toBe('2026-12-07');
+    expect(blaetternZiel(erl, start, 1)).toBeNull();
+    expect(blaetternZiel(erl, start, -1)).toBe('2026-12-04');
+    expect(blaetternZiel(erl, '2026-12-02', -1)).toBeNull();
+  });
+
+  it('Texte mit Zahlen übersetzen sich auf Englisch und Albanisch (E-32)', () => {
+    const en = (x: string) => textUebersetzen(x, { woerter: EN_W, muster: EN_M });
+    const sq = (x: string) => textUebersetzen(x, { woerter: SQ_W, muster: SQ_M });
+    const faelle: [string, string, string][] = [
+      ['7 von 29', '7 of 29', '7 nga 29'],
+      ['10 Listen', '10 lists', '10 lista'],
+      ['1 Liste', '1 list', '1 listë'],
+      ['· 2 überfällig', '· 2 overdue', '· 2 me vonesë'],
+      ['Alles bereit · Team 1', 'All ready · Team 1', 'Gjithçka gati · Team 1'],
+      ['Erledigt 06:58', 'Done 06:58', 'U krye 06:58'],
+      ['Erledigt Fr 06:50', 'Done Fri 06:50', 'U krye Pre 06:50'],
+      ['· bestellt Fr 15:31', '· ordered Fri 15:31', '· porositur Pre 15:31'],
+      ['· Fr 15:31', '· Fri 15:31', '· Pre 15:31'],
+      ['Do 15:31', 'Thu 15:31', 'Enj 15:31'],
+      ['für Fr 4.12.', 'for Fri 4.12.', 'për Pre 4.12.'],
+      ['Sa 5.12.', 'Sat 5.12.', 'Sht 5.12.'],
+      ['Freitag', 'Friday', 'E premte'],
+      ['Positionen bereit', 'items ready', 'pozicione gati'],
+      ['offen ·', 'open ·', 'të hapura ·'],
+      ['Überfällig', 'Overdue', 'Me vonesë'],
+    ];
+    for (const [de, e, a] of faelle) {
+      expect(en(de), de).toBe(e);
+      expect(sq(de), de).toBe(a);
+    }
   });
 
   it('Bestellzeit: heute nur Uhrzeit, sonst mit Wochentag', () => {

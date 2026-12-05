@@ -176,8 +176,9 @@ export function zusammenfassung(listen: Materialliste[], heute: Date): { listen:
 export interface HandyTag { tag: string; anzahl: number; ueberfaellig: boolean }
 
 /**
- * Tageskärtchen am Handy (T-29, Konzept C): jeder Tag mit Listen, im Reiter «Offen» aufsteigend und heute immer dabei
- * (auch ohne Liste — dort steht dann «nichts bestellt»), offene Tage vor heute als überfällig. «Erledigt»: neueste zuerst.
+ * Tageskärtchen am Handy (T-29, Konzept C): jeder Tag mit Listen, immer zeitlich aufsteigend (die Blätter-Pfeile laufen
+ * so, wie man liest: ‹ früher, › später). Im Reiter «Offen» ist heute immer dabei (auch ohne Liste — dort steht dann
+ * «nichts bestellt»), offene Tage vor heute als überfällig.
  */
 export function handyTage(listen: Materialliste[], heute: Date, reiter: 'offen' | 'erledigt'): HandyTag[] {
   const h = iso(heute);
@@ -185,14 +186,24 @@ export function handyTage(listen: Materialliste[], heute: Date, reiter: 'offen' 
   for (const l of listen) n.set(l.tag, (n.get(l.tag) ?? 0) + 1);
   if (reiter === 'offen' && !n.has(h)) n.set(h, 0);
   return [...n.entries()]
-    .sort(([a], [b]) => (reiter === 'offen' ? a.localeCompare(b) : b.localeCompare(a)))
+    .sort(([a], [b]) => a.localeCompare(b))
     .map(([tag, anzahl]) => ({ tag, anzahl, ueberfaellig: reiter === 'offen' && tag < h }));
 }
 
-/** Startag am Handy: heute, wenn es ihn gibt, sonst der erste (überfällig zuerst nur, wenn heute fehlt). */
-export function handyStartTag(tage: HandyTag[], heute: Date): string | null {
+/**
+ * Starttag am Handy. «Offen»: heute, sonst der nächste Tag danach, sonst der erste. «Erledigt»: der neueste Tag.
+ */
+export function handyStartTag(tage: HandyTag[], heute: Date, reiter: 'offen' | 'erledigt' = 'offen'): string | null {
+  if (reiter === 'erledigt') return tage[tage.length - 1]?.tag ?? null;
   const h = iso(heute);
   return tage.find((t) => t.tag === h)?.tag ?? tage.find((t) => t.tag > h)?.tag ?? tage[0]?.tag ?? null;
+}
+
+/** Blättern: der Tag davor (−1) bzw. danach (+1) unter den Kärtchen; null = am Ende, der Pfeil ist gesperrt. */
+export function blaetternZiel(tage: HandyTag[], tag: string | null, richtung: -1 | 1): string | null {
+  const i = tage.findIndex((t) => t.tag === tag);
+  if (i < 0) return null;
+  return tage[i + richtung]?.tag ?? null;
 }
 
 // ── Positionen ───────────────────────────────────────────────────────────────────────────────

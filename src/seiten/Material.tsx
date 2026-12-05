@@ -27,7 +27,7 @@ import {
 } from '../lib/db';
 import {
   abhaken, abhakenLokal, adresseZeile, aenderbar, bestellZeit, boardSpalten, favoritEinfuegen, favoritenLaden, fortschritt,
-  handyStartTag, handyTage, listenLaden, mailLink, mitWarteschlange, nachTagUndBaustelle, positionenBereinigen, stand, tagKurz,
+  blaetternZiel, handyStartTag, handyTage, listenLaden, mailLink, mitWarteschlange, nachTagUndBaustelle, positionenBereinigen, stand, tagKurz,
   tagTitel, tagWahl, teilenText, textBereinigen, whatsappLink, zurueckziehbar, zusammenfassung, MAX_BEMERKUNG, MAX_BEZEICHNUNG,
   MAX_MENGE, type BoardSpalte, type Favorit, type ListeFassung, type MaterialBaustelle, type Materialliste,
 } from '../lib/material';
@@ -454,8 +454,10 @@ function TeilenKnoepfe({ liste }: { liste: Materialliste }) {
 function Tagesplan({ listen, reiter, heute, onHaken }: { listen: Materialliste[]; reiter: 'offen' | 'erledigt'; heute: Date; onHaken: Haken_ }) {
   const tage = handyTage(listen, heute, reiter);
   const [wahl, setWahl] = useState<string | null>(null);
-  const tag = wahl && tage.some((t) => t.tag === wahl) ? wahl : handyStartTag(tage, heute);
+  const tag = wahl && tage.some((t) => t.tag === wahl) ? wahl : handyStartTag(tage, heute, reiter);
   const i = tage.findIndex((t) => t.tag === tag);
+  const davor = blaetternZiel(tage, tag, -1);
+  const danach = blaetternZiel(tage, tag, 1);
   const h = iso(heute);
   if (!tag) return null;
   const t = tagTitel(tag, heute);
@@ -466,11 +468,14 @@ function Tagesplan({ listen, reiter, heute, onHaken }: { listen: Materialliste[]
       <div className="[&>.leiste]:flex [&>.leiste]:w-full">
         <Blaettern
           titel={`${t.wort} · ${t.datum}`}
-          zurueck={() => { if (i > 0) setWahl(tage[i - 1].tag); }}
-          vor={() => { if (i < tage.length - 1) setWahl(tage[i + 1].tag); }}
-          vorGesperrt={i >= tage.length - 1}
+          zurueck={() => { if (davor) setWahl(davor); }}
+          vor={() => { if (danach) setWahl(danach); }}
+          zurueckGesperrt={!davor}
+          vorGesperrt={!danach}
           labelZurueck="Tag davor" labelVor="Nächster Tag"
-          heute={reiter === 'offen' ? { da: tag === h, los: () => setWahl(h) } : undefined}
+          // «Heute» nur als Rückweg (wie Vorlage C) — steht man schon auf heute, sagte die Leiste sonst «Heute | Heute»
+          heute={reiter === 'offen' && tag !== h ? { da: false, los: () => setWahl(h) } : undefined}
+          datumImmer
           breite="min-w-0 flex-1"
         />
       </div>

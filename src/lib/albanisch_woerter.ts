@@ -486,6 +486,8 @@ export const MUSTER: Muster[] = [
   [/^(\d+) ungelesen$/, (_m, n) => `${n} ${n === '1' ? 'e palexuar' : 'të palexuara'}`],
   [/^geschrieben (\d{1,2}:\d{2}) ·$/, 'shkruar $1 ·'],
   // Lager (T-29): «6 Listen», «· 1 überfällig», «Alles bereit · Team 1», «· bestellt Fr 15:31», «Erledigt Fr 16:20», «für Fr 4.12.»
+  [/^(\d+) von (\d+)$/, '$1 nga $2'],
+  [/^· (?:(Mo|Di|Mi|Do|Fr|Sa|So) )?(\d{1,2}:\d{2})$/, (_m, t, z) => `· ${t ? `${TAG_KURZ[t]} ` : ''}${z}`],
   [/^(\d+) Listen?$/, (_m, n) => `${n} ${n === '1' ? 'listë' : 'lista'}`],
   [/^· (\d+) überfällig$/, '· $1 me vonesë'],
   [/^Alles bereit · (.+)$/, 'Gjithçka gati · $1'],
