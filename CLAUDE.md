@@ -653,12 +653,28 @@ nutzt die Kennzahl-Karten und den neuen Stil (Liste, feiner Balken) in allen Bre
   (Regie total blau, Entwurf bernstein «offen», Beim Kunden blau «Frist!» nur bei `frist_abgelaufen` im Monat, Bestätigt grün
   «bereit»; Links auf `/regie?stand=…`). «Frist!» nach derselben Regel wie die Liste (`fristVerstrichen()`: Status oder
   Frist-Datum vor heute, Monat wie `regie_auswertung` über `auswertungsMonat()`), Tabellenkopf ohne Fläche, Total weiss mit kräftigerer Linie, Balken fein und in Teilen.
-  `Kachel` (ui/Karten.tsx) bleibt für Export, Start, Sekretariat, Zusatzauftrag, Team-Board.
+  `Kachel` (ui/Karten.tsx) bleibt für Start (Handy) und Zusatzauftrag — seit T-37 flach mit grauem Symbol; Export und
+  Sekretariat-Start nutzen seit T-37 ebenfalls `ui/Kennzahl.tsx`.
 - **Beträge brechen nie um** (E-36): `whitespace-nowrap tabular-nums`, Geldspalten für «Fr. 99'999.95» bemessen (Regie
   Betrag 148/152 px bei 14 px, Auswertung 136/140 px bei 13 px). Neue Spalten dürfen diese Breiten nicht wegnehmen.
 - **Verwaltung**: Mitarbeitende mit Team (aus `team_mitglied`), Telefon (ab 1400 px) und «zuletzt …» (`letzte_anmeldung`
   aus `konten_der_firma`, `lib/zuletzt.ts`); Kunden und Baustellen als Tabellen (Baustelle aufgeklappt: Adresse/Karte links,
   Rest rechts); Abwesenheiten und Einstellungen zweispaltig; Formulare höchstens `max-w-3xl`.
+
+## Farbe raus (T-37, Stil A, Amir «modern, hochwertig, clean», 05.12.2026)
+
+- Hauptknöpfe nur noch `.cta` / `.cta-accent` / `.cta-good` (Klassen unverändert) — keine nachgebauten Verläufe mehr
+  (Planung «Einsatz planen», Mitarbeiter, Teams, ZusatzauftragPc, Posteingang). Je Seite **eine** rote Hauptaktion; am
+  Handy-Start ist «Vorwoche prüfen» ein Zweitknopf.
+- Symbol-Quadrate, Avatare (`Avatar`, `teamFarbe`) und Kürzel neutral `bg-surface-3 text-ink`. Teamfarbe nur aus
+  `teamTon`/`teamKurz` (Karte, Chat-«Eingeplant»), Baustellenfarben nur in der Planung.
+- Keine Akzentstreifen links, keine rosa Auswahl: gewählte Zeile/Karte = `bg-surface-3`. Karten mit Linie statt
+  Schatten (auch `.card:hover` nur Rahmen); graue Hinweis-Bänder → weiss/transparent mit Linie.
+- **`ui/Hinweis.tsx`** statt farbiger Hinweisflächen: weisse Karte, 1 px Linie, Symbol vorne; `info` grau, `achtung`
+  bernstein, `ok` grün — nur das Symbol trägt die Farbe. Ablauf-Rückmeldung «Gespeichert und gesendet» mit grünem Titel.
+- Links im Text `.link` (dunkel, unterstrichen); Blau nur, wo es Information ist («beim Kunden», Markierung).
+- Freigabe-Woche (Start Handy/iPad) als Balken statt Ringe; Stufen «Offen/Beim Kunden/Bestätigt» ohne Pastellflächen.
+- Bleibt farbig: Bedeutungsfarben (Fehler/Frist rot, offen bernstein, ok/Freigeben grün), Leitstand-Kennzahlen, Logo.
 
 ## Regie-Mails: Postfach statt Spam (20.10.2026)
 
