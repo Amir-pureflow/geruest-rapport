@@ -640,7 +640,7 @@ export function Zusatzauftrag() {
           <>
             gemeldet am {kurz(ausIso(a.gemeldet_am))}{a.gemeldet_von_team ? ` von ${a.gemeldet_von_team}` : ''} ·{' '}
             {meldungLinks[a.id]
-              ? <Link to={meldungLinks[a.id]} className="link" title="Meldung ansehen und Regierapport vorrechnen">Meldung ansehen ›</Link>
+              ? <Link to={meldungLinks[a.id]} className="tippflaeche link" title="Meldung ansehen und Regierapport vorrechnen">Meldung ansehen ›</Link>
               : <Link to={`/cockpit?woche=${a.gemeldet_am}&tag=${a.gemeldet_am}`} className="link">in der Wochenübersicht ansehen ›</Link>}
           </>
         )}
@@ -650,7 +650,7 @@ export function Zusatzauftrag() {
         {a.stand === 'bestellt' && normalGemeldet[a.id] && (
           <>
             {normalGemeldet[a.id].team} hat am {kurz(ausIso(normalGemeldet[a.id].datum))} hier gemeldet — ohne Überstunden ·{' '}
-            <Link to={normalGemeldet[a.id].link} className="link" title="Meldung ansehen: Zusatzarbeit gemacht?">Meldung ansehen ›</Link>
+            <Link to={normalGemeldet[a.id].link} className="tippflaeche link" title="Meldung ansehen: Zusatzarbeit gemacht?">Meldung ansehen ›</Link>
           </>
         )}
         {a.stand === 'bestellt' && !normalGemeldet[a.id] && a.ohne_meldung && (
@@ -685,20 +685,20 @@ export function Zusatzauftrag() {
         {vorUnterschrift && neuSenden?.id !== a.id && (
           a.nachtrag_stand === 'entwurf' ? (
             <button type="button" disabled={sendetNeu === a.id} onClick={() => void nochmalsSenden(a)}
-              className="rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-accent-deep disabled:opacity-60">
+              className="tipp44 rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-accent-deep disabled:opacity-60">
               {sendetNeu === a.id ? 'Sendet …' : 'An den Kunden senden'}
             </button>
           ) : (
             <button type="button" onClick={() => anpassenOeffnen(a, n)}
               className={a.stand === 'abgelehnt'
-                ? 'rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-accent-deep'
-                : 'link rounded-full px-2.5 py-1.5 transition hover:bg-surface-3'}>
+                ? 'tipp44 rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-accent-deep'
+                : 'tipp44 link rounded-full px-2.5 py-1.5 transition hover:bg-surface-3'}>
               {a.stand === 'abgelehnt' ? 'Anpassen und neu senden' : 'nochmals senden …'}
             </button>
           )
         )}
         {(offen || vorUnterschrift) && erledigen !== a.id && neuSenden?.id !== a.id && (
-          <button type="button" onClick={() => setErledigen(a.id)} className="rounded-full px-2.5 py-1.5 font-medium text-ink3 transition hover:bg-surface-2 hover:text-ink">{regie ? 'erledigt ohne Regie …' : 'anderer Grund …'}</button>
+          <button type="button" onClick={() => setErledigen(a.id)} className="tipp44 rounded-full px-2.5 py-1.5 font-medium text-ink3 transition hover:bg-surface-2 hover:text-ink">{regie ? 'erledigt ohne Regie …' : 'anderer Grund …'}</button>
         )}
         {/* Ohne Regie: abhaken mit einem Klick */}
         {!regie && offen && erledigen !== a.id && (

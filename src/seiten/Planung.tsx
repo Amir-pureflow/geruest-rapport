@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Meldung } from '../ui/Meldung';
+import { Wisch } from '../ui/Wisch';
 import { gemerkt, merken } from '../lib/merker';
 import * as Doppelt from '../lib/doppelt';
 import { useSearchParams } from 'react-router-dom';
@@ -755,7 +756,9 @@ export function Planung() {
         )}
 
         <section className="card overflow-hidden p-0 max-[699px]:hidden">
-          <div className="overflow-x-auto">
+          {/* Wischbar mit weichem Rand und Pfeil rechts der Team-Spalte; der heutige Tag kommt beim Öffnen ins Bild
+              (T-36/E-45: bei 1024 fehlten Sa/So ohne Hinweis) */}
+          <Wisch className={TEAM_SPALTE_KLASSE} links="var(--team)" ziel="[data-heute]" schluessel={`${iso(start)}-${anzahlTage}-${laedt}`}>
             <div className={TEAM_SPALTE_KLASSE} style={{ minWidth: minBreite }}>
               {/* Kopf: Wochentag klein in Versalien, Datum darunter, heute als rote Pille, Wochenende grau */}
               <div className="grid border-b border-line" style={{ gridTemplateColumns: zeilenRaster }}>
@@ -767,7 +770,7 @@ export function Planung() {
                     const we = istFrei(d);
                     const fei = feiertag(iso(d));
                     return (
-                      <span key={iso(d)} className={'flex flex-col items-center gap-1 pb-3 pt-4 ' + tagHintergrund(d, i)}>
+                      <span key={iso(d)} data-heute={istHeute || undefined} className={'flex flex-col items-center gap-1 pb-3 pt-4 ' + tagHintergrund(d, i)}>
                         <span className={'text-[10px] font-semibold uppercase tracking-[0.1em] ' + (markiert ? 'text-steel' : istHeute ? 'text-accent' : we ? 'text-ink3/60' : 'text-ink3')}>
                           {WOCHENTAGE[(d.getDay() + 6) % 7]}{anzahlTage === 14 && (d.getDay() === 1) && <span className="ml-1 font-medium normal-case tracking-normal text-ink3/70">KW {kw(d)}</span>}
                         </span>
@@ -966,7 +969,7 @@ export function Planung() {
                 );
               })}
             </div>
-          </div>
+          </Wisch>
         </section>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-ink3">

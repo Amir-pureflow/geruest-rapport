@@ -212,7 +212,7 @@ function LeuteZeile({ leute, tagWort, onFehlt, onZurueck }: {
           const text = <>{p.art === 'dazu' ? '+ ' : ''}{p.name.split(' ')[0]}{p.art === 'abwesend' ? ` · ${p.info}` : ''}{p.art === 'fehlt' ? ' · fehlt' : ''}{p.art === 'weg' ? ` → ${p.info}` : ''}</>;
           return antippbar(p) ? (
             <button key={p.id + p.art} type="button" aria-pressed={frage?.id === p.id} onClick={() => { setAntwort(null); setFrage(frage?.id === p.id ? null : p); }}
-              className={'rounded-full px-2 py-0.5 font-semibold transition ' + klasse[p.art] + (frage?.id === p.id ? ' ring-2 ring-ink/70' : ' hover:ring-1 hover:ring-ink/20')}>
+              className={'tippflaeche rounded-full px-2 py-0.5 font-semibold transition ' + klasse[p.art] + (frage?.id === p.id ? ' ring-2 ring-ink/70' : ' hover:ring-1 hover:ring-ink/20')}>
               {text}
             </button>
           ) : (
@@ -870,7 +870,7 @@ export function StartChef() {
               <span className="flex items-center gap-2">
                 {geaendertSchild(karteNaechster.datum)}
                 <button type="button" onClick={() => void teilen(karteNaechster)} aria-label="Teilen" title="Teilen — für den Team-Chat"
-                  className={'inline-flex h-9 items-center justify-center gap-1.5 rounded-mittel bg-surface-2 text-xs font-semibold text-ink2 hover:text-ink ' + (geteilt === karteNaechster.datum ? 'px-3' : 'w-9')}>
+                  className={'inline-flex h-9 items-center justify-center gap-1.5 rounded-mittel bg-surface-2 text-xs font-semibold text-ink2 hover:text-ink ' + (geteilt === karteNaechster.datum ? 'px-3' : 'w-9 max-sm:w-11')}>
                   {geteilt === karteNaechster.datum ? 'Kopiert ✓' : <Share2 size={16} aria-hidden="true" />}
                 </button>
               </span>
@@ -936,7 +936,7 @@ export function StartChef() {
                           : <CheckCircle2 size={18} className="text-ink3" aria-label="gemeldet" />
                         : zukunft ? null
                         // Nur Tage, die die Erfassung auch nimmt (lib/nachtrag.ts) — ältere trägt der Bauführer ein
-                        : nachtragMoeglich(dIso, heute) ? <Link to={`/erfassung?tag=${dIso}`} className="whitespace-nowrap rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-deep">nachtragen</Link>
+                        : nachtragMoeglich(dIso, heute) ? <Link to={`/erfassung?tag=${dIso}`} className="tippflaeche whitespace-nowrap rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-deep">nachtragen</Link>
                         : null}
                     </span>
                   </div>

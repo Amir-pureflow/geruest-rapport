@@ -9,6 +9,7 @@
  * gelesen und führt direkt dorthin, wo man handelt.
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Segment } from '../ui/Segment';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, Check, CheckCircle2, ClipboardPen, Clock, FileText, Inbox, MessageSquare, TriangleAlert, UserRound, X, type LucideIcon } from 'lucide-react';
 import { Shell } from '../ui/Shell';
@@ -204,20 +205,17 @@ export function Posteingang() {
             <p className="mt-0.5 text-[12.5px] text-ink3">{neu.length === 0 ? 'Nichts Neues' : neu.length === 1 ? '1 neu' : `${neu.length} neu`}</p>
           </div>
           {neu.length > 0 && (
-            <button type="button" className="shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-medium text-ink2 transition-colors hover:bg-surface-2 hover:text-ink" onClick={() => void alsGelesen(neu.map((e) => e.id))}>
+            <button type="button" className="tipp44 shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-medium text-ink2 transition-colors hover:bg-surface-2 hover:text-ink" onClick={() => void alsGelesen(neu.map((e) => e.id))}>
               Alle gelesen
             </button>
           )}
         </div>
         {/* Filter erst ab zwei Arten (Monteur mit nur «Team»-Einträgen braucht keinen Filter) */}
         {filterListe.length >= 2 && (
-          <div className="mt-2.5 flex flex-wrap gap-1" role="group" aria-label="Filter">
-            {([null, ...filterListe] as (PostFilter | null)[]).map((f) => (
-              <button key={f ?? 'alle'} type="button" aria-pressed={aktiv === f} onClick={() => setFilter(f)}
-                className={'rounded-full px-2.5 py-[5px] text-[12px] transition-colors ' + (aktiv === f ? 'bg-ink text-white' : 'text-ink2 hover:bg-surface-2')}>
-                {f ? FILTER_TEXT[f] : 'Alle'}
-              </button>
-            ))}
+          /* Grauer Schalter mit weissem gewähltem Teil (T-36/E-45) — vorher «Alle» als schwarze Pille */
+          <div className="mt-2.5">
+            <Segment label="Filter" klein wert={aktiv ?? 'alle'} aendern={(w) => setFilter(w === 'alle' ? null : w)}
+              optionen={[{ wert: 'alle' as PostFilter | 'alle', text: 'Alle' }, ...filterListe.map((f) => ({ wert: f as PostFilter | 'alle', text: FILTER_TEXT[f] }))]} />
           </div>
         )}
       </div>

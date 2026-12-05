@@ -97,6 +97,7 @@ import { seitenFuer, useAnsicht, type Ansicht as AnsichtKey } from './lib/ansich
 import { einstellungen, einstellungenLaden } from './lib/einstellungen';
 import { englischAnwenden } from './lib/englisch';
 import { albanischAnwenden } from './lib/albanisch';
+import { meldungsBereicheAnlegen } from './ui/Meldung';
 import { abmelden, angemeldet, geraetAufraeumen, personLaden, ungesendet, zugangAusSitzung, zugangPruefen } from './lib/konto';
 import { eingabeOffen, formularBeruehrt, formularVerlassen, jetztEinspielen, letzteEingabe, type Anlass } from './lib/aktualisierung';
 
@@ -350,6 +351,7 @@ function App() {
   );
 }
 
+meldungsBereicheAnlegen();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

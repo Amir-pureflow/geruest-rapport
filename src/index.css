@@ -960,7 +960,7 @@
 
 /* Seitenleiste 1024–1199 px nur Symbole: Name als kleiner Hinweis rechts daneben (Zeigen oder Tab) */
 .nav-tipp { display: none; }
-@media (min-width: 1024px) and (max-width: 1199px) {
+@media (min-width: 1024px) and (width < 1200px) {
   .nav-tipp {
     position: absolute; left: calc(100% + 10px); top: 50%; z-index: 40; display: block;
     transform: translate(-4px, -50%); opacity: 0; pointer-events: none; white-space: nowrap;
@@ -973,11 +973,12 @@
 
 /* Wischbare Reihe (ui/Wisch.tsx): weicher Rand, wo es weitergeht, und ein kleiner Pfeil */
 .wisch-rechts { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
-.wisch-links { -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(270deg, #000 calc(100% - 48px), transparent); }
-.wisch-beide { -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+/* Links beginnt die Maske erst nach einer festen Spalte (`--wl`, z. B. die Team-Spalte der Planung) */
+.wisch-links { -webkit-mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px)); mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px)); }
+.wisch-beide { -webkit-mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px), #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px), #000 calc(100% - 48px), transparent); }
 .wisch-pfeil {
-  position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
-  width: 26px; height: 26px; border-radius: 999px; background: #fff; color: var(--color-ink2);
+  position: absolute; z-index: 25; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
+  width: 28px; height: 28px; border-radius: 999px; background: #fff; color: var(--color-ink2);
   box-shadow: 0 0 0 1px var(--color-line), 0 2px 6px -2px rgb(17 17 19 / 0.2);
 }
 .wisch-pfeil:hover { color: var(--color-ink); }
@@ -1052,8 +1053,16 @@
   .tbtn, .aendern, .tippflaeche { position: relative; }
   .tbtn::after, .aendern::after, .tippflaeche::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
 }
-/* Kartenzoom am Handy (T-36): ± der Karte 44 px statt 29 px */
+/* Kartenzoom am Handy (T-36): ± der Karte 44 px statt 29 px (maplibre-gl.css kommt später, darum !important) */
 @media (max-width: 639px) {
-  .maplibregl-ctrl-group button { width: 44px; height: 44px; }
-  .maplibregl-ctrl-group { border-radius: var(--radius-mittel) !important; }
+  .maplibregl-ctrl.maplibregl-ctrl-group button { width: 44px !important; height: 44px !important; }
+  .maplibregl-ctrl.maplibregl-ctrl-group { border-radius: var(--radius-mittel) !important; }
+}
+
+/* Kleine Symbol-Knöpfe am Handy (T-36/E-45): Knöpfe und Links mit fester Höhe h-7…h-10 werden 44 px hoch, quadratische
+   (grid + w-7…w-10) auch 44 px breit — Pfeile, Löschen, Teilen, Stunden je Person. Gilt nicht für den Hauptknopf. */
+@media (max-width: 639px) {
+  :is(button, a):is(.h-7, .h-8, .h-9, .h-10):not(.cta) { height: 44px; }
+  :is(button, a).grid:is(.w-7, .w-8, .w-9, .w-10) { width: 44px; }
+  .tipp44 { min-height: 44px; }
 }

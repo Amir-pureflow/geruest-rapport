@@ -52,7 +52,7 @@ function NormaltagKarte() {
     setSpeichert(false);
     if (f) { setMeldung({ text: f, art: 'fehler' }); return; }
     setGespeichert(min);
-    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung({ text: 'Normaler Arbeitstag gespeichert ✓', art: 'ok' });
   }
 
   return (
@@ -146,7 +146,7 @@ function MarkierenKarte() {
     setSpeichert(false);
     if (f) { setMeldung({ text: f, art: 'fehler' }); return; }
     setWert(ziel);
-    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung({ text: '«Gelb markieren ab» gespeichert ✓', art: 'ok' });
   }
 
   return (
@@ -228,7 +228,7 @@ function NotizKarte() {
     setSpeichert(false);
     if (f) { setMeldung({ text: f, art: 'fehler' }); return; }
     setWert(ziel);
-    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung({ text: 'Pflicht für die Sprachnotiz gespeichert ✓', art: 'ok' });
   }
 
   return (
@@ -307,7 +307,7 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
     setSpeichert(false);
     if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
     setA(arbeitstag());
-    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung({ text: 'Arbeitszeiten gespeichert ✓', art: 'ok' });
     geaendert();
   }
 
@@ -408,7 +408,7 @@ function StandortKarte() {
     setSpeichert(false);
     if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
     setF(standortFenster());
-    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung({ text: 'Live-Standort gespeichert ✓', art: 'ok' });
   }
 
   return (
@@ -484,7 +484,7 @@ function ZnueniKarte() {
     setSpeichert(false);
     if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
     setZ(znueni());
-    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung({ text: 'Pause am Morgen gespeichert ✓', art: 'ok' });
   }
   /** Beginn verschieben, Dauer behalten — reicht sie nicht mehr bis zum Mittag, endet sie beim Mittag */
   const beginnSetzen = (von: number) => void speichern(() => znueniSetzen(von, Math.min(von + dauer, a.mittagVon)));
@@ -589,7 +589,7 @@ function LieferwagenKarte() {
     setSpeichert(false);
     if (f) { setMeldung({ text: f, art: 'fehler' }); return; }
     setRp(neu);
-    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung({ text: 'Lieferwagen gespeichert ✓', art: 'ok' });
   }
 
   return (
@@ -654,7 +654,7 @@ function WerkhofKarte() {
     if (error) { setMeldung({ text: 'Nicht gespeichert: ' + error.message, art: 'fehler' }); return; }
     setWert(neu);
     setOffen(false);
-    setMeldung({ text: neu.adresse ? 'Gespeichert ✓' : 'Entfernt.', art: 'ok' });
+    setMeldung({ text: neu.adresse ? 'Werkhof gespeichert ✓' : 'Werkhof entfernt.', art: 'ok' });
   }
 
   return (
@@ -718,7 +718,7 @@ function BriefkopfKarte() {
     setSpeichert(true);
     const f = await briefkopfSetzen(werte);
     setSpeichert(false);
-    setMeldung(f ? { text: f, art: 'fehler' } : { text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung(f ? { text: f, art: 'fehler' } : { text: 'Briefkopf gespeichert ✓', art: 'ok' });
   }
 
   return (
@@ -814,7 +814,7 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
     setSpeichert(null);
     if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
     setStand({ ...stand, [f]: an });
-    setMeldung({ text: 'Gespeichert ✓ — die App lädt neu.', art: 'ok' });
+    setMeldung({ text: 'Zusatzfunktionen gespeichert ✓ — die App lädt neu.', art: 'ok' });
     // Menü und Seiten werden einmal an diesen Schaltern hängen — neu laden ist ehrlicher als halb umgestellt
     setTimeout(() => location.reload(), 400);
   }

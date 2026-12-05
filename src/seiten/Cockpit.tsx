@@ -844,7 +844,7 @@ export function Cockpit() {
                         {z.alle.length === 0 ? (
                           <span className="rounded-full bg-surface-2 px-2.5 py-1 font-semibold text-ink2">noch keine Meldung</span>
                         ) : darfFreigeben && z.gruene.length > 0 ? (
-                          <button type="button" className="inline-flex items-center gap-1.5 rounded-full bg-good px-3 py-1.5 text-xs font-semibold text-white shadow-[0_4px_10px_-4px_rgb(31_157_85/0.6)] transition hover:bg-good-deep disabled:opacity-60" disabled={!userId || speichert} onClick={() => void freigeben(z.gruene, `${z.team.bezeichnung}: ${z.gruenTage} Tage`)}>
+                          <button type="button" className="tipp44 inline-flex items-center gap-1.5 rounded-full bg-good px-3 py-1.5 text-xs font-semibold text-white shadow-[0_4px_10px_-4px_rgb(31_157_85/0.6)] transition hover:bg-good-deep disabled:opacity-60" disabled={!userId || speichert} onClick={() => void freigeben(z.gruene, `${z.team.bezeichnung}: ${z.gruenTage} Tage`)}>
                             <Check size={13} strokeWidth={3} aria-hidden="true" />
                             {z.gruenTage} {z.gruenTage === 1 ? 'Tag' : 'Tage'} freigeben
                           </button>

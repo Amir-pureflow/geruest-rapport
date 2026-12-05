@@ -29,6 +29,13 @@ function bereich(art: MeldungArt): HTMLElement {
   return el;
 }
 
+/** Beide Ansage-Bereiche gleich beim Start anlegen (main.tsx, T-36/E-45): Bildschirmleser melden nur Änderungen in
+ *  Bereichen, die schon da waren — sonst ginge die erste Meldung verloren. */
+export function meldungsBereicheAnlegen() {
+  bereich('ok');
+  bereich('fehler');
+}
+
 const SYMBOL = { ok: Check, fehler: AlertCircle, info: Info } as const;
 
 export function Meldung({ text, art = 'ok', weg, dauer }: {

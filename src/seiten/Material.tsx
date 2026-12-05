@@ -10,6 +10,7 @@
  * wird (Mail, WhatsApp), bleibt deutsch — es geht ans Lager bzw. an den Lieferanten.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Wisch } from '../ui/Wisch';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, Clock, Mail, MapPin, MessageCircle, MessageSquareText, Package, Plus, RotateCcw, Share2, Trash2, X } from 'lucide-react';
 import { Shell } from '../ui/Shell';
@@ -481,19 +482,22 @@ function Tagesplan({ listen, reiter, heute, onHaken }: { listen: Materialliste[]
       </div>
 
       {tage.length > 1 && (
-        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:-mx-8 md:px-8" role="group" aria-label="Tage mit Listen">
+        /* Einheitliche Auswahl (T-36/E-45): graue Tage, der gewählte weiss — vorher schwarz gefüllt; wischbar mit Randhinweis */
+        <Wisch className="-mx-5 md:-mx-8" innen="px-5 pb-1 md:px-8">
+        <div className="flex w-max gap-2" role="group" aria-label="Tage mit Listen">
           {tage.map((x) => {
             const an = x.tag === tag;
             return (
               <button key={x.tag} type="button" aria-pressed={an} onClick={() => setWahl(x.tag)}
-                className={'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold tabular-nums shadow-[0_1px_2px_rgb(17_17_19/0.05)] transition-colors '
-                  + (an ? 'border-ink bg-ink text-white' : x.ueberfaellig ? 'border-amber/45 bg-amber-soft text-amber-deep' : 'border-ink/10 bg-surface text-ink2')}>
+                className={'tipp44 inline-flex shrink-0 items-center gap-1.5 rounded-mittel border px-3 py-1.5 text-[13px] font-semibold tabular-nums transition-colors '
+                  + (an ? 'fett-ohne-sprung border-line-strong bg-white text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1)]' : x.ueberfaellig ? 'border-amber/45 bg-amber-soft text-amber-deep' : 'border-transparent bg-surface-3 text-ink2 hover:text-ink')}>
                 <span>{tagKurz(x.tag)}</span>
-                <span className={'rounded-full px-1.5 text-[11px] ' + (an ? 'bg-white/20 text-white' : x.ueberfaellig ? 'bg-amber/20 text-amber-deep' : 'bg-surface-2 text-ink3')}>{x.anzahl}</span>
+                <span className={'rounded-full px-1.5 text-[11px] ' + (an ? 'bg-surface-3 text-ink' : x.ueberfaellig ? 'bg-amber/20 text-amber-deep' : 'bg-white/70 text-ink3')}>{x.anzahl}</span>
               </button>
             );
           })}
         </div>
+        </Wisch>
       )}
 
       {tage[i]?.ueberfaellig && (

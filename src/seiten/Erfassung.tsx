@@ -2147,9 +2147,12 @@ export function Erfassung() {
               return (
                 <div key={p.id} className={'border-b border-line last:border-b-0 ' + (offen || eigen ? 'bg-amber-soft/30' : '')}>
                   <div className="flex items-center gap-3 px-3.5 py-2.5">
+                    {/* 44 px Tippfläche (T-36/E-45), das Kästchen bleibt 26 px */}
                     <button type="button" onClick={() => setAnw((s) => ({ ...s, [p.id]: { ...a, dabei: !a.dabei } }))} aria-pressed={a.dabei} aria-label={`${p.name} dabei`}
-                      className={'tippflaeche grid h-[26px] w-[26px] flex-none place-items-center rounded-klein border transition active:scale-95 ' + (a.dabei ? 'border-good bg-good text-white' : 'border-line-strong bg-surface text-transparent')}>
-                      <Check size={16} strokeWidth={3} />
+                      className="-m-[9px] grid h-11 w-11 flex-none place-items-center rounded-mittel transition active:scale-95">
+                      <span className={'grid h-[26px] w-[26px] place-items-center rounded-klein border ' + (a.dabei ? 'border-good bg-good text-white' : 'border-line-strong bg-surface text-transparent')}>
+                        <Check size={16} strokeWidth={3} aria-hidden="true" />
+                      </span>
                     </button>
                     <Avatar name={p.name} gross />
                     <span className="min-w-0 flex-1">
@@ -2192,9 +2195,9 @@ export function Erfassung() {
                           {OEV_AKTIV && <button type="button" onClick={() => setAnw((s) => ({ ...s, [p.id]: { ...a, oev: !a.oev, km: a.oev ? a.km : 0 } }))} className={'chip px-3 py-1.5 text-xs ' + (a.oev ? 'chip-on' : '')}>öV</button>}
                           <Car size={15} className="text-ink3" aria-hidden="true" />
                           <span className="text-[12px] text-ink3">Auto</span>
-                          <button type="button" onClick={() => setAnw((s) => ({ ...s, [p.id]: { ...a, km: Math.max(0, a.km - 5), oev: false } }))} className="btn-ghost px-2 py-1" aria-label="weniger km">−</button>
+                          <button type="button" onClick={() => setAnw((s) => ({ ...s, [p.id]: { ...a, km: Math.max(0, a.km - 5), oev: false } }))} className="btn-ghost px-2 py-1 max-sm:min-w-11" aria-label="weniger km">−</button>
                           <span className="font-mono text-xs tabular-nums">{a.km} km</span>
-                          <button type="button" onClick={() => setAnw((s) => ({ ...s, [p.id]: { ...a, km: a.km + 5, oev: false } }))} className="btn-ghost px-2 py-1" aria-label="mehr km">+</button>
+                          <button type="button" onClick={() => setAnw((s) => ({ ...s, [p.id]: { ...a, km: a.km + 5, oev: false } }))} className="btn-ghost px-2 py-1 max-sm:min-w-11" aria-label="mehr km">+</button>
                         </span>
                       </div>
                     </div>

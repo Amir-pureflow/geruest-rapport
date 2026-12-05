@@ -282,13 +282,13 @@ function NavLink({ e, aktiv }: { e: NavEintrag; aktiv: boolean }) {
       to={e.zu}
       aria-current={aktiv ? 'page' : undefined}
       className={
-        'nav-link group/nav flex items-center gap-2.5 rounded-mittel px-3 py-[7px] text-[14px] max-[1199px]:h-10 max-[1199px]:w-10 max-[1199px]:justify-center max-[1199px]:px-0 ' +
+        'nav-link group/nav flex items-center gap-2.5 rounded-mittel px-3 py-[7px] text-[14px] max-[1200px]:h-10 max-[1200px]:w-10 max-[1200px]:justify-center max-[1200px]:px-0 ' +
         (aktiv ? 'nav-link-on font-medium text-ink' : 'font-normal text-ink2 hover:bg-surface-2 hover:text-ink')
       }
     >
       {e.icon && <e.icon size={17} strokeWidth={1.8} className={'shrink-0 ' + (aktiv ? 'text-ink' : 'text-ink3')} aria-hidden="true" />}
-      <span className="max-[1199px]:sr-only">{e.label}</span>
-      {!!e.zahl && <Zahl n={e.zahl} className="ml-auto max-[1199px]:absolute max-[1199px]:-right-1 max-[1199px]:-top-1 max-[1199px]:ml-0" />}
+      <span className="max-[1200px]:sr-only">{e.label}</span>
+      {!!e.zahl && <Zahl n={e.zahl} className="ml-auto max-[1200px]:absolute max-[1200px]:-right-1 max-[1200px]:-top-1 max-[1200px]:ml-0" />}
       <span className="nav-tipp" aria-hidden="true">{e.label}</span>
     </Link>
   );
@@ -397,16 +397,16 @@ export function Shell({
     <div className={'min-h-screen ' + (buero ? 'buero-raster' : '')}>
       {/* Auch im Vollbild (Baustellen-Chat) die normale Seitenleiste mit Text — wie auf allen Seiten (04.12.2026, Amir) */}
       {buero && nav && (
-        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-line lg:bg-ground lg:px-4 lg:py-6 max-[1199px]:items-center max-[1199px]:px-0">
+        <aside className="hidden lg:sticky lg:top-0 lg:z-30 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-line lg:bg-ground lg:px-4 lg:py-6 max-[1200px]:items-center max-[1200px]:px-0">
           <Link to="/" className="flex items-center gap-2.5 px-2" aria-label="Zur Übersicht">
             <Marke />
-            <span className="max-[1199px]:hidden"><Wortmarke /></span>
+            <span className="max-[1200px]:hidden"><Wortmarke /></span>
           </Link>
-          <nav className="mt-8 flex flex-col gap-6 max-[1199px]:items-center max-[1199px]:gap-3" aria-label="Bereiche">
+          <nav className="mt-8 flex flex-col gap-6 max-[1200px]:items-center max-[1200px]:gap-3" aria-label="Bereiche">
             {(leiste ?? nav).map((g, i) => (
-              <div key={g.titel ?? i} className="max-[1199px]:flex max-[1199px]:flex-col max-[1199px]:items-center">
-                {g.titel && <p className="mb-1 px-3 text-xs font-medium text-ink3 max-[1199px]:sr-only">{g.titel}</p>}
-                {i > 0 && <span className="mb-3 hidden h-px w-6 bg-line max-[1199px]:block" aria-hidden="true" />}
+              <div key={g.titel ?? i} className="max-[1200px]:flex max-[1200px]:flex-col max-[1200px]:items-center">
+                {g.titel && <p className="mb-1 px-3 text-xs font-medium text-ink3 max-[1200px]:sr-only">{g.titel}</p>}
+                {i > 0 && <span className="mb-3 hidden h-px w-6 bg-line max-[1200px]:block" aria-hidden="true" />}
                 <div className="flex flex-col gap-0.5">
                   {g.eintraege.map((e) => <NavLink key={e.zu} e={e} aktiv={istAktiv(e.zu)} />)}
                 </div>
@@ -414,8 +414,8 @@ export function Shell({
             ))}
           </nav>
           <div className="mt-auto px-2 pt-6">
-            <span className="max-[1199px]:hidden">{wechselLeiste}</span>
-            <span className="hidden max-[1199px]:block">{ansicht && <Konto ansicht={ansicht} platz="leiste" schmal />}</span>
+            <span className="max-[1200px]:hidden">{wechselLeiste}</span>
+            <span className="hidden max-[1200px]:block">{ansicht && <Konto ansicht={ansicht} platz="leiste" schmal />}</span>
           </div>
         </aside>
       )}

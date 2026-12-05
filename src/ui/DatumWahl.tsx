@@ -50,7 +50,21 @@ export function DatumWahl({
   const knopf = useRef<HTMLButtonElement>(null);
   const tafel = useRef<HTMLDivElement>(null);
   const [lage, setLage] = useState<{ top: number; left: number; breite: number } | null>(null);
-  const [blatt, setBlatt] = useState(false);
+  const [blatt, setBlatt] = useState(() => typeof window !== 'undefined' && window.innerWidth < 640);
+
+  // Blatt am Handy (T-36/E-45): Seite dahinter steht still, Fokus geht ins Blatt (gewählter Tag, sonst heute), beim
+  // Schliessen zurück aufs Feld
+  useEffect(() => {
+    if (!offen || !blatt) return;
+    const alt = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const t = window.setTimeout(() => {
+      const z = tafel.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? tafel.current?.querySelector<HTMLElement>('[data-heute]') ?? tafel.current?.querySelector<HTMLElement>('button');
+      z?.focus();
+    }, 30);
+    const knopfJetzt = knopf.current;
+    return () => { document.body.style.overflow = alt; window.clearTimeout(t); knopfJetzt?.focus(); };
+  }, [offen, blatt]);
 
   function platzieren() {
     if (window.innerWidth < 640) { setBlatt(true); return; }
@@ -76,7 +90,18 @@ export function DatumWahl({
       const t = e.target as Node;
       if (!tafel.current?.contains(t) && !knopf.current?.contains(t)) setOffen(false);
     };
-    const taste = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOffen(false); knopf.current?.focus(); } };
+    const taste = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setOffen(false); knopf.current?.focus(); return; }
+      // Im Blatt bleibt Tab im Blatt (aria-modal)
+      if (e.key === 'Tab' && window.innerWidth < 640 && tafel.current) {
+        const k = [...tafel.current.querySelectorAll<HTMLElement>('button:not(:disabled)')];
+        if (!k.length) return;
+        const erst = k[0], letzt = k[k.length - 1];
+        if (!tafel.current.contains(document.activeElement)) { e.preventDefault(); erst.focus(); }
+        else if (e.shiftKey && document.activeElement === erst) { e.preventDefault(); letzt.focus(); }
+        else if (!e.shiftKey && document.activeElement === letzt) { e.preventDefault(); erst.focus(); }
+      }
+    };
     const neu = () => platzieren();
     document.addEventListener('mousedown', draussen);
     document.addEventListener('touchstart', draussen);
@@ -137,9 +162,10 @@ export function DatumWahl({
           ref={tafel}
           role="dialog"
           aria-label={label}
+          aria-modal={blatt || undefined}
           style={blatt ? undefined : { position: 'fixed', top: lage?.top ?? -9999, left: lage?.left ?? 0, width: lage?.breite ?? 304 }}
           className={blatt
-            ? 'fixed inset-x-0 bottom-0 z-[70] max-h-[92vh] overflow-y-auto rounded-t-[24px] bg-white px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-2 shadow-[0_-20px_60px_-20px_rgb(17_17_19/0.45)]'
+            ? 'fixed inset-x-0 bottom-0 z-[70] max-h-[92vh] overflow-y-auto overscroll-contain rounded-t-gross bg-white px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-2 shadow-[0_-20px_60px_-20px_rgb(17_17_19/0.45)]'
             : 'z-[70] rounded-gross border border-line bg-white p-3 shadow-[0_24px_60px_-18px_rgb(17_17_19/0.35),0_2px_6px_rgb(17_17_19/0.06)]'}
         >
           {blatt && <span className="mx-auto mb-2 block h-1 w-10 rounded-full bg-line-strong" aria-hidden="true" />}
@@ -189,7 +215,7 @@ export function DatumWahl({
               const heute = i === heuteIso;
               const wochenende = d.getDay() === 0 || d.getDay() === 6;
               return (
-                <button key={i} type="button" disabled={(!!min && i < min) || (!!max && i > max)} onClick={() => waehlen(i)} aria-pressed={an} aria-label={lang(d)}
+                <button key={i} type="button" disabled={(!!min && i < min) || (!!max && i > max)} onClick={() => waehlen(i)} aria-pressed={an} aria-label={lang(d)} data-heute={heute || undefined}
                   className={
                     'mx-auto grid place-items-center rounded-full text-sm tabular-nums transition disabled:cursor-not-allowed disabled:opacity-25 ' + (blatt ? 'h-11 w-11 ' : 'h-9 w-9 ') +
                     (an
