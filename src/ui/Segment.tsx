@@ -2,10 +2,9 @@ import type { ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 
 /**
- * Segment-Umschalter (06.10.2026; seit 04.12.2026 «Reiter mit rotem Strich», Konzept C, T-28 — Klasse `schiene` in
- * index.css): kein Kasten, nur Text; die Wahl schwarz mit rotem Strich auf einer feinen Grundlinie — dieselbe Form wie in
- * Planung und Verwaltung. Ersetzt lose Chips überall dort, wo genau eine von wenigen Optionen gilt.
- * `flach`: ohne eigene Grundlinie, wenn die Gruppe direkt auf einer Trennlinie steht.
+ * Segment-Umschalter (06.10.2026; seit 05.12.2026 Konzept A «grauer Schalter», T-34 — Klasse `schiene` in index.css):
+ * graue Spur, die Wahl als weisses Feld — dieselbe Form wie in Planung und Verwaltung. Ersetzt lose Chips überall dort,
+ * wo genau eine von wenigen Optionen gilt. `flach`: bleibt für alte Aufrufe, sieht heute gleich aus.
  */
 export function Segment<T extends string | number>({
   optionen,
@@ -23,7 +22,7 @@ export function Segment<T extends string | number>({
   flach?: boolean;
 }) {
   return (
-    <div className={'inline-flex max-w-full overflow-x-auto schiene' + (flach ? ' schiene-flach' : '')} role="group" aria-label={label}>
+    <div className={'inline-flex max-w-full schiene' + (flach ? ' schiene-flach' : '')} role="group" aria-label={label}>
       {optionen.map((o) => {
         const an = wert === o.wert;
         return (
@@ -42,10 +41,10 @@ export function Segment<T extends string | number>({
   );
 }
 
-/** Zahl in einer Segment-Option («Lohnstunden 70») — rot-hell, wenn gewählt, sonst leise grau. */
+/** Zahl in einer Segment-Option («Lohnstunden 70») — leise grau, gewählt etwas dunkler (Konzept A: kein Rot). */
 export function SegmentZahl({ n, an }: { n: number; an: boolean }) {
   return (
-    <span className={'rounded-full px-[7px] py-px text-[11px] font-semibold tabular-nums ' + (an ? 'bg-accent-soft text-accent-deep' : 'bg-surface-2 text-ink3')}>{n}</span>
+    <span className={'rounded-full px-[7px] py-px text-[11px] font-semibold tabular-nums ' + (an ? 'bg-surface-3 text-ink' : 'bg-ink/[0.06] text-ink2')}>{n}</span>
   );
 }
 

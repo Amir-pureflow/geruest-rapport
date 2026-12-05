@@ -27,7 +27,7 @@ export function Dialog({ titel, untertitel, icon: Icon, onSchliessen, children, 
         <div className="mb-5 flex items-center justify-between gap-3">
           <span className="flex min-w-0 items-center gap-3">
             {Icon && (
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-accent text-white shadow-[0_4px_10px_-4px_rgb(224_48_30/0.6)]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-surface-3 text-ink">
                 <Icon size={19} strokeWidth={2.2} aria-hidden="true" />
               </span>
             )}

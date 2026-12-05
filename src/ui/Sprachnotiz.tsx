@@ -175,7 +175,7 @@ export function TranskriptLive({ clientUuid, stand }: { clientUuid: string; stan
 
       {zustand === 'wartet' && (
         <div className="space-y-2">
-          <p className="flex items-center gap-2 text-sm text-steel">
+          <p className="flex items-center gap-2 text-sm text-ink2">
             <span className="ki-punkt" /><span className="ki-punkt" style={{ animationDelay: '0.2s' }} /><span className="ki-punkt" style={{ animationDelay: '0.4s' }} />
             <span className="ml-1">Aufnahme wird zu Text …</span>
           </p>

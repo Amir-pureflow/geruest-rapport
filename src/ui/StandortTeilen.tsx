@@ -148,7 +148,7 @@ export function StandortTeilen() {
       <section className="border-b border-line bg-surface" aria-labelledby="standort-frage">
         <div className="mx-auto max-w-md space-y-3 px-5 py-4">
           <p id="standort-frage" className="flex items-center gap-2 text-[15px] font-semibold text-ink">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-steel-soft text-steel"><MapPin size={16} aria-hidden="true" /></span>
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-surface-3 text-ink"><MapPin size={16} aria-hidden="true" /></span>
             Standort fürs Büro teilen?
           </p>
           <ul className="space-y-1.5 text-sm leading-snug text-ink2">
@@ -238,7 +238,7 @@ export function StandortTeilen() {
         <span className="block">Standort wird nicht geteilt.</span>
         {hinweis && <span className="block truncate text-[11.5px]">{hinweis}</span>}
       </span>
-      <button type="button" onClick={() => einwilligen(true)} className="shrink-0 text-xs font-semibold text-steel hover:underline">Doch teilen</button>
+      <button type="button" onClick={() => einwilligen(true)} className="link shrink-0 text-xs">Doch teilen</button>
     </>,
     'border-line bg-surface',
   );

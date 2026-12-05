@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarCheck, CalendarRange, Check, Trash2, ClipboardList, ClipboardPlus, CloudOff, Ellipsis, FileSignature, Mail, MapPin, MoveHorizontal, Phone, Search, Sparkles, SquareMinus, SquarePlus, TriangleAlert, Wrench, type LucideIcon } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { KennzahlPille } from '../ui/Karten';
 import { TerminWahl } from '../ui/TerminWahl';
+import { Schritt } from '../ui/Schritt';
 import { imTermin, istZeitraum, terminFehler, terminText } from '../lib/termin';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
@@ -639,17 +640,17 @@ export function Zusatzauftrag() {
           <>
             gemeldet am {kurz(ausIso(a.gemeldet_am))}{a.gemeldet_von_team ? ` von ${a.gemeldet_von_team}` : ''} ·{' '}
             {meldungLinks[a.id]
-              ? <Link to={meldungLinks[a.id]} className="font-semibold text-steel" title="Meldung ansehen und Regierapport vorrechnen">Meldung ansehen ›</Link>
-              : <Link to={`/cockpit?woche=${a.gemeldet_am}&tag=${a.gemeldet_am}`} className="font-semibold text-steel">in der Wochenübersicht ansehen ›</Link>}
+              ? <Link to={meldungLinks[a.id]} className="link" title="Meldung ansehen und Regierapport vorrechnen">Meldung ansehen ›</Link>
+              : <Link to={`/cockpit?woche=${a.gemeldet_am}&tag=${a.gemeldet_am}`} className="link">in der Wochenübersicht ansehen ›</Link>}
           </>
         )}
         {(a.stand === 'im_regierapport' || a.stand === 'beim_kunden' || a.stand === 'bestaetigt') && a.regierapport_id && (
-          <Link to={`/regie/${a.regierapport_id}`} className="font-semibold text-steel">Regierapport {a.regierapport_nummer ?? ''} ›</Link>
+          <Link to={`/regie/${a.regierapport_id}`} className="link">Regierapport {a.regierapport_nummer ?? ''} ›</Link>
         )}
         {a.stand === 'bestellt' && normalGemeldet[a.id] && (
           <>
             {normalGemeldet[a.id].team} hat am {kurz(ausIso(normalGemeldet[a.id].datum))} hier gemeldet — ohne Überstunden ·{' '}
-            <Link to={normalGemeldet[a.id].link} className="font-semibold text-steel" title="Meldung ansehen: Zusatzarbeit gemacht?">Meldung ansehen ›</Link>
+            <Link to={normalGemeldet[a.id].link} className="link" title="Meldung ansehen: Zusatzarbeit gemacht?">Meldung ansehen ›</Link>
           </>
         )}
         {a.stand === 'bestellt' && !normalGemeldet[a.id] && a.ohne_meldung && (
@@ -691,7 +692,7 @@ export function Zusatzauftrag() {
             <button type="button" onClick={() => anpassenOeffnen(a, n)}
               className={a.stand === 'abgelehnt'
                 ? 'rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-accent-deep'
-                : 'rounded-full px-2.5 py-1.5 font-semibold text-steel transition hover:bg-steel-soft'}>
+                : 'link rounded-full px-2.5 py-1.5 transition hover:bg-surface-3'}>
               {a.stand === 'abgelehnt' ? 'Anpassen und neu senden' : 'nochmals senden …'}
             </button>
           )
@@ -706,7 +707,7 @@ export function Zusatzauftrag() {
           </button>
         )}
         {a.stand === 'erledigt_ohne_regie' && (
-          <button type="button" onClick={() => void wiederOeffnen(a)} className="rounded-full px-2.5 py-1.5 font-semibold text-steel transition hover:bg-steel-soft">wieder öffnen</button>
+          <button type="button" onClick={() => void wiederOeffnen(a)} className="rounded-full px-2.5 py-1.5 link transition hover:bg-surface-3">wieder öffnen</button>
         )}
       </>
     );
@@ -760,7 +761,7 @@ export function Zusatzauftrag() {
     return unterschrieben && n?.unterschrieben_am && (
       <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-good-deep">
         <span><Check size={13} strokeWidth={3} className="-mt-0.5 mr-1 inline" aria-hidden="true" />Unterschrieben von <strong className="font-semibold">{n.unterschrieben_von}</strong> · {zeitCh(n.unterschrieben_am)} Uhr</span>
-        {n.pdf_pfad && <button type="button" onClick={() => void pdfOeffnen(n.pdf_pfad as string)} className="font-semibold text-steel">PDF ›</button>}
+        {n.pdf_pfad && <button type="button" onClick={() => void pdfOeffnen(n.pdf_pfad as string)} className="link">PDF ›</button>}
       </p>
     );
   };
@@ -815,7 +816,7 @@ export function Zusatzauftrag() {
           {/* ── Neuer Auftrag ─────────────────────────────────────────────── */}
           <section className="card p-5 lg:p-7">
             <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-[12px] bg-accent text-white shadow-[0_4px_10px_-4px_rgb(224_48_30/0.6)]">
+              <span className="grid h-10 w-10 place-items-center rounded-[10px] bg-surface-3 text-ink">
                 <ClipboardPlus size={19} strokeWidth={2.2} aria-hidden="true" />
               </span>
               <span>
@@ -826,18 +827,21 @@ export function Zusatzauftrag() {
 
             <div className="mt-5 grid gap-x-8 gap-y-5 lg:grid-cols-2">
             <div className="space-y-5">
-            <Schritt nr={1} titel="Baustelle">
+            <Schritt nr={1} titel="Baustelle" fertig={!!gewaehlt}>
               {gewaehlt ? (
                 <button
                   type="button"
                   onClick={() => { setGewaehlt(null); setSuche(''); }}
-                  className="flex w-full items-center justify-between gap-3 rounded-[14px] border border-accent/40 bg-gradient-to-br from-white to-accent-soft px-3.5 py-3 text-left"
+                  className="wahl"
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate font-display text-[15px] font-semibold">{gewaehlt.bezeichnung}</span>
-                    <span className="mt-0.5 flex items-center gap-2 text-xs text-ink3"><span className="knr">{gewaehlt.konto_nr}</span>{gewaehlt.kunde?.name}</span>
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className="hak" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-display text-[15px] font-semibold">{gewaehlt.bezeichnung}</span>
+                      <span className="mt-0.5 flex items-center gap-2 text-xs text-ink3"><span className="knr">{gewaehlt.konto_nr}</span>{gewaehlt.kunde?.name}</span>
+                    </span>
                   </span>
-                  <span className="shrink-0 text-xs font-semibold text-steel">ändern</span>
+                  <span className="aendern">Ändern</span>
                 </button>
               ) : (
                 <div className="relative">
@@ -857,25 +861,25 @@ export function Zusatzauftrag() {
               )}
             </Schritt>
 
-            <Schritt nr={2} titel="Wer verlangt es?">
+            <Schritt nr={2} titel="Wer verlangt es?" fertig={!!besteller.trim()}>
               {gewaehlt?.kunde?.ansprechperson && (
                 <button
                   type="button"
                   onClick={() => setBesteller(gewaehlt.kunde?.ansprechperson ?? '')}
-                  className={'chip mb-2 rounded-full px-3 py-1 text-xs font-semibold ' + (besteller.trim() === gewaehlt.kunde.ansprechperson.trim() ? 'chip-on' : '')}
+                  className={'chip mb-2 px-3 py-1 text-xs ' + (besteller.trim() === gewaehlt.kunde.ansprechperson.trim() ? 'chip-on' : '')}
                   title={gewaehlt.kunde.email ?? undefined}
                 >
                   Bauleitung: {gewaehlt.kunde.ansprechperson}
                 </button>
               )}
               <input id="besteller" value={besteller} onChange={(e) => setBesteller(e.target.value)} placeholder="z. B. M. Huber, Bauleitung" className="field" />
-              <div className="mt-2 grid grid-cols-3 gap-1.5 rounded-[14px] bg-surface-2 p-1" role="group" aria-label="Wie bestellt">
+              <div className="mt-2 grid grid-cols-3 gap-0.5 rounded-[10px] bg-surface-3 p-[3px]" role="group" aria-label="Wie bestellt">
                 {KANAELE.map(([wert, label]) => {
                   const Icon = KANAL_ICON[wert];
                   const an = kanal === wert;
                   return (
                     <button key={wert} type="button" onClick={() => setKanal(wert)} aria-pressed={an}
-                      className={'flex items-center justify-center gap-1.5 rounded-[11px] py-2 text-xs font-semibold transition ' + (an ? 'bg-white text-ink shadow-[0_1px_2px_rgb(17_17_19/0.08),0_4px_10px_-6px_rgb(17_17_19/0.3)]' : 'text-ink3 hover:text-ink')}>
+                      className={'flex h-10 items-center justify-center gap-1.5 rounded-[7px] text-xs font-medium transition sm:h-[34px] ' + (an ? 'fett-ohne-sprung bg-white text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1),0_0_0_0.5px_rgb(20_20_19/0.08)]' : 'text-ink2 hover:text-ink')}>
                       <Icon size={14} aria-hidden="true" />{label}
                     </button>
                   );
@@ -885,15 +889,15 @@ export function Zusatzauftrag() {
             </div>
 
             <div className="space-y-5">
-            <Schritt nr={3} titel="Was ist zu tun?">
+            <Schritt nr={3} titel="Was ist zu tun?" fertig={!!taetigkeit}>
               <div className="grid grid-cols-3 gap-2">
                 {TAETIGKEITEN.map(([wert, label]) => {
                   const Icon = TAETIGKEIT_ICON[wert] ?? Ellipsis;
                   const an = taetigkeit === wert;
                   return (
                     <button key={wert} type="button" onClick={() => setTaetigkeit(wert)} aria-pressed={an}
-                      className={'chip flex flex-col items-center gap-1.5 py-3 text-xs font-semibold ' + (an ? 'chip-on' : '')}>
-                      <Icon size={18} strokeWidth={2} className={an ? 'text-accent' : 'text-ink3'} aria-hidden="true" />
+                      className={'chip flex flex-col items-center gap-1.5 py-3 text-xs ' + (an ? 'chip-on' : '')}>
+                      <Icon size={18} strokeWidth={2} className={an ? 'text-ink' : 'text-ink3'} aria-hidden="true" />
                       {label}
                     </button>
                   );
@@ -911,12 +915,12 @@ export function Zusatzauftrag() {
             {/* Nachtrag (0063): der Kunde unterschreibt, bevor gearbeitet wird — kein Preis */}
             {mitNachtrag && (
               <Schritt nr={5} titel="Unterschrift vom Kunden">
-                <div className="grid grid-cols-2 gap-1.5 rounded-[14px] bg-surface-2 p-1" role="group" aria-label="Unterschrift vom Kunden">
+                <div className="grid grid-cols-2 gap-0.5 rounded-[10px] bg-surface-3 p-[3px]" role="group" aria-label="Unterschrift vom Kunden">
                   {([[true, 'Ja, vor der Arbeit'], [false, 'Nein, nur erfassen']] as const).map(([wert, label]) => {
                     const an = alsNachtrag === wert;
                     return (
                       <button key={label} type="button" onClick={() => { setAlsNachtrag(wert); setFehler(''); }} aria-pressed={an}
-                        className={'rounded-[11px] py-2 text-xs font-semibold transition ' + (an ? 'bg-white text-ink shadow-[0_1px_2px_rgb(17_17_19/0.08),0_4px_10px_-6px_rgb(17_17_19/0.3)]' : 'text-ink3 hover:text-ink')}>
+                        className={'h-10 rounded-[7px] text-xs font-medium transition sm:h-[34px] ' + (an ? 'fett-ohne-sprung bg-white text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1),0_0_0_0.5px_rgb(20_20_19/0.08)]' : 'text-ink2 hover:text-ink')}>
                         {label}
                       </button>
                     );
@@ -935,7 +939,7 @@ export function Zusatzauftrag() {
                         <div className="mb-2 flex flex-wrap gap-1.5">
                           {mailVorschlaege.map((m) => (
                             <button key={m} type="button" onClick={() => { setKundeMail(m); setKundeMailBeruehrt(true); setFehler(''); }}
-                              className={'chip rounded-full px-3 py-1 text-xs font-semibold ' + (kundeMail.trim().toLowerCase() === m ? 'chip-on' : '')}>
+                              className={'chip px-3 py-1 text-xs ' + (kundeMail.trim().toLowerCase() === m ? 'chip-on' : '')}>
                               {m}
                             </button>
                           ))}
@@ -1021,7 +1025,7 @@ export function Zusatzauftrag() {
               const standText = a.stand === 'wartet_unterschrift' && a.nachtrag_stand === 'entwurf' ? 'noch nicht gesendet'
                 : !regie && a.stand === 'erledigt_ohne_regie' ? 'erledigt' : (STAND_LABEL[a.stand] ?? a.stand);
               return (
-                <article key={a.id} id={`auftrag-${a.id}`} className={'overflow-hidden rounded-[18px] border bg-white shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_28px_-18px_rgb(17_17_19/0.28)] ' + (a.ohne_meldung || a.stand === 'abgelehnt' ? 'border-amber/50' : 'border-ink/[0.06]') + (hervor === a.id ? ' ring-2 ring-steel/50' : '')}>
+                <article key={a.id} id={`auftrag-${a.id}`} className={'overflow-hidden rounded-[14px] border bg-white ' + (a.ohne_meldung || a.stand === 'abgelehnt' ? 'border-amber/50' : 'border-line') + (hervor === a.id ? ' ring-2 ring-ink/20' : '')}>
                   <div className="flex gap-4 p-4">
                     <DatumKachel iso={a.geplant_fuer} heuteIso={heuteIso} warn={a.ohne_meldung} />
                     <div className="min-w-0 flex-1">
@@ -1096,19 +1100,6 @@ export function NachtragStand({ a, n }: { a: Auftrag; n: NachtragInfo | undefine
       Gesendet {zeitCh(n.versendet_am)} Uhr{n.kunde_email ? ` an ${n.kunde_email}` : ''} ·{' '}
       {n.angesehen_am ? <>vom Kunden geöffnet {zeitCh(n.angesehen_am)} Uhr</> : <span className="text-ink3">noch nicht geöffnet</span>}
     </p>
-  );
-}
-
-/** Nummerierter Formularschritt. */
-function Schritt({ nr, titel, children }: { nr: number; titel: string; children: ReactNode }) {
-  return (
-    <div>
-      <p className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-ink">
-        <span className="grid h-5 w-5 place-items-center rounded-full bg-ink text-[11px] font-bold text-white">{nr}</span>
-        {titel}
-      </p>
-      {children}
-    </div>
   );
 }
 

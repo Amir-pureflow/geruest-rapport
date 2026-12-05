@@ -856,7 +856,7 @@ function Unterlagen({ baustelle, buero, liste, links, offline, onNeu }: {
         </a>
         {buero
           ? <AusblendenKnopf u={u} onKlick={() => void a.umschalten(u)} />
-          : link && <span className="shrink-0 text-[12px] font-semibold text-steel">Öffnen</span>}
+          : link && <span className="link shrink-0 text-[12px]">Öffnen</span>}
       </li>
     );
   };

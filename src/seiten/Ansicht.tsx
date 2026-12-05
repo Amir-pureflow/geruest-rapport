@@ -41,12 +41,12 @@ export function Ansicht() {
                   key={a.key}
                   type="button"
                   onClick={() => waehlen(a.key)}
-                  className={'card flex w-full items-center justify-between gap-3 text-left transition active:bg-ground lg:min-h-[6.5rem] ' + (aktuell === a.key ? 'ring-1 ring-accent' : '')}
+                  className={'card flex w-full items-center justify-between gap-3 text-left transition active:bg-ground lg:min-h-[6.5rem] ' + (aktuell === a.key ? 'border-line-strong' : '')}
                 >
                   <span className="flex min-w-0 items-center gap-3.5">
-                    {(() => { const I = ICON[a.key]; return <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-accent-soft text-accent-deep"><I size={22} strokeWidth={1.8} aria-hidden="true" /></span>; })()}
+                    {(() => { const I = ICON[a.key]; return <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] bg-surface-3 text-ink"><I size={22} strokeWidth={1.8} aria-hidden="true" /></span>; })()}
                     <span className="min-w-0">
-                      <span className="flex items-baseline gap-2 font-display text-[17px] font-semibold">{a.titel}{aktuell === a.key ? <span className="font-body text-xs font-normal text-accent-deep">zuletzt</span> : null}</span>
+                      <span className="flex items-baseline gap-2 font-display text-[17px] font-semibold">{a.titel}{aktuell === a.key ? <span className="font-body text-xs font-normal text-ink3">zuletzt</span> : null}</span>
                       <span className="block text-sm text-ink3">{a.text}</span>
                     </span>
                   </span>

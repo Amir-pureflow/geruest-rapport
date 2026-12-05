@@ -256,7 +256,7 @@ function SpannenEditor({ spannen, setSpannen, klein = false, plus = '+ Nachmitta
               <span className="relative">
                 <ZeitFeld wert={uhrzeitFeld(s.bis)} aendern={(t) => aendern(i, 'bis', t)} label="bis" klasse={feld + (s.bis === null ? ' border-amber/70' : ' border-line')} />
                 {s.bis !== null && s.bis > TAG_MIN && (
-                  <span className="pointer-events-none absolute -right-1 -top-1.5 rounded-full bg-steel px-1.5 text-[10px] font-bold leading-4 text-white" title="am nächsten Tag — zählt zum Starttag">+1</span>
+                  <span className="pointer-events-none absolute -right-1 -top-1.5 rounded-full bg-ink px-1.5 text-[10px] font-bold leading-4 text-white" title="am nächsten Tag — zählt zum Starttag">+1</span>
                 )}
               </span>
               {i > 0 ? (
@@ -271,7 +271,7 @@ function SpannenEditor({ spannen, setSpannen, klein = false, plus = '+ Nachmitta
                   onClick={() => setSpannen(pauseAbziehen(spannen, z))}
                   aria-label={`Pause ${znueniText} abziehen`}
                   title={`Pause ${znueniText} abziehen`}
-                  className="chip flex h-10 w-9 shrink-0 flex-col items-center justify-center gap-0.5 p-0 font-semibold leading-none text-steel"
+                  className="chip flex h-10 w-9 shrink-0 flex-col items-center justify-center gap-0.5 p-0 font-semibold leading-none text-ink"
                 >
                   <span className="text-[14px]" aria-hidden="true">−</span>
                   <span className="text-[9.5px] tracking-tight">Pause</span>
@@ -286,16 +286,16 @@ function SpannenEditor({ spannen, setSpannen, klein = false, plus = '+ Nachmitta
           <div className="flex flex-wrap gap-2 pt-1.5">
             {nachmittagMoeglich && plus !== null && (
               <button type="button" onClick={() => setSpannen([...spannen, { von: Math.max(arbeitstag().mittagBis, spannen[spannen.length - 1]?.bis ?? 0), bis: null }])}
-                className="rounded-full bg-steel-soft px-2.5 py-1 text-[12.5px] font-semibold text-steel">{plus}</button>
+                className="pille text-[12.5px]">{plus}</button>
             )}
             {pauseMoeglich && spannen.some((s) => umfasstPause(s, z)) && (
               <button type="button" onClick={() => setSpannen(pauseAbziehen(spannen, z))} title={`Pause ${znueniText} abziehen`}
-                className="rounded-full bg-steel-soft px-2.5 py-1 text-[12.5px] font-semibold text-steel">− Pause</button>
+                className="pille text-[12.5px]">− Pause</button>
             )}
           </div>
         ) : null
       ) : nachmittagMoeglich && plus !== null && (
-        <button type="button" onClick={() => setSpannen([...spannen, { von: Math.max(arbeitstag().mittagBis, spannen[spannen.length - 1]?.bis ?? 0), bis: null }])} className="text-xs font-semibold text-steel">
+        <button type="button" onClick={() => setSpannen([...spannen, { von: Math.max(arbeitstag().mittagBis, spannen[spannen.length - 1]?.bis ?? 0), bis: null }])} className="link text-xs">
           {plus}
         </button>
       )}
@@ -332,7 +332,7 @@ function FotoLeiste({
             <button type="button" onClick={() => entfernen(f.id)} aria-label="Foto entfernen" className="absolute right-0.5 top-0.5 h-5 w-5 rounded-full bg-ink/80 text-[11px] font-semibold leading-5 text-white">×</button>
           </span>
         ))}
-        <label className={'flex h-16 min-w-16 cursor-pointer items-center justify-center gap-2 rounded-[8px] border-2 border-dashed px-3 text-sm font-semibold ' + (fotos.length === 0 ? 'border-steel bg-steel-soft text-steel' : 'border-line-strong text-ink2')}>
+        <label className={'flex h-16 min-w-16 cursor-pointer items-center justify-center gap-2 rounded-[8px] border-2 border-dashed px-3 text-sm font-semibold ' + (fotos.length === 0 ? 'border-line-strong bg-white text-ink' : 'border-line-strong text-ink2')}>
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
           {laedt ? '…' : fotos.length === 0 ? 'Foto' : '+'}
           <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { hinzufuegen(e.target.files); e.target.value = ''; }} />
@@ -378,7 +378,7 @@ function SprachWahl({ sprache, setzen }: { sprache: string; setzen: (code: strin
   const [offen, setOffen] = useState(false);
   if (!offen) {
     return (
-      <button type="button" onClick={() => setOffen(true)} className="mt-2 text-xs font-semibold text-steel">
+      <button type="button" onClick={() => setOffen(true)} className="link mt-2 text-xs">
         Sprache ändern — {(PRUEF_TEXTE[sprache] ?? PRUEF_TEXTE.de).name} ▾
       </button>
     );
@@ -1744,7 +1744,7 @@ export function Erfassung() {
                     {dabeiAb ? (
                       <span className="flex flex-none items-center gap-1">
                         <MiniKnopf art="minus" onClick={() => setAbMinPerson((m) => ({ ...m, [x.id]: Math.max(30, min - 30) }))} />
-                        <span className={'w-12 text-center font-mono text-[15px] tabular-nums ' + (abMinPerson[x.id] !== undefined && abMinPerson[x.id] !== abMin ? 'font-semibold text-steel' : '')}>{stunden(min)}</span>
+                        <span className={'w-12 text-center font-mono text-[15px] tabular-nums ' + (abMinPerson[x.id] !== undefined && abMinPerson[x.id] !== abMin ? 'font-semibold text-ink underline decoration-dotted underline-offset-4' : '')}>{stunden(min)}</span>
                         <MiniKnopf art="plus" onClick={() => setAbMinPerson((m) => ({ ...m, [x.id]: min + 30 }))} />
                       </span>
                     ) : (
@@ -1759,7 +1759,7 @@ export function Erfassung() {
           {fotoLeiste('Bitte Fotos machen — der Bauführer braucht Bilder bei Regie.')}
 
           {/* Dieselbe Sprachnotiz wie am Tag: wurde beim Tag schon aufgenommen, ist sie hier schon da. Pflicht (13.10.2026). */}
-          <div key={stupser} className={'relative rounded-[14px] border-2 border-dashed p-5 text-center ' + (nimmtAuf ? 'border-accent bg-accent-soft' : ueberAufnahme ? 'border-good/50 bg-good-soft/40' : fehltAnzeige ? 'notiz-stupser border-transparent bg-steel-soft' : 'border-steel bg-steel-soft')}>
+          <div key={stupser} className={'relative rounded-[14px] border-2 border-dashed p-5 text-center ' + (nimmtAuf ? 'border-accent bg-accent-soft' : ueberAufnahme ? 'border-good/50 bg-good-soft/40' : fehltAnzeige ? 'notiz-stupser border-transparent bg-white' : 'border-line-strong bg-white')}>
             {fehltAnzeige && <LaufStrich r={14} />}
             {ueberAufnahme ? (
               <div className="space-y-2">
@@ -1774,7 +1774,7 @@ export function Erfassung() {
               </div>
             ) : (
               <button type="button" onClick={() => (nimmtAuf ? aufnahmeStop() : void aufnahmeStart())} className="w-full">
-                <span className={'mx-auto grid h-16 w-16 place-items-center rounded-full ' + (nimmtAuf ? 'aufnahme-ring bg-accent text-white' : 'bg-surface text-steel ring-1 ring-line-strong')}>
+                <span className={'mx-auto grid h-16 w-16 place-items-center rounded-full ' + (nimmtAuf ? 'aufnahme-ring bg-accent text-white' : 'bg-surface text-ink ring-1 ring-line-strong')}>
                   <svg viewBox="0 0 40 48" className="h-8 w-7" aria-hidden="true" fill="currentColor">
                     <rect x="13" y="4" width="14" height="24" rx="7" />
                     <path d="M8 22a12 12 0 0 0 24 0" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
@@ -1856,7 +1856,7 @@ export function Erfassung() {
             <p className="mt-0.5 text-xs text-ink3">
               {istHeute ? lang(datum) : <span className="font-semibold text-accent-deep">Nachtrag — nicht heute</span>}
               {' · '}
-              <button type="button" onClick={() => setSchritt('team')} className="font-semibold text-steel">
+              <button type="button" onClick={() => setSchritt('team')} className="link">
                 {team?.bezeichnung ?? 'Team'}{kennzeichen(team?.fahrzeug) ? ` · ${kennzeichen(team?.fahrzeug)}` : ''} · ändern
               </button>
             </p>
@@ -1965,7 +1965,7 @@ export function Erfassung() {
                 })}
               </div>
               <button type="button" onClick={() => { setZeigeAndere(true); setZiffern(''); if (!zeigeListe) void listeUmschalten(); }}
-                className="flex w-full items-center justify-between border-t border-line px-1 pt-3 text-sm font-semibold text-steel">
+                className="flex w-full items-center justify-between border-t border-line px-1 pt-3 text-sm font-semibold text-ink">
                 Alle Baustellen <ChevronRight size={16} aria-hidden="true" />
               </button>
               {baustelle && waehlenOffen && (
@@ -2026,7 +2026,7 @@ export function Erfassung() {
               </div>
               {/* Zum Nachschauen wie auf dem Papierzettel: alle aktiven Baustellen, das Suchfeld oben filtert mit */}
               <div className="border-t border-line pt-3">
-                <button type="button" onClick={() => void listeUmschalten()} className="text-xs font-semibold text-steel">
+                <button type="button" onClick={() => void listeUmschalten()} className="link text-xs">
                   {zeigeListe ? 'Liste zuklappen' : 'Alle Baustellen zeigen — zum Nachschauen'}
                 </button>
                 {zeigeListe && (alleBaustellen === null
@@ -2067,7 +2067,7 @@ export function Erfassung() {
                         <span className="h-px flex-1 bg-line-strong" aria-hidden="true" />{wechsel === arbeitstag().mittagBis ? 'Wechsel nach dem Mittag' : `Wechsel ${uhrzeit(wechsel)}`}<span className="h-px flex-1 bg-line-strong" aria-hidden="true" />
                       </p>
                     )}
-                    <div className="card relative overflow-hidden rounded-[22px] py-3.5 pl-[1.15rem] pr-4">
+                    <div className="card relative overflow-hidden py-3.5 pl-[1.15rem] pr-4">
                       {b && <span className={'absolute inset-y-0 left-0 w-1 ' + (i === 0 ? 'bg-amber' : 'bg-good')} aria-hidden="true" />}
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -2077,7 +2077,7 @@ export function Erfassung() {
                               <p className="mt-1 flex items-center gap-2.5">
                                 <span className="knr">{b.konto_nr}</span>
                                 {i === 0
-                                  ? !abweichung && <button type="button" onClick={() => { setWaehlenOffen(true); setZeigeAndere(false); }} className="text-xs font-semibold text-steel">ändern</button>
+                                  ? !abweichung && <button type="button" onClick={() => { setWaehlenOffen(true); setZeigeAndere(false); }} className="link text-xs">ändern</button>
                                   : <button type="button" onClick={() => setZweite(null)} className="text-xs font-semibold text-ink3">entfernen</button>}
                               </p>
                             </>
@@ -2087,7 +2087,7 @@ export function Erfassung() {
                       </div>
                       <div className="mt-3">
                         {teil.length === 0
-                          ? <button type="button" onClick={() => teilSetzen(1, [{ von: wechsel, bis: null }])} className="text-xs font-semibold text-steel">+ Zeit ab {uhrzeit(wechsel)}</button>
+                          ? <button type="button" onClick={() => teilSetzen(1, [{ von: wechsel, bis: null }])} className="link text-xs">+ Zeit ab {uhrzeit(wechsel)}</button>
                           : <SpannenEditor karte spannen={teil} setSpannen={(z) => teilSetzen(i as 0 | 1, z)} plus={zweite && i === 0 ? null : '+ Zeit'} />}
                       </div>
                     </div>
@@ -2106,7 +2106,7 @@ export function Erfassung() {
                 const t = aufteilen(spannenMinuten(teamSpannen), normaltagMin());
                 const fehlt = spannenOffen(teamSpannen) === 'fehlt' || !teamSpannen.some(spanneVollstaendig);
                 return (
-                  <div className={'flex items-center justify-between gap-3 rounded-[18px] border px-4 py-3 ' + (fehlt ? 'border-amber/40 bg-amber-soft' : 'border-good/25 bg-good-soft')}>
+                  <div className={'flex items-center justify-between gap-3 rounded-[14px] border px-4 py-3 ' + (fehlt ? 'border-amber/40 bg-amber-soft' : 'border-good/25 bg-good-soft')}>
                     <span className={'text-sm font-semibold ' + (fehlt ? 'text-amber-deep' : 'text-good-deep')}>
                       {fehlt ? '«bis» fehlt noch' : 'Total pro Person'}
                       {!fehlt && t.ueber_min > 0 && <span className="block text-xs font-semibold text-amber-deep">davon {stunden(t.ueber_min)} h Überstunden</span>}
@@ -2185,7 +2185,7 @@ export function Erfassung() {
                       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
                         {eigen && (
                           <button type="button" onClick={() => setAnw((s) => ({ ...s, [p.id]: { ...a, zeiten: teamSpannen.map((x) => ({ ...x })) } }))}
-                            className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-steel"><RotateCcw size={13} aria-hidden="true" /> wieder wie oben</button>
+                            className="link inline-flex items-center gap-1.5 text-[12.5px]"><RotateCcw size={13} aria-hidden="true" /> wieder wie oben</button>
                         )}
                         {/* Anreise: nur Auto (km). öV ist ausgeblendet (OEV_AKTIV), bis geklärt ist, ob es ganz weg soll. */}
                         <span className="inline-flex items-center gap-1.5">
@@ -2206,8 +2206,8 @@ export function Erfassung() {
             {/* Jemand hilft heute mit, der nicht zum Team gehört (Bauführer 20.09.). Aus der Mitarbeiterliste, nie frei eingetippt. */}
             <button type="button" onClick={() => { setZeigeGast((v) => !v); void alleLeuteLaden(); }} aria-expanded={zeigeGast}
               className="flex w-full items-center gap-3 border-t border-line px-3.5 py-3 text-left">
-              <span className="grid h-[26px] w-[26px] place-items-center rounded-[8px] bg-steel-soft text-steel"><Plus size={15} strokeWidth={2.4} aria-hidden="true" /></span>
-              <span className="text-[14.5px] font-semibold text-steel">Person hinzufügen</span>
+              <span className="grid h-[26px] w-[26px] place-items-center rounded-[8px] bg-surface-3 text-ink"><Plus size={15} strokeWidth={2.4} aria-hidden="true" /></span>
+              <span className="text-[14.5px] font-semibold text-ink">Person hinzufügen</span>
             </button>
           </div>
 
@@ -2269,7 +2269,7 @@ export function Erfassung() {
               <Check size={20} strokeWidth={3} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2 text-sm font-semibold text-ink"><Truck size={16} className="text-steel" aria-hidden="true" /> Lieferwagen der Firma gebraucht</span>
+              <span className="flex items-center gap-2 text-sm font-semibold text-ink"><Truck size={16} className="text-ink2" aria-hidden="true" /> Lieferwagen der Firma gebraucht</span>
               <span className="mt-0.5 block text-[11px] text-ink3">Nur antippen, wenn ihr ihn heute hattet — {`Fr. ${((lieferwagenPreis ?? 0) / 100).toFixed(0)}`} pro Tag.</span>
             </span>
           </button>
@@ -2279,11 +2279,11 @@ export function Erfassung() {
         {/* Notiz klein, solange sie freiwillig ist (Konzept C, 21.11.2026) — antippen klappt sie auf */}
         {!notizOffen && ueberTotal === 0 && !ueberAufnahme && !nimmtAuf && !fehltAnzeige ? (
           <div className="grid grid-cols-2 gap-2.5">
-            <button type="button" onClick={() => setNotizOffen(true)} className="card flex items-center justify-center gap-2 py-4 text-[15px] font-semibold text-steel">
+            <button type="button" onClick={() => setNotizOffen(true)} className="card flex items-center justify-center gap-2 py-4 text-[15px] font-semibold text-ink">
               <Mic size={19} aria-hidden="true" /> Notiz
             </button>
             {fotos.length === 0 ? (
-              <label className="card flex cursor-pointer items-center justify-center gap-2 py-4 text-[15px] font-semibold text-steel">
+              <label className="card flex cursor-pointer items-center justify-center gap-2 py-4 text-[15px] font-semibold text-ink">
                 <Camera size={19} aria-hidden="true" /> {fotoLaedt ? '…' : 'Foto'}
                 <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void fotosHinzufuegen(e.target.files); e.target.value = ''; }} />
               </label>
@@ -2298,7 +2298,7 @@ export function Erfassung() {
                 : ueberTotal > 0 && !notizNoetig(ueberMax) && !ueberAufnahme && <span className="mt-px shrink-0 rounded-full bg-ink/[0.06] px-2 py-0.5 text-[11px] font-semibold text-ink3">freiwillig</span>}
             </p>
             {/* «War das Regie?» steht nicht mehr hier (Amir 13.10.2026: «ein bisschen verwirrend») — die App fragt einmal beim Melden */}
-            <div key={stupser} className={'relative rounded-[12px] border-2 border-dashed p-4 text-center ' + (nimmtAuf ? 'border-accent bg-accent-soft' : ueberAufnahme ? 'border-good/50 bg-good-soft/40' : fehltAnzeige ? 'notiz-stupser border-transparent bg-steel-soft' : 'border-steel bg-steel-soft')}>
+            <div key={stupser} className={'relative rounded-[12px] border-2 border-dashed p-4 text-center ' + (nimmtAuf ? 'border-accent bg-accent-soft' : ueberAufnahme ? 'border-good/50 bg-good-soft/40' : fehltAnzeige ? 'notiz-stupser border-transparent bg-white' : 'border-line-strong bg-white')}>
               {fehltAnzeige && <LaufStrich r={12} />}
               {ueberAufnahme ? (
                 <div className="space-y-2">
@@ -2313,7 +2313,7 @@ export function Erfassung() {
                 </div>
               ) : (
                 <button type="button" onClick={() => (nimmtAuf ? aufnahmeStop() : void aufnahmeStart())} className="w-full">
-                  <span className={'mx-auto grid h-14 w-14 place-items-center rounded-full ' + (nimmtAuf ? 'aufnahme-ring bg-accent text-white' : 'bg-surface text-steel ring-1 ring-line-strong')}>
+                  <span className={'mx-auto grid h-14 w-14 place-items-center rounded-full ' + (nimmtAuf ? 'aufnahme-ring bg-accent text-white' : 'bg-surface text-ink ring-1 ring-line-strong')}>
                     <svg viewBox="0 0 40 48" className="h-7 w-6" aria-hidden="true" fill="currentColor">
                       <rect x="13" y="4" width="14" height="24" rx="7" />
                       <path d="M8 22a12 12 0 0 0 24 0" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />

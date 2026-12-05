@@ -693,7 +693,7 @@ function GruppenKarten({ blaetter, ohne, icon: Icon, gesperrt, excel, ohneTitel,
           <p className="text-sm font-semibold text-amber-deep">{ohneTitel}</p>
           <p className="mt-0.5 text-xs text-ink2">
             {ohne.personen.map((p) => `${p.name} ${stunden(p.total_min)} h`).join(' · ')} — die Stunden stehen im Lohn-Blatt. {ohneText}{' '}
-            <Link to="/verwaltung" className="font-semibold text-steel">Zur Verwaltung ›</Link>
+            <Link to="/verwaltung" className="link">Zur Verwaltung ›</Link>
           </p>
         </div>
       )}

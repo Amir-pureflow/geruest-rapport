@@ -4,7 +4,7 @@
  * für alle Geräte dieser Firma. Nach dem Umschalten lädt die App neu, damit Menü und Erfassung passen.
  */
 import { useEffect, useState } from 'react';
-import { Clock3, Coffee, Highlighter, MapPin, Mic, Minus, Plus, Puzzle, Sunrise, Truck, Warehouse } from 'lucide-react';
+import { Check, Clock3, Coffee, Highlighter, MapPin, Mic, Minus, Plus, Puzzle, Sunrise, Truck, Warehouse } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AdressSuche } from '../../ui/AdressSuche';
 import {
@@ -54,7 +54,7 @@ function NormaltagKarte() {
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <Clock3 size={19} strokeWidth={2.2} aria-hidden="true" />
@@ -68,7 +68,8 @@ function NormaltagKarte() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Nebeneinander erst, wenn die Karte selbst breit genug ist (nicht nach Fensterbreite — am PC stehen zwei Karten nebeneinander) */}
+      <div className="flex flex-col gap-4 @xl:flex-row @xl:items-center @xl:justify-between">
         <div className="flex items-center gap-3">
           <button type="button" onClick={() => stellen(min - schritt)} disabled={min <= unten} aria-label="6 Minuten weniger"
             className="grid h-11 w-11 place-items-center rounded-full border border-line bg-white text-ink2 transition hover:text-ink disabled:opacity-40">
@@ -83,7 +84,7 @@ function NormaltagKarte() {
             <Plus size={18} aria-hidden="true" />
           </button>
         </div>
-        <div className="space-y-1.5">
+        <div className="min-w-0 space-y-1.5">
           <p className="lbl">Schnellwahl</p>
           <Segment
             label="Normaler Arbeitstag"
@@ -146,7 +147,7 @@ function MarkierenKarte() {
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_147_15/0.6)]">
           <Highlighter size={19} strokeWidth={2.2} aria-hidden="true" />
@@ -227,7 +228,7 @@ function NotizKarte() {
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(17_17_19/0.35)]">
           <Mic size={19} strokeWidth={2.2} aria-hidden="true" />
@@ -311,7 +312,7 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
   const dauerListe = MITTAG_DAUER.includes(dauer) ? MITTAG_DAUER : [...MITTAG_DAUER, dauer].sort((x, y) => x - y);
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_147_15/0.6)]">
           <Sunrise size={19} strokeWidth={2.2} aria-hidden="true" />
@@ -325,7 +326,7 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 @md:grid-cols-2">
         <div className="space-y-1.5">
           <p className="lbl">Arbeitsbeginn</p>
           <Auswahl
@@ -350,7 +351,7 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
             art="pille"
           />
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 @md:col-span-2">
           <p className="lbl">Mittag dauert</p>
           <Segment
             label="Dauer des Mittags"
@@ -405,7 +406,7 @@ function StandortKarte() {
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <MapPin size={19} strokeWidth={2.2} aria-hidden="true" />
@@ -488,7 +489,7 @@ function ZnueniKarte() {
   const dauerListe = PAUSE_DAUER.includes(dauer) ? PAUSE_DAUER : [...PAUSE_DAUER, dauer].sort((x, y) => x - y);
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-good text-white shadow-[0_4px_10px_-4px_rgb(31_157_85/0.6)]">
           <Coffee size={19} strokeWidth={2.2} aria-hidden="true" />
@@ -506,13 +507,13 @@ function ZnueniKarte() {
         <p className="lbl">Abziehen</p>
         <Segment
           label="Pause abziehen"
-          optionen={[{ wert: 1, text: 'immer' }, { wert: 0, text: 'nur wenn der Bauherr nicht zahlt' }]}
+          optionen={[{ wert: 1, text: 'immer' }, { wert: 0, text: 'nur wenn Bauherr nicht zahlt' }]}
           wert={z.immer ? 1 : 0}
           aendern={(v) => void speichern(() => einstellungSetzen('znueniImmer', v === 1))}
         />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_1fr]">
+      <div className="grid gap-3 @2xl:grid-cols-[minmax(0,12rem)_1fr]">
         <div className="space-y-1.5">
           <p className="lbl">Beginn</p>
           <Auswahl
@@ -584,7 +585,7 @@ function LieferwagenKarte() {
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <Truck size={19} strokeWidth={2.2} aria-hidden="true" />
@@ -648,7 +649,7 @@ function WerkhofKarte() {
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <Warehouse size={19} strokeWidth={2.2} aria-hidden="true" />
@@ -810,7 +811,7 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <Puzzle size={19} strokeWidth={2.2} aria-hidden="true" />
@@ -876,8 +877,8 @@ function SpracheKarte() {
           const aktiv = en === o.wert;
           return (
             <button key={o.label} type="button" onClick={() => { if (!aktiv) englischSetzen(o.wert); }} aria-pressed={aktiv}
-              className={'rounded-[12px] border p-3 text-left transition ' + (aktiv ? 'border-accent/40 bg-accent-soft' : 'border-line bg-surface hover:bg-ground')}>
-              <span className={'block text-sm font-semibold ' + (aktiv ? 'text-accent-deep' : '')}>{aktiv ? '✓ ' : ''}{o.label}</span>
+              className={'rounded-[12px] border p-3 text-left transition ' + (aktiv ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface hover:bg-ground')}>
+              <span className="flex items-center gap-2 text-sm font-semibold">{aktiv && <span className="hak h-4 w-4" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>}{o.label}</span>
               <span className="mt-1 block text-xs leading-snug text-ink2">{o.text}</span>
             </button>
           );
@@ -954,10 +955,10 @@ export function Einstellungen() {
                   disabled={speichert !== null}
                   onClick={() => void setzen(w.feld, o.wert as never)}
                   aria-pressed={aktiv}
-                  className={'rounded-[12px] border p-3 text-left transition disabled:opacity-60 ' + (aktiv ? 'border-accent/40 bg-accent-soft' : 'border-line bg-surface hover:bg-ground')}
+                  className={'rounded-[12px] border p-3 text-left transition disabled:opacity-60 ' + (aktiv ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface hover:bg-ground')}
                 >
-                  <span className={'block text-sm font-semibold ' + (aktiv ? 'text-accent-deep' : '')}>
-                    {aktiv ? '✓ ' : ''}{o.label}
+                  <span className="flex items-center gap-2 text-sm font-semibold">
+                    {aktiv && <span className="hak h-4 w-4" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>}{o.label}
                   </span>
                   <span className="mt-1 block text-xs leading-snug text-ink2">{o.text}</span>
                 </button>

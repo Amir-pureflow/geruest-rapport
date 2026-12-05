@@ -97,7 +97,7 @@ function Konto({ ansicht, platz = 'kopf', schmal = false }: { ansicht: Ansicht; 
           (offen ? 'border-line-strong bg-surface-2' : 'border-line bg-surface hover:bg-surface-2')
         }
       >
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-soft text-[11px] font-semibold tracking-tight text-accent-deep">
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-surface-3 text-[11px] font-semibold tracking-tight text-ink2">
           {kuerzel(name)}
         </span>
         <span className={'hidden min-w-0 text-left ' + (schmal ? '' : 'sm:block')}>
@@ -277,10 +277,10 @@ function NavLink({ e, aktiv }: { e: NavEintrag; aktiv: boolean }) {
       aria-current={aktiv ? 'page' : undefined}
       className={
         'nav-link flex items-center gap-2.5 rounded-[10px] px-3 py-[7px] text-[14px] ' +
-        (aktiv ? 'nav-link-on font-medium text-accent-deep' : 'font-normal text-ink2 hover:bg-surface-2 hover:text-ink')
+        (aktiv ? 'nav-link-on font-medium text-ink' : 'font-normal text-ink2 hover:bg-surface-2 hover:text-ink')
       }
     >
-      {e.icon && <e.icon size={17} strokeWidth={1.8} className={aktiv ? 'text-accent' : 'text-ink3'} aria-hidden="true" />}
+      {e.icon && <e.icon size={17} strokeWidth={1.8} className={aktiv ? 'text-ink' : 'text-ink3'} aria-hidden="true" />}
       {e.label}
       {!!e.zahl && <Zahl n={e.zahl} className="ml-auto" />}
     </Link>
@@ -433,8 +433,8 @@ export function Shell({
                 {nav.flatMap((g) => g.eintraege).map((e) => {
                   const aktiv = istAktiv(e.zu);
                   return (
-                    <Link key={e.zu} to={e.zu} aria-current={aktiv ? 'page' : undefined} className={'nav-link flex shrink-0 items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[13px] ' + (aktiv ? 'nav-link-on font-medium text-accent-deep' : 'text-ink2 hover:bg-surface-2 hover:text-ink')}>
-                      {e.icon && <e.icon size={15} strokeWidth={1.8} className={aktiv ? 'text-accent' : 'text-ink3'} aria-hidden="true" />}
+                    <Link key={e.zu} to={e.zu} aria-current={aktiv ? 'page' : undefined} className={'nav-link flex shrink-0 items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[13px] ' + (aktiv ? 'nav-link-on font-medium text-ink' : 'text-ink2 hover:bg-surface-2 hover:text-ink')}>
+                      {e.icon && <e.icon size={15} strokeWidth={1.8} className={aktiv ? 'text-ink' : 'text-ink3'} aria-hidden="true" />}
                       {e.label}
                     </Link>
                   );

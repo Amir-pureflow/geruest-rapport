@@ -94,7 +94,7 @@ export function TeamBoard({ teams }: { teams: TeamStand[] }) {
             {teile.length > 0 ? teile.join(' · ') : `Alle ${teams.length} Teams haben gemeldet`}
           </p>
         </div>
-        <Link to="/heute" className="shrink-0 text-xs font-semibold text-steel">
+        <Link to="/heute" className="link shrink-0 text-xs">
           Tagesübersicht ›
         </Link>
       </div>

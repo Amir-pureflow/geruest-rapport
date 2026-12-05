@@ -218,7 +218,7 @@ export function StartSekretariat() {
             <section className="card p-0">
               <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4 pb-2">
                 <h2 className="lbl mb-0">Stunden je Mitarbeiter · {personen.length}</h2>
-                <Link to={exportLink} className="text-xs font-semibold text-steel">Lohn-Excel herunterladen ›</Link>
+                <Link to={exportLink} className="text-xs link">Lohn-Excel herunterladen ›</Link>
               </div>
               {personen.length === 0 ? (
                 <p className="px-4 pb-4 text-sm text-ink3">Noch keine Stunden in diesem Zeitraum.</p>
@@ -279,7 +279,7 @@ export function StartSekretariat() {
                   {bueros.map(([b, e]) => (
                     <div key={b} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
                       {b === OHNE_BUERO
-                        ? <span className="text-amber-deep">Temporär, Büro fehlt <span className="text-xs">· {e.leute} {e.leute === 1 ? 'Person' : 'Personen'} · </span><Link to="/verwaltung" className="text-xs font-semibold text-steel">eintragen ›</Link></span>
+                        ? <span className="text-amber-deep">Temporär, Büro fehlt <span className="text-xs">· {e.leute} {e.leute === 1 ? 'Person' : 'Personen'} · </span><Link to="/verwaltung" className="text-xs link">eintragen ›</Link></span>
                         : <span>{b} <span className="text-xs text-ink3">· {e.leute} {e.leute === 1 ? 'Person' : 'Personen'}</span></span>}
                       <span className="font-mono tabular-nums">{stunden(e.min)} h</span>
                     </div>
@@ -287,7 +287,7 @@ export function StartSekretariat() {
                 </div>
                 <p className="mt-2 text-[11px] text-ink3">
                   Im Export gibt es je Temporärbüro ein eigenes Excel — nur deren Leute, Person × Tag × Konto-Nr., zum Weiterschicken.{' '}
-                  <Link to={exportLink} className="font-semibold text-steel">Zum Export ›</Link>
+                  <Link to={exportLink} className="link">Zum Export ›</Link>
                 </p>
               </section>
             )}
@@ -300,7 +300,7 @@ export function StartSekretariat() {
               <DiagrammKarte
                 titel="Beim Kunden"
                 unter="Ältestes zuerst — das ist die Nachfassliste"
-                aktion={<Link to="/regie" className="shrink-0 text-xs font-semibold text-steel">Regierapporte ›</Link>}
+                aktion={<Link to="/regie" className="shrink-0 text-xs link">Regierapporte ›</Link>}
               >
                 <Fristen eintraege={beimKunden} />
               </DiagrammKarte>
@@ -309,7 +309,7 @@ export function StartSekretariat() {
               <DiagrammKarte
                 titel="Regie je Monat"
                 unter="Verschickt, davon bestätigt — nach Versanddatum"
-                aktion={<Link to="/auswertung" className="shrink-0 text-xs font-semibold text-steel">Auswertung ›</Link>}
+                aktion={<Link to="/auswertung" className="shrink-0 text-xs link">Auswertung ›</Link>}
               >
                 <RegieMonate monate={monate} />
               </DiagrammKarte>

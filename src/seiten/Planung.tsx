@@ -691,8 +691,8 @@ export function Planung() {
                   <span><b className="text-ink">{teams.length - ohneEinsatz.length} von {teams.length}</b> Teams eingeplant</span>
                   {ohneEinsatz.map((t) => (
                     <button key={t.id} type="button" onClick={() => neu(t.id, new Date(Math.max(Date.now(), start.getTime())))}
-                      className="inline-flex h-7 items-center gap-1 rounded-full bg-accent-soft px-2.5 text-xs font-semibold text-accent-deep transition hover:bg-accent-soft/70">
-                      <Plus size={12} strokeWidth={2.6} aria-hidden="true" />{t.bezeichnung}
+                      className="pille pille-plus">
+                      <span className="pille-icon" aria-hidden="true"><Plus size={12} strokeWidth={2.8} /></span>{t.bezeichnung}
                     </button>
                   ))}
                 </span>
@@ -1177,7 +1177,7 @@ function ZuLoesen({ liste, heuteIso, naechster, teamName, name, baustelle, artAm
         })}
       </ul>
       {liste.length > ANZAHL && (
-        <button type="button" onClick={() => setAlle((v) => !v)} className="w-full border-t border-line px-4 py-2 text-xs font-semibold text-steel hover:bg-ground">
+        <button type="button" onClick={() => setAlle((v) => !v)} className="w-full border-t border-line px-4 py-2 text-xs link hover:bg-ground">
           {alle ? 'Weniger zeigen' : `Alle ${liste.length} zeigen`}
         </button>
       )}
@@ -1504,7 +1504,7 @@ function TagDialog({
                     </span>
                     {dazu && stamm.get(id) && (
                       <button type="button" disabled={laeuft} onClick={() => void versetzen(id, stamm.get(id)!)} title={`zurück zu ${teamName(stamm.get(id)!)}`}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-xs font-semibold text-steel hover:bg-steel-soft disabled:opacity-50">
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-xs link hover:bg-surface-3 disabled:opacity-50">
                         <Undo2 size={13} aria-hidden="true" /> zurück
                       </button>
                     )}
@@ -1538,7 +1538,7 @@ function TagDialog({
                   <span className="block truncate text-sm text-ink3 line-through">{namen.get(w.id) ?? '—'}</span>
                   <span className="text-[11px] font-semibold text-amber-deep">an diesem Tag in {teamName(w.nach)}</span>
                 </span>
-                <button type="button" disabled={laeuft || einsatzFehlt} onClick={() => void versetzen(w.id, team.id)} className="shrink-0 text-xs font-semibold text-steel disabled:opacity-50">zurückholen</button>
+                <button type="button" disabled={laeuft || einsatzFehlt} onClick={() => void versetzen(w.id, team.id)} className="shrink-0 text-xs link disabled:opacity-50">zurückholen</button>
               </li>
             ))}
             {bz.ids.length === 0 && bz.weg.length === 0 && <li className="px-3 py-3 text-sm text-ink3">Niemand eingeteilt.</li>}

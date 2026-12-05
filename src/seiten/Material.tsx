@@ -867,7 +867,7 @@ function ListeEditor({ teamId, liste, favoriten, vorrat, onFertig }: {
             </button>
           ))}
           {!suchen ? (
-            <button type="button" onClick={() => setSuchen(true)} className="text-left text-xs font-semibold text-steel">Andere Baustelle ›</button>
+            <button type="button" onClick={() => setSuchen(true)} className="text-left text-xs link">Andere Baustelle ›</button>
           ) : (
             <div className="space-y-1.5">
               <input value={suche} onChange={(e) => setSuche(e.target.value)} inputMode="search" autoFocus className="field" placeholder="Konto-Nr. oder Name" aria-label="Baustelle suchen" />

@@ -160,7 +160,10 @@ nach dem Speichern bleibt der Dialog offen, damit das Konto gleich folgt.
 
 Korrekturen in der Wochenübersicht brauchen einen Grund aus vier Vorgaben (Regel #7) und laufen über die RPCs aus 0009;
 fehlt die Migration, fällt der Code auf den zweistufigen Weg zurück.
-Farben: Rot nur für Aktion, Auswahl Stahlblau (`chip-on`), Warnung Bernstein (`amber`).
+Farben (Stil A «Firmenrot, flach», T-34, 05.12.2026, Amir: «bitte A nehmen ausser Primärknopf so lassen wie es ist»):
+Rot nur für den Hauptknopf (`.cta` bleibt mit Verlauf/Schatten/Glanz), das Häkchen (`.hak`), den Fokus und Fehler/Fristen.
+Auswahl: grauer Schalter mit weissem gewähltem Teil (`Segment`/`.schiene`), einzelne Kachel `chip-on` = dunkler Rand,
+gewählte Karte `.wahl` + `.hak`, Schrittnummern `ui/Schritt.tsx`. Karten mit feiner Linie, Beträge schwarz. Warnung Bernstein (`amber`).
 
 ## Mehrere Firmen in einer Datenbank (02.10.2026, Migration `0019`)
 
