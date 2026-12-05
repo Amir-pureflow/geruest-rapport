@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Wisch } from '../../ui/Wisch';
 import { Shell } from '../../ui/Shell';
 import { Mitarbeiter } from './Mitarbeiter';
 import { Teams } from './Teams';
@@ -56,7 +57,8 @@ export function Verwaltung() {
           <p className="mt-1 text-sm text-ink3">Mitarbeitende, Teams, Abwesenheiten, Kunden und Baustellen — das, was die App braucht, bevor sie mit echten Leuten läuft.</p>
         </header>
         {/* Eine waagrecht wischbare Reihe statt drei Zeilen am Handy; scrollt nur in sich, nie die Seite */}
-        <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
+        {/* Weicher Rand und Pfeil, solange rechts noch Reiter kommen (T-36: «Demo» stand bei 1024 halb da) */}
+        <Wisch className="-mx-1" innen="px-1">
           <div className="inline-flex schiene schiene-wisch" role="tablist">
           {tabs.map(([t, label]) => (
             <button key={t} ref={tab === t ? aktiv : undefined} type="button" role="tab" aria-selected={tab === t} onClick={() => wechseln(t)} className={'text-sm ' + (tab === t ? 'schiene-an' : '')}>
@@ -64,7 +66,7 @@ export function Verwaltung() {
             </button>
           ))}
           </div>
-        </div>
+        </Wisch>
         {tab === 'mitarbeiter' && <Mitarbeiter />}
         {tab === 'teams' && <Teams />}
         {tab === 'abwesenheiten' && <Abwesenheiten />}

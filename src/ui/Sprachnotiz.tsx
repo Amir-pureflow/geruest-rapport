@@ -189,7 +189,7 @@ export function TranskriptLive({ clientUuid, stand }: { clientUuid: string; stan
 
       {zustand === 'fertig' && (
         <div className="space-y-2">
-          <p className="rounded-[10px] bg-ground px-3 py-2 text-[15px] leading-relaxed text-ink">
+          <p className="rounded-mittel bg-ground px-3 py-2 text-[15px] leading-relaxed text-ink">
             «{text.slice(0, sichtbar)}{sichtbar < text.length && <span className="ki-cursor" />}»
           </p>
           {quelle && sichtbar >= text.length && (

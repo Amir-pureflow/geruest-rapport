@@ -181,7 +181,7 @@ export function Tag() {
             heute={tagIso !== heuteIso ? { da: false, los: () => setDatum(new Date()) } : undefined} />
         </header>
 
-        {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">Konnte nicht laden: {fehler}</p>}
+        {fehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">Konnte nicht laden: {fehler}</p>}
 
         {laedt ? <p className="text-sm text-ink3">lädt …</p> : teams.length === 0 ? (
           <p className="text-sm text-ink3">Keine Teams angelegt — Verwaltung → Teams.</p>
@@ -232,7 +232,7 @@ export function Tag() {
                   return (
                     <div key={t.id} className={'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-4 md:gap-x-6 md:px-6 md:py-5 2xl:contents' + (letzte ? '' : ' border-b border-line') + (hinweis ? ' shadow-[inset_4px_0_0_var(--color-amber)] 2xl:shadow-none' : '')}>
                       {/* Team */}
-                      <Link to={wochenLink(t.id)} onClick={() => zurWoche(t.id)} className={'order-1 flex min-w-0 items-center gap-3 2xl:order-none ' + zelle + ' ' + (abw.length ? '' : strich) + balken}>
+                      <Link to={wochenLink(t.id)} onClick={() => zurWoche(t.id)} className={'tippflaeche order-1 flex min-w-0 items-center gap-3 2xl:order-none ' + zelle + ' ' + (abw.length ? '' : strich) + balken}>
                         <span className={'grid h-10 w-10 shrink-0 place-items-center rounded-full font-display text-sm font-bold ' + teamFarbe(t.id) + (da ? '' : ' opacity-55')} aria-hidden="true">{initialen(t.chefmonteur?.name) ?? teamKuerzel(t.bezeichnung)}</span>
                         <span className="min-w-0">
                           <span className={'block font-display text-[15px] font-bold ' + (da ? '' : 'text-[#b3ada3]')}>{t.bezeichnung}</span>
@@ -298,7 +298,7 @@ export function Tag() {
                               const m = ms.find((x) => x.id === a.id);
                               const fremd = m?.transkript_sprache && m.transkript_sprache !== 'de';
                               return (
-                                <div key={a.id} className="flex items-start gap-3.5 rounded-[14px] border border-amber/35 bg-white px-3 py-2.5 text-[13px] leading-[1.45]">
+                                <div key={a.id} className="flex items-start gap-3.5 rounded-gross border border-amber/35 bg-white px-3 py-2.5 text-[13px] leading-[1.45]">
                                   <div className="min-w-0 flex-1">
                                     <p className="mb-0.5 text-[11.5px] text-ink3">{abwText(a.typ)} · {stunden(a.min)} h{a.wer ? ` · ${WER[a.wer] ?? a.wer}` : ''}</p>
                                     {a.transkript

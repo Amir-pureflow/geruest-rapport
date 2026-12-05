@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Meldung } from '../../ui/Meldung';
+import { Haken } from '../../ui/Schalter';
 import { supabase } from '../../lib/supabase';
 import { gemerkt, merken } from '../../lib/merker';
 import { iso } from '../../lib/datum';
@@ -135,8 +137,8 @@ export function Teams() {
     const chef = leute.find((m) => m.mitarbeiter_id === t.chefmonteur_id)?.mitarbeiter ?? null;
     const andere = leute.filter((m) => m.mitarbeiter_id !== t.chefmonteur_id);
     return (
-      <div key={t.id} className="relative rounded-[18px] border border-ink/[0.06] bg-white shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_28px_-18px_rgb(17_17_19/0.28)] transition hover:-translate-y-px hover:shadow-[0_1px_2px_rgb(17_17_19/0.05),0_16px_32px_-16px_rgb(17_17_19/0.35)]">
-        <button type="button" onClick={() => { setFehler(''); setHinweis(''); setGewaehlt(t.id); }} className="block w-full rounded-[18px] p-4 text-left">
+      <div key={t.id} className="relative rounded-gross border border-ink/[0.06] bg-white shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_28px_-18px_rgb(17_17_19/0.28)] transition hover:-translate-y-px hover:shadow-[0_1px_2px_rgb(17_17_19/0.05),0_16px_32px_-16px_rgb(17_17_19/0.35)]">
+        <button type="button" onClick={() => { setFehler(''); setHinweis(''); setGewaehlt(t.id); }} className="block w-full rounded-gross p-4 text-left">
           <span className="flex items-center justify-between gap-2 pr-8">
             <span className="font-display text-[16px] font-semibold text-ink">{t.bezeichnung}</span>
             <span className={'rounded-full px-2.5 py-0.5 text-[11px] font-semibold ' + (t.aktiv ? 'bg-surface-2 text-ink2' : 'bg-ink/10 text-ink3')}>{t.aktiv ? `${leute.length} Personen` : 'inaktiv'}</span>
@@ -175,7 +177,7 @@ export function Teams() {
         <span className="text-sm text-ink3">{aktive.length} aktive Teams · {frei.length} Personen ohne Team</span>
       </div>
       {!team && fehler && <p className="card text-sm font-semibold text-accent-deep">{fehler}</p>}
-      {hinweis && <p className="card text-sm text-ink2" role="status">{hinweis}</p>}
+      <Meldung text={hinweis} art="info" weg={() => setHinweis('')} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {aktive.map(karte)}
@@ -214,7 +216,7 @@ export function Teams() {
                   className="field"
                 />
               </label>
-              <label className="flex items-center gap-2 rounded-[12px] bg-surface-2/70 px-3.5 py-3 text-sm"><input type="checkbox" checked={team.aktiv} disabled={inaktivFrage.frage?.laeuft} onChange={(e) => { if (e.target.checked) void aendern({ aktiv: true }); else inaktivFragen(team); }} /> aktiv</label>
+              <div className="flex items-center rounded-mittel bg-surface-2/70 px-3.5 py-1.5 text-sm"><Haken an={team.aktiv} gesperrt={inaktivFrage.frage?.laeuft} aendern={(an) => { if (an) void aendern({ aktiv: true }); else inaktivFragen(team); }} text="aktiv" /></div>
             </div>
             <label className="block">
               <span className="lbl">Fahrzeug</span>
@@ -222,7 +224,7 @@ export function Teams() {
             </label>
             <div>
               <span className="lbl">Mitglieder · Stern = Chefmonteur</span>
-              <div className="divide-y divide-line overflow-hidden rounded-[14px] border border-line">
+              <div className="divide-y divide-line overflow-hidden rounded-gross border border-line">
                 {teamLeute.map((m) => {
                   const chef = team.chefmonteur_id === m.mitarbeiter_id;
                   return (

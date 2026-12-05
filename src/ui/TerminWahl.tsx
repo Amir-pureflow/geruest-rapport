@@ -35,13 +35,13 @@ export function TerminWahl({
   return (
     <div className="space-y-2">
       {mitBis && !ohneSchalter && (
-        <div className="grid grid-cols-2 gap-0.5 rounded-[10px] bg-surface-3 p-[3px]" role="group" aria-label="Ein Tag oder mehrere">
+        <div className="grid grid-cols-2 gap-0.5 rounded-mittel bg-surface-3 p-[3px]" role="group" aria-label="Ein Tag oder mehrere">
           {([[false, 'Ein Tag'], [true, 'Mehrere Tage']] as const).map(([wert, text]) => {
             const an = mehrere === wert;
             return (
               <button key={text} type="button" aria-pressed={an}
                 onClick={() => { setMehrere(wert); if (!wert) aendernBis(''); }}
-                className={'h-10 rounded-[7px] text-xs font-medium transition sm:h-[34px] ' + (an ? 'fett-ohne-sprung bg-white text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1),0_0_0_0.5px_rgb(20_20_19/0.08)]' : 'text-ink2 hover:text-ink')}>
+                className={'h-11 rounded-klein text-xs font-medium transition sm:h-[34px] ' + (an ? 'fett-ohne-sprung bg-white text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1),0_0_0_0.5px_rgb(20_20_19/0.08)]' : 'text-ink2 hover:text-ink')}>
                 {text}
               </button>
             );

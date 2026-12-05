@@ -379,7 +379,7 @@ export function ZusatzStufen({ stufen, schritte }: { stufen: Stufen; schritte: N
   // Nachtrag (0063): wartet auf die Unterschrift des Kunden — ein Hinweis, keine Aufgabe (kein Rot, kein Punkt)
   const wartet = stufen.wartetUnterschrift ?? 0;
   const wartetZeile = wartet > 0 && (
-    <Link to="/zusatzauftrag" className="mt-3 flex items-center justify-between gap-3 rounded-[12px] bg-surface-2 px-3 py-2 text-[12.5px] text-ink2 transition-colors hover:bg-ground">
+    <Link to="/zusatzauftrag" className="mt-3 flex items-center justify-between gap-3 rounded-mittel bg-surface-2 px-3 py-2 text-[12.5px] text-ink2 transition-colors hover:bg-ground">
       <span>{wartet === 1 ? '1 Nachtrag wartet' : `${wartet} Nachträge warten`} auf die Unterschrift des Kunden</span>
       <span className="link shrink-0">Ansehen ›</span>
     </Link>
@@ -393,7 +393,7 @@ export function ZusatzStufen({ stufen, schritte }: { stufen: Stufen; schritte: N
         {ZUSATZ_STUFEN.map((s, i) => (
           <Fragment key={s.key}>
             {i > 0 && <ArrowRight size={14} strokeWidth={2} className="self-center text-ink3" aria-hidden="true" />}
-            <Link to={s.key === 'offen' && stufen.offenAuftraege === 0 && stufen.offen > 0 ? '/regie' : s.zu} className={'min-w-0 rounded-[14px] px-2.5 py-3 transition-shadow sm:px-3.5 sm:py-3.5 ' + s.flaeche}>
+            <Link to={s.key === 'offen' && stufen.offenAuftraege === 0 && stufen.offen > 0 ? '/regie' : s.zu} className={'min-w-0 rounded-gross px-2.5 py-3 transition-shadow sm:px-3.5 sm:py-3.5 ' + s.flaeche}>
               <span className={'block text-[26px] font-bold leading-none tabular-nums tracking-tight sm:text-[30px] ' + s.zahl}>{stufen[s.key]}</span>
               <span className="mt-1.5 block text-[12.5px] font-semibold leading-tight text-ink2 sm:text-[13px]">{s.titel}</span>
             </Link>

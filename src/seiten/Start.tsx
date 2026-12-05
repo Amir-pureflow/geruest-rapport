@@ -342,14 +342,14 @@ function StartBauf() {
         )}
 
         {wartend && (
-          <div className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">
+          <div className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">
             <strong>{wartend.anzahl} Meldung{wartend.anzahl === 1 ? '' : 'en'} auf diesem Gerät noch nicht gesendet.</strong>
             {wartend.grund ? ` ${wartend.grund}` : ' Wird gesendet, sobald Netz da ist.'}
           </div>
         )}
 
         {fehler && (
-          <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">
+          <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">
             Kennzahlen konnten nicht geladen werden: {fehler} <button type="button" className="ml-2 font-semibold underline" onClick={() => void laden()}>Nochmals</button>
           </p>
         )}
@@ -362,7 +362,7 @@ function StartBauf() {
           </div>
         )}
         {leitstandAn && !k && !fehler && supabase && (
-          <div className="hidden h-[140px] animate-pulse rounded-[18px] bg-surface-2 lg:block" aria-busy="true" />
+          <div className="hidden h-[140px] animate-pulse rounded-gross bg-surface-2 lg:block" aria-busy="true" />
         )}
 
         {mobil(<>
@@ -454,7 +454,7 @@ function StartBauf() {
             <DiagrammKarte
               titel={iso(freigabeMo) === iso(montag(heute)) ? 'Freigabe diese Woche' : iso(freigabeMo) === vorwoche ? 'Freigabe Vorwoche' : `Freigabe Woche ${kw(freigabeMo)}`}
               unter={`${kurz(freigabeMo)} bis ${kurz(addTage(freigabeMo, 6))}`}
-              aktion={<Link to={`/cockpit?woche=${iso(freigabeMo)}`} className="shrink-0 text-xs link">Woche öffnen ›</Link>}
+              aktion={<Link to={`/cockpit?woche=${iso(freigabeMo)}`} className="tippflaeche shrink-0 text-xs link">Woche öffnen ›</Link>}
             >
               <WochenTeams tage={woche} woche={iso(freigabeMo)} teamNamen={new Map((stand ?? []).map((t) => [t.id, t.bezeichnung]))} />
             </DiagrammKarte>
@@ -463,10 +463,10 @@ function StartBauf() {
             <DiagrammKarte
               titel="Regie und Zusatzaufträge"
               unter="Von der Bestellung bis zur Bestätigung"
-              aktion={<Link to="/regie" className="shrink-0 text-xs link">Alle ansehen ›</Link>}
+              aktion={<Link to="/regie" className="tippflaeche shrink-0 text-xs link">Alle ansehen ›</Link>}
             >
               {regieZustand(!!rz, regieFehler) === 'veraltet' && (
-                <p className="mb-3 rounded-[10px] bg-surface-2 px-3 py-2 text-xs text-ink2">
+                <p className="mb-3 rounded-mittel bg-surface-2 px-3 py-2 text-xs text-ink2">
                   Stand von vorhin — konnte nicht neu laden.{' '}
                   <button type="button" className="link" onClick={() => void laden()}>Erneut versuchen</button>
                 </p>
@@ -528,7 +528,7 @@ function FreierTagKarte({ frei }: { frei: FreierTag }) {
         <p className="lbl mb-0">Teams heute</p>
         <Link to="/planung" className="shrink-0 text-xs link">Planung ›</Link>
       </div>
-      <div className="mt-3 grid overflow-hidden rounded-[18px] shadow-[0_0_0_1px_var(--color-line)] md:grid-cols-[0.8fr_1.5fr]">
+      <div className="mt-3 grid overflow-hidden rounded-gross shadow-[0_0_0_1px_var(--color-line)] md:grid-cols-[0.8fr_1.5fr]">
         <div className="bg-[radial-gradient(120%_120%_at_0%_0%,#fff4dc_0,#fff_60%)] p-5">
           <p className="font-display text-[26px] font-bold leading-[1.1] tracking-tight text-ink md:text-[28px]">{gruss}</p>
           <p className="mt-2 text-[13.5px] leading-relaxed text-ink2">Heute ist kein Team eingeplant — niemand muss melden. So geht es weiter:</p>
@@ -546,11 +546,11 @@ function FreierTagKarte({ frei }: { frei: FreierTag }) {
                   <p className="font-display text-[20px] font-bold leading-none tracking-tight text-ink">{tag.datum.getDate()}</p>
                 </div>
                 {teams.length === 0 ? (
-                  <Link to="/planung" className="rounded-[14px] px-3 py-2.5 text-[13px] text-ink3 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
+                  <Link to="/planung" className="rounded-gross px-3 py-2.5 text-[13px] text-ink3 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
                     noch nichts geplant · <span className="font-bold text-steel">planen ›</span>
                   </Link>
                 ) : teams.length === 1 && freie.length === 0 ? (
-                  <div className="flex min-w-0 items-center gap-2.5 rounded-[14px] bg-good-soft px-3 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5 rounded-gross bg-good-soft px-3 py-2.5">
                     {avatar(teams[0].teamId, teams[0].chef, teams[0].team)}
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-ink">{teams[0].team}</p>
@@ -558,7 +558,7 @@ function FreierTagKarte({ frei }: { frei: FreierTag }) {
                     </div>
                   </div>
                 ) : (
-                  <div className="min-w-0 rounded-[14px] bg-good-soft px-3 py-2.5">
+                  <div className="min-w-0 rounded-gross bg-good-soft px-3 py-2.5">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                       <span className="flex">
                         {teams.slice(0, 5).map((e, i) => <span key={e.teamId} className={i > 0 ? '-ml-1' : ''}>{avatar(e.teamId, e.chef, e.team, true)}</span>)}

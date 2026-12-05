@@ -38,7 +38,7 @@ export function AdressSuche({ start, plz, naehe, onWaehlen, fuss }: {
   const nrFehlt = treffer ? hausnummerFehlt(gesucht, treffer) : null;
 
   return (
-    <div className="space-y-2 rounded-[12px] border border-line-strong bg-white p-3">
+    <div className="space-y-2 rounded-mittel border border-line-strong bg-white p-3">
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void suchen(text); }}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Strasse Nr. und Ort, z. B. Waldstrasse 6 Zollikofen" aria-label="Adresse suchen" className="field" />
         <button type="submit" disabled={sucht} className="btn-ghost whitespace-nowrap disabled:opacity-50"><Search size={14} aria-hidden="true" /> Suchen</button>
@@ -46,12 +46,12 @@ export function AdressSuche({ start, plz, naehe, onWaehlen, fuss }: {
       {sucht && <p className="text-xs text-ink3">Sucht …</p>}
       {fehler && <p className="text-xs font-semibold text-accent-deep">{fehler}</p>}
       {nrFehlt && !sucht && (
-        <p className="rounded-[8px] bg-amber-soft px-2.5 py-1.5 text-xs text-amber-deep">
+        <p className="rounded-klein bg-amber-soft px-2.5 py-1.5 text-xs text-amber-deep">
           Hausnummer {nrFehlt} kennt das Verzeichnis nicht — die Treffer sind andere Nummern. Genau prüfen oder die richtige Nummer suchen.
         </p>
       )}
       {treffer && treffer.length > 0 && (
-        <ul className="divide-y divide-line overflow-hidden rounded-[10px] border border-line">
+        <ul className="divide-y divide-line overflow-hidden rounded-mittel border border-line">
           {treffer.map((t) => (
             <li key={`${t.lat},${t.lon}`}>
               <button type="button" onClick={() => onWaehlen(t)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-ground">

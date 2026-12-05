@@ -181,10 +181,10 @@ const AB_KURZ: Record<Abweichung, string> = { zusaetzlich: 'Regie', warten: 'gew
 
 function Stepper({ wert, setWert, schritt, min, max, format }: { wert: number; setWert: (v: number) => void; schritt: number; min: number; max?: number; format: (v: number) => string }) {
   return (
-    <div className="flex items-center justify-between rounded-[14px] border border-line bg-surface p-1.5 shadow-[0_1px_2px_rgb(17_17_19/0.04)]">
-      <button type="button" onClick={() => setWert(Math.max(min, wert - schritt))} aria-label="weniger" className="grid h-12 w-11 shrink-0 place-items-center rounded-[10px] bg-surface-2 text-ink active:scale-95"><Minus size={22} strokeWidth={2.2} /></button>
+    <div className="flex items-center justify-between rounded-gross border border-line bg-surface p-1.5 shadow-[0_1px_2px_rgb(17_17_19/0.04)]">
+      <button type="button" onClick={() => setWert(Math.max(min, wert - schritt))} aria-label="weniger" className="grid h-12 w-11 shrink-0 place-items-center rounded-mittel bg-surface-2 text-ink active:scale-95"><Minus size={22} strokeWidth={2.2} /></button>
       <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums">{format(wert)}</span>
-      <button type="button" onClick={() => setWert(max !== undefined ? Math.min(max, wert + schritt) : wert + schritt)} disabled={max !== undefined && wert >= max} aria-label="mehr" className="grid h-12 w-11 shrink-0 place-items-center rounded-[10px] bg-surface-2 text-ink active:scale-95 disabled:opacity-40"><Plus size={22} strokeWidth={2.2} /></button>
+      <button type="button" onClick={() => setWert(max !== undefined ? Math.min(max, wert + schritt) : wert + schritt)} disabled={max !== undefined && wert >= max} aria-label="mehr" className="grid h-12 w-11 shrink-0 place-items-center rounded-mittel bg-surface-2 text-ink active:scale-95 disabled:opacity-40"><Plus size={22} strokeWidth={2.2} /></button>
     </div>
   );
 }
@@ -197,7 +197,7 @@ function MittagHinweis({ spannen }: { spannen: Spanne[] }) {
   const min = mittagMinuten(spannen, a);
   if (min === 0) return null;
   return (
-    <p className="mt-1.5 rounded-[8px] bg-amber-soft px-2.5 py-1.5 text-[11px] text-amber-deep">
+    <p className="mt-1.5 rounded-klein bg-amber-soft px-2.5 py-1.5 text-[11px] text-amber-deep">
       {min === a.mittagBis - a.mittagVon ? `Der Mittag ${mittagText(a)} ist mitgezählt` : `${min} Min. vom Mittag (${mittagText(a)}) sind mitgezählt`} — er ist unbezahlt. Durchgearbeitet? Dann stimmt es so. Sonst Vormittag bis {uhrzeit(a.mittagVon)} und Nachmittag ab {uhrzeit(a.mittagBis)} eintragen.
     </p>
   );
@@ -222,8 +222,8 @@ function SpannenEditor({ spannen, setSpannen, klein = false, plus = '+ Nachmitta
   const znueniText = `${uhrzeit(z.von)}–${uhrzeit(z.bis)}`;
   // Auf dem Handy etwas schmaler: mit «Nachmittag» und dem Knopf «− Pause» muss die Zeile in die Karte passen (360–390 px)
   const feld = karte
-    ? 'h-11 w-[4.9rem] rounded-[12px] border-[1.5px] bg-surface text-center text-[15px] font-bold tabular-nums focus:border-accent focus:outline-none min-[380px]:w-[5.3rem]'
-    : 'rounded-[10px] border bg-surface text-center font-mono font-semibold tabular-nums focus:border-accent focus:outline-none ' + (klein ? 'h-10 w-[5rem] text-[14px] min-[380px]:w-[5.4rem]' : 'h-12 w-[5rem] text-lg min-[380px]:w-[5.6rem] sm:w-28');
+    ? 'h-11 w-[4.9rem] rounded-mittel border-[1.5px] bg-surface text-center text-[15px] font-bold tabular-nums focus:border-accent focus:outline-none min-[380px]:w-[5.3rem]'
+    : 'rounded-mittel border bg-surface text-center font-mono font-semibold tabular-nums focus:border-accent focus:outline-none ' + (klein ? 'h-10 w-[5rem] text-[14px] min-[380px]:w-[5.4rem]' : 'h-12 w-[5rem] text-lg min-[380px]:w-[5.6rem] sm:w-28');
   const aendern = (i: number, teil: 'von' | 'bis', text: string) => {
     const v = ausUhrzeit(text);
     // Nachtarbeit (28.11.2026): «bis» vor «von» in der LETZTEN Zeit = am nächsten Tag (z. B. 22:00–02:00), zählt zum Starttag
@@ -263,8 +263,8 @@ function SpannenEditor({ spannen, setSpannen, klein = false, plus = '+ Nachmitta
                 nachPause
                   ? (z.immer
                     ? <span aria-hidden="true" />
-                    : <button type="button" onClick={() => setSpannen(pauseZaehlen(spannen, z))} aria-label={`Pause ${znueniText} wieder zählen`} title={`Pause ${znueniText} wieder zählen`} className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-ink3 active:bg-surface-2"><X size={16} /></button>)
-                  : <button type="button" onClick={() => setSpannen(spannen.filter((_, j) => j !== i))} aria-label="Zeit entfernen" className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-ink3 active:bg-surface-2"><X size={16} /></button>
+                    : <button type="button" onClick={() => setSpannen(pauseZaehlen(spannen, z))} aria-label={`Pause ${znueniText} wieder zählen`} title={`Pause ${znueniText} wieder zählen`} className="grid h-9 w-9 shrink-0 place-items-center rounded-mittel text-ink3 active:bg-surface-2"><X size={16} /></button>)
+                  : <button type="button" onClick={() => setSpannen(spannen.filter((_, j) => j !== i))} aria-label="Zeit entfernen" className="grid h-9 w-9 shrink-0 place-items-center rounded-mittel text-ink3 active:bg-surface-2"><X size={16} /></button>
               ) : !karte && pauseMoeglich && umfasstPause(s, z) ? (
                 <button
                   type="button"
@@ -324,15 +324,15 @@ function FotoLeiste({
   entfernen: (id: string) => void;
 }) {
   return (
-    <div className="rounded-[14px] border border-line bg-surface p-3">
+    <div className="rounded-gross border border-line bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
         {fotos.map((f) => (
-          <span key={f.id} className="relative h-16 w-16 overflow-hidden rounded-[8px] border border-line">
+          <span key={f.id} className="relative h-16 w-16 overflow-hidden rounded-klein border border-line">
             <img src={f.url} alt="" className="h-full w-full object-cover" />
             <button type="button" onClick={() => entfernen(f.id)} aria-label="Foto entfernen" className="absolute right-0.5 top-0.5 h-5 w-5 rounded-full bg-ink/80 text-[11px] font-semibold leading-5 text-white">×</button>
           </span>
         ))}
-        <label className={'flex h-16 min-w-16 cursor-pointer items-center justify-center gap-2 rounded-[8px] border-2 border-dashed px-3 text-sm font-semibold ' + (fotos.length === 0 ? 'border-line-strong bg-white text-ink' : 'border-line-strong text-ink2')}>
+        <label className={'flex h-16 min-w-16 cursor-pointer items-center justify-center gap-2 rounded-klein border-2 border-dashed px-3 text-sm font-semibold ' + (fotos.length === 0 ? 'border-line-strong bg-white text-ink' : 'border-line-strong text-ink2')}>
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
           {laedt ? '…' : fotos.length === 0 ? 'Foto' : '+'}
           <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { hinzufuegen(e.target.files); e.target.value = ''; }} />
@@ -411,7 +411,7 @@ function TranskriptPruefung({
   if (!vorschau) return null;
   if (vorschau.status === 'laeuft' || vorschau.status === 'uebersetze') {
     return (
-      <div className="space-y-1.5 rounded-[10px] bg-surface p-3 text-left" aria-live="polite">
+      <div className="space-y-1.5 rounded-mittel bg-surface p-3 text-left" aria-live="polite">
         <p className="text-xs font-medium text-ink2">{vorschau.status === 'laeuft' ? 'Die App schreibt mit …' : 'Wird für den Bauführer ins Deutsche übertragen …'}</p>
         <div className="ki-schimmer h-3 w-11/12 rounded" /><div className="ki-schimmer h-3 w-3/4 rounded" />
       </div>
@@ -421,7 +421,7 @@ function TranskriptPruefung({
   if (vorschau.status === 'pruefen') {
     const t = PRUEF_TEXTE[vorschau.sprache] ?? PRUEF_TEXTE.de;
     return (
-      <div className="space-y-2 rounded-[12px] bg-surface p-3 text-left">
+      <div className="space-y-2 rounded-mittel bg-surface p-3 text-left">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-ink3">{t.name}</p>
         <p className="text-sm font-semibold text-ink" dir="auto">{t.frage}</p>
         <textarea value={vorschau.text} onChange={(e) => aendern(e.target.value)} rows={3} dir="auto" className="field text-base" />
@@ -435,10 +435,10 @@ function TranskriptPruefung({
   // Bei Deutsch gibt es keine Übersetzung, dann steht nur der bereinigte Text.
   const vonSprache = vorschau.quelle && vorschau.sprache !== 'de' ? (PRUEF_TEXTE[vorschau.sprache]?.name ?? 'Eigene Sprache') : null;
   return (
-    <div className="space-y-2 rounded-[12px] bg-surface p-3 text-left">
+    <div className="space-y-2 rounded-mittel bg-surface p-3 text-left">
       {vonSprache ? (
         <>
-          <div className="rounded-[10px] bg-ground px-3 py-2.5">
+          <div className="rounded-mittel bg-ground px-3 py-2.5">
             <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-ink3">
               {vonSprache}
               {vorschau.bestaetigt && <span className="ml-1.5 normal-case tracking-normal text-good-deep">bestätigt ✓</span>}
@@ -458,7 +458,7 @@ function TranskriptPruefung({
 
 function MiniKnopf({ art, onClick, klein = false }: { art: 'minus' | 'plus'; onClick: () => void; klein?: boolean }) {
   return (
-    <button type="button" onClick={onClick} aria-label={art === 'minus' ? 'weniger' : 'mehr'} className={'grid h-10 place-items-center rounded-[10px] border border-line bg-surface text-ink2 active:scale-95 active:bg-surface-2 ' + (klein ? 'w-9' : 'w-10')}>
+    <button type="button" onClick={onClick} aria-label={art === 'minus' ? 'weniger' : 'mehr'} className={'grid h-10 place-items-center rounded-mittel border border-line bg-surface text-ink2 active:scale-95 active:bg-surface-2 ' + (klein ? 'w-9' : 'w-10')}>
       {art === 'minus' ? <Minus size={18} strokeWidth={2.2} /> : <Plus size={18} strokeWidth={2.2} />}
     </button>
   );
@@ -1731,14 +1731,14 @@ export function Erfassung() {
 
           <div>
             <p className="lbl">Wer war dabei · wie lange</p>
-            <div className="divide-y divide-line rounded-[14px] border border-line bg-surface">
+            <div className="divide-y divide-line rounded-gross border border-line bg-surface">
               {dabei.map((x) => {
                 const dabeiAb = abLeute.has(x.id);
                 const min = abMinVon(x.id);
                 return (
                   <div key={x.id} className="flex items-center justify-between gap-2 px-3 py-2">
                     <button type="button" onClick={() => setAbLeute((alt) => { const n = new Set(alt); if (n.has(x.id)) n.delete(x.id); else n.add(x.id); return n; })} className="flex min-w-0 items-center gap-2 text-left">
-                      <span className={'grid h-9 w-9 flex-none place-items-center rounded-[10px] border ' + (dabeiAb ? 'border-good bg-good text-white' : 'border-line-strong bg-surface text-transparent')}><Check size={18} strokeWidth={2.6} /></span>
+                      <span className={'grid h-9 w-9 flex-none place-items-center rounded-mittel border ' + (dabeiAb ? 'border-good bg-good text-white' : 'border-line-strong bg-surface text-transparent')}><Check size={18} strokeWidth={2.6} /></span>
                       <span className={'truncate ' + (dabeiAb ? '' : 'text-ink3')}>{x.name}{x.typ === 'temporaer' && <span className="ml-1 text-[10px] text-ink3">temp</span>}</span>
                     </button>
                     {dabeiAb ? (
@@ -1759,7 +1759,7 @@ export function Erfassung() {
           {fotoLeiste('Bitte Fotos machen — der Bauführer braucht Bilder bei Regie.')}
 
           {/* Dieselbe Sprachnotiz wie am Tag: wurde beim Tag schon aufgenommen, ist sie hier schon da. Pflicht (13.10.2026). */}
-          <div key={stupser} className={'relative rounded-[14px] border-2 border-dashed p-5 text-center ' + (nimmtAuf ? 'border-accent bg-accent-soft' : ueberAufnahme ? 'border-good/50 bg-good-soft/40' : fehltAnzeige ? 'notiz-stupser border-transparent bg-white' : 'border-line-strong bg-white')}>
+          <div key={stupser} className={'relative rounded-gross border-2 border-dashed p-5 text-center ' + (nimmtAuf ? 'border-accent bg-accent-soft' : ueberAufnahme ? 'border-good/50 bg-good-soft/40' : fehltAnzeige ? 'notiz-stupser border-transparent bg-white' : 'border-line-strong bg-white')}>
             {fehltAnzeige && <LaufStrich r={14} />}
             {ueberAufnahme ? (
               <div className="space-y-2">
@@ -1802,7 +1802,7 @@ export function Erfassung() {
     return (
       <Shell zurueck schmal>
         <div className="space-y-4">
-          <section className={'rounded-[14px] border px-4 py-4 ' + (stand === 'fehler' ? 'border-amber/50 bg-amber-soft' : 'border-good/40 bg-good-soft')}>
+          <section className={'rounded-gross border px-4 py-4 ' + (stand === 'fehler' ? 'border-amber/50 bg-amber-soft' : 'border-good/40 bg-good-soft')}>
             <p className={'font-display text-xl font-semibold ' + (stand === 'fehler' ? 'text-amber-deep' : 'text-good-deep')}>
               {stand === 'gesendet' ? '✓ Gespeichert und gesendet' : stand === 'wartet' ? '✓ Gespeichert — wird gesendet, sobald Netz da ist' : 'Gespeichert, aber noch nicht gesendet'}
             </p>
@@ -1849,14 +1849,14 @@ export function Erfassung() {
         <header className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <button type="button" className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface text-ink2 disabled:opacity-30" disabled={tagIso <= fruehesterIso} onClick={() => setDatum((d) => addTage(d, -1))} aria-label="Tag zurück"><ChevronLeft size={18} /></button>
+              <button type="button" className="grid h-9 w-9 place-items-center rounded-mittel border border-line bg-surface text-ink2 disabled:opacity-30" disabled={tagIso <= fruehesterIso} onClick={() => setDatum((d) => addTage(d, -1))} aria-label="Tag zurück"><ChevronLeft size={18} /></button>
               <h1 className="font-display text-2xl font-semibold">{istHeute ? 'Heute' : lang(datum)}</h1>
-              <button type="button" className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface text-ink2 disabled:opacity-30" disabled={istHeute} onClick={() => setDatum((d) => addTage(d, 1))} aria-label="Tag vor"><ChevronRight size={18} /></button>
+              <button type="button" className="grid h-9 w-9 place-items-center rounded-mittel border border-line bg-surface text-ink2 disabled:opacity-30" disabled={istHeute} onClick={() => setDatum((d) => addTage(d, 1))} aria-label="Tag vor"><ChevronRight size={18} /></button>
             </div>
             <p className="mt-0.5 text-xs text-ink3">
               {istHeute ? lang(datum) : <span className="font-semibold text-accent-deep">Nachtrag — nicht heute</span>}
               {' · '}
-              <button type="button" onClick={() => setSchritt('team')} className="link">
+              <button type="button" onClick={() => setSchritt('team')} className="tippflaeche link">
                 {team?.bezeichnung ?? 'Team'}{kennzeichen(team?.fahrzeug) ? ` · ${kennzeichen(team?.fahrzeug)}` : ''} · ändern
               </button>
             </p>
@@ -1869,16 +1869,16 @@ export function Erfassung() {
         </header>
 
         {bestaetigung && (
-          <section className="rounded-[14px] border border-good/40 bg-good-soft px-4 py-3 text-sm font-semibold text-good-deep" role="status">
+          <section className="rounded-gross border border-good/40 bg-good-soft px-4 py-3 text-sm font-semibold text-good-deep" role="status">
             {bestaetigung}
           </section>
         )}
 
         {/* Zu alter Tag im Link, oder über Nacht ein neuer Tag: sagen, welcher Tag jetzt gilt — nie still wechseln */}
         {tagHinweis && (
-          <section className="flex items-start justify-between gap-2 rounded-[14px] border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="status">
+          <section className="flex items-start justify-between gap-2 rounded-gross border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="status">
             <span>{tagHinweis}</span>
-            <button type="button" onClick={() => setTagHinweis(null)} aria-label="Hinweis schliessen" className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] text-amber-deep"><X size={15} /></button>
+            <button type="button" onClick={() => setTagHinweis(null)} aria-label="Hinweis schliessen" className="grid h-7 w-7 shrink-0 place-items-center rounded-klein text-amber-deep"><X size={15} /></button>
           </section>
         )}
 
@@ -1886,14 +1886,14 @@ export function Erfassung() {
         <Warteschlange nurProbleme />
 
         {pruefFehler && (
-          <p className="rounded-[12px] bg-surface-2 px-4 py-2.5 text-xs text-ink2" role="status">
+          <p className="rounded-mittel bg-surface-2 px-4 py-2.5 text-xs text-ink2" role="status">
             Konnte nicht prüfen, ob {istHeute ? 'heute' : 'an diesem Tag'} schon gemeldet wurde{heuteGemeldet.some((m) => !m.lokal) ? ' — gezeigt ist der letzte bekannte Stand' : ''}. Melden geht trotzdem.
           </p>
         )}
 
         {/* Schon gemeldet? Zuoberst, damit niemand doppelt meldet — und der Weg zum Nachtrag ist klar. */}
         {heuteGemeldet.length > 0 && (
-          <section className="rounded-[14px] border border-good/40 bg-good-soft px-4 py-3">
+          <section className="rounded-gross border border-good/40 bg-good-soft px-4 py-3">
             <p className="text-sm font-semibold text-good-deep">
               {istHeute ? 'Heute schon gemeldet' : `Für ${lang(datum)} schon gemeldet`}
             </p>
@@ -1936,7 +1936,7 @@ export function Erfassung() {
               sonst blitzte die Suche eine Sekunde auf und verschwand wieder (22.11.2026) */}
           {laedtTeam && !baustelle && !waehlenOffen && !wahlZweite && (
             <div className="card flex h-[76px] items-center gap-3 p-4" aria-busy="true" aria-label="Baustelle lädt">
-              <span className="h-10 w-10 shrink-0 animate-pulse rounded-[12px] bg-line" />
+              <span className="h-10 w-10 shrink-0 animate-pulse rounded-mittel bg-line" />
               <span className="flex-1 space-y-2">
                 <span className="block h-3.5 w-2/3 animate-pulse rounded bg-line" />
                 <span className="block h-3 w-1/3 animate-pulse rounded bg-line" />
@@ -1946,7 +1946,7 @@ export function Erfassung() {
           {(!baustelle || waehlenOffen) && !wahlZweite && !(laedtTeam && !baustelle && !waehlenOffen) && (
             <div className="card p-3">
               <button type="button" onClick={() => { setZeigeAndere(true); setZiffern(''); }}
-                className="flex h-12 w-full items-center gap-2.5 rounded-[12px] border border-line-strong bg-surface px-3.5 text-left text-[15px] text-ink3">
+                className="flex h-12 w-full items-center gap-2.5 rounded-mittel border border-line-strong bg-surface px-3.5 text-left text-[15px] text-ink3">
                 <Search size={17} aria-hidden="true" /> Nummer oder Name …
               </button>
               <div className="mt-1.5 divide-y divide-line">
@@ -2035,7 +2035,7 @@ export function Erfassung() {
                       const q = ziffern.trim();
                       const liste = q ? baustellenSuchen(alleBaustellen, q, alleBaustellen.length) : alleBaustellen;
                       return (
-                        <div className="mt-2 max-h-80 divide-y divide-line overflow-y-auto rounded-[10px] border border-line bg-surface">
+                        <div className="mt-2 max-h-80 divide-y divide-line overflow-y-auto rounded-mittel border border-line bg-surface">
                           {liste.map((b) => (
                             <button key={b.id} type="button" onClick={() => andereWaehlen(b)} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-ground">
                               <span className="min-w-0 truncate text-sm">{b.bezeichnung ? anzeigeName(b.bezeichnung) : 'Baustelle'}</span>
@@ -2077,7 +2077,7 @@ export function Erfassung() {
                               <p className="mt-1 flex items-center gap-2.5">
                                 <span className="knr">{b.konto_nr}</span>
                                 {i === 0
-                                  ? !abweichung && <button type="button" onClick={() => { setWaehlenOffen(true); setZeigeAndere(false); }} className="link text-xs">ändern</button>
+                                  ? !abweichung && <button type="button" onClick={() => { setWaehlenOffen(true); setZeigeAndere(false); }} className="tippflaeche link text-xs">ändern</button>
                                   : <button type="button" onClick={() => setZweite(null)} className="text-xs font-semibold text-ink3">entfernen</button>}
                               </p>
                             </>
@@ -2097,7 +2097,7 @@ export function Erfassung() {
               {/* Zweite Baustelle am selben Tag — in einem Durchgang statt zweimal melden */}
               {baustelle && !zweite && !wahlZweite && !abweichung && (
                 <button type="button" onClick={() => { setWahlZweite(true); setZeigeAndere(true); setZiffern(''); }}
-                  className="flex w-full items-center justify-center gap-2 rounded-[14px] border border-dashed border-line-strong px-3 py-2.5 text-sm font-semibold text-ink2 active:bg-surface-2">
+                  className="flex w-full items-center justify-center gap-2 rounded-gross border border-dashed border-line-strong px-3 py-2.5 text-sm font-semibold text-ink2 active:bg-surface-2">
                   <Plus size={15} strokeWidth={2.4} aria-hidden="true" /> Zweite Baustelle
                 </button>
               )}
@@ -2106,7 +2106,7 @@ export function Erfassung() {
                 const t = aufteilen(spannenMinuten(teamSpannen), normaltagMin());
                 const fehlt = spannenOffen(teamSpannen) === 'fehlt' || !teamSpannen.some(spanneVollstaendig);
                 return (
-                  <div className={'flex items-center justify-between gap-3 rounded-[14px] border px-4 py-3 ' + (fehlt ? 'border-amber/40 bg-amber-soft' : 'border-good/25 bg-good-soft')}>
+                  <div className={'flex items-center justify-between gap-3 rounded-gross border px-4 py-3 ' + (fehlt ? 'border-amber/40 bg-amber-soft' : 'border-good/25 bg-good-soft')}>
                     <span className={'text-sm font-semibold ' + (fehlt ? 'text-amber-deep' : 'text-good-deep')}>
                       {fehlt ? '«bis» fehlt noch' : 'Total pro Person'}
                       {!fehlt && t.ueber_min > 0 && <span className="block text-xs font-semibold text-amber-deep">davon {stunden(t.ueber_min)} h Überstunden</span>}
@@ -2118,7 +2118,7 @@ export function Erfassung() {
               <MittagHinweis spannen={teamSpannen} />
               {/* Zweite Meldung am Tag (oder ein Gast, den schon ein anderes Team gemeldet hat): der normale Tag ist schon belegt */}
               {dabei.some((p) => bisherVon(p.id) > 0) && (
-                <p className="rounded-[8px] bg-amber-soft px-2.5 py-1.5 text-[11px] text-amber-deep">
+                <p className="rounded-klein bg-amber-soft px-2.5 py-1.5 text-[11px] text-amber-deep">
                   An diesem Tag ist schon etwas gemeldet — was über den normalen Tag ({stunden(normaltagMin())} h) hinausgeht, zählt als Überstunden. Je Person steht es unten.
                 </p>
               )}
@@ -2147,9 +2147,12 @@ export function Erfassung() {
               return (
                 <div key={p.id} className={'border-b border-line last:border-b-0 ' + (offen || eigen ? 'bg-amber-soft/30' : '')}>
                   <div className="flex items-center gap-3 px-3.5 py-2.5">
+                    {/* 44 px Tippfläche (T-36/E-45), das Kästchen bleibt 26 px */}
                     <button type="button" onClick={() => setAnw((s) => ({ ...s, [p.id]: { ...a, dabei: !a.dabei } }))} aria-pressed={a.dabei} aria-label={`${p.name} dabei`}
-                      className={'grid h-[26px] w-[26px] flex-none place-items-center rounded-[8px] border transition active:scale-95 ' + (a.dabei ? 'border-good bg-good text-white' : 'border-line-strong bg-surface text-transparent')}>
-                      <Check size={16} strokeWidth={3} />
+                      className="-m-[9px] grid h-11 w-11 flex-none place-items-center rounded-mittel transition active:scale-95">
+                      <span className={'grid h-[26px] w-[26px] place-items-center rounded-klein border ' + (a.dabei ? 'border-good bg-good text-white' : 'border-line-strong bg-surface text-transparent')}>
+                        <Check size={16} strokeWidth={3} aria-hidden="true" />
+                      </span>
                     </button>
                     <Avatar name={p.name} gross />
                     <span className="min-w-0 flex-1">
@@ -2165,13 +2168,13 @@ export function Erfassung() {
                     {a.dabei && (
                       <button type="button" aria-expanded={offen}
                         onClick={() => setPersonOffen((alt) => { const n = new Set(alt); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })}
-                        className={'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-2.5 text-[14px] font-bold tabular-nums ' + (eigen ? 'bg-amber-soft text-amber-deep' : 'bg-surface-2 text-ink')}>
+                        className={'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-mittel px-2.5 text-[14px] font-bold tabular-nums ' + (eigen ? 'bg-amber-soft text-amber-deep' : 'bg-surface-2 text-ink')}>
                         {a.modus === 'zeit' && !a.zeiten.some(spanneVollstaendig) ? '– h' : `${stunden(w.min + w.ueber)} h`}
                         <Pencil size={13} aria-hidden="true" />
                       </button>
                     )}
                     {p.gast && (
-                      <button type="button" onClick={() => gastEntfernen(p.id)} aria-label={`${p.name} entfernen`} className="grid h-9 w-7 shrink-0 place-items-center rounded-[10px] text-ink3 active:bg-surface-2"><X size={16} /></button>
+                      <button type="button" onClick={() => gastEntfernen(p.id)} aria-label={`${p.name} entfernen`} className="grid h-9 w-7 shrink-0 place-items-center rounded-mittel text-ink3 active:bg-surface-2"><X size={16} /></button>
                     )}
                   </div>
                   {a.dabei && !offen && ueberFertig(a, bisherVon(p.id)) > 0 && (
@@ -2192,9 +2195,9 @@ export function Erfassung() {
                           {OEV_AKTIV && <button type="button" onClick={() => setAnw((s) => ({ ...s, [p.id]: { ...a, oev: !a.oev, km: a.oev ? a.km : 0 } }))} className={'chip px-3 py-1.5 text-xs ' + (a.oev ? 'chip-on' : '')}>öV</button>}
                           <Car size={15} className="text-ink3" aria-hidden="true" />
                           <span className="text-[12px] text-ink3">Auto</span>
-                          <button type="button" onClick={() => setAnw((s) => ({ ...s, [p.id]: { ...a, km: Math.max(0, a.km - 5), oev: false } }))} className="btn-ghost px-2 py-1" aria-label="weniger km">−</button>
+                          <button type="button" onClick={() => setAnw((s) => ({ ...s, [p.id]: { ...a, km: Math.max(0, a.km - 5), oev: false } }))} className="btn-ghost px-2 py-1 max-sm:min-w-11" aria-label="weniger km">−</button>
                           <span className="font-mono text-xs tabular-nums">{a.km} km</span>
-                          <button type="button" onClick={() => setAnw((s) => ({ ...s, [p.id]: { ...a, km: a.km + 5, oev: false } }))} className="btn-ghost px-2 py-1" aria-label="mehr km">+</button>
+                          <button type="button" onClick={() => setAnw((s) => ({ ...s, [p.id]: { ...a, km: a.km + 5, oev: false } }))} className="btn-ghost px-2 py-1 max-sm:min-w-11" aria-label="mehr km">+</button>
                         </span>
                       </div>
                     </div>
@@ -2206,7 +2209,7 @@ export function Erfassung() {
             {/* Jemand hilft heute mit, der nicht zum Team gehört (Bauführer 20.09.). Aus der Mitarbeiterliste, nie frei eingetippt. */}
             <button type="button" onClick={() => { setZeigeGast((v) => !v); void alleLeuteLaden(); }} aria-expanded={zeigeGast}
               className="flex w-full items-center gap-3 border-t border-line px-3.5 py-3 text-left">
-              <span className="grid h-[26px] w-[26px] place-items-center rounded-[8px] bg-surface-3 text-ink"><Plus size={15} strokeWidth={2.4} aria-hidden="true" /></span>
+              <span className="grid h-[26px] w-[26px] place-items-center rounded-klein bg-surface-3 text-ink"><Plus size={15} strokeWidth={2.4} aria-hidden="true" /></span>
               <span className="text-[14.5px] font-semibold text-ink">Person hinzufügen</span>
             </button>
           </div>
@@ -2265,7 +2268,7 @@ export function Erfassung() {
             onClick={() => setLieferwagen((v) => !v)}
             className={'card flex w-full items-center gap-3 text-left transition ' + (lieferwagen ? 'border-good/40 bg-good-soft/40' : '')}
           >
-            <span className={'grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border-2 transition ' + (lieferwagen ? 'border-good bg-good text-white' : 'border-line bg-surface text-transparent')}>
+            <span className={'grid h-10 w-10 shrink-0 place-items-center rounded-mittel border-2 transition ' + (lieferwagen ? 'border-good bg-good text-white' : 'border-line bg-surface text-transparent')}>
               <Check size={20} strokeWidth={3} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
@@ -2298,7 +2301,7 @@ export function Erfassung() {
                 : ueberTotal > 0 && !notizNoetig(ueberMax) && !ueberAufnahme && <span className="mt-px shrink-0 rounded-full bg-ink/[0.06] px-2 py-0.5 text-[11px] font-semibold text-ink3">freiwillig</span>}
             </p>
             {/* «War das Regie?» steht nicht mehr hier (Amir 13.10.2026: «ein bisschen verwirrend») — die App fragt einmal beim Melden */}
-            <div key={stupser} className={'relative rounded-[12px] border-2 border-dashed p-4 text-center ' + (nimmtAuf ? 'border-accent bg-accent-soft' : ueberAufnahme ? 'border-good/50 bg-good-soft/40' : fehltAnzeige ? 'notiz-stupser border-transparent bg-white' : 'border-line-strong bg-white')}>
+            <div key={stupser} className={'relative rounded-mittel border-2 border-dashed p-4 text-center ' + (nimmtAuf ? 'border-accent bg-accent-soft' : ueberAufnahme ? 'border-good/50 bg-good-soft/40' : fehltAnzeige ? 'notiz-stupser border-transparent bg-white' : 'border-line-strong bg-white')}>
               {fehltAnzeige && <LaufStrich r={12} />}
               {ueberAufnahme ? (
                 <div className="space-y-2">

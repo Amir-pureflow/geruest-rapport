@@ -10,6 +10,7 @@ import { SpracheKnopf } from './SpracheKnopf';
 import { useNeuKarten } from './neuKarten';
 import { neuZeigen } from '../lib/neu';
 import { StandortTeilen } from './StandortTeilen';
+import { Wisch } from './Wisch';
 
 /**
  * Bildmarke: Gerüst als Netz — zwei Stiele, zwei Lagen, eine Strebe, und an den Knoten leuchtende Punkte
@@ -93,7 +94,7 @@ function Konto({ ansicht, platz = 'kopf', schmal = false }: { ansicht: Ansicht; 
         aria-expanded={offen}
         aria-haspopup="menu"
         className={
-          'flex max-w-[13rem] items-center gap-2 rounded-[12px] border px-1.5 py-1 transition-colors ' + (schmal ? 'gap-0 ' : '') +
+          'flex max-w-[13rem] items-center gap-2 rounded-mittel border px-1.5 py-1 transition-colors ' + (schmal ? 'gap-0 ' : '') +
           (offen ? 'border-line-strong bg-surface-2' : 'border-line bg-surface hover:bg-surface-2')
         }
       >
@@ -111,7 +112,7 @@ function Konto({ ansicht, platz = 'kopf', schmal = false }: { ansicht: Ansicht; 
         <div
           role="menu"
           className={
-            'absolute z-30 w-60 rounded-[14px] border border-line bg-surface p-1.5 shadow-[0_8px_24px_rgb(17_17_19/0.10)] ' +
+            'absolute z-30 w-60 rounded-gross border border-line bg-surface p-1.5 shadow-[0_8px_24px_rgb(17_17_19/0.10)] ' +
             (platz === 'leiste' ? 'bottom-full left-0 mb-1.5' : 'right-0 mt-1.5')
           }
         >
@@ -125,7 +126,7 @@ function Konto({ ansicht, platz = 'kopf', schmal = false }: { ansicht: Ansicht; 
             to="/ansicht"
             role="menuitem"
             onClick={() => setOffen(false)}
-            className="flex items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] text-ink2 transition-colors hover:bg-ground hover:text-ink"
+            className="flex items-center gap-2.5 rounded-klein px-2.5 py-2 text-[13px] text-ink2 transition-colors hover:bg-ground hover:text-ink"
           >
             <ArrowLeftRight size={15} strokeWidth={1.8} className="text-ink3" aria-hidden="true" />
             Ansicht wechseln
@@ -134,14 +135,14 @@ function Konto({ ansicht, platz = 'kopf', schmal = false }: { ansicht: Ansicht; 
             type="button"
             role="menuitem"
             onClick={() => { setOffen(false); neuZeigen(); }}
-            className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink2 transition-colors hover:bg-ground hover:text-ink"
+            className="flex w-full items-center gap-2.5 rounded-klein px-2.5 py-2 text-left text-[13px] text-ink2 transition-colors hover:bg-ground hover:text-ink"
           >
             <Sparkles size={15} strokeWidth={1.8} className="text-ink3" aria-hidden="true" />
             Was ist neu
           </button>}
           {/* Wartet noch etwas auf dem Gerät, erst sagen: es geht erst wieder raus, wenn diese Firma angemeldet ist */}
           {wartet !== null && (
-            <p className="mx-1 my-1 rounded-[9px] bg-amber-soft px-2.5 py-2 text-[12px] leading-snug text-amber-deep" role="alert">
+            <p className="mx-1 my-1 rounded-klein bg-amber-soft px-2.5 py-2 text-[12px] leading-snug text-amber-deep" role="alert">
               Noch {wartet} Meldung{wartet === 1 ? '' : 'en'} nicht gesendet — trotzdem abmelden? Sie bleiben auf diesem Gerät und gehen raus, sobald diese Firma wieder angemeldet ist.
             </p>
           )}
@@ -149,7 +150,7 @@ function Konto({ ansicht, platz = 'kopf', schmal = false }: { ansicht: Ansicht; 
             type="button"
             role="menuitem"
             onClick={() => void abmeldenFragen()}
-            className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left text-[13px] text-accent-deep transition-colors hover:bg-accent-soft"
+            className="flex w-full items-center gap-2.5 rounded-klein px-2.5 py-2 text-left text-[13px] text-accent-deep transition-colors hover:bg-accent-soft"
           >
             <LogOut size={15} strokeWidth={1.8} aria-hidden="true" />
             {wartet !== null ? 'Trotzdem abmelden' : 'Abmelden'}
@@ -184,7 +185,7 @@ function Glocke({ ansicht }: { ansicht: Ansicht }) {
       to="/posteingang"
       aria-label={p.neu > 0 ? `Posteingang, ${p.neu} neu` : 'Posteingang'}
       aria-current={an ? 'page' : undefined}
-      className={'relative grid h-9 w-9 place-items-center rounded-[12px] border transition-colors ' + (an ? 'border-line-strong bg-surface-2' : 'border-line bg-surface hover:bg-surface-2')}
+      className={'relative grid h-9 w-9 place-items-center rounded-mittel border transition-colors ' + (an ? 'border-line-strong bg-surface-2' : 'border-line bg-surface hover:bg-surface-2')}
     >
       <Bell size={17} strokeWidth={1.8} className="text-ink2" aria-hidden="true" />
       <Zahl n={p.neu} className="absolute -right-1.5 -top-1.5" />
@@ -270,19 +271,25 @@ export function navFuer(a: 'bauf' | 'sekretariat'): NavGruppe[] {
   ];
 }
 
+/**
+ * Eintrag der Seitenleiste. Von 1024 bis 1199 px nur das Symbol (T-36: sonst schnitt die breite Leiste Planung und
+ * Woche ab) — der Name steht dann als Hinweis daneben, sobald man darauf zeigt oder mit Tab hinkommt, und für
+ * Bildschirmleser im Link selbst.
+ */
 function NavLink({ e, aktiv }: { e: NavEintrag; aktiv: boolean }) {
   return (
     <Link
       to={e.zu}
       aria-current={aktiv ? 'page' : undefined}
       className={
-        'nav-link flex items-center gap-2.5 rounded-[10px] px-3 py-[7px] text-[14px] ' +
+        'nav-link group/nav flex items-center gap-2.5 rounded-mittel px-3 py-[7px] text-[14px] max-[1200px]:h-10 max-[1200px]:w-10 max-[1200px]:justify-center max-[1200px]:px-0 ' +
         (aktiv ? 'nav-link-on font-medium text-ink' : 'font-normal text-ink2 hover:bg-surface-2 hover:text-ink')
       }
     >
-      {e.icon && <e.icon size={17} strokeWidth={1.8} className={aktiv ? 'text-ink' : 'text-ink3'} aria-hidden="true" />}
-      {e.label}
-      {!!e.zahl && <Zahl n={e.zahl} className="ml-auto" />}
+      {e.icon && <e.icon size={17} strokeWidth={1.8} className={'shrink-0 ' + (aktiv ? 'text-ink' : 'text-ink3')} aria-hidden="true" />}
+      <span className="max-[1200px]:sr-only">{e.label}</span>
+      {!!e.zahl && <Zahl n={e.zahl} className="ml-auto max-[1200px]:absolute max-[1200px]:-right-1 max-[1200px]:-top-1 max-[1200px]:ml-0" />}
+      <span className="nav-tipp" aria-hidden="true">{e.label}</span>
     </Link>
   );
 }
@@ -327,7 +334,7 @@ function Brotkrumen({ pathname, krume }: { pathname: string; krume?: string }) {
             {i > 0 && <ChevronRight size={14} className="text-ink3/60" aria-hidden="true" />}
             {letzte
               ? <span className="font-medium text-ink" aria-current="page">{s.label}</span>
-              : <Link to={s.zu} className="rounded-md px-1 py-0.5 transition-colors hover:bg-surface-2 hover:text-ink">{s.label}</Link>}
+              : <Link to={s.zu} className="tippflaeche rounded-md px-1 py-0.5 transition-colors hover:bg-surface-2 hover:text-ink">{s.label}</Link>}
           </span>
         );
       })}
@@ -387,25 +394,29 @@ export function Shell({
   const wechselLeiste = ansicht && <Konto ansicht={ansicht} platz="leiste" />;
 
   return (
-    <div className={'min-h-screen ' + (buero ? 'lg:grid lg:grid-cols-[236px_minmax(0,1fr)]' : '')}>
+    <div className={'min-h-screen ' + (buero ? 'buero-raster' : '')}>
       {/* Auch im Vollbild (Baustellen-Chat) die normale Seitenleiste mit Text — wie auf allen Seiten (04.12.2026, Amir) */}
       {buero && nav && (
-        <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-line lg:bg-ground lg:px-4 lg:py-6">
+        <aside className="hidden lg:sticky lg:top-0 lg:z-30 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-line lg:bg-ground lg:px-4 lg:py-6 max-[1200px]:items-center max-[1200px]:px-0">
           <Link to="/" className="flex items-center gap-2.5 px-2" aria-label="Zur Übersicht">
             <Marke />
-            <Wortmarke />
+            <span className="max-[1200px]:hidden"><Wortmarke /></span>
           </Link>
-          <nav className="mt-8 flex flex-col gap-6" aria-label="Bereiche">
+          <nav className="mt-8 flex flex-col gap-6 max-[1200px]:items-center max-[1200px]:gap-3" aria-label="Bereiche">
             {(leiste ?? nav).map((g, i) => (
-              <div key={g.titel ?? i}>
-                {g.titel && <p className="mb-1 px-3 text-xs font-medium text-ink3">{g.titel}</p>}
+              <div key={g.titel ?? i} className="max-[1200px]:flex max-[1200px]:flex-col max-[1200px]:items-center">
+                {g.titel && <p className="mb-1 px-3 text-xs font-medium text-ink3 max-[1200px]:sr-only">{g.titel}</p>}
+                {i > 0 && <span className="mb-3 hidden h-px w-6 bg-line max-[1200px]:block" aria-hidden="true" />}
                 <div className="flex flex-col gap-0.5">
                   {g.eintraege.map((e) => <NavLink key={e.zu} e={e} aktiv={istAktiv(e.zu)} />)}
                 </div>
               </div>
             ))}
           </nav>
-          <div className="mt-auto px-2 pt-6">{wechselLeiste}</div>
+          <div className="mt-auto px-2 pt-6">
+            <span className="max-[1200px]:hidden">{wechselLeiste}</span>
+            <span className="hidden max-[1200px]:block">{ansicht && <Konto ansicht={ansicht} platz="leiste" schmal />}</span>
+          </div>
         </aside>
       )}
 
@@ -429,17 +440,20 @@ export function Shell({
           {buero && nav && (
             /* iPad hochkant: alle Bereiche in einer Leiste, quer scrollbar — am Handy reichen die Karten der Startseite, am PC die Seitenleiste */
             <nav className="hidden border-t border-line/70 md:block lg:hidden" aria-label="Bereiche">
-              <div className="mx-auto flex max-w-3xl gap-1 overflow-x-auto px-6 py-1.5 [scrollbar-width:none]">
+              {/* Wischbar mit weichem Rand und Pfeil (T-36: «Baustellen…» war ohne Hinweis abgeschnitten) */}
+              <Wisch className="mx-auto max-w-3xl px-4" innen="py-1.5">
+              <div className="flex w-max gap-1 px-2">
                 {nav.flatMap((g) => g.eintraege).map((e) => {
                   const aktiv = istAktiv(e.zu);
                   return (
-                    <Link key={e.zu} to={e.zu} aria-current={aktiv ? 'page' : undefined} className={'nav-link flex shrink-0 items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[13px] ' + (aktiv ? 'nav-link-on font-medium text-ink' : 'text-ink2 hover:bg-surface-2 hover:text-ink')}>
+                    <Link key={e.zu} to={e.zu} aria-current={aktiv ? 'page' : undefined} className={'nav-link flex shrink-0 items-center gap-1.5 rounded-mittel px-3 py-1.5 text-[13px] ' + (aktiv ? 'nav-link-on font-medium text-ink' : 'text-ink2 hover:bg-surface-2 hover:text-ink')}>
                       {e.icon && <e.icon size={15} strokeWidth={1.8} className={aktiv ? 'text-ink' : 'text-ink3'} aria-hidden="true" />}
                       {e.label}
                     </Link>
                   );
                 })}
               </div>
+              </Wisch>
             </nav>
           )}
         </header>

@@ -102,7 +102,7 @@ export function Kachel({
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2.5">
           {Icon && (
-            <span className={'grid h-9 w-9 flex-none place-items-center rounded-[12px] text-white ' + f.chip} aria-hidden="true">
+            <span className={'grid h-9 w-9 flex-none place-items-center rounded-mittel text-white ' + f.chip} aria-hidden="true">
               <Icon size={18} strokeWidth={2.2} />
             </span>
           )}
@@ -151,15 +151,16 @@ export function ZahlKarte({
 }) {
   const f = KACHEL_STIL[farbe];
   return (
-    <div className={'card flex flex-col justify-between gap-3.5 ' + f.karte}>
-      <span className="flex min-w-0 items-center gap-2.5">
+    <div className={'@container card flex flex-col justify-between gap-3.5 ' + f.karte}>
+      {/* Schmale Karte (Export bei 1024, Handy): Symbol über dem Titel, damit «Überstunden» ganz bleibt — vorher
+          trennte die Silbentrennung «Überstun-den» (T-36). Breit genug: nebeneinander wie die Kacheln. */}
+      <span className="flex min-w-0 flex-col items-start gap-2 @[11.5rem]:flex-row @[11.5rem]:items-center @[11.5rem]:gap-2.5">
         {Icon && (
-          <span className={'grid h-9 w-9 flex-none place-items-center rounded-[12px] text-white ' + f.chip} aria-hidden="true">
+          <span className={'grid h-9 w-9 flex-none place-items-center rounded-mittel text-white ' + f.chip} aria-hidden="true">
             <Icon size={18} strokeWidth={2.2} />
           </span>
         )}
-        {/* Trennen statt abschneiden: auf 360 px stand «Überst…» (Prüfung 28.11.2026) */}
-        <span className="min-w-0 hyphens-auto break-words text-sm font-semibold leading-tight text-ink">{titel}</span>
+        <span className="min-w-0 max-w-full break-words text-sm font-semibold leading-tight text-ink">{titel}</span>
       </span>
       <span className="block">
         <KachelWert wert={wert} />
@@ -186,9 +187,9 @@ export function KennzahlPille({
 }) {
   const f = KACHEL_STIL[farbe];
   return (
-    <span className={'inline-flex items-center gap-2.5 rounded-[12px] border border-line py-1.5 pl-1.5 pr-4 ' + f.karte}>
+    <span className={'inline-flex items-center gap-2.5 rounded-mittel border border-line py-1.5 pl-1.5 pr-4 ' + f.karte}>
       {Icon && (
-        <span className={'grid h-8 w-8 flex-none place-items-center rounded-[11px] text-white ' + f.chip} aria-hidden="true">
+        <span className={'grid h-8 w-8 flex-none place-items-center rounded-mittel text-white ' + f.chip} aria-hidden="true">
           <Icon size={16} strokeWidth={2.3} />
         </span>
       )}

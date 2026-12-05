@@ -12,7 +12,7 @@ import { Check, Download, FileText, Mail, MessageCircle, Minus, Pause, Plus, Rep
 import type { NeuBild } from '../lib/neu';
 
 function Blatt({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={'neu-blatt relative rounded-[16px] bg-white shadow-[0_1px_2px_rgb(17_17_19/0.05),0_22px_44px_-22px_rgb(17_17_19/0.32)] ' + className}>{children}</div>;
+  return <div className={'neu-blatt relative rounded-gross bg-white shadow-[0_1px_2px_rgb(17_17_19/0.05),0_22px_44px_-22px_rgb(17_17_19/0.32)] ' + className}>{children}</div>;
 }
 
 /** Leise Beschriftung wie `.lbl`, nur kleiner */
@@ -75,9 +75,9 @@ function BildNachtrag() {
         </span>
       </div>
       <Klein className="mt-2.5">Was genau?</Klein>
-      <p className="mt-1 rounded-[10px] bg-surface-2 px-2.5 py-2 text-[11.5px] leading-snug text-ink2" data-bleibt-deutsch>Zusätzliche Lage an der Nordfassade, mit Bordbrettern.</p>
+      <p className="mt-1 rounded-mittel bg-surface-2 px-2.5 py-2 text-[11.5px] leading-snug text-ink2" data-bleibt-deutsch>Zusätzliche Lage an der Nordfassade, mit Bordbrettern.</p>
       <p className="mt-1.5 text-[10.5px] text-ink3">Gewünschter Termin · Mi 9.12.</p>
-      <div className="mt-2.5 rounded-[12px] border border-dashed border-line-strong px-2 pt-1">
+      <div className="mt-2.5 rounded-mittel border border-dashed border-line-strong px-2 pt-1">
         <Unterschrift className="h-[40px] w-full" d={SIGNATUR_KELLER} />
       </div>
       <p className="mt-1 text-[10.5px] text-ink3">Name in Druckschrift · <span className="font-semibold text-ink2" data-bleibt-deutsch>Sandra Keller</span></p>
@@ -125,9 +125,9 @@ function MaterialListe({ teilen = false }: { teilen?: boolean }) {
         <span className="cta cta-good mt-3 inline-flex w-auto! items-center gap-1.5 px-3! py-1.5! text-[11.5px]!"><Check size={13} strokeWidth={2.4} />Alles bereit</span>
       </Blatt>
       {teilen && (
-        <div className="neu-auf neu-v6 absolute -right-7 top-9 w-[148px] rounded-[12px] border border-line bg-white p-1 text-[11.5px] shadow-[0_14px_30px_-12px_rgb(17_17_19/0.35)]">
-          <p className="flex items-center gap-2 rounded-[8px] px-2 py-1.5 text-ink"><Mail size={13} className="text-ink3" />Per Mail</p>
-          <p className="flex items-center gap-2 rounded-[8px] bg-surface-2 px-2 py-1.5 text-ink"><MessageCircle size={13} className="text-ink3" />Per WhatsApp</p>
+        <div className="neu-auf neu-v6 absolute -right-7 top-9 w-[148px] rounded-mittel border border-line bg-white p-1 text-[11.5px] shadow-[0_14px_30px_-12px_rgb(17_17_19/0.35)]">
+          <p className="flex items-center gap-2 rounded-klein px-2 py-1.5 text-ink"><Mail size={13} className="text-ink3" />Per Mail</p>
+          <p className="flex items-center gap-2 rounded-klein bg-surface-2 px-2 py-1.5 text-ink"><MessageCircle size={13} className="text-ink3" />Per WhatsApp</p>
         </div>
       )}
     </div>
@@ -155,14 +155,14 @@ function BildSerien() {
               const fr = i === 4;
               if (fr && w.feiertag) {
                 return (
-                  <span key={t} className="neu-auf grid h-9 place-items-center rounded-[8px] bg-surface-2 px-0.5 text-center leading-tight text-ink3" style={{ animationDelay: `${0.25 + wi * 0.18}s` }}>
+                  <span key={t} className="neu-auf grid h-9 place-items-center rounded-klein bg-surface-2 px-0.5 text-center leading-tight text-ink3" style={{ animationDelay: `${0.25 + wi * 0.18}s` }}>
                     <span><span className="block text-[8.5px] font-semibold">Weihnachten</span><span className="block text-[8px]">ausgelassen</span></span>
                   </span>
                 );
               }
               if (fr) {
                 return (
-                  <span key={t} className="neu-auf relative flex h-9 flex-col justify-center overflow-hidden rounded-[8px] border border-line bg-white pl-2 pr-1 text-left shadow-[0_1px_2px_rgb(40_30_20/0.05)]" style={{ animationDelay: `${0.25 + wi * 0.18}s` }}>
+                  <span key={t} className="neu-auf relative flex h-9 flex-col justify-center overflow-hidden rounded-klein border border-line bg-white pl-2 pr-1 text-left shadow-[0_1px_2px_rgb(40_30_20/0.05)]" style={{ animationDelay: `${0.25 + wi * 0.18}s` }}>
                     <span className="absolute inset-y-0 left-0 w-[3px] bg-steel" />
                     <span className="text-[9.5px] font-bold leading-none text-ink">13:00</span>
                     <span className="truncate text-[8.5px] font-semibold leading-tight text-ink2">Gerüstkontrolle</span>
@@ -170,12 +170,12 @@ function BildSerien() {
                   </span>
                 );
               }
-              return <span key={t} className="grid h-9 place-items-center rounded-[8px] border border-dashed border-line-strong/60 text-[9px] text-ink3/80">{t}</span>;
+              return <span key={t} className="grid h-9 place-items-center rounded-klein border border-dashed border-line-strong/60 text-[9px] text-ink3/80">{t}</span>;
             })}
           </Zeile>
         ))}
       </div>
-      <p className="mt-2.5 rounded-[10px] bg-amber-soft px-2.5 py-1.5 text-[10.5px] leading-snug text-amber-deep">Fr 25.12. ist Weihnachten — wird ausgelassen.</p>
+      <p className="mt-2.5 rounded-mittel bg-amber-soft px-2.5 py-1.5 text-[10.5px] leading-snug text-amber-deep">Fr 25.12. ist Weihnachten — wird ausgelassen.</p>
     </Blatt>
   );
 }
@@ -207,7 +207,7 @@ function ChatBlase({ eigen, children, absender, zeit, v }: { eigen: boolean; chi
   return (
     <div className={'neu-auf neu-v' + v + ' flex flex-col ' + (eigen ? 'items-end' : 'items-start')}>
       {absender && <span className={'mb-0.5 px-1 text-[10px] font-semibold ' + (absender.startsWith('Büro') ? 'text-steel' : 'text-ink2')}>{absender}</span>}
-      <div className={'max-w-[88%] rounded-[14px] border px-2.5 py-1.5 text-[11.5px] leading-snug shadow-[0_1px_2px_rgb(17_17_19/0.04)] ' + (eigen ? 'rounded-tr-[5px] border-steel/15 bg-steel-soft' : 'rounded-tl-[5px] border-line bg-surface')}>
+      <div className={'max-w-[88%] rounded-gross border px-2.5 py-1.5 text-[11.5px] leading-snug shadow-[0_1px_2px_rgb(17_17_19/0.04)] ' + (eigen ? 'rounded-tr-[5px] border-steel/15 bg-steel-soft' : 'rounded-tl-[5px] border-line bg-surface')}>
         {children}
         <span className="mt-0.5 block text-right text-[9px] text-ink3">{zeit}</span>
       </div>
@@ -217,8 +217,8 @@ function ChatBlase({ eigen, children, absender, zeit, v }: { eigen: boolean; chi
 
 function PdfChip() {
   return (
-    <span className="my-0.5 flex items-center gap-2 rounded-[9px] bg-white/70 py-0.5 pr-1">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-accent-soft text-accent-deep"><FileText size={13} /></span>
+    <span className="my-0.5 flex items-center gap-2 rounded-klein bg-white/70 py-0.5 pr-1">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-klein bg-accent-soft text-accent-deep"><FileText size={13} /></span>
       <span className="min-w-0"><span className="block truncate text-[11px] font-semibold text-ink" data-bleibt-deutsch>Gerüstplan Etappe 2.pdf</span><span className="block text-[9.5px] text-ink3">PDF · 1.2 MB</span></span>
     </span>
   );
@@ -242,7 +242,7 @@ function BildChatBuero() {
       <ChatKopf />
       <div className="space-y-2 bg-ground/60 px-3 py-2.5">
         <ChatBlase eigen={false} absender="Team 2 · Luan Berisha" zeit="15:42" v={2}>
-          <span className="-mx-1 mb-1 mt-0.5 block overflow-hidden rounded-[9px]"><GeruestFoto /></span>
+          <span className="-mx-1 mb-1 mt-0.5 block overflow-hidden rounded-klein"><GeruestFoto /></span>
           <span data-bleibt-deutsch>Nordseite steht, Anker gesetzt.</span>
         </ChatBlase>
         <ChatBlase eigen zeit="15:48" v={5}>
@@ -260,7 +260,7 @@ function BildChatChef() {
       <ChatKopf />
       <div className="space-y-2 bg-ground/60 px-3 pb-2 pt-2.5">
         <ChatBlase eigen zeit="15:42" v={2}>
-          <span className="-mx-1 mb-1 mt-0.5 block overflow-hidden rounded-[9px]"><GeruestFoto /></span>
+          <span className="-mx-1 mb-1 mt-0.5 block overflow-hidden rounded-klein"><GeruestFoto /></span>
           <span data-bleibt-deutsch>Nordseite steht, Anker gesetzt.</span>
         </ChatBlase>
         <ChatBlase eigen={false} absender="Büro · Bauführer" zeit="15:48" v={5}>
@@ -317,7 +317,7 @@ function BildStandortBuero() {
       <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-ink shadow-[0_2px_8px_-2px_rgb(17_17_19/0.25)]">
         <span className="h-2 w-2 rounded-full bg-steel" />Live-Standort · heute
       </span>
-      <span className="absolute grid h-6 w-6 place-items-center rounded-[8px] border-2 border-white bg-ink text-white shadow-[0_6px_16px_-8px_rgb(17_17_19/0.6)]" style={{ left: 30, top: 42 }}>
+      <span className="absolute grid h-6 w-6 place-items-center rounded-klein border-2 border-white bg-ink text-white shadow-[0_6px_16px_-8px_rgb(17_17_19/0.6)]" style={{ left: 30, top: 42 }}>
         <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"><path d="M4 11 12 4l8 7v9H4z" /></svg>
       </span>
       <TeamPunkt x={118} y={70} text="Team 2 · vor 3 Min." v={2} />
@@ -343,7 +343,7 @@ function BildStandortChef() {
         <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line-strong bg-white px-2 py-0.5 text-[10px] font-semibold text-ink2"><Pause size={10} />Pausieren</span>
       </div>
       <div className="space-y-2 bg-ground/60 p-3">
-        <div className="rounded-[12px] bg-white p-2.5 shadow-[0_1px_2px_rgb(17_17_19/0.05)]">
+        <div className="rounded-mittel bg-white p-2.5 shadow-[0_1px_2px_rgb(17_17_19/0.05)]">
           <p className="text-[10px] font-medium text-ink3">Heute</p>
           <p className="text-[12.5px] font-semibold text-ink" data-bleibt-deutsch>Eigerplatz 5, Bern</p>
           <div className="mt-2 h-1.5 w-2/3 rounded-full bg-surface-2" /><div className="mt-1.5 h-1.5 w-1/2 rounded-full bg-surface-2" />
@@ -364,7 +364,7 @@ function BildNachfrage() {
         <span className="text-[11.5px] font-semibold text-steel">Per WhatsApp</span>
       </div>
       <p className="mt-2 text-[10px] text-ink3" data-bleibt-deutsch>Mail an bauleitung@keller-bau.ch mit neuer Frist.</p>
-      <p className="neu-auf neu-v6 mt-2 rounded-[10px] bg-good-soft px-2.5 py-1.5 text-[11px] font-semibold text-good-deep">Nachfrage gesendet ✓ — Frist bis Fr 11.12.</p>
+      <p className="neu-auf neu-v6 mt-2 rounded-mittel bg-good-soft px-2.5 py-1.5 text-[11px] font-semibold text-good-deep">Nachfrage gesendet ✓ — Frist bis Fr 11.12.</p>
     </Blatt>
   );
 }
@@ -379,7 +379,7 @@ function BildBetrag() {
         <div className="flex items-center justify-between gap-2 py-1.5 text-[11.5px]">
           <span className="min-w-0 truncate text-ink">Etappenzuschlag</span>
           <span className="flex flex-col items-end">
-            <span className="neu-feld flex h-7 w-[92px] items-center justify-end rounded-[9px] border border-steel/50 bg-white px-2 font-mono text-[11.5px] tabular-nums text-ink ring-2 ring-steel/15">60.50<span className="ki-cursor ml-px h-3! w-[1.5px]!" /></span>
+            <span className="neu-feld flex h-7 w-[92px] items-center justify-end rounded-klein border border-steel/50 bg-white px-2 font-mono text-[11.5px] tabular-nums text-ink ring-2 ring-steel/15">60.50<span className="ki-cursor ml-px h-3! w-[1.5px]!" /></span>
             <span className="neu-auf neu-v6 mt-0.5 text-[9.5px] text-ink3">angepasst</span>
           </span>
         </div>
@@ -422,9 +422,9 @@ function BildAufgeraeumt() {
         {zellen.map((reihe, r) => (
           <Zeile2 key={r} team={`Team ${r + 1}`}>
             {reihe.map((z, i) => z.s === 'leer'
-              ? <span key={i} className="h-10 rounded-[9px] border border-dashed border-line-strong/70" />
+              ? <span key={i} className="h-10 rounded-klein border border-dashed border-line-strong/70" />
               : (
-                <span key={i} className={'neu-auf relative flex h-10 flex-col justify-center rounded-[9px] border pl-2.5 text-left shadow-[0_1px_2px_rgb(17_17_19/0.04)] ' + (z.s === 'gelb' ? 'border-amber/30 bg-[#fffbf0]' : 'border-line bg-white')} style={{ animationDelay: `${0.15 + (r * 5 + i) * 0.05}s` }}>
+                <span key={i} className={'neu-auf relative flex h-10 flex-col justify-center rounded-klein border pl-2.5 text-left shadow-[0_1px_2px_rgb(17_17_19/0.04)] ' + (z.s === 'gelb' ? 'border-amber/30 bg-[#fffbf0]' : 'border-line bg-white')} style={{ animationDelay: `${0.15 + (r * 5 + i) * 0.05}s` }}>
                   <span className={'absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full ' + strich[z.s]} />
                   <span className="font-mono text-[11.5px] font-bold tabular-nums text-ink">{z.h}</span>
                   <span className={'text-[8.5px] leading-none ' + (z.s === 'frei' ? 'text-good-deep' : z.s === 'gelb' ? 'text-amber-deep' : 'text-ink3')}>{z.s === 'frei' ? '✓ frei' : z.s === 'gelb' ? '>9.0 h' : 'offen'}</span>
@@ -433,7 +433,7 @@ function BildAufgeraeumt() {
           </Zeile2>
         ))}
       </div>
-      <div className="mt-3 flex items-baseline justify-between rounded-[10px] bg-surface-2/70 px-2.5 py-1.5" data-bleibt-deutsch>
+      <div className="mt-3 flex items-baseline justify-between rounded-mittel bg-surface-2/70 px-2.5 py-1.5" data-bleibt-deutsch>
         <span className="text-[11.5px] font-semibold text-ink">Viktoriastrasse 12, Bern</span>
         <Knr n="903673" />
       </div>
@@ -457,8 +457,8 @@ function BildMaterialChef() {
       <div className="mt-2 space-y-1.5">
         {MATERIAL.slice(0, 3).map((m, i) => (
           <div key={m.text} className={'neu-auf neu-v' + (1 + i * 2) + ' flex items-center gap-2'}>
-            <span className="grid h-7 w-10 shrink-0 place-items-center rounded-[8px] border border-line-strong font-mono text-[11px] tabular-nums text-ink">{m.menge}</span>
-            <span className="min-w-0 flex-1 truncate rounded-[8px] border border-line-strong px-2 py-1 text-[11.5px] text-ink" data-bleibt-deutsch>{m.text}</span>
+            <span className="grid h-7 w-10 shrink-0 place-items-center rounded-klein border border-line-strong font-mono text-[11px] tabular-nums text-ink">{m.menge}</span>
+            <span className="min-w-0 flex-1 truncate rounded-klein border border-line-strong px-2 py-1 text-[11.5px] text-ink" data-bleibt-deutsch>{m.text}</span>
           </div>
         ))}
       </div>

@@ -193,7 +193,7 @@ export function StartSekretariat() {
         </header>
 
         {fehler && (
-          <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">
+          <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">
             {geladen ? 'Konnte nicht neu laden — die Zahlen unten sind vom letzten Mal' : 'Stunden konnten nicht geladen werden'}: {fehler}{' '}
             <button type="button" className="ml-1 font-semibold underline" onClick={() => void laden()}>Nochmals</button>
           </p>
@@ -210,7 +210,7 @@ export function StartSekretariat() {
             </div>
 
             {offen > 0 && (
-              <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-2.5 text-sm text-amber-deep">
+              <p className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-2.5 text-sm text-amber-deep">
                 {stunden(offen)} h sind noch nicht freigegeben. Sie stehen im Lohn-Excel als «offen» — erst nach der Freigabe des Bauführers sind sie definitiv.
               </p>
             )}

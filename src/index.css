@@ -35,6 +35,12 @@
   --color-amber-deep: #9a6508;
   --color-amber-soft: #fff3d6;
   /* Lila (T-23, 04.12.2026, Konzept «Posteingang A» und «Karte C» von Amir gewählt): Chat im Posteingang, Team 5 auf der Karte */
+  /* Rundungen in drei Stufen (T-36): klein = Knöpfe/Pillen/Teile im Schalter, mittel = Felder, Chips, Auswahlkarten,
+     Hauptknopf, gross = Karten, Flächen, Leisten. Als Utility `rounded-klein|mittel|gross`. */
+  --radius-klein: 8px;
+  --radius-mittel: 12px;
+  --radius-gross: 16px;
+
   --color-lila: #7c5cc4;
   --color-lila-soft: #f0ebfa;
 }
@@ -159,11 +165,11 @@
     .cta:hover { transform: none; }
   }
 
-  /* Karte (Konzept A): feine Linie statt Schatten, 14 px Radius */
+  /* Karte (Konzept A): feine Linie statt Schatten, Rundung «gross» (16 px) */
   .card {
     background: var(--color-surface);
     border: 1px solid var(--color-line);
-    border-radius: 14px;
+    border-radius: var(--radius-gross);
     padding: 1.25rem 1.375rem;
     transition: box-shadow 150ms ease, border-color 150ms ease;
   }
@@ -252,7 +258,7 @@
     gap: 0.375rem;
     min-height: 2.25rem;
     border: 1px solid var(--color-line-strong);
-    border-radius: 8px;
+    border-radius: var(--radius-klein);
     padding: 0.4375rem 0.875rem;
     font-size: 0.8125rem;
     font-weight: 500;
@@ -278,7 +284,7 @@
      Grund sahen im Teamgerät gesperrt aus.) Gilt auch für die grossen Kacheln (Team, Ziffern). */
   .chip {
     border: 1px solid var(--color-line-strong);
-    border-radius: 10px;
+    border-radius: var(--radius-mittel);
     background: #ffffff;
     padding: 0.5rem 0.75rem;
     font-size: 0.8125rem;
@@ -295,13 +301,16 @@
   .chip:active {
     transform: scale(0.97);
   }
+  /* Gewählt (T-36, Stil A): kein schwarzer Rahmen mehr — leise graue Fläche wie der gewählte Menüeintrag, Rand eine
+     Stufe dunkler, Schrift dunkel mit Hauch Kontur. Gruppen mit wenigen Optionen nehmen `Segment` (graue Spur, weisser
+     gewählter Teil); einzelne Kacheln und lange Listen bleiben Chips. */
   .chip-on,
   .chip-on:hover {
-    background: #ffffff;
+    background: var(--color-surface-3);
     color: var(--color-ink);
     -webkit-text-stroke: 0.35px currentColor;
-    border-color: var(--color-ink);
-    box-shadow: inset 0 0 0 0.5px var(--color-ink);
+    border-color: #bdb8ae;
+    box-shadow: inset 0 1px 2px rgb(20 20 19 / 0.06);
   }
   .chip-on .knr {
     color: var(--color-ink2);
@@ -314,7 +323,7 @@
     align-items: center;
     gap: 0.4rem;
     border: 1px solid var(--color-line-strong);
-    border-radius: 8px;
+    border-radius: var(--radius-klein);
     padding: 0.375rem 0.75rem;
     font-size: 0.75rem;
     font-weight: 600;
@@ -354,16 +363,16 @@
   }
   .pille-an,
   .pille-an:hover {
-    border-color: var(--color-ink);
+    border-color: #bdb8ae;
     color: var(--color-ink);
-    background: #ffffff;
-    box-shadow: inset 0 0 0 0.5px var(--color-ink);
+    background: var(--color-surface-3);
+    box-shadow: inset 0 1px 2px rgb(20 20 19 / 0.06);
   }
 
   .field {
     width: 100%;
     border: 1px solid var(--color-line-strong);
-    border-radius: 10px;
+    border-radius: var(--radius-mittel);
     background: var(--color-surface);
     padding: 0.625rem 0.75rem;
     font-size: 0.9375rem;
@@ -412,11 +421,14 @@
   .wahl {
     display: flex;
     width: 100%;
+    /* Nie breiter als die Karte (T-36): lange Baustellennamen kürzen, «Ändern» bleibt ganz sichtbar */
+    min-width: 0;
+    max-width: 100%;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
     border: 1px solid var(--color-line-strong);
-    border-radius: 12px;
+    border-radius: var(--radius-mittel);
     background: #ffffff;
     padding: 0.6875rem 0.75rem 0.6875rem 0.875rem;
     text-align: left;
@@ -444,7 +456,7 @@
     height: 30px;
     padding: 0 0.75rem;
     border: 1px solid var(--color-line-strong);
-    border-radius: 8px;
+    border-radius: var(--radius-klein);
     background: #ffffff;
     font-size: 0.8125rem;
     font-weight: 500;
@@ -585,7 +597,7 @@
   /* Leise Fläche: Nebeninformation ohne Schatten — hebt die weissen Karten hervor */
   .panel {
     background: var(--color-surface-2);
-    border-radius: 16px;
+    border-radius: var(--radius-gross);
     padding: 1.125rem 1.25rem;
   }
 
@@ -693,7 +705,7 @@
   gap: 2px;
   padding: 3px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-mittel);
   background: var(--color-surface-3);
   box-shadow: none;
   scrollbar-width: none;
@@ -710,7 +722,7 @@
   gap: 6px;
   height: 34px;
   padding: 0 11px;
-  border-radius: 7px;
+  border-radius: var(--radius-klein);
   background: none;
   box-shadow: none;
   color: var(--color-ink2);
@@ -734,7 +746,7 @@
 .schiene > button:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
-  border-radius: 7px;
+  border-radius: var(--radius-klein);
 }
 .schiene > button:disabled {
   opacity: 0.45;
@@ -774,12 +786,12 @@
   background: var(--color-surface-3);
   box-shadow: none;
 }
-/* Am Handy mindestens 40 px hoch (Handschuhe) — steht nach allen Varianten, damit es gewinnt */
+/* Am Handy mindestens 44 px hoch (Handschuhe, T-36; vorher 40) — steht nach allen Varianten, damit es gewinnt */
 @media (max-width: 639px) {
   .schiene > button,
   .schiene.schiene-klein > button,
   .schiene.schiene-weiss > button {
-    height: 40px;
+    height: 44px;
   }
 }
 
@@ -795,7 +807,7 @@
 
 /* Datums-Leiste (Konzept C «eine Leiste», Amir 15.11.2026): weiss, ‹ Titel › | Heute */
 .leiste {
-  border-radius: 14px;
+  border-radius: var(--radius-gross);
   background: #fff;
   padding: 4px;
   box-shadow: 0 0 0 1px var(--color-line), 0 1px 2px rgb(20 20 19 / 0.04);
@@ -805,7 +817,7 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--radius-klein);
   color: var(--color-ink2);
   transition: background-color 0.15s;
 }
@@ -819,7 +831,7 @@
   gap: 7px;
   height: 36px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-klein);
   font-size: 13.5px;
   font-weight: 600;
   transition: background-color 0.15s;
@@ -937,4 +949,130 @@
 .pe-neu::after {
   content: ''; display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 999px; background: var(--color-accent);
   margin-left: 7px;
+}
+
+/* ── T-36: Bausteine ─────────────────────────────────────────────────────────────────────────────────────────── */
+
+/* Büro am PC: Seitenleiste 236 px, von 1024 bis 1199 px nur Symbole (72 px) — eigene Regel, weil `min-[1200px]:` die
+   `lg:`-Spalten nicht sicher überschreibt (Reihenfolge rem/px) */
+@media (min-width: 1024px) { .buero-raster { display: grid; grid-template-columns: 72px minmax(0, 1fr); } }
+@media (min-width: 1200px) { .buero-raster { grid-template-columns: 236px minmax(0, 1fr); } }
+
+/* Seitenleiste 1024–1199 px nur Symbole: Name als kleiner Hinweis rechts daneben (Zeigen oder Tab) */
+.nav-tipp { display: none; }
+@media (min-width: 1024px) and (width < 1200px) {
+  .nav-tipp {
+    position: absolute; left: calc(100% + 10px); top: 50%; z-index: 40; display: block;
+    transform: translate(-4px, -50%); opacity: 0; pointer-events: none; white-space: nowrap;
+    padding: 5px 9px; border-radius: var(--radius-klein); background: var(--color-ink); color: #fff;
+    font-size: 12.5px; font-weight: 500; line-height: 1.3; box-shadow: 0 6px 16px -8px rgb(17 17 19 / 0.45);
+    transition: opacity 120ms ease, transform 120ms ease;
+  }
+  .nav-link:hover .nav-tipp, .nav-link:focus-visible .nav-tipp { opacity: 1; transform: translate(0, -50%); }
+}
+
+/* z-Stufen (T-36, E-46) — wer liegt über wem:
+   Inhalt, der scrollt ........ 0–10  (klebende Spalten/Köpfe in Tabellen z-10/z-20 nur innerhalb ihrer Reihe;
+                                      Wisch ist `isolate`, seine Pfeile (z 2) bleiben in der Reihe)
+   App-Kopf (.appbar) ......... 20    klebt oben, über allem, was scrollt
+   Seitenleiste / Ausklapp-Menüs 30   (Auswahl, Konto-Menü)
+   Hinweis der Seitenleiste ... 40
+   Dialoge (ui/Dialog) ........ 50
+   Datumsblatt, Einführung .... 69–70
+   Meldungen (.meldung-bereich) 80    immer zuoberst
+   Neue Elemente mit eigenem z-index unterhalb von 20 halten oder `isolate` um die Gruppe legen. */
+/* Wischbare Reihe (ui/Wisch.tsx): weicher Rand, wo es weitergeht, und ein kleiner Pfeil */
+.wisch-rechts { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+/* Links beginnt die Maske erst nach einer festen Spalte (`--wl`, z. B. die Team-Spalte der Planung) */
+.wisch-links { -webkit-mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px)); mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px)); }
+.wisch-beide { -webkit-mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px), #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px), #000 calc(100% - 48px), transparent); }
+.wisch-pfeil {
+  position: absolute; z-index: 2; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
+  width: 28px; height: 28px; border-radius: 999px; background: #fff; color: var(--color-ink2);
+  box-shadow: 0 0 0 1px var(--color-line), 0 2px 6px -2px rgb(17 17 19 / 0.2);
+}
+.wisch-pfeil:hover { color: var(--color-ink); }
+
+/* Umschalter (ui/Schalter.tsx): graue Spur, ein = dunkel — ruhig, ohne Grün und Rot */
+.schalter {
+  display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.25rem; text-align: left;
+  font-weight: 500; color: var(--color-ink2); border-radius: var(--radius-klein); transition: color 150ms ease;
+}
+.schalter:hover:not(:disabled) { color: var(--color-ink); }
+.schalter:disabled { opacity: 0.55; cursor: not-allowed; }
+.schalter-spur {
+  position: relative; flex: none; width: 34px; height: 20px; border-radius: 999px;
+  background: #d9d6cf; transition: background-color 160ms ease;
+}
+.schalter-knopf {
+  position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 999px; background: #fff;
+  box-shadow: 0 1px 2px rgb(17 17 19 / 0.25); transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.schalter-an { background: var(--color-ink); }
+.schalter-an .schalter-knopf { transform: translateX(14px); }
+
+/* Häkchen-Kästchen (ui/Schalter.tsx `Haken`): weiss mit feiner Linie, gewählt rot mit weissem Haken wie `.hak` */
+.haken-zeile {
+  display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.25rem; text-align: left;
+  color: var(--color-ink); border-radius: var(--radius-klein);
+}
+.haken-zeile:disabled { opacity: 0.55; cursor: not-allowed; }
+.haken {
+  display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 5px;
+  border: 1px solid var(--color-line-strong); background: #fff; color: #fff;
+  box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); transition: background-color 120ms ease, border-color 120ms ease;
+}
+.haken-zeile:hover:not(:disabled) .haken { border-color: #b7b2a8; }
+.haken-an, .haken-zeile:hover:not(:disabled) .haken-an { background: var(--color-accent); border-color: var(--color-accent); }
+
+/* Rückmeldung (ui/Meldung.tsx): weisser Toast unten, feine Linie, kleines Status-Symbol */
+.meldung-bereich {
+  position: fixed; z-index: 80; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+}
+#meldung-alarm.meldung-bereich { bottom: calc(68px + env(safe-area-inset-bottom)); }
+@media (min-width: 640px) {
+  .meldung-bereich { left: auto; right: 24px; bottom: 24px; align-items: flex-end; }
+  #meldung-alarm.meldung-bereich { bottom: 84px; }
+}
+.meldung {
+  pointer-events: auto; display: flex; align-items: center; gap: 10px; width: 100%; max-width: 420px;
+  padding: 10px 8px 10px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-mittel);
+  background: #fff; color: var(--color-ink); font-size: 13.5px; font-weight: 500; line-height: 1.4;
+  box-shadow: 0 1px 2px rgb(20 20 19 / 0.05), 0 12px 32px -12px rgb(17 17 19 / 0.25);
+  animation: meldung-rein 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes meldung-rein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.meldung-symbol { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 999px; color: #fff; }
+.meldung-ok { background: var(--color-good); }
+.meldung-fehler { background: var(--color-accent); }
+.meldung-info { background: var(--color-ink2); }
+.meldung-zu {
+  display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--radius-klein);
+  color: var(--color-ink3);
+}
+.meldung-zu:hover { background: var(--color-surface-2); color: var(--color-ink); }
+
+/* Tippflächen am Handy mindestens 44 px (T-36): echte Höhe für Chips, Zweitknöpfe, Pillen, Blätter-Leiste und
+   Schalter; kleine Text-Knöpfe («ändern», «Andere Leute …») bekommen eine unsichtbar grössere Fläche ohne Sprung. */
+@media (max-width: 639px) {
+  .chip, .btn-ghost, .pille, .schalter, .haken-zeile { min-height: 44px; }
+  .aendern { height: 36px; }
+  .leiste-pfeil { width: 44px; height: 44px; }
+  .leiste-heute { height: 44px; }
+  .tbtn, .aendern, .tippflaeche { position: relative; }
+  .tbtn::after, .aendern::after, .tippflaeche::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+}
+/* Kartenzoom am Handy (T-36): ± der Karte 44 px statt 29 px (maplibre-gl.css kommt später, darum !important) */
+@media (max-width: 639px) {
+  .maplibregl-ctrl.maplibregl-ctrl-group button { width: 44px !important; height: 44px !important; }
+  .maplibregl-ctrl.maplibregl-ctrl-group { border-radius: var(--radius-mittel) !important; }
+}
+
+/* Kleine Symbol-Knöpfe am Handy (T-36/E-45): Knöpfe und Links mit fester Höhe h-7…h-10 werden 44 px hoch, quadratische
+   (grid + w-7…w-10) auch 44 px breit — Pfeile, Löschen, Teilen, Stunden je Person. Gilt nicht für den Hauptknopf. */
+@media (max-width: 639px) {
+  :is(button, a):is(.h-7, .h-8, .h-9, .h-10):not(.cta) { height: 44px; }
+  :is(button, a).grid:is(.w-7, .w-8, .w-9, .w-10) { width: 44px; }
+  .tipp44 { min-height: 44px; }
 }
