@@ -272,7 +272,7 @@ export function RegieListe() {
         )}
         {!laedt && !fehler && zeilen.length === 0 && (
           <div className="card text-sm text-ink3">
-            Noch keine Regierapporte. Der Weg: <Link to="/cockpit" className="font-semibold text-steel">Wochenübersicht</Link> → gelbe Karte «Regieverdacht» → «Regierapport vorrechnen ›».
+            Noch keine Regierapporte. Der Weg: <Link to="/cockpit" className="link">Wochenübersicht</Link> → gelbe Karte «Regieverdacht» → «Regierapport vorrechnen ›».
           </div>
         )}
 

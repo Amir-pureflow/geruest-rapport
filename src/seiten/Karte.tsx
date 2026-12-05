@@ -243,7 +243,7 @@ export function Karte() {
                   {ohneOrt.map((p) => (
                     <p key={p.baustelle.id} className="truncate text-xs text-ink2"><span className="font-semibold">{p.teams.map((t) => t.team).join(', ')}</span> · {p.baustelle.bezeichnung || p.baustelle.konto_nr}</p>
                   ))}
-                  <Link to="/verwaltung#baustellen" className="inline-block pt-0.5 text-xs font-semibold text-steel hover:underline">Orte prüfen →</Link>
+                  <Link to="/verwaltung#baustellen" className="inline-block pt-0.5 text-xs link">Orte prüfen →</Link>
                 </div>
               )}
             </div>
@@ -380,7 +380,7 @@ function TeamBlase({ punkt, tag }: { punkt: KartenPunkt; tag: string }) {
         })}
       </div>
       {/* Planung mit diesem Tag, den Teams und dem Einsatz markiert — wie der Sprung in die Wochenübersicht */}
-      <Link to={`/planung?woche=${iso(montag(ausIso(tag)))}&tag=${tag}&team=${punkt.teams.map((t) => t.teamId).join(',')}&baustelle=${punkt.baustelle.id}`} className="mt-2 inline-block text-[12px] font-semibold text-steel hover:underline">In der Planung öffnen →</Link>
+      <Link to={`/planung?woche=${iso(montag(ausIso(tag)))}&tag=${tag}&team=${punkt.teams.map((t) => t.teamId).join(',')}&baustelle=${punkt.baustelle.id}`} className="mt-2 inline-block text-[12px] link">In der Planung öffnen →</Link>
     </div>
   );
 }

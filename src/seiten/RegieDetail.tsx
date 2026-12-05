@@ -193,7 +193,7 @@ export function RegieDetail() {
   const pdfFertig = pdfLink && (
     <span className="inline-flex items-center gap-3 text-sm">
       {pdfInfo && <span className="text-ink3">{pdfInfo}</span>}
-      <a href={pdfLink} target="_blank" rel="noopener" className="font-semibold text-steel hover:underline">PDF öffnen ›</a>
+      <a href={pdfLink} target="_blank" rel="noopener" className="link">PDF öffnen ›</a>
     </span>
   );
   const [beschriebInfo, setBeschriebInfo] = useState('');
@@ -889,8 +889,8 @@ export function RegieDetail() {
                       <button type="button" className="cta cta-accent w-auto! px-5" disabled={nachfrageLaeuft} onClick={() => void nachfragen()}>
                         {nachfrageLaeuft ? 'Sendet …' : 'Nochmals nachfragen'}
                       </button>
-                      <a href={wa} target="_blank" rel="noopener" className="text-sm font-semibold text-steel hover:underline">Per WhatsApp</a>
-                      <button type="button" onClick={linkKopieren} className="text-sm font-semibold text-steel hover:underline">{kopiert ? 'Kopiert ✓' : 'Link kopieren'}</button>
+                      <a href={wa} target="_blank" rel="noopener" className="text-sm link">Per WhatsApp</a>
+                      <button type="button" onClick={linkKopieren} className="text-sm link">{kopiert ? 'Kopiert ✓' : 'Link kopieren'}</button>
                     </div>
                     <p className="text-xs text-ink3">Mail an {rapport.empfaenger_email} mit neuer Frist. Bestätigen kann weiterhin nur der Kunde.</p>
                     {nachfrageInfo && <p className={'text-sm font-semibold ' + (nachfrageInfo.includes('✓') ? 'text-good-deep' : 'text-accent-deep')}>{nachfrageInfo}</p>}
@@ -1003,7 +1003,7 @@ export function RegieDetail() {
                         </div>
                       )}
                       {m.team && (
-                        <Link to={`/cockpit?woche=${m.datum}&tag=${m.datum}&team=${m.team.id}&meldung=${m.id}&rapport=${rapport.id}`} className="inline-block font-semibold text-steel">
+                        <Link to={`/cockpit?woche=${m.datum}&tag=${m.datum}&team=${m.team.id}&meldung=${m.id}&rapport=${rapport.id}`} className="inline-block link">
                           Diese Woche in der Wochenübersicht anschauen ›
                         </Link>
                       )}
@@ -1021,7 +1021,7 @@ export function RegieDetail() {
                       {rapport.zusatzauftrag.geplant_fuer && <> · geplant für {terminText(rapport.zusatzauftrag.geplant_fuer, rapport.zusatzauftrag.geplant_bis)}</>}
                       {rapport.zusatzauftrag.notiz && <> · {rapport.zusatzauftrag.notiz}</>}
                     </p>
-                    <Link to="/zusatzauftrag" className="mt-1 inline-block text-xs font-semibold text-steel">Zu den Zusatzaufträgen ›</Link>
+                    <Link to="/zusatzauftrag" className="mt-1 inline-block text-xs link">Zu den Zusatzaufträgen ›</Link>
                   </div>
                 )}
                 {!rapport.tagesmeldung && !herkunft.vomBuero && (

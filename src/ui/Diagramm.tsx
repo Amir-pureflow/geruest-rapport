@@ -381,7 +381,7 @@ export function ZusatzStufen({ stufen, schritte }: { stufen: Stufen; schritte: N
   const wartetZeile = wartet > 0 && (
     <Link to="/zusatzauftrag" className="mt-3 flex items-center justify-between gap-3 rounded-[12px] bg-surface-2 px-3 py-2 text-[12.5px] text-ink2 transition-colors hover:bg-ground">
       <span>{wartet === 1 ? '1 Nachtrag wartet' : `${wartet} Nachträge warten`} auf die Unterschrift des Kunden</span>
-      <span className="shrink-0 font-semibold text-steel">Ansehen ›</span>
+      <span className="link shrink-0">Ansehen ›</span>
     </Link>
   );
   if (gesamt === 0 && schritte.length === 0) {
@@ -415,7 +415,7 @@ export function ZusatzStufen({ stufen, schritte }: { stufen: Stufen; schritte: N
                   <span className="block break-words text-[14px] font-semibold leading-snug text-ink">{n.titel}</span>
                   <span className={'block text-[12.5px] leading-snug ' + (n.dringend ? 'text-amber-deep' : 'text-ink3')}>{n.text}</span>
                 </span>
-                <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-steel">Öffnen ›</span>
+                <span className="shrink-0 whitespace-nowrap text-[13px] link">Öffnen ›</span>
               </Link>
             </li>
           ))}

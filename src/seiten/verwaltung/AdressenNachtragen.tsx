@@ -222,7 +222,7 @@ export function AdressenNachtragen({ baustellen, naehe, onGespeichert, onOeffnen
                         {zeile(t)}
                       </button>
                     ))}
-                    <button type="button" onClick={() => onOeffnen(e.b.id)} className="px-1 text-[11px] font-semibold text-steel hover:underline">selbst suchen</button>
+                    <button type="button" onClick={() => onOeffnen(e.b.id)} className="px-1 text-[11px] link">selbst suchen</button>
                     <button type="button" onClick={() => stand(e.b.id, 'weg')} className="px-1 text-[11px] font-semibold text-ink3 hover:text-ink">überspringen</button>
                   </span>
                 )}

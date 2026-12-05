@@ -57,7 +57,7 @@ export function AdressSuche({ start, plz, naehe, onWaehlen, fuss }: {
               <button type="button" onClick={() => onWaehlen(t)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-ground">
                 <MapPin size={14} className="shrink-0 text-accent" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate"><b className="font-semibold text-ink">{t.strasse}</b><span className="text-ink2">, {t.plz} {t.ort}</span></span>
-                <span className="shrink-0 text-xs font-semibold text-steel">übernehmen</span>
+                <span className="link shrink-0 text-xs">übernehmen</span>
               </button>
             </li>
           ))}

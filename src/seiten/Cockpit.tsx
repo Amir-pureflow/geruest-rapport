@@ -728,7 +728,7 @@ export function Cockpit() {
         {regie && herkunftRapport && (
           <div className="flex items-center justify-between gap-3 rounded-[12px] border border-steel/40 bg-steel-soft px-4 py-2.5 text-sm">
             <span>Sicht aus dem Regierapport</span>
-            <Link to={`/regie/${herkunftRapport}`} className="shrink-0 font-semibold text-steel">‹ zurück zum Rapport</Link>
+            <Link to={`/regie/${herkunftRapport}`} className="shrink-0 link">‹ zurück zum Rapport</Link>
           </div>
         )}
 
@@ -932,7 +932,7 @@ export function Cockpit() {
                         {regie && baustellen.length > 0 && (
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                             {baustellen.map((b) => (
-                              <Link key={b.id} to={`/regie/erstellen?baustelle=${b.id}&tag=${tag.datum}`} className="text-xs font-semibold text-steel">
+                              <Link key={b.id} to={`/regie/erstellen?baustelle=${b.id}&tag=${tag.datum}`} className="text-xs link">
                                 Regierapport erstellen{mehrereBaustellen ? <> · <span className="knr">{b.konto_nr}</span></> : ''} ›
                               </Link>
                             ))}
@@ -982,7 +982,7 @@ export function Cockpit() {
                                               disabled={!userId || speichert}
                                               onClick={() => void pauseUmschalten(e)}
                                               title={ab ? `Pause ${zeit} wieder als Arbeitszeit zählen` : `Pause ${zeit} abziehen — ${z.bis - z.von} Minuten`}
-                                              className="font-semibold text-steel underline underline-offset-2 hover:text-ink disabled:opacity-60"
+                                              className="link disabled:opacity-60"
                                             >
                                               {ab ? 'Pause wieder zählen' : `Pause abziehen (${zeit})`}
                                             </button>
@@ -1029,7 +1029,7 @@ export function Cockpit() {
                               <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
                                 <span className="mr-1 text-[11.5px] text-ink3">Für alle im Team an diesem Tag:</span>
                                 {GRUENDE.slice(0, 2).map((g) => (
-                                  <button key={g} type="button" disabled={speichert} className="rounded-full border border-steel/30 px-2.5 py-0.5 text-[11.5px] font-semibold text-steel transition hover:border-steel/60 hover:bg-steel-soft/60" onClick={() => void teamSetzen(tag.eintraege, korrektur.total, g)}>
+                                  <button key={g} type="button" disabled={speichert} className="rounded-full border border-steel/30 px-2.5 py-0.5 text-[11.5px] link transition hover:border-steel/60 hover:bg-surface-3/60" onClick={() => void teamSetzen(tag.eintraege, korrektur.total, g)}>
                                     alle auf {stunden(korrektur.total)} h · {g}
                                   </button>
                                 ))}
@@ -1150,16 +1150,16 @@ export function Cockpit() {
                             {regie && (
                               <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
                                 {rapport ? (
-                                  <Link to={`/regie/${rapport.id}`} className="btn-ghost shrink-0 border-steel text-steel">
+                                  <Link to={`/regie/${rapport.id}`} className="btn-ghost shrink-0">
                                     {rapport.nummer ?? 'Regierapport'} · {RAPPORT_STAND[rapport.status] ?? rapport.status} ›
                                   </Link>
                                 ) : keineRegieGrund ? (
                                   <span className="flex items-center gap-2 text-xs text-ink2">
                                     <span>keine Regie · {keineRegieGrund}</span>
-                                    {darfFreigeben && <button type="button" className="font-semibold text-steel" onClick={() => void dochRegie(meldung.id)}>doch Regie</button>}
+                                    {darfFreigeben && <button type="button" className="link" onClick={() => void dochRegie(meldung.id)}>doch Regie</button>}
                                   </span>
                                 ) : info ? (
-                                  <Link to={`/regie/neu?meldung=${meldung.id}${meldung.normalfall ? '&nur=ueber' : ''}`} className="shrink-0 text-xs font-semibold text-steel">Doch Regie? Vorrechnen ›</Link>
+                                  <Link to={`/regie/neu?meldung=${meldung.id}${meldung.normalfall ? '&nur=ueber' : ''}`} className="shrink-0 text-xs link">Doch Regie? Vorrechnen ›</Link>
                                 ) : (
                                   <>
                                     {darfFreigeben && (

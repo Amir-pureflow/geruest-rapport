@@ -80,7 +80,7 @@ function AdresseFeld({ b, speichern, naehe, sofortSuchen = false }: {
         </span>
         <span className="flex shrink-0 flex-wrap items-center gap-2">
           {(b.strasse || b.bezeichnung) && (
-            <a href={navigationsLink(b, apple)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-steel hover:underline">
+            <a href={navigationsLink(b, apple)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs link">
               <Navigation size={13} aria-hidden="true" /> Navigieren testen
             </a>
           )}

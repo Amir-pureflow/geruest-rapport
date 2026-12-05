@@ -196,7 +196,7 @@ function FremdeSeite({ ansicht }: { ansicht: AnsichtKey }) {
         ) : (
           <p className="text-sm text-ink2">Diese Adresse gibt es nicht.</p>
         )}
-        <Link to="/" className="block text-sm font-semibold text-steel">‹ Zur Übersicht</Link>
+        <Link to="/" className="block text-sm link">‹ Zur Übersicht</Link>
       </div>
     </Shell>
   );

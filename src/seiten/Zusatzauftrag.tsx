@@ -640,17 +640,17 @@ export function Zusatzauftrag() {
           <>
             gemeldet am {kurz(ausIso(a.gemeldet_am))}{a.gemeldet_von_team ? ` von ${a.gemeldet_von_team}` : ''} ·{' '}
             {meldungLinks[a.id]
-              ? <Link to={meldungLinks[a.id]} className="font-semibold text-steel" title="Meldung ansehen und Regierapport vorrechnen">Meldung ansehen ›</Link>
-              : <Link to={`/cockpit?woche=${a.gemeldet_am}&tag=${a.gemeldet_am}`} className="font-semibold text-steel">in der Wochenübersicht ansehen ›</Link>}
+              ? <Link to={meldungLinks[a.id]} className="link" title="Meldung ansehen und Regierapport vorrechnen">Meldung ansehen ›</Link>
+              : <Link to={`/cockpit?woche=${a.gemeldet_am}&tag=${a.gemeldet_am}`} className="link">in der Wochenübersicht ansehen ›</Link>}
           </>
         )}
         {(a.stand === 'im_regierapport' || a.stand === 'beim_kunden' || a.stand === 'bestaetigt') && a.regierapport_id && (
-          <Link to={`/regie/${a.regierapport_id}`} className="font-semibold text-steel">Regierapport {a.regierapport_nummer ?? ''} ›</Link>
+          <Link to={`/regie/${a.regierapport_id}`} className="link">Regierapport {a.regierapport_nummer ?? ''} ›</Link>
         )}
         {a.stand === 'bestellt' && normalGemeldet[a.id] && (
           <>
             {normalGemeldet[a.id].team} hat am {kurz(ausIso(normalGemeldet[a.id].datum))} hier gemeldet — ohne Überstunden ·{' '}
-            <Link to={normalGemeldet[a.id].link} className="font-semibold text-steel" title="Meldung ansehen: Zusatzarbeit gemacht?">Meldung ansehen ›</Link>
+            <Link to={normalGemeldet[a.id].link} className="link" title="Meldung ansehen: Zusatzarbeit gemacht?">Meldung ansehen ›</Link>
           </>
         )}
         {a.stand === 'bestellt' && !normalGemeldet[a.id] && a.ohne_meldung && (
@@ -692,7 +692,7 @@ export function Zusatzauftrag() {
             <button type="button" onClick={() => anpassenOeffnen(a, n)}
               className={a.stand === 'abgelehnt'
                 ? 'rounded-full bg-accent px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-accent-deep'
-                : 'rounded-full px-2.5 py-1.5 font-semibold text-steel transition hover:bg-steel-soft'}>
+                : 'link rounded-full px-2.5 py-1.5 transition hover:bg-surface-3'}>
               {a.stand === 'abgelehnt' ? 'Anpassen und neu senden' : 'nochmals senden …'}
             </button>
           )
@@ -707,7 +707,7 @@ export function Zusatzauftrag() {
           </button>
         )}
         {a.stand === 'erledigt_ohne_regie' && (
-          <button type="button" onClick={() => void wiederOeffnen(a)} className="rounded-full px-2.5 py-1.5 font-semibold text-steel transition hover:bg-steel-soft">wieder öffnen</button>
+          <button type="button" onClick={() => void wiederOeffnen(a)} className="rounded-full px-2.5 py-1.5 link transition hover:bg-surface-3">wieder öffnen</button>
         )}
       </>
     );
@@ -761,7 +761,7 @@ export function Zusatzauftrag() {
     return unterschrieben && n?.unterschrieben_am && (
       <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-good-deep">
         <span><Check size={13} strokeWidth={3} className="-mt-0.5 mr-1 inline" aria-hidden="true" />Unterschrieben von <strong className="font-semibold">{n.unterschrieben_von}</strong> · {zeitCh(n.unterschrieben_am)} Uhr</span>
-        {n.pdf_pfad && <button type="button" onClick={() => void pdfOeffnen(n.pdf_pfad as string)} className="font-semibold text-steel">PDF ›</button>}
+        {n.pdf_pfad && <button type="button" onClick={() => void pdfOeffnen(n.pdf_pfad as string)} className="link">PDF ›</button>}
       </p>
     );
   };
@@ -879,7 +879,7 @@ export function Zusatzauftrag() {
                   const an = kanal === wert;
                   return (
                     <button key={wert} type="button" onClick={() => setKanal(wert)} aria-pressed={an}
-                      className={'flex h-[34px] items-center justify-center gap-1.5 rounded-[7px] text-xs transition ' + (an ? 'bg-white font-semibold text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1),0_0_0_0.5px_rgb(20_20_19/0.08)]' : 'font-medium text-ink2 hover:text-ink')}>
+                      className={'flex h-10 items-center justify-center gap-1.5 rounded-[7px] text-xs font-medium transition sm:h-[34px] ' + (an ? 'fett-ohne-sprung bg-white text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1),0_0_0_0.5px_rgb(20_20_19/0.08)]' : 'text-ink2 hover:text-ink')}>
                       <Icon size={14} aria-hidden="true" />{label}
                     </button>
                   );
@@ -920,7 +920,7 @@ export function Zusatzauftrag() {
                     const an = alsNachtrag === wert;
                     return (
                       <button key={label} type="button" onClick={() => { setAlsNachtrag(wert); setFehler(''); }} aria-pressed={an}
-                        className={'h-[34px] rounded-[7px] text-xs transition ' + (an ? 'bg-white font-semibold text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1),0_0_0_0.5px_rgb(20_20_19/0.08)]' : 'font-medium text-ink2 hover:text-ink')}>
+                        className={'h-10 rounded-[7px] text-xs font-medium transition sm:h-[34px] ' + (an ? 'fett-ohne-sprung bg-white text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1),0_0_0_0.5px_rgb(20_20_19/0.08)]' : 'text-ink2 hover:text-ink')}>
                         {label}
                       </button>
                     );
@@ -1025,7 +1025,7 @@ export function Zusatzauftrag() {
               const standText = a.stand === 'wartet_unterschrift' && a.nachtrag_stand === 'entwurf' ? 'noch nicht gesendet'
                 : !regie && a.stand === 'erledigt_ohne_regie' ? 'erledigt' : (STAND_LABEL[a.stand] ?? a.stand);
               return (
-                <article key={a.id} id={`auftrag-${a.id}`} className={'overflow-hidden rounded-[18px] border bg-white shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_28px_-18px_rgb(17_17_19/0.28)] ' + (a.ohne_meldung || a.stand === 'abgelehnt' ? 'border-amber/50' : 'border-ink/[0.06]') + (hervor === a.id ? ' ring-2 ring-steel/50' : '')}>
+                <article key={a.id} id={`auftrag-${a.id}`} className={'overflow-hidden rounded-[14px] border bg-white ' + (a.ohne_meldung || a.stand === 'abgelehnt' ? 'border-amber/50' : 'border-line') + (hervor === a.id ? ' ring-2 ring-ink/20' : '')}>
                   <div className="flex gap-4 p-4">
                     <DatumKachel iso={a.geplant_fuer} heuteIso={heuteIso} warn={a.ohne_meldung} />
                     <div className="min-w-0 flex-1">
@@ -1103,7 +1103,6 @@ export function NachtragStand({ a, n }: { a: Auftrag; n: NachtragInfo | undefine
   );
 }
 
-/** Nummerierter Formularschritt. */
 /** Geplanter Tag als kleines Kalenderblatt — heute rot, verpasst bernstein, ohne Datum ein Strich. */
 function DatumKachel({ iso, heuteIso, warn }: { iso: string | null; heuteIso: string; warn: boolean }) {
   if (!iso) {

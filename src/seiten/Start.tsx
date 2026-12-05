@@ -454,7 +454,7 @@ function StartBauf() {
             <DiagrammKarte
               titel={iso(freigabeMo) === iso(montag(heute)) ? 'Freigabe diese Woche' : iso(freigabeMo) === vorwoche ? 'Freigabe Vorwoche' : `Freigabe Woche ${kw(freigabeMo)}`}
               unter={`${kurz(freigabeMo)} bis ${kurz(addTage(freigabeMo, 6))}`}
-              aktion={<Link to={`/cockpit?woche=${iso(freigabeMo)}`} className="shrink-0 text-xs font-semibold text-steel">Woche öffnen ›</Link>}
+              aktion={<Link to={`/cockpit?woche=${iso(freigabeMo)}`} className="shrink-0 text-xs link">Woche öffnen ›</Link>}
             >
               <WochenTeams tage={woche} woche={iso(freigabeMo)} teamNamen={new Map((stand ?? []).map((t) => [t.id, t.bezeichnung]))} />
             </DiagrammKarte>
@@ -463,12 +463,12 @@ function StartBauf() {
             <DiagrammKarte
               titel="Regie und Zusatzaufträge"
               unter="Von der Bestellung bis zur Bestätigung"
-              aktion={<Link to="/regie" className="shrink-0 text-xs font-semibold text-steel">Alle ansehen ›</Link>}
+              aktion={<Link to="/regie" className="shrink-0 text-xs link">Alle ansehen ›</Link>}
             >
               {regieZustand(!!rz, regieFehler) === 'veraltet' && (
                 <p className="mb-3 rounded-[10px] bg-surface-2 px-3 py-2 text-xs text-ink2">
                   Stand von vorhin — konnte nicht neu laden.{' '}
-                  <button type="button" className="font-semibold text-steel underline" onClick={() => void laden()}>Erneut versuchen</button>
+                  <button type="button" className="link" onClick={() => void laden()}>Erneut versuchen</button>
                 </p>
               )}
               {rz ? (
@@ -476,7 +476,7 @@ function StartBauf() {
               ) : (
                 <div className="py-6 text-center text-sm text-ink3">
                   <p>Konnte nicht laden: {regieFehler}</p>
-                  <button type="button" className="mt-2 font-semibold text-steel underline" onClick={() => void laden()}>Erneut versuchen</button>
+                  <button type="button" className="mt-2 link" onClick={() => void laden()}>Erneut versuchen</button>
                 </div>
               )}
             </DiagrammKarte>
@@ -526,7 +526,7 @@ function FreierTagKarte({ frei }: { frei: FreierTag }) {
     <section className="card">
       <div className="flex items-start justify-between gap-4">
         <p className="lbl mb-0">Teams heute</p>
-        <Link to="/planung" className="shrink-0 text-xs font-semibold text-steel">Planung ›</Link>
+        <Link to="/planung" className="shrink-0 text-xs link">Planung ›</Link>
       </div>
       <div className="mt-3 grid overflow-hidden rounded-[18px] shadow-[0_0_0_1px_var(--color-line)] md:grid-cols-[0.8fr_1.5fr]">
         <div className="bg-[radial-gradient(120%_120%_at_0%_0%,#fff4dc_0,#fff_60%)] p-5">

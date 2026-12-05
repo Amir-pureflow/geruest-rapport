@@ -42,7 +42,7 @@ export function PushKarte({ teamId }: { teamId: string }) {
   return (
     <section className="card space-y-2.5" aria-label="Benachrichtigungen">
       <div className="flex items-start gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-steel-soft text-steel"><BellRing size={17} aria-hidden="true" /></span>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3 text-ink"><BellRing size={17} aria-hidden="true" /></span>
         <div className="min-w-0">
           <p className="text-[15px] font-semibold text-ink">Plan für morgen aufs Handy</p>
           <p className="text-sm text-ink2">Jeden Arbeitstag um 16:00 — und sofort, wenn das Büro etwas ändert.</p>

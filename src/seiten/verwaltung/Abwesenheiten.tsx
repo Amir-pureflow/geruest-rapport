@@ -333,7 +333,7 @@ export function Abwesenheiten() {
               </p>
             ))}
             {darfPlanen && planFrage.weniger.length > 0 && (
-              <Link to={`/planung?woche=${planFrage.woche}`} className="inline-block text-xs font-semibold text-steel hover:underline">In der Planung ansehen →</Link>
+              <Link to={`/planung?woche=${planFrage.woche}`} className="inline-block text-xs link">In der Planung ansehen →</Link>
             )}
           </div>
         )}

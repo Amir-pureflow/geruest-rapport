@@ -22,7 +22,7 @@ export function Segment<T extends string | number>({
   flach?: boolean;
 }) {
   return (
-    <div className={'inline-flex max-w-full overflow-x-auto schiene' + (flach ? ' schiene-flach' : '')} role="group" aria-label={label}>
+    <div className={'inline-flex max-w-full schiene' + (flach ? ' schiene-flach' : '')} role="group" aria-label={label}>
       {optionen.map((o) => {
         const an = wert === o.wert;
         return (

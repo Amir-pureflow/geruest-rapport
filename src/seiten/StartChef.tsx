@@ -159,14 +159,14 @@ function EinsatzZeilen({ einsaetze, beginnFirma, aenderungen = [] }: { einsaetze
                 {neu && <span className="rounded-md bg-amber-soft px-1.5 py-px text-[11px] font-bold text-amber-deep">{neu}</span>}
               </p>
               {e.hinweis && (
-                <p data-bleibt-deutsch className="mt-1.5 flex items-start gap-2 rounded-[10px] bg-steel-soft/60 px-2.5 py-1.5 text-sm text-ink">
-                  <MessageSquareText size={15} className="mt-0.5 shrink-0 text-steel" aria-hidden="true" />{e.hinweis}
+                <p data-bleibt-deutsch className="mt-1.5 flex items-start gap-2 rounded-[10px] bg-surface-3 px-2.5 py-1.5 text-sm text-ink">
+                  <MessageSquareText size={15} className="mt-0.5 shrink-0 text-ink2" aria-hidden="true" />{e.hinweis}
                 </p>
               )}
             </div>
             <a href={navigationsLink(e.baustelle, apple)} target="_blank" rel="noopener noreferrer" aria-label={`Navigieren zu ${e.baustelle.bezeichnung ?? 'Baustelle'}`}
               title={hatKoordinaten(e.baustelle) ? 'Navigieren' : 'Navigieren · Ort nicht geprüft'}
-              className="mt-0.5 grid h-10 w-10 place-items-center rounded-[12px] bg-steel-soft text-steel transition hover:bg-steel-soft/70">
+              className="mt-0.5 grid h-10 w-10 place-items-center rounded-[10px] border border-line-strong bg-white text-ink transition hover:bg-[#f7f6f4]">
               <Navigation size={17} aria-hidden="true" />
             </a>
           </div>
@@ -853,7 +853,7 @@ export function StartChef() {
               {heutige.length > 0 ? 'Ändern oder nochmals melden' : <><CheckCircle2 size={20} strokeWidth={2.2} aria-hidden="true" /> Tag melden</>}
             </Link>
             {heutige.length === 0 && planHeute && (
-              <Link to="/erfassung?baustelle=wahl" className="block text-center text-xs font-semibold text-steel">Woanders gewesen? Andere Baustelle ›</Link>
+              <Link to="/erfassung?baustelle=wahl" className="link block text-center text-xs">Woanders gewesen? Andere Baustelle ›</Link>
             )}
           </section>
         ) : (
@@ -933,7 +933,7 @@ export function StartChef() {
                       {ms.length > 0
                         ? lokal ? <span title="noch nicht gesendet" className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-deep"><Clock size={14} aria-hidden="true" /> wartet</span>
                           : frei ? <CheckCircle2 size={18} className="text-good" aria-label="vom Bauführer freigegeben" />
-                          : <CheckCircle2 size={18} className="text-steel/70" aria-label="gemeldet" />
+                          : <CheckCircle2 size={18} className="text-ink3" aria-label="gemeldet" />
                         : zukunft ? null
                         // Nur Tage, die die Erfassung auch nimmt (lib/nachtrag.ts) — ältere trägt der Bauführer ein
                         : nachtragMoeglich(dIso, heute) ? <Link to={`/erfassung?tag=${dIso}`} className="whitespace-nowrap rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-deep">nachtragen</Link>

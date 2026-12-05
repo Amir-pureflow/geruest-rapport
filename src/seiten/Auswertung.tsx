@@ -227,7 +227,7 @@ export function Auswertung() {
                     ))}
                   </div>
                 )}
-                <p className="mt-2 text-[11px] text-ink3">Aus der Seite <Link to="/zusatzauftrag" className="font-semibold text-steel">Zusatzauftrag</Link>, Knopf «erledigt ohne Regie».</p>
+                <p className="mt-2 text-[11px] text-ink3">Aus der Seite <Link to="/zusatzauftrag" className="link">Zusatzauftrag</Link>, Knopf «erledigt ohne Regie».</p>
               </section>
             </div>
           </>

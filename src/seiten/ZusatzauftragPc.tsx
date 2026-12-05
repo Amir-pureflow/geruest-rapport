@@ -180,7 +180,7 @@ function WannFeld({ f, nachtrag, kurz }: { f: PcFormular; nachtrag: boolean; kur
         {f.bisDa && (
           <button type="button" aria-pressed={zeitraum}
             onClick={() => { f.setMehrereTage(!zeitraum); if (zeitraum) f.setGeplantBis(''); f.setFehler(''); }}
-            className="mb-1.5 whitespace-nowrap text-xs font-semibold text-steel hover:underline">
+            className="link mb-1.5 whitespace-nowrap text-xs">
             {zeitraum ? 'ein Tag' : 'mehrere Tage'}
           </button>
         )}
@@ -605,7 +605,7 @@ function AuftragMehr({ a, regie, vorUnterschrift, n, heuteIso, t }: {
 
       <div className="mt-4 flex flex-wrap items-center justify-end gap-1.5 border-t border-line pt-3 text-xs">
         {a.stand === 'bestellt' && (
-          <Link to={`/planung?woche=${planungWoche}`} className="mr-auto rounded-full px-2.5 py-1.5 font-semibold text-steel transition hover:bg-steel-soft">Einplanen ›</Link>
+          <Link to={`/planung?woche=${planungWoche}`} className="mr-auto rounded-full px-2.5 py-1.5 link transition hover:bg-surface-3">Einplanen ›</Link>
         )}
         {t.aktionen(a)}
       </div>
