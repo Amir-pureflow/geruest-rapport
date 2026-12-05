@@ -571,6 +571,30 @@ freigeben» je Team und «N Tage freigeben»: dieselbe Regel und Funktion wie di
 (`hinweisKontext`, `zellStatus`, `teamTage`, `ohneHinweis`, `zeitFreigeben`), Cockpit nutzt sie ebenso. Rechnerei der
 Tabelle in `lib/leitstand.ts`.
 
+## Regierapport ohne Regie-Meldung (T-31, 0071, 05.12.2026)
+
+Haben die Monteure vergessen, Regie zu melden, erstellt das **Büro** den Rapport selbst: «+ Regierapport erstellen» in
+der RegieListe und «Regierapport erstellen ›» im aufgeklappten Tag der Wochenübersicht (nur Regie-Modus, Route
+`/regie/erstellen?baustelle=&tag=` hinter `hat('regie')`). Baustelle + Tag (heute bis 366 Tage zurück) wählen, dann:
+- **Fall 1 — Meldung da:** Karte «Team N war dort · X Leute · Y h» → «Daraus vorrechnen» übernimmt die Leute, ganz oder
+  «Nur Überstunden», je Person in Viertelstunden kürzbar (nie über das Gemeldete). Gespeichert über das bisherige
+  `regierapport_anlegen` (mit der Meldung verbunden, eine pro Meldung). Hat die Meldung schon einen Rapport → Link dorthin.
+- **Fall 2 — keine Meldung:** Leute aus den Mitarbeitenden (Funktion → SGUV-Ansatz, Büro/unbekannt = Monteur) oder das
+  eingeplante Team mit einem Klick, Stunden selbst. RPC **`regierapport_ohne_meldung`** (0071, security invoker): nur
+  Rolle `buero`, nur `modus_erfassung = 'regie'` (Gerüst GmbH sieht nichts), Baustelle der eigenen Firma, Tag nicht in
+  der Zukunft / höchstens 366 Tage zurück, 1–40 Positionen, id vom Gerät (wiederholbar). **Keine `zeiteintrag`-Zeilen** —
+  die Stunden gehen nur in die Verrechnung, nicht in den Lohn.
+- Danach ein normaler Entwurf (Kundenlink, Unterschrift, PDF). Beschrieb und Fotos (höchstens 6) gleich im Formular.
+- **`regierapport.arbeitstag`** (0071): Tag der Arbeit; mit Meldung setzt ihn der Auslöser `regierapport_arbeitstag_setzen`
+  aus `tagesmeldung.datum` (bestehende Rapporte nachgetragen, alte ohne Meldung bleiben leer — kein Tag behauptet);
+  nach dem Versand fest. Lesen überall über die Kette Spalte → Meldung → nichts: App `arbeitstagVon`
+  (`lib/regie_erstellen.ts`), Server `_shared/arbeitstag.ts` (PDF, Kundenlink, Textvorschlag).
+- **`regierapport.erfasst_vom_buero`** (0071): eigenes Kennzeichen statt «tagesmeldung_id is null», weil es alte Rapporte
+  ohne Meldung gibt, die nicht vom Büro erfasst sind; nachträglich nicht änderbar (Demo ausgenommen). Sichtbar nur
+  intern (Pille in RegieDetail, Abschnitt «Ursprung»); **nicht auf dem Kunden-PDF** — der Kunde bestätigt die Arbeit,
+  nicht den Weg der Erfassung.
+- Demo: `demo_regie` legt einen Entwurf «vom Büro erfasst» an (feste id `…0000000b2031`).
+
 ## Regie-Mails: Postfach statt Spam (20.10.2026)
 
 Amir: «Sie dürfen nicht im Spam landen.» Regeln in `supabase/functions/regierapport-senden`:
@@ -939,7 +963,7 @@ Lesende Prüfung genauso, mit SQL statt `-f` (z. B. `select … from information
 - **Stand:** 0064 (Materialliste + Rolle Lagerist, T-17) am 04.12.2026 vom Lead per `db query --linked` eingespielt (vorher zurückgerollter Probelauf), lesend bestätigt: 3 Tabellen `material*`, `benutzer.ansicht` erlaubt `lager`, 24 Policies `*_nicht_lager`, `material_erlaubt()`. Keine Edge Function geändert.
 - **Stand:** 0065 (Serien in der Planung, T-18) am 04.12.2026 vom Lead per `db query --linked` eingespielt (vorher zurückgerollter Probelauf; `plan_verlauf_schreiben` live mit 0038 verglichen), lesend bestätigt: `plan_serie` mit 2 Policies, `jahresplan.serie_id`, `plan_verlauf.anlass`, Auslöser `jahresplan_serie_schalter`/`_vergangen`/`plan_serie_schalter`, Funktionen `serie_anlegen/aendern/loeschen`, `team_loeschen`, `baustelle_loeschen`. Bestehende 34 Einsätze unverändert. Keine Edge Function geändert.
 - **Stand:** 0066 (Baustellen-Chat und Unterlagen, T-19) am 04.12.2026 vom Lead per `db query --linked` eingespielt (vorher zurückgerollter Probelauf; `anhang_gehoert_firma` und die Art-Prüfungen live verglichen: nur `baustellen` bzw. `chat` dazu), lesend bestätigt: 3 Tabellen mit 6 Policies, Speicher-Regel `anhaenge_baustellen_schreiben`, Posteingang- und Push-Art `chat`, 11 Funktionen `chat_*`. `push-senden` unverändert (behandelt die Art generisch).
-- **Stand:** 0070 (Startseite als Leitstand, T-27) am 05.12.2026 vom Lead per `db query --linked` eingespielt (vorher zurückgerollter Probelauf mit Rechte-Test: Büro Gerüst GmbH → «Zusatzfunktionen stellt nur PureFlow ein.», Demo-Büro darf), lesend bestätigt: `firma.funk_leitstand` nur bei We-Plan an, `firma_schutz` kennt die Spalte, 1 Auslöser. Keine Edge Function geändert. Nächste freie Nummer: 0071.
+- **Stand:** 0070 (Startseite als Leitstand, T-27) am 05.12.2026 vom Lead per `db query --linked` eingespielt (vorher zurückgerollter Probelauf mit Rechte-Test: Büro Gerüst GmbH → «Zusatzfunktionen stellt nur PureFlow ein.», Demo-Büro darf), lesend bestätigt: `firma.funk_leitstand` nur bei We-Plan an, `firma_schutz` kennt die Spalte, 1 Auslöser. Keine Edge Function geändert. **0071** (Regierapport ohne Meldung, T-31) liegt als Datei bereit, NICHT eingespielt; mit ihr auszuliefern: `regierapport-pdf`, `regierapport-senden`, `bestaetigung`, `beschrieb-vorschlagen` (geändert: `_shared/arbeitstag.ts` neu, `_shared/rapport_pdf.ts`). Nächste freie Nummer: 0072.
 - **Stand:** 0063 (Nachtrag, T-9) am 04.12.2026 von Amir im SQL-Editor eingespielt, vom Lead lesend bestätigt (Tabelle mit RLS + 4 Policies, `nachtrag_anlegen`, `nachtrag_schutz`, `regierapport_nachtrag_pruefen`, Posteingang-Art, Ordner `nachtraege/`); dazu `nachtrag` (--no-verify-jwt) und `nachtrag-senden` ausgeliefert. 0062 (Unterschrift im Kundenlink, T-8) am 03.12.2026 von Amir im SQL-Editor eingespielt, vom Lead lesend bestätigt (3 Spalten, 2 Auslöser, 3 Prüfregeln, Speicher-Regel); dazu `bestaetigung` (--no-verify-jwt), `regierapport-pdf`, `regierapport-senden` ausgeliefert (Sicherung der alten Fassungen unter `%USERPROFILE%\.pureflow-synapse\sicherung\rapporto\*-2026-12-03`). 0061 (Zusatzfunktionen je Firma, `funk_*` + erweitertes `firma_schutz`) am 03.12.2026 vom Lead per CLI
   eingespielt, vorher zurückgerollt getestet (Büro echte Firma gesperrt 42501, andere Spalte erlaubt, Demo-Büro erlaubt,
   fremde Firma 0 Zeilen, postgres erlaubt, zwei Läufe ändern die Demo nicht); bestätigt: We-Plan alles ausser Standort an,
@@ -1004,6 +1028,8 @@ src/ui/ChatKarte.tsx              Startseite Chefmonteur: Baustellen-Chat mit Un
 src/lib/demo_chat.ts              Demo: Beispiel-Chat + Gerüstplan als PDF (ohne Bibliothek) (+ Tests in chat.test.ts)
 src/seiten/RegieListe.tsx         Regie-Modus: Entwurf → beim Kunden → bestätigt, offene Rückfragen zuoberst
 src/seiten/RegieVorschau.tsx      Regie-Modus: Rapport vorrechnen (Positionen aus den Stunden)
+src/seiten/RegieErstellen.tsx     Regierapport erstellen (Büro, T-31): Baustelle + Tag, aus Meldung vorrechnen oder ohne Meldung selbst eintragen
+src/lib/regie_erstellen.ts        Vorrechnung/Teilstunden/Tag für «Regierapport erstellen», arbeitstagVon, RPC regierapport_ohne_meldung + Tests
 src/seiten/RegieDetail.tsx        Regie-Modus: senden, Zustellnachweis, Rückfrage, PDF, Unterschrift der Bauleitung (0062)
 src/seiten/Auswertung.tsx         Regie-Modus: Regie je Baustelle, Kunde, Monat
 src/seiten/Planung.tsx            Regie-Modus: Planung Team × Tag (ersetzt 06.10.2026 das Board) — Einsatz für Tag/Woche/länger planen, ändern, entfernen; schreibt jahresplan + planaenderung; mit funk_serien «Wiederholen» und «nur dieser / alle folgenden» (RPCs aus 0065)

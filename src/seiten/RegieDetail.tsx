@@ -11,6 +11,7 @@ import { taetigkeitText } from '../lib/zusatzauftrag';
 import { funktionsFehlerText } from '../lib/funktionsfehler';
 import { zeitCh } from '../lib/unterschrift';
 import { terminText } from '../lib/termin';
+import { arbeitstagVon } from '../lib/regie_erstellen';
 
 /**
  * Phase 4 — der einzelne Regierapport:
@@ -248,6 +249,8 @@ export function RegieDetail() {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   /** Unterschrift aus dem Kundenlink (0062): Name, Pfad und signierter Link (5 Minuten, wie FotoGalerie) */
   const [unterschrift, setUnterschrift] = useState<{ von: string; pfad: string; url: string | null } | null>(null);
+  /** Arbeitstag und «vom Büro erfasst» (0071, T-31) — getrennt geladen: ohne die Spalten bleibt die Seite wie bisher */
+  const [herkunft, setHerkunft] = useState<{ arbeitstag: string | null; vomBuero: boolean }>({ arbeitstag: null, vomBuero: false });
 
   /** Nach einer Rückfrage korrigieren: zurück auf Entwurf. Nummer und Kundenlink bleiben, der Verlauf auch —
    *  beim nächsten Senden entsteht ein neues PDF und ein neuer Eintrag «Mail gesendet». */
@@ -329,6 +332,11 @@ export function RegieDetail() {
     if (p.data) setPositionen(p.data);
     if (l.data) setLogs(l.data);
     setZustand('bereit');
+    {
+      const { data: h, error: he } = await c.from('regierapport').select('arbeitstag,erfasst_vom_buero').eq('id', id).maybeSingle();
+      const hh = he ? null : (h as { arbeitstag: string | null; erfasst_vom_buero: boolean } | null);
+      setHerkunft({ arbeitstag: arbeitstagVon({ arbeitstag: hh?.arbeitstag ?? null, tagesmeldung: rp.tagesmeldung }), vomBuero: !!hh?.erfasst_vom_buero });
+    }
     // Unterschrift getrennt laden: ohne die Spalten (0062 nicht eingespielt) bleibt die Seite wie bisher
     if (rp.status === 'bestaetigt') {
       const { data: u } = await c.from('regierapport').select('unterschrieben_von,unterschrift_pfad').eq('id', id).maybeSingle();
@@ -601,6 +609,10 @@ export function RegieDetail() {
             </h1>
             <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-ink3">
               {rapport.baustelle && <span className="knr">{rapport.baustelle.konto_nr}</span>}
+              {herkunft.arbeitstag && <span>{`Arbeit vom ${tagKurz(herkunft.arbeitstag)}`}</span>}
+              {herkunft.vomBuero && (
+                <span className="rounded-full border border-steel/30 bg-steel/5 px-2 py-0.5 text-[11px] font-semibold text-steel" title="Leute und Stunden hat das Büro eingetragen — keine Meldung des Teams. Nur intern, nicht auf dem PDF.">vom Büro erfasst</span>
+              )}
               {rapport.frist_bis && rapport.status === 'versendet' && (
                 <span>Frist bis {lang(ausIso(rapport.frist_bis))}</span>
               )}
@@ -754,7 +766,7 @@ export function RegieDetail() {
               </div>
               {beschriebInfo && <p className={'text-xs ' + (beschriebInfo.includes('fehlgeschlagen') || beschriebInfo.includes('nicht möglich') ? 'font-semibold text-accent-deep' : 'text-ink2')}>{beschriebInfo}</p>}
               <p className="text-[11px] text-ink3">
-                Grundlage: {rapport.tagesmeldung?.transkript ? 'Sprachnotiz des Teams, Positionen' : 'nur die Positionen — keine Sprachnotiz vorhanden'}{rapport.zusatzauftrag ? ', Zusatzauftrag' : ''}.
+                Grundlage: {rapport.tagesmeldung?.transkript ? 'Sprachnotiz des Teams, Positionen' : herkunft.vomBuero ? 'Angaben des Büros, Positionen' : 'nur die Positionen — keine Sprachnotiz vorhanden'}{rapport.zusatzauftrag ? ', Zusatzauftrag' : ''}.
                 Die KI schreibt nur den Text. Zahlen kommen aus den Positionen, entscheiden tust du.
               </p>
             </section>
@@ -919,9 +931,25 @@ export function RegieDetail() {
               </>
             )}
             {/* Ursprung: woher die Zahlen kommen — Tagesmeldung des Teams und die Bestellung des Kunden */}
-            {(rapport.tagesmeldung || rapport.zusatzauftrag) && (
+            {(rapport.tagesmeldung || rapport.zusatzauftrag || herkunft.vomBuero) && (
               <section className="card space-y-3">
                 <p className="lbl mb-0">Ursprung · Meldung und Bestellung</p>
+                {herkunft.vomBuero && (() => {
+                  // Leute aus den Positionen (es gibt keine Meldung): jede Personen-Zeile «Name · X h»
+                  const leute = positionen.filter((p) => !['etappe', 'materialmiete', 'lieferwagen_35'].includes(p.tarif_code));
+                  const min = leute.reduce((s, p) => s + Math.round((p.menge_hundertstel * 60) / 100), 0);
+                  return (
+                    <div className="space-y-1.5 text-sm">
+                      <p><strong>Vom Büro erfasst</strong>{herkunft.arbeitstag && <span className="text-ink2">{` · Arbeit vom ${tagKurz(herkunft.arbeitstag)}`}</span>}</p>
+                      <p className="text-ink2">
+                        {leute.length > 0
+                          ? `Keine Meldung des Teams — Leute und Stunden hat das Büro eingetragen: ${leute.length} ${leute.length === 1 ? 'Person' : 'Leute'}, zusammen ${stunden(min)} h.`
+                          : 'Keine Meldung des Teams — Leute und Stunden hat das Büro eingetragen.'}
+                      </p>
+                      <p className="text-xs text-ink3">Diese Stunden gehen nur an den Kunden, nicht in den Lohn. Der Vermerk ist intern und steht nicht auf dem PDF.</p>
+                    </div>
+                  );
+                })()}
                 {rapport.tagesmeldung && (() => {
                   const m = rapport.tagesmeldung;
                   const total = m.zeiteintrag.reduce((s, z) => s + z.normal_min + z.ueber_min, 0);
@@ -996,7 +1024,7 @@ export function RegieDetail() {
                     <Link to="/zusatzauftrag" className="mt-1 inline-block text-xs font-semibold text-steel">Zu den Zusatzaufträgen ›</Link>
                   </div>
                 )}
-                {!rapport.tagesmeldung && (
+                {!rapport.tagesmeldung && !herkunft.vomBuero && (
                   <p className="text-xs text-ink3">Zu diesem Rapport ist keine Tagesmeldung verknüpft (älterer Rapport).</p>
                 )}
               </section>

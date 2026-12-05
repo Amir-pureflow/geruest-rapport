@@ -11,6 +11,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 // Seit 13.10.2026: nur das Büro, nur Rapporte der eigenen Firma (vorher reichte irgendein Schlüssel und eine Id).
 import { aufrufer } from '../_shared/zugang.ts';
+import { arbeitstagLaden, arbeitstagWaehlen } from '../_shared/arbeitstag.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -77,13 +78,15 @@ Deno.serve(async (req) => {
     } | null;
     const za = r.zusatzauftrag as unknown as { besteller_name: string; besteller_rolle: string | null; taetigkeit: string; notiz: string | null; bestellt_am: string } | null;
 
+    // Arbeitstag (0071) mit Rückfall auf die Meldung — auch vom Büro erfasste Rapporte ohne Meldung haben einen Tag
+    const arbeitstag = arbeitstagWaehlen(await arbeitstagLaden(supa, r.id), tm?.datum);
     const personen = (tm?.zeiteintrag ?? []).map((z) => `${z.mitarbeiter?.name ?? 'Monteur'} (${z.mitarbeiter?.funktion ?? 'monteur'}): ${((z.normal_min + z.ueber_min) / 60).toFixed(1)} h`);
     const positionen = (pos ?? []).map((p: { bezeichnung: string; betrag_rappen: number }) => `${p.bezeichnung} — Fr. ${chf(p.betrag_rappen)}`);
 
     const fakten = [
       `Baustelle: ${bs?.bezeichnung ?? '–'} (Konto ${bs?.konto_nr ?? '–'})`,
       bs?.kunde?.name ? `Kunde: ${bs.kunde.name}${bs.kunde.ansprechperson ? `, Bauleitung ${bs.kunde.ansprechperson}` : ''}` : null,
-      tm ? `Datum der Arbeit: ${datumText(tm.datum)}` : null,
+      arbeitstag ? `Datum der Arbeit: ${datumText(arbeitstag)}` : null,
       tm?.team ? `Team: ${tm.team.bezeichnung}${tm.team.chefmonteur ? `, Chefmonteur ${tm.team.chefmonteur.name}` : ''}` : null,
       tm?.abweichung_typ ? `Art laut Team: ${ABWEICHUNG[tm.abweichung_typ] ?? tm.abweichung_typ}` : null,
       // «niemand» kommt nicht in den Kundentext — das klärt der Bauführer, nicht der Rapport
