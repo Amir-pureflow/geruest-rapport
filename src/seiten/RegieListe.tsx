@@ -435,9 +435,10 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
               {mitNummer && <th scope="col" className={TH + ' w-[124px]'}>Nummer</th>}
               <th scope="col" className={TH}>Baustelle</th>
               {xl && <th scope="col" className={TH + (mitNummer ? ' w-[17%]' : ' w-[21%]')}>Kunde</th>}
-              {xl && <th scope="col" className={TH + ' w-[156px] whitespace-nowrap'}>Erstellt · Versand</th>}
+              {xl && <th scope="col" className={TH + ' w-[132px]'}>Erstellt · Versand</th>}
               <th scope="col" className={TH + (xl ? ' w-[184px]' : ' w-[200px]')}>Frist</th>
-              <th scope="col" className={TH + (xl ? ' w-[112px]' : ' w-[124px]') + ' text-right'}>Betrag</th>
+              {/* Betrag nie umbrechen (E-36): «Fr. 99'999.95» = 118 px Text + Polster (xl 12+16, sonst 16+16) */}
+              <th scope="col" className={TH + (xl ? ' w-[148px]' : ' w-[152px]') + ' text-right'}>Betrag</th>
             </tr>
           </thead>
           <tbody>
@@ -453,7 +454,7 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
                         <span className="truncate text-ink3">{unter(g.key)}</span>
                       </span>
                     </td>
-                    <td className="px-4 py-2 text-right font-mono text-[13px] font-semibold tabular-nums text-ink2">{formatChf(summe(liste))}</td>
+                    <td className="whitespace-nowrap px-4 py-2 text-right font-mono text-[13px] font-semibold tabular-nums text-ink2">{formatChf(summe(liste))}</td>
                   </tr>
                   {liste.length === 0 && (
                     <tr className="border-b border-line"><td colSpan={spalten} className="px-4 py-3 text-[13px] text-ink3">{g.leer}</td></tr>
@@ -483,7 +484,7 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
                           <span className={'block truncate ' + (v.warn === 'rot' ? 'font-semibold text-accent-deep' : v.warn === 'gelb' ? 'font-semibold text-amber-deep' : 'text-ink3')} title={v.text}>{v.text}</span>
                           {!xl && <span className="mt-0.5 block whitespace-nowrap text-[12px] tabular-nums text-ink3" title="Erstellt · Versand">{erstelltVersand(z)}</span>}
                         </td>
-                        <td className={TD + ' text-right font-mono font-semibold tabular-nums'}>{z.betrag_rappen != null ? formatChf(z.betrag_rappen) : '—'}</td>
+                        <td className={TD + ' whitespace-nowrap text-right font-mono font-semibold tabular-nums'}>{z.betrag_rappen != null ? formatChf(z.betrag_rappen) : '—'}</td>
                       </tr>
                     );
                   })}

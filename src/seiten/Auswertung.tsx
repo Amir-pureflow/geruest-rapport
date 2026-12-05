@@ -12,7 +12,7 @@ import { formatChf } from '../lib/tarif';
 import { Banknote, CircleCheck, PencilLine, Send } from 'lucide-react';
 import { Kachel, MONATE } from '../ui/Karten';
 import { Segment } from '../ui/Segment';
-import { PC, SEHR_BREIT, XL, useBreite } from '../lib/breite';
+import { SEHR_BREIT, XL, useBreite } from '../lib/breite';
 
 interface Zeile {
   monat: string; // JJJJ-MM-TT (Monatsanfang)
@@ -47,9 +47,9 @@ export function Auswertung() {
   const [laedt, setLaedt] = useState(true);
   const [fehler, setFehler] = useState('');
   /** Ab lg «Pro Baustelle» als Tabelle mit den Spalten der CSV (T-30, Konzept A) — Handy und iPad wie bisher */
-  const pc = useBreite(PC);
+  // Tabelle «Pro Baustelle» erst ab 1280 px, darunter die Liste (E-37); ab 1400 px Kunde als eigene Spalte
   const xl = useBreite(XL);
-  const mitBalken = useBreite(SEHR_BREIT);
+  const breit = useBreite(SEHR_BREIT);
 
   useEffect(() => {
     if (!supabase) return;
@@ -159,8 +159,8 @@ export function Auswertung() {
               </div>
               {proBaustelle.length === 0 ? (
                 <p className="px-4 pb-4 pt-2 text-sm text-ink3">Keine Regierapporte in diesem Monat.</p>
-              ) : pc ? (
-                <BaustellenTabelle zeilen={proBaustelle} xl={xl} mitBalken={mitBalken} />
+              ) : xl ? (
+                <BaustellenTabelle zeilen={proBaustelle} breit={breit} />
               ) : (
                 <div className="mt-3 divide-y divide-line">
                   {proBaustelle.map((z) => {
@@ -171,9 +171,10 @@ export function Auswertung() {
                       { wert: z.entwurf, farbe: 'bg-amber', text: 'text-amber-deep', label: 'Entwurf' },
                     ].filter((x) => x.wert > 0);
                     return (
-                      <div key={z.konto_nr} className="grid gap-x-4 gap-y-1.5 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] sm:items-center">
+                      <div key={z.konto_nr} className="grid gap-x-4 gap-y-1.5 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] sm:items-center lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto]">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium"><span className="knr">{z.konto_nr}</span> <span className="ml-1">{z.bezeichnung}</span></p>
+                          {/* Am PC unter 1280 px (hier steht die Liste statt der Tabelle) bricht der Name um statt gekürzt zu werden (E-37) */}
+                          <p className="truncate text-sm font-medium lg:whitespace-normal"><span className="knr">{z.konto_nr}</span> <span className="ml-1">{z.bezeichnung}</span></p>
                           <p className="truncate text-xs text-ink3">{z.kunde} · {z.anzahl} {z.anzahl === 1 ? 'Rapport' : 'Rapporte'}</p>
                         </div>
                         <div className="min-w-0">
@@ -199,7 +200,8 @@ export function Auswertung() {
               )}
             </section>
 
-            <div className="grid gap-4 lg:grid-cols-2">
+            {/* Nebeneinander erst ab 1280 px — bei 1024 wurden die Kundennamen sonst gekürzt */}
+            <div className="grid gap-4 xl:grid-cols-2">
               <section className="card">
                 <p className="lbl">Pro Kunde</p>
                 {proKunde.length === 0 ? <p className="text-sm text-ink3">—</p> : (
@@ -238,16 +240,17 @@ export function Auswertung() {
 type ProBaustelle = { konto_nr: string; bezeichnung: string; kunde: string; entwurf: number; kunde_r: number; bestaetigt: number; anzahl: number };
 
 /**
- * «Pro Baustelle» am PC (T-30): dieselben Spalten wie die CSV — Konto-Nr. und Baustelle, Kunde, Rapporte, Entwurf, Beim
- * Kunden, Bestätigt, Total — mit Totalzeile. Unter 1280 px steht der Kunde unter der Baustelle, der Balken erst ab 1400 px.
+ * «Pro Baustelle» am PC ab 1280 px (T-30): dieselben Spalten wie die CSV — Konto-Nr. und Baustelle, Kunde, Rapporte,
+ * Entwurf, Beim Kunden, Bestätigt, Total — mit Totalzeile. Darunter (iPad quer, 1024) bleibt die Liste, weil die Tabelle
+ * dort die Namen kürzen müsste (Skeptiker E-37). Unter 1400 px steht der Kunde unter der Baustelle, ab 1400 px dort der
+ * Stand-Balken. Beträge brechen nie um (E-36): Spalten für «Fr. 99'999.95» bemessen.
  */
-function BaustellenTabelle({ zeilen, xl, mitBalken }: { zeilen: ProBaustelle[]; xl: boolean; mitBalken: boolean }) {
-  // Unter 1280 px (iPad quer, kleiner Laptop) etwas enger, damit die Baustelle Platz behält
+function BaustellenTabelle({ zeilen, breit }: { zeilen: ProBaustelle[]; breit: boolean }) {
   const px = 'px-3 first:pl-4 last:pr-4';
   const TH = px + ' py-3 text-left text-[11px] font-bold uppercase tracking-[0.07em] text-ink3';
   const TD = px + ' py-3 align-middle';
-  // Feste Spalten schlank (Skeptiker E-34): bei 1440 sollen normale Namen von Baustelle und Kunde ganz stehen
-  const W = xl ? { n: 'w-[88px]', g: 'w-[104px]', k: 'w-[120px]' } : { n: 'w-[80px]', g: 'w-[104px]', k: 'w-[116px]' };
+  // 13 px Mono: «Fr. 99'999.95» = 110 px Text + 24 px Polster (die letzte Spalte 28 px)
+  const GELD = TD + ' whitespace-nowrap text-right font-mono text-[13px] tabular-nums';
   const geld = (r: number, farbe: string) => r > 0 ? <span className={farbe}>{formatChf(r)}</span> : <span className="text-ink3">—</span>;
   const summe = (f: (z: ProBaustelle) => number) => zeilen.reduce((s, z) => s + f(z), 0);
   return (
@@ -255,13 +258,12 @@ function BaustellenTabelle({ zeilen, xl, mitBalken }: { zeilen: ProBaustelle[]; 
       <thead>
         <tr className="border-y border-line bg-[#f7f5f0]">
           <th scope="col" className={TH}>Baustelle</th>
-          {xl && <th scope="col" className={TH + ' w-[18%]'}>Kunde</th>}
-          <th scope="col" className={TH + ' text-right ' + W.n}>Rapporte</th>
-          {mitBalken && <th scope="col" className={TH + ' w-[96px]'}>Stand</th>}
-          <th scope="col" className={TH + ' text-right ' + W.g}>Entwurf</th>
-          <th scope="col" className={TH + ' text-right whitespace-nowrap ' + W.k}>Beim Kunden</th>
-          <th scope="col" className={TH + ' text-right ' + W.g}>Bestätigt</th>
-          <th scope="col" className={TH + ' text-right ' + W.k}>Total</th>
+          {breit && <th scope="col" className={TH + ' w-[17%]'}>Kunde</th>}
+          <th scope="col" className={TH + ' w-[84px] text-right'}>Rapporte</th>
+          <th scope="col" className={TH + ' w-[136px] text-right'}>Entwurf</th>
+          <th scope="col" className={TH + ' w-[136px] whitespace-nowrap text-right'}>Beim Kunden</th>
+          <th scope="col" className={TH + ' w-[136px] text-right'}>Bestätigt</th>
+          <th scope="col" className={TH + ' w-[140px] text-right'}>Total</th>
         </tr>
       </thead>
       <tbody>
@@ -277,34 +279,33 @@ function BaustellenTabelle({ zeilen, xl, mitBalken }: { zeilen: ProBaustelle[]; 
               <td className={TD}>
                 {/* Konto-Nr. unter dem Namen: so bleibt der ganze Platz für die Bezeichnung (E-34) */}
                 <span className="block truncate font-semibold" title={z.bezeichnung}>{z.bezeichnung}</span>
-                <span className="mt-0.5 block truncate text-[12.5px] text-ink3"><span className="knr">{z.konto_nr}</span>{xl ? '' : ` · ${z.kunde}`}</span>
+                <span className="mt-0.5 flex min-w-0 items-center gap-3 text-[12.5px] text-ink3">
+                  <span className="min-w-0 truncate"><span className="knr">{z.konto_nr}</span>{breit ? '' : ` · ${z.kunde}`}</span>
+                  {breit && (
+                    <span className="flex h-1.5 w-24 shrink-0 gap-px overflow-hidden rounded-full bg-ground" role="img" aria-label={teile.map((x) => `${formatChf(x.wert)} ${x.label}`).join(', ')}>
+                      {teile.map((x) => <span key={x.label} className={x.farbe} style={{ width: `${(x.wert / t) * 100}%` }} />)}
+                    </span>
+                  )}
+                </span>
               </td>
-              {xl && <td className={TD + ' truncate text-ink2'} title={z.kunde}>{z.kunde}</td>}
+              {breit && <td className={TD + ' truncate text-ink2'} title={z.kunde}>{z.kunde}</td>}
               <td className={TD + ' text-right font-mono tabular-nums text-ink2'}>{z.anzahl}</td>
-              {mitBalken && (
-                <td className={TD}>
-                  <div className="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-ground" role="img" aria-label={teile.map((x) => `${formatChf(x.wert)} ${x.label}`).join(', ')}>
-                    {teile.map((x) => <span key={x.label} className={x.farbe} style={{ width: `${(x.wert / t) * 100}%` }} />)}
-                  </div>
-                </td>
-              )}
-              <td className={TD + ' text-right font-mono tabular-nums'}>{geld(z.entwurf, 'text-amber-deep')}</td>
-              <td className={TD + ' text-right font-mono tabular-nums'}>{geld(z.kunde_r, 'text-steel')}</td>
-              <td className={TD + ' text-right font-mono tabular-nums'}>{geld(z.bestaetigt, 'text-good-deep')}</td>
-              <td className={TD + ' text-right font-mono font-semibold tabular-nums'}>{formatChf(t)}</td>
+              <td className={GELD}>{geld(z.entwurf, 'text-amber-deep')}</td>
+              <td className={GELD}>{geld(z.kunde_r, 'text-steel')}</td>
+              <td className={GELD}>{geld(z.bestaetigt, 'text-good-deep')}</td>
+              <td className={GELD + ' font-semibold'}>{formatChf(t)}</td>
             </tr>
           );
         })}
       </tbody>
       <tfoot>
         <tr className="bg-[#f7f5f0] font-semibold">
-          <td className={TD} colSpan={xl ? 2 : 1}>Total</td>
+          <td className={TD} colSpan={breit ? 2 : 1}>Total</td>
           <td className={TD + ' text-right font-mono tabular-nums'}>{summe((z) => z.anzahl)}</td>
-          {mitBalken && <td className={TD} />}
-          <td className={TD + ' text-right font-mono tabular-nums'}>{formatChf(summe((z) => z.entwurf))}</td>
-          <td className={TD + ' text-right font-mono tabular-nums'}>{formatChf(summe((z) => z.kunde_r))}</td>
-          <td className={TD + ' text-right font-mono tabular-nums'}>{formatChf(summe((z) => z.bestaetigt))}</td>
-          <td className={TD + ' text-right font-mono tabular-nums'}>{formatChf(summe((z) => z.entwurf + z.kunde_r + z.bestaetigt))}</td>
+          <td className={GELD}>{formatChf(summe((z) => z.entwurf))}</td>
+          <td className={GELD}>{formatChf(summe((z) => z.kunde_r))}</td>
+          <td className={GELD}>{formatChf(summe((z) => z.bestaetigt))}</td>
+          <td className={GELD}>{formatChf(summe((z) => z.entwurf + z.kunde_r + z.bestaetigt))}</td>
         </tr>
       </tfoot>
     </table>
