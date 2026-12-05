@@ -19,7 +19,9 @@ import {
 import { stunden } from '../../lib/datum';
 import { ARBEITSTAG_BEREICH, uhrzeit } from '../../lib/zeiten';
 import { FEIERABEND_BEREICH } from '../../lib/standort';
-import { Schalter, Segment } from '../../ui/Segment';
+import { Segment } from '../../ui/Segment';
+import { Schalter } from '../../ui/Schalter';
+import { Meldung } from '../../ui/Meldung';
 import { Auswahl } from '../../ui/Auswahl';
 import { istDemoFirma } from '../../lib/demo';
 import { englischGewaehlt, englischSetzen } from '../../lib/englisch';
@@ -56,7 +58,7 @@ function NormaltagKarte() {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <Clock3 size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -95,7 +97,7 @@ function NormaltagKarte() {
         </div>
       </div>
 
-      <p className="rounded-[12px] bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
         Beispiel: 7:00–12:00 und 13:00–18:00 = {alsStunden(beispiel)} h →{' '}
         <b className="text-ink">{alsStunden(Math.min(beispiel, min))} h normal</b>
         {beispiel > min && <> + <b className="text-amber-deep">{alsStunden(beispiel - min)} h Überstunden</b></>}
@@ -105,11 +107,12 @@ function NormaltagKarte() {
         <button type="button" disabled={speichert || min === gespeichert} onClick={() => void speichern()} className="cta w-auto px-5 py-2.5 text-sm disabled:opacity-50">
           {speichert ? 'Speichert …' : 'Arbeitstag speichern'}
         </button>
-        {meldung && <span className={'text-sm font-semibold ' + (meldung.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>{meldung.text}</span>}
+        {meldung?.art === 'fehler' && <span className="text-sm font-semibold text-accent-deep">{meldung.text}</span>}
+        <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
         <span className="text-[11px] text-ink3">Gilt ab sofort für neue Meldungen und Korrekturen. Bereits gemeldete Tage bleiben, wie sie sind.</span>
       </div>
       {ausDatenbank === false && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0026 fehlt) — bis dahin gilt 8.4 h.
         </p>
       )}
@@ -149,7 +152,7 @@ function MarkierenKarte() {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_147_15/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_147_15/0.6)]">
           <Highlighter size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -169,7 +172,7 @@ function MarkierenKarte() {
         aendern={(v) => void waehlen(v)}
       />
 
-      <p className="rounded-[12px] bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
         {beispiel !== null ? (
           <>
             Beispiel: {alsStunden(normaltag)} h normal + <b className="text-ink">{alsStunden(beispiel - normaltag)} h Überstunden</b> = {alsStunden(beispiel)} h →
@@ -182,13 +185,14 @@ function MarkierenKarte() {
         )}
       </p>
 
-      {(meldung || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : meldung?.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>
+      {(meldung?.art === 'fehler' || speichert) && (
+        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
           {speichert ? 'Speichert …' : meldung?.text}
         </p>
       )}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0028 fehlt) — bis dahin wird jede Überstunde gelb.
         </p>
       )}
@@ -230,7 +234,7 @@ function NotizKarte() {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(17_17_19/0.35)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(17_17_19/0.35)]">
           <Mic size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -250,7 +254,7 @@ function NotizKarte() {
         aendern={(v) => void waehlen(v)}
       />
 
-      <p className="rounded-[12px] bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
         {beispiel !== null ? (
           <>
             Beispiel: {alsStunden(normaltag)} h normal + {alsStunden(beispiel - normaltag)} h Überstunden = {alsStunden(beispiel)} h →
@@ -263,13 +267,14 @@ function NotizKarte() {
         )}
       </p>
 
-      {(meldung || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : meldung?.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>
+      {(meldung?.art === 'fehler' || speichert) && (
+        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
           {speichert ? 'Speichert …' : meldung?.text}
         </p>
       )}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0046 fehlt) — bis dahin gilt 9.0 h.
         </p>
       )}
@@ -314,7 +319,7 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_147_15/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_147_15/0.6)]">
           <Sunrise size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -362,19 +367,20 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
         </div>
       </div>
 
-      <p className="rounded-[12px] bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
         Vorgabe im Teamgerät: Vormittag <b className="text-ink">{uhrzeit(a.beginn)}–{uhrzeit(a.mittagVon)}</b>, Nachmittag ab{' '}
         <b className="text-ink">{uhrzeit(a.mittagBis)}</b> (das Ende trägt das Team ein). Mittag {uhrzeit(a.mittagVon)}–{uhrzeit(a.mittagBis)} unbezahlt.
         Bei zwei Baustellen am Tag wählt das Team den Wechsel um {uhrzeit(a.mittagVon)} oder {uhrzeit(a.mittagBis)}.
       </p>
 
-      {(meldung || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : meldung?.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>
+      {(meldung?.art === 'fehler' || speichert) && (
+        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
           {speichert ? 'Speichert …' : meldung?.text}
         </p>
       )}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0047 fehlt) — bis dahin gilt Arbeitsbeginn 7:00, Mittag 12:00–13:00.
         </p>
       )}
@@ -408,7 +414,7 @@ function StandortKarte() {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <MapPin size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -438,13 +444,14 @@ function StandortKarte() {
           />
         </div>
       </div>
-      {(meldung || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : meldung?.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>
+      {(meldung?.art === 'fehler' || speichert) && (
+        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
           {speichert ? 'Speichert …' : meldung?.text}
         </p>
       )}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt den Live-Standort noch nicht (Migration 0067 fehlt) — bis dahin wird nichts geteilt.
         </p>
       )}
@@ -491,7 +498,7 @@ function ZnueniKarte() {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-good text-white shadow-[0_4px_10px_-4px_rgb(31_157_85/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-good text-white shadow-[0_4px_10px_-4px_rgb(31_157_85/0.6)]">
           <Coffee size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -537,7 +544,7 @@ function ZnueniKarte() {
         </div>
       </div>
 
-      <p className="rounded-[12px] bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
         Pause {uhrzeit(z.von)}–{uhrzeit(z.bis)} ({dauer} Min.).{' '}
         {z.immer ? (
           <>Vormittag {uhrzeit(a.beginn)}–{uhrzeit(a.mittagVon)} → <b className="text-ink">{stunden(vormittag - dauer)} h bezahlt</b>. Das Teamgerät zeigt {uhrzeit(a.beginn)}–{uhrzeit(z.von)} und {uhrzeit(z.bis)}–{uhrzeit(a.mittagVon)}.</>
@@ -546,13 +553,14 @@ function ZnueniKarte() {
         )}
       </p>
 
-      {(meldung || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : meldung?.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>
+      {(meldung?.art === 'fehler' || speichert) && (
+        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
           {speichert ? 'Speichert …' : meldung?.text}
         </p>
       )}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0036 fehlt) — bis dahin gilt 9:00–9:30, abgezogen nur auf Knopfdruck.
         </p>
       )}
@@ -587,7 +595,7 @@ function LieferwagenKarte() {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <Truck size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -599,7 +607,7 @@ function LieferwagenKarte() {
         </div>
       </div>
       {rp === null ? (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0036 fehlt) — bis dahin gibt es den Haken beim Melden nicht.
         </p>
       ) : (
@@ -610,11 +618,12 @@ function LieferwagenKarte() {
           aendern={(v) => void waehlen(v)}
         />
       )}
-      {(meldung || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : meldung?.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>
+      {(meldung?.art === 'fehler' || speichert) && (
+        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
           {speichert ? 'Speichert …' : meldung?.text}
         </p>
       )}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
     </section>
   );
 }
@@ -651,7 +660,7 @@ function WerkhofKarte() {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <Warehouse size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -663,10 +672,10 @@ function WerkhofKarte() {
         </div>
       </div>
       {fehlt ? (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">Die Datenbank kennt den Werkhof noch nicht (Migration 0050 fehlt).</p>
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">Die Datenbank kennt den Werkhof noch nicht (Migration 0050 fehlt).</p>
       ) : wert && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-line bg-white px-3 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-mittel border border-line bg-white px-3 py-2.5">
             <span className={'text-sm ' + (wert.adresse ? 'font-medium text-ink' : 'text-ink3')}>{wert.adresse ?? 'Noch nicht erfasst'}</span>
             <button type="button" onClick={() => setOffen(!offen)} className="btn-ghost py-1.5 text-xs">{offen ? 'Schliessen' : wert.adresse ? 'Ändern' : 'Adresse suchen'}</button>
           </div>
@@ -677,7 +686,8 @@ function WerkhofKarte() {
           )}
         </>
       )}
-      {meldung && <p className={'text-sm font-semibold ' + (meldung.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>{meldung.text}</p>}
+      {meldung?.art === 'fehler' && <p className="text-sm font-semibold text-accent-deep">{meldung.text}</p>}
+        <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
     </section>
   );
 }
@@ -735,9 +745,8 @@ function BriefkopfKarte() {
         <button type="button" disabled={speichert} onClick={() => void speichern()} className="cta w-auto px-5 py-2.5 text-sm disabled:opacity-60">
           {speichert ? 'Speichert …' : 'Briefkopf speichern'}
         </button>
-        {meldung && (
-          <span className={'text-sm font-semibold ' + (meldung.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>{meldung.text}</span>
-        )}
+        {meldung?.art === 'fehler' && <span className="text-sm font-semibold text-accent-deep">{meldung.text}</span>}
+        <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       </div>
     </section>
   );
@@ -813,7 +822,7 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <Puzzle size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -827,11 +836,11 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
       </div>
 
       {waehlbar && ausDatenbank === false ? (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt die Zusatzfunktionen noch nicht (Migration 0061 fehlt) — bis dahin sind alle aus.
         </p>
       ) : (
-        <ul className="divide-y divide-line rounded-[12px] border border-line bg-white">
+        <ul className="divide-y divide-line rounded-mittel border border-line bg-white">
           {ZUSATZFUNKTIONEN.filter((f) => waehlbar || stand[f]).map((f) => {
             const an = stand[f];
             const ohneRegie = an && NUR_MIT_REGIE.includes(f) && !mitRegie;
@@ -844,7 +853,7 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
                 </div>
                 {waehlbar ? (
                   <Schalter an={an} aendern={(neu) => void umlegen(f, neu)} text={speichert === f ? '…' : an ? 'ein' : 'aus'}
-                    label={ZUSATZ_TEXTE[f].titel} gesperrt={speichert !== null} />
+                    label={ZUSATZ_TEXTE[f].titel} gesperrt={speichert !== null} klein className="shrink-0" />
                 ) : (
                   <span className="shrink-0 rounded-full bg-good-soft px-2.5 py-1 text-[11px] font-semibold text-good-deep">eingeschaltet</span>
                 )}
@@ -854,7 +863,8 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
         </ul>
       )}
 
-      {meldung && <p className={'text-sm font-semibold ' + (meldung.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>{meldung.text}</p>}
+      {meldung?.art === 'fehler' && <p className="text-sm font-semibold text-accent-deep">{meldung.text}</p>}
+        <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
     </section>
   );
 }
@@ -877,7 +887,7 @@ function SpracheKarte() {
           const aktiv = en === o.wert;
           return (
             <button key={o.label} type="button" onClick={() => { if (!aktiv) englischSetzen(o.wert); }} aria-pressed={aktiv}
-              className={'rounded-[12px] border p-3 text-left transition ' + (aktiv ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface hover:bg-ground')}>
+              className={'rounded-mittel border p-3 text-left transition ' + (aktiv ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface hover:bg-ground')}>
               <span className="flex items-center gap-2 text-sm font-semibold">{aktiv && <span className="hak h-4 w-4" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>}{o.label}</span>
               <span className="mt-1 block text-xs leading-snug text-ink2">{o.text}</span>
             </button>
@@ -922,12 +932,12 @@ export function Einstellungen() {
         weder diese Einstellungen noch diese Daten.
       </p>
       {ohneDatenbank && !fehler && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-2.5 text-sm text-amber-deep lg:col-span-2">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-2.5 text-sm text-amber-deep lg:col-span-2">
           Diese Einstellungen konnten nicht gelesen werden. Entweder fehlt Migration 0019, oder dieser Zugang hängt an
           keiner Firma. Bis dahin gilt, was unten angekreuzt ist, und Umschalten wird abgewiesen.
         </p>
       )}
-      {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-2.5 text-sm text-accent-deep lg:col-span-2">{fehler}</p>}
+      {fehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-2.5 text-sm text-accent-deep lg:col-span-2">{fehler}</p>}
 
       <ArbeitstagKarte geaendert={() => neuZeichnen((n) => n + 1)} />
       {funktion('standort') && <StandortKarte />}
@@ -955,7 +965,7 @@ export function Einstellungen() {
                   disabled={speichert !== null}
                   onClick={() => void setzen(w.feld, o.wert as never)}
                   aria-pressed={aktiv}
-                  className={'rounded-[12px] border p-3 text-left transition disabled:opacity-60 ' + (aktiv ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface hover:bg-ground')}
+                  className={'rounded-mittel border p-3 text-left transition disabled:opacity-60 ' + (aktiv ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface hover:bg-ground')}
                 >
                   <span className="flex items-center gap-2 text-sm font-semibold">
                     {aktiv && <span className="hak h-4 w-4" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>}{o.label}

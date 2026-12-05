@@ -207,7 +207,7 @@ export function Bestaetigung() {
                 <p className="lbl">Fotos von der Baustelle · {daten.fotos.length}</p>
                 <div className="grid grid-cols-3 gap-1.5">
                   {daten.fotos.map((u, i) => (
-                    <a key={i} href={u} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-[8px] border border-line bg-ground">
+                    <a key={i} href={u} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-klein border border-line bg-ground">
                       <img src={u} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" loading="lazy" />
                     </a>
                   ))}

@@ -35,7 +35,7 @@ export function PushKarte({ teamId }: { teamId: string }) {
   }
 
   if (eben) {
-    return <p className="rounded-[14px] bg-good-soft px-4 py-2.5 text-sm font-medium text-good-deep" role="status">✓ Benachrichtigungen an — ab heute 16:00 kommt der Plan für morgen.</p>;
+    return <p className="rounded-gross bg-good-soft px-4 py-2.5 text-sm font-medium text-good-deep" role="status">✓ Benachrichtigungen an — ab heute 16:00 kommt der Plan für morgen.</p>;
   }
   if (!stand || stand === 'an' || stand === 'nicht-moeglich' || aus) return null;
 
@@ -49,13 +49,13 @@ export function PushKarte({ teamId }: { teamId: string }) {
         </div>
       </div>
       {stand === 'iphone-installieren' && (
-        <p className="rounded-[12px] bg-ground px-3.5 py-2.5 text-sm text-ink2">
+        <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-sm text-ink2">
           Auf dem iPhone geht das nur mit Rapporto auf dem Home-Bildschirm: unten auf <Share size={14} className="-mt-0.5 inline" aria-label="Teilen" /> tippen,
           «Zum Home-Bildschirm», dann Rapporto von dort öffnen und hier einschalten.
         </p>
       )}
       {stand === 'blockiert' && (
-        <p className="rounded-[12px] bg-amber-soft px-3.5 py-2.5 text-sm text-amber-deep">
+        <p className="rounded-mittel bg-amber-soft px-3.5 py-2.5 text-sm text-amber-deep">
           Benachrichtigungen sind für Rapporto blockiert. In den Einstellungen des Browsers (Schloss neben der Adresse) erlauben, dann neu laden.
         </p>
       )}

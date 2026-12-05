@@ -14,6 +14,7 @@
  * Nur Regie-Modus (Route in main.tsx) und nur Büro (Datenbank: 0041/0048 + `regierapport_ohne_meldung`, 0071).
  */
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Haken } from '../ui/Schalter';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, ImagePlus, Minus, Plus, Search, Users, X } from 'lucide-react';
 import { Shell } from '../ui/Shell';
@@ -225,7 +226,7 @@ export function RegieErstellen() {
           <h1 className="text-[26px] font-semibold tracking-tight lg:text-[28px]">Regierapport erstellen</h1>
           <p className="mt-1 text-sm text-ink3">Für eine Baustelle und einen Tag — auch wenn das Team keine Regie gemeldet hat.</p>
         </header>
-        {ladeFehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">Konnte nicht laden: {ladeFehler}</p>}
+        {ladeFehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">Konnte nicht laden: {ladeFehler}</p>}
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
           <div className="min-w-0 space-y-5 lg:col-span-7">
@@ -246,7 +247,7 @@ export function RegieErstellen() {
                   <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink3" aria-hidden="true" />
                   <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Strasse, Name oder Kontonummer …" className="field pl-10" aria-label="Baustelle suchen" autoFocus />
                   {treffer.length > 0 && (
-                    <div className="absolute inset-x-0 top-full z-20 mt-1.5 overflow-hidden rounded-[14px] border border-line bg-white shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
+                    <div className="absolute inset-x-0 top-full z-20 mt-1.5 overflow-hidden rounded-gross border border-line bg-white shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
                       {treffer.map((b) => (
                         <button key={b.id} type="button" onClick={() => setzen(b.id, tag)} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm hover:bg-ground">
                           <span className="knr">{b.konto_nr}</span>
@@ -271,7 +272,7 @@ export function RegieErstellen() {
             {gewaehlt && meldungen !== null && (
               <Schritt karte nr={2} titel="Wer war dort?" fertig={!!quelle}>
                 {schonOhneMeldung.length > 0 && (
-                  <p className="rounded-[12px] bg-amber-soft/70 px-3.5 py-2.5 text-sm text-ink">
+                  <p className="rounded-mittel bg-amber-soft/70 px-3.5 py-2.5 text-sm text-ink">
                     {schonOhneMeldung.length === 1 ? 'Für diesen Tag gibt es schon einen Rapport vom Büro:' : `Für diesen Tag gibt es schon ${schonOhneMeldung.length} Rapporte vom Büro:`}{' '}
                     {schonOhneMeldung.map((r, i) => (
                       <span key={r.id}>{i > 0 && ', '}<Link to={`/regie/${r.id}`} className="link">{`${r.nummer ?? 'Regierapport'} · ${STAND[r.status] ?? r.status} ›`}</Link></span>
@@ -286,7 +287,7 @@ export function RegieErstellen() {
                       const rapport = m.regierapport[0];
                       const an = quelle?.art === 'meldung' && quelle.meldung.id === m.id;
                       return (
-                        <div key={m.id} className={'rounded-[12px] border px-3.5 py-3 ' + (an ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface')}>
+                        <div key={m.id} className={'rounded-mittel border px-3.5 py-3 ' + (an ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface')}>
                           <p className="flex items-start gap-2 text-sm">
                             {an && <span className="hak mt-px" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>}
                             <span>
@@ -346,7 +347,7 @@ export function RegieErstellen() {
                 )}
 
                 {zeilen.length > 0 ? (
-                  <div className="divide-y divide-line rounded-[12px] border border-line">
+                  <div className="divide-y divide-line rounded-mittel border border-line">
                     {zeilen.map((z) => (
                       <div key={z.schluessel} className={'flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-2 ' + (z.min === 0 ? 'opacity-60' : '')}>
                         <span className="min-w-[10rem] flex-1">
@@ -356,7 +357,7 @@ export function RegieErstellen() {
                           </span>
                         </span>
                         <span className="flex shrink-0 items-center gap-1.5">
-                          <span className="inline-flex h-8 items-stretch overflow-hidden rounded-[8px] border border-line-strong bg-surface">
+                          <span className="inline-flex h-8 items-stretch overflow-hidden rounded-klein border border-line-strong bg-surface">
                             <button type="button" onClick={() => aendern(z.schluessel, (x) => stundenAendern(x, -SCHRITT_MIN))} disabled={z.min === 0}
                               className="grid w-8 place-items-center text-ink3 hover:bg-surface-2 hover:text-ink disabled:opacity-40" aria-label={`${z.name}: eine Viertelstunde weniger`}><Minus size={13} /></button>
                             <span className="w-px bg-line" aria-hidden="true" />
@@ -444,7 +445,7 @@ export function RegieErstellen() {
                 <p className="mt-1 text-[11px] text-ink3">Lieferwagen, Etappenzuschlag und Materialmiete kommen im Entwurf dazu.</p>
               </section>
               {doppelt.length > 0 && (
-                <section className="rounded-[14px] border border-amber/50 bg-amber-soft/70 px-3.5 py-3 text-sm" role="alert">
+                <section className="rounded-gross border border-amber/50 bg-amber-soft/70 px-3.5 py-3 text-sm" role="alert">
                   <p className="font-semibold text-amber-deep">Achtung: doppelt verrechnen?</p>
                   <p className="mt-1 text-ink2">{doppelt.length === 1 ? 'An diesem Tag gibt es auf dieser Baustelle schon einen Regierapport:' : `An diesem Tag gibt es auf dieser Baustelle schon ${doppelt.length} Regierapporte:`}</p>
                   <ul className="mt-1.5 space-y-1">
@@ -455,13 +456,10 @@ export function RegieErstellen() {
                       </li>
                     ))}
                   </ul>
-                  <label className="mt-2.5 flex items-start gap-2 text-ink">
-                    <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent)]" checked={doppeltOk} onChange={(e) => setDoppeltOk(e.target.checked)} />
-                    <span>Das ist andere Arbeit — trotzdem einen weiteren Rapport erstellen.</span>
-                  </label>
+                  <Haken an={doppeltOk} aendern={setDoppeltOk} className="mt-2.5 items-start [&>.haken]:mt-0.5" text="Das ist andere Arbeit — trotzdem einen weiteren Rapport erstellen." />
                 </section>
               )}
-              {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep" role="alert">Nicht gespeichert: {fehler}</p>}
+              {fehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep" role="alert">Nicht gespeichert: {fehler}</p>}
               <button type="button" className="cta" disabled={speichert || leer || (doppelt.length > 0 && !doppeltOk)} onClick={() => void speichern()}>
                 {speichert ? 'Speichert …' : 'Als Entwurf speichern'}
               </button>

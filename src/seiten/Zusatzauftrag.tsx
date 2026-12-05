@@ -715,7 +715,7 @@ export function Zusatzauftrag() {
 
   /** Text und Adresse anpassen, dann neu senden (vor der Unterschrift). */
   const neuSendenBox = (a: Auftrag, rahmen = 'mx-4 mb-3') => neuSenden?.id === a.id && (
-    <div className={rahmen + ' space-y-2 rounded-[12px] bg-ground p-3'}>
+    <div className={rahmen + ' space-y-2 rounded-mittel bg-ground p-3'}>
       <label className="lbl" htmlFor={`neu-text-${a.id}`}>Text für den Kunden</label>
       <textarea id={`neu-text-${a.id}`} value={neuSenden.text} onChange={(e) => setNeuSenden({ ...neuSenden, text: e.target.value })} rows={3} maxLength={1000} className="field resize-none" />
       <label className="lbl" htmlFor={`neu-mail-${a.id}`}>E-Mail des Kunden</label>
@@ -733,7 +733,7 @@ export function Zusatzauftrag() {
 
   /** Grund wählen: erledigt ohne Regie / anderer Grund. */
   const erledigenBox = (a: Auftrag, rahmen = 'mx-4 mb-3') => erledigen === a.id && (
-    <div className={rahmen + ' space-y-2 rounded-[12px] bg-ground p-3'}>
+    <div className={rahmen + ' space-y-2 rounded-mittel bg-ground p-3'}>
       <p className="text-xs font-semibold">{regie ? 'Warum gibt es keine Regie?' : 'Warum fällt der Auftrag weg?'}</p>
       <div className="grid grid-cols-2 gap-1.5">
         {GRUENDE.map(([code, text]) => (
@@ -816,7 +816,7 @@ export function Zusatzauftrag() {
           {/* ── Neuer Auftrag ─────────────────────────────────────────────── */}
           <section className="card p-5 lg:p-7">
             <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-[10px] bg-surface-3 text-ink">
+              <span className="grid h-10 w-10 place-items-center rounded-mittel bg-surface-3 text-ink">
                 <ClipboardPlus size={19} strokeWidth={2.2} aria-hidden="true" />
               </span>
               <span>
@@ -825,8 +825,8 @@ export function Zusatzauftrag() {
               </span>
             </div>
 
-            <div className="mt-5 grid gap-x-8 gap-y-5 lg:grid-cols-2">
-            <div className="space-y-5">
+            <div className="mt-5 grid gap-x-8 gap-y-5 lg:grid-cols-2 [&>*]:min-w-0">
+            <div className="min-w-0 space-y-5">
             <Schritt nr={1} titel="Baustelle" fertig={!!gewaehlt}>
               {gewaehlt ? (
                 <button
@@ -838,7 +838,7 @@ export function Zusatzauftrag() {
                     <span className="hak" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
                     <span className="min-w-0">
                       <span className="block truncate font-display text-[15px] font-semibold">{gewaehlt.bezeichnung}</span>
-                      <span className="mt-0.5 flex items-center gap-2 text-xs text-ink3"><span className="knr">{gewaehlt.konto_nr}</span>{gewaehlt.kunde?.name}</span>
+                      <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-ink3"><span className="knr">{gewaehlt.konto_nr}</span><span className="min-w-0 truncate">{gewaehlt.kunde?.name}</span></span>
                     </span>
                   </span>
                   <span className="aendern">Ändern</span>
@@ -848,7 +848,7 @@ export function Zusatzauftrag() {
                   <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink3" aria-hidden="true" />
                   <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Strasse, Name oder Kontonummer …" className="field pl-10" />
                   {treffer.length > 0 && (
-                    <div className="absolute inset-x-0 top-full z-20 mt-1.5 overflow-hidden rounded-[14px] border border-line bg-white shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
+                    <div className="absolute inset-x-0 top-full z-20 mt-1.5 overflow-hidden rounded-gross border border-line bg-white shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
                       {treffer.map((b) => (
                         <button key={b.id} type="button" onClick={() => setGewaehlt(b)} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm hover:bg-ground">
                           <span className="knr">{b.konto_nr}</span>
@@ -873,13 +873,13 @@ export function Zusatzauftrag() {
                 </button>
               )}
               <input id="besteller" value={besteller} onChange={(e) => setBesteller(e.target.value)} placeholder="z. B. M. Huber, Bauleitung" className="field" />
-              <div className="mt-2 grid grid-cols-3 gap-0.5 rounded-[10px] bg-surface-3 p-[3px]" role="group" aria-label="Wie bestellt">
+              <div className="mt-2 grid grid-cols-3 gap-0.5 rounded-mittel bg-surface-3 p-[3px]" role="group" aria-label="Wie bestellt">
                 {KANAELE.map(([wert, label]) => {
                   const Icon = KANAL_ICON[wert];
                   const an = kanal === wert;
                   return (
                     <button key={wert} type="button" onClick={() => setKanal(wert)} aria-pressed={an}
-                      className={'flex h-10 items-center justify-center gap-1.5 rounded-[7px] text-xs font-medium transition sm:h-[34px] ' + (an ? 'fett-ohne-sprung bg-white text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1),0_0_0_0.5px_rgb(20_20_19/0.08)]' : 'text-ink2 hover:text-ink')}>
+                      className={'flex h-11 items-center justify-center gap-1.5 rounded-klein text-xs font-medium transition sm:h-[34px] ' + (an ? 'fett-ohne-sprung bg-white text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1),0_0_0_0.5px_rgb(20_20_19/0.08)]' : 'text-ink2 hover:text-ink')}>
                       <Icon size={14} aria-hidden="true" />{label}
                     </button>
                   );
@@ -915,12 +915,12 @@ export function Zusatzauftrag() {
             {/* Nachtrag (0063): der Kunde unterschreibt, bevor gearbeitet wird — kein Preis */}
             {mitNachtrag && (
               <Schritt nr={5} titel="Unterschrift vom Kunden">
-                <div className="grid grid-cols-2 gap-0.5 rounded-[10px] bg-surface-3 p-[3px]" role="group" aria-label="Unterschrift vom Kunden">
+                <div className="grid grid-cols-2 gap-0.5 rounded-mittel bg-surface-3 p-[3px]" role="group" aria-label="Unterschrift vom Kunden">
                   {([[true, 'Ja, vor der Arbeit'], [false, 'Nein, nur erfassen']] as const).map(([wert, label]) => {
                     const an = alsNachtrag === wert;
                     return (
                       <button key={label} type="button" onClick={() => { setAlsNachtrag(wert); setFehler(''); }} aria-pressed={an}
-                        className={'h-10 rounded-[7px] text-xs font-medium transition sm:h-[34px] ' + (an ? 'fett-ohne-sprung bg-white text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1),0_0_0_0.5px_rgb(20_20_19/0.08)]' : 'text-ink2 hover:text-ink')}>
+                        className={'h-11 rounded-klein text-xs font-medium transition sm:h-[34px] ' + (an ? 'fett-ohne-sprung bg-white text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1),0_0_0_0.5px_rgb(20_20_19/0.08)]' : 'text-ink2 hover:text-ink')}>
                         {label}
                       </button>
                     );
@@ -967,7 +967,7 @@ export function Zusatzauftrag() {
               <div className="flex flex-col gap-2 sm:items-end">
                 {fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>}
                 {rueckmeldung?.art === 'wartet' && (
-                  <p role="status" className="rounded-[12px] bg-amber-soft px-3 py-2 text-sm font-semibold text-amber-deep">{rueckmeldung.text}</p>
+                  <p role="status" className="rounded-mittel bg-amber-soft px-3 py-2 text-sm font-semibold text-amber-deep">{rueckmeldung.text}</p>
                 )}
                 <button type="button" onClick={() => void speichern()} disabled={speichert} className={'cta disabled:opacity-60 sm:w-auto sm:px-10 ' + (rueckmeldung?.art === 'gesendet' ? 'cta-good' : '')}>
                   {speichert ? (nachtragJetzt ? 'Sendet …' : 'Speichert …') : rueckmeldung?.art === 'gesendet' ? rueckmeldung.text : nachtragJetzt ? 'Nachtrag senden' : 'Auftrag speichern'}
@@ -990,7 +990,7 @@ export function Zusatzauftrag() {
               <p className="text-xs text-ink3">{regie ? 'Der Stand ergibt sich aus Meldung und Regierapport.' : 'Abhaken, sobald die Arbeit gemacht und in SORBA rapportiert ist.'}</p>
             </div>
 
-            {listeFehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">{listeFehler}</p>}
+            {listeFehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">{listeFehler}</p>}
             {zeigeErledigte && erledigte.length >= ERLEDIGT_ANZAHL && <p className="text-xs text-ink3">Die letzten {ERLEDIGT_ANZAHL} erledigten Aufträge.</p>}
 
             <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
@@ -998,7 +998,7 @@ export function Zusatzauftrag() {
               const p = e.payload as LokalPayload;
               const b = baustellen.find((x) => x.id === p.baustelle_id);
               return (
-                <div key={e.client_uuid} className="rounded-[18px] border border-dashed border-amber/50 bg-white p-4">
+                <div key={e.client_uuid} className="rounded-gross border border-dashed border-amber/50 bg-white p-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-[15px] font-semibold">{b?.bezeichnung ?? b?.konto_nr ?? 'Baustelle'}</span>
                     <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-deep"><CloudOff size={13} aria-hidden="true" />wartet auf Netz</span>
@@ -1025,7 +1025,7 @@ export function Zusatzauftrag() {
               const standText = a.stand === 'wartet_unterschrift' && a.nachtrag_stand === 'entwurf' ? 'noch nicht gesendet'
                 : !regie && a.stand === 'erledigt_ohne_regie' ? 'erledigt' : (STAND_LABEL[a.stand] ?? a.stand);
               return (
-                <article key={a.id} id={`auftrag-${a.id}`} className={'overflow-hidden rounded-[14px] border bg-white ' + (a.ohne_meldung || a.stand === 'abgelehnt' ? 'border-amber/50' : 'border-line') + (hervor === a.id ? ' ring-2 ring-ink/20' : '')}>
+                <article key={a.id} id={`auftrag-${a.id}`} className={'overflow-hidden rounded-gross border bg-white ' + (a.ohne_meldung || a.stand === 'abgelehnt' ? 'border-amber/50' : 'border-line') + (hervor === a.id ? ' ring-2 ring-ink/20' : '')}>
                   <div className="flex gap-4 p-4">
                     <DatumKachel iso={a.geplant_fuer} heuteIso={heuteIso} warn={a.ohne_meldung} />
                     <div className="min-w-0 flex-1">
@@ -1085,7 +1085,7 @@ export const TAETIGKEIT_ICON: Record<string, LucideIcon> = {
 export function NachtragStand({ a, n }: { a: Auftrag; n: NachtragInfo | undefined }) {
   if (a.stand === 'abgelehnt') {
     return (
-      <div className="mt-2.5 rounded-[12px] bg-amber-soft px-3 py-2 text-xs text-amber-deep">
+      <div className="mt-2.5 rounded-mittel bg-amber-soft px-3 py-2 text-xs text-amber-deep">
         <p className="font-semibold">Kunde: «Nicht so — bitte melden»{n?.abgelehnt_am ? ` · ${zeitCh(n.abgelehnt_am)} Uhr` : ''}</p>
         {n?.ablehnung_text && <p className="mt-0.5 whitespace-pre-line">«{n.ablehnung_text}»</p>}
         <p className="mt-0.5">Kunde anrufen, Text anpassen und neu senden.</p>
@@ -1106,14 +1106,14 @@ export function NachtragStand({ a, n }: { a: Auftrag; n: NachtragInfo | undefine
 /** Geplanter Tag als kleines Kalenderblatt — heute rot, verpasst bernstein, ohne Datum ein Strich. */
 function DatumKachel({ iso, heuteIso, warn }: { iso: string | null; heuteIso: string; warn: boolean }) {
   if (!iso) {
-    return <span className="grid h-14 w-14 shrink-0 place-items-center rounded-[14px] bg-surface-2 text-xs text-ink3" aria-label="ohne Datum">—</span>;
+    return <span className="grid h-14 w-14 shrink-0 place-items-center rounded-gross bg-surface-2 text-xs text-ink3" aria-label="ohne Datum">—</span>;
   }
   const d = ausIso(iso);
   const tage = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   const heute = iso === heuteIso;
   const stil = warn ? 'bg-amber-soft text-amber-deep ring-amber/40' : heute ? 'bg-accent-soft text-accent-deep ring-accent/30' : 'bg-white text-ink ring-ink/10';
   return (
-    <span className={'flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-[14px] ring-1 ' + stil}>
+    <span className={'flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-gross ring-1 ' + stil}>
       <span className="text-[10px] font-semibold uppercase tracking-wide opacity-80">{heute ? 'heute' : tage[d.getDay()]}</span>
       <span className="font-display text-[17px] font-semibold leading-tight tabular-nums">{d.getDate()}.{d.getMonth() + 1}.</span>
     </span>

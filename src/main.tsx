@@ -236,7 +236,7 @@ function OhneFirma({ stand }: { stand: 'inaktiv' | 'ohne_firma' }) {
           </>
         )}
         {offen !== null && (
-          <p className="rounded-[10px] bg-amber-soft px-3 py-2 text-sm text-amber-deep">
+          <p className="rounded-mittel bg-amber-soft px-3 py-2 text-sm text-amber-deep">
             Noch {offen} Meldung{offen === 1 ? '' : 'en'} nicht gesendet — trotzdem abmelden? Sie bleiben auf diesem Gerät und gehen raus, sobald die Firma hier wieder angemeldet ist.
           </p>
         )}

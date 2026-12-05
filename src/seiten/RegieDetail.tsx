@@ -692,11 +692,11 @@ export function RegieDetail() {
                             onBlur={() => void betragSetzen(p, betragEdit.text)}
                             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setBetragEdit(null); }}
                             aria-label={`Betrag ${p.bezeichnung} in Franken`}
-                            className="h-8 w-28 rounded-[10px] border border-steel/50 bg-surface px-2 text-right font-mono text-sm tabular-nums outline-none ring-2 ring-steel/15"
+                            className="h-8 w-28 rounded-mittel border border-steel/50 bg-surface px-2 text-right font-mono text-sm tabular-nums outline-none ring-2 ring-steel/15"
                           />
                         ) : (
                           <button type="button" disabled={arbeitet} onClick={() => setBetragEdit({ id: p.id, text: (p.betrag_rappen / 100).toFixed(2) })}
-                            title="Betrag ändern" className="group flex w-28 flex-col items-end rounded-[10px] px-2 py-0.5 text-right transition hover:bg-surface-2">
+                            title="Betrag ändern" className="group flex w-28 flex-col items-end rounded-mittel px-2 py-0.5 text-right transition hover:bg-surface-2">
                             <span className="font-mono tabular-nums underline decoration-line-strong decoration-dotted underline-offset-4 group-hover:decoration-ink3">{formatChf(p.betrag_rappen)}</span>
                             {!FIXE_POSITIONEN.has(p.tarif_code) && p.betrag_rappen !== positionBetrag({ code: p.tarif_code, bezeichnung: p.bezeichnung, mengeHundertstel: p.menge_hundertstel, ansatzRappen: p.ansatz_rappen })
                               && <span className="text-[10.5px] text-ink3">angepasst</span>}
@@ -791,7 +791,7 @@ export function RegieDetail() {
               <section className="card space-y-4">
                 <p className="text-[15px] font-semibold">An die Bauleitung senden</p>
                 <div>
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-ground px-3.5 py-3">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-mittel bg-ground px-3.5 py-3">
                     <span className="text-sm text-ink2">Die Mail nimmt automatisch ein PDF des Rapports mit.</span>
                     <span className="flex shrink-0 items-center gap-3">{pdfFertig}<button type="button" className="btn-ghost shrink-0" disabled={pdfLaeuft} onClick={() => void pdfAnsehen()}>{pdfLaeuft ? 'Erstellt …' : 'PDF ansehen'}</button></span>
                   </div>
@@ -805,7 +805,7 @@ export function RegieDetail() {
                       </label>
                     </p>
                   ) : (
-                    <label className="block cursor-pointer rounded-[10px] border border-dashed border-line-strong px-3.5 py-3 text-center text-sm text-ink3 hover:border-ink3">
+                    <label className="block cursor-pointer rounded-mittel border border-dashed border-line-strong px-3.5 py-3 text-center text-sm text-ink3 hover:border-ink3">
                       Datei wählen
                       <input type="file" className="hidden" onChange={(e) => void anhangWaehlen(e)} />
                     </label>
@@ -839,7 +839,7 @@ export function RegieDetail() {
                     Entwurf verwerfen
                   </button>
                 ) : (
-                  <div className="rounded-[10px] border border-accent/40 bg-accent-soft p-3 text-sm">
+                  <div className="rounded-mittel border border-accent/40 bg-accent-soft p-3 text-sm">
                     <p>Diesen Entwurf löschen? Die Meldung des Teams bleibt bestehen, du kannst später wieder einen Rapport daraus machen.</p>
                     <div className="mt-2 grid grid-cols-2 gap-2">
                       <button type="button" className="btn-ghost" onClick={() => setVerwerfenFrage(false)}>Behalten</button>
@@ -854,7 +854,7 @@ export function RegieDetail() {
               {rapport.status === 'bestaetigt' && unterschrift && (
                 <section className="card space-y-3" aria-labelledby="unterschrift-titel">
                   <p id="unterschrift-titel" className="lbl mb-0">Unterschrift der Bauleitung</p>
-                  <div className="rounded-[12px] border border-line bg-surface px-4 pb-3 pt-2">
+                  <div className="rounded-mittel border border-line bg-surface px-4 pb-3 pt-2">
                     {unterschrift.url
                       ? <img src={unterschrift.url} alt={`Unterschrift von ${unterschrift.von}`} className="mx-auto block h-24 w-auto max-w-full object-contain" />
                       : <p className="py-6 text-center text-xs text-ink3">Bild lädt nicht — PDF ansehen.</p>}
@@ -976,7 +976,7 @@ export function RegieDetail() {
                         </div>
                       )}
                       {m.transkript && (
-                        <div className="rounded-[10px] bg-ground px-3 py-2 text-ink2">
+                        <div className="rounded-mittel bg-ground px-3 py-2 text-ink2">
                           <p className="italic">«{m.transkript}»</p>
                           {m.transkript_quelle && (
                             <details className="mt-1 text-xs text-ink3">

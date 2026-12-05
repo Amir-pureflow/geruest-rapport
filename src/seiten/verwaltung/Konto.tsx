@@ -11,6 +11,7 @@
  * Fehlt die Migration, blendet Mitarbeiter.tsx den Abschnitt aus.
  */
 import { useState } from 'react';
+import { Segment } from '../../ui/Segment';
 import { supabase } from '../../lib/supabase';
 import { festeAnsicht } from '../../lib/ansicht';
 import { KeyRound, Copy, Check, RefreshCw } from 'lucide-react';
@@ -32,16 +33,12 @@ function RollenWahl({ wert, onWahl }: { wert: KontoRolle; onWahl: (r: KontoRolle
   const gewaehlt = KONTO_ROLLEN.find((r) => r.key === wert);
   return (
     <div className="space-y-1.5">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Rolle">
-        {kontoRollen(funktion('material')).map((r) => {
+      {/* Wenige Rollen: grauer Schalter mit weissem gewähltem Teil (T-36, statt Chips mit schwarzem Rahmen) */}
+      <Segment label="Rolle" klein wert={wert} aendern={onWahl}
+        optionen={kontoRollen(funktion('material')).map((r) => {
           const darf = darfVergeben(ich, r.key);
-          return (
-            <button key={r.key} type="button" disabled={!darf} onClick={() => onWahl(r.key)} aria-pressed={wert === r.key}
-              title={darf ? r.text : 'Konten fürs Sekretariat legt das Sekretariat an.'}
-              className={'chip px-3 py-1.5 text-xs disabled:opacity-40 ' + (wert === r.key ? 'chip-on' : '')}>{r.titel}</button>
-          );
-        })}
-      </div>
+          return { wert: r.key, text: r.titel, gesperrt: !darf, titel: darf ? r.text : 'Konten fürs Sekretariat legt das Sekretariat an.' };
+        })} />
       {gewaehlt && <p className="text-xs text-ink3">{gewaehlt.text}</p>}
     </div>
   );
@@ -123,11 +120,11 @@ export function Konto({ personId, name, funktion, domain, konto, onGeaendert }: 
   }
 
   return (
-    <div className="space-y-3 rounded-[14px] border border-line px-4 py-3">
+    <div className="space-y-3 rounded-gross border border-line px-4 py-3">
       <p className="flex items-center gap-2 text-sm font-semibold"><KeyRound size={15} className="text-ink3" aria-hidden="true" />Benutzerkonto</p>
 
       {zugang && (
-        <div className="space-y-2 rounded-[10px] bg-surface-2/70 px-3 py-2.5 text-sm">
+        <div className="space-y-2 rounded-mittel bg-surface-2/70 px-3 py-2.5 text-sm">
           <p className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
             <span className="text-ink3">E-Mail</span><span className="break-all font-mono font-semibold">{zugang.email}</span>
             <span className="text-ink3">Passwort</span><span className="font-mono font-semibold">{zugang.passwort}</span>

@@ -181,7 +181,7 @@ export function Tag() {
             heute={tagIso !== heuteIso ? { da: false, los: () => setDatum(new Date()) } : undefined} />
         </header>
 
-        {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">Konnte nicht laden: {fehler}</p>}
+        {fehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">Konnte nicht laden: {fehler}</p>}
 
         {laedt ? <p className="text-sm text-ink3">lädt …</p> : teams.length === 0 ? (
           <p className="text-sm text-ink3">Keine Teams angelegt — Verwaltung → Teams.</p>
@@ -298,7 +298,7 @@ export function Tag() {
                               const m = ms.find((x) => x.id === a.id);
                               const fremd = m?.transkript_sprache && m.transkript_sprache !== 'de';
                               return (
-                                <div key={a.id} className="flex items-start gap-3.5 rounded-[14px] border border-amber/35 bg-white px-3 py-2.5 text-[13px] leading-[1.45]">
+                                <div key={a.id} className="flex items-start gap-3.5 rounded-gross border border-amber/35 bg-white px-3 py-2.5 text-[13px] leading-[1.45]">
                                   <div className="min-w-0 flex-1">
                                     <p className="mb-0.5 text-[11.5px] text-ink3">{abwText(a.typ)} · {stunden(a.min)} h{a.wer ? ` · ${WER[a.wer] ?? a.wer}` : ''}</p>
                                     {a.transkript

@@ -157,7 +157,7 @@ export function Unterschrift({ beschriftung = 'Unterschrift', hinweis, onChange,
 
   const leer = stand === 'leer';
   return (
-    <div role="group" aria-labelledby={`${kennung}-titel`} className="space-y-1.5">
+    <div role="group" aria-labelledby={`${kennung}-titel`} className="space-y-1.5 select-none [-webkit-touch-callout:none]">
       <div className="flex items-center justify-between gap-3">
         <p id={`${kennung}-titel`} className="lbl mb-0">{beschriftung}</p>
         <button
@@ -173,7 +173,7 @@ export function Unterschrift({ beschriftung = 'Unterschrift', hinweis, onChange,
       <div
         ref={rahmen}
         className={
-          'relative overflow-hidden rounded-[14px] border bg-surface transition-colors ' +
+          'relative overflow-hidden rounded-gross border bg-surface transition-colors ' +
           (stand === 'gueltig' ? 'border-good/60' : stand === 'zu_kurz' ? 'border-amber' : 'border-line-strong')
         }
         style={{ height: hoehe }}

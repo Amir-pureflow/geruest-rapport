@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Meldung } from '../ui/Meldung';
 import { gemerkt, merken } from '../lib/merker';
 import * as Doppelt from '../lib/doppelt';
 import { useSearchParams } from 'react-router-dom';
@@ -318,12 +319,6 @@ export function Planung() {
   // Mehrere Leute planen gleichzeitig — wieder sichtbar oder alle 5 Minuten still neu laden
   useAuffrischen(() => laden(true));
 
-  useEffect(() => {
-    if (!rueckmeldung) return;
-    const t = setTimeout(() => setRueckmeldung(null), 3500);
-    return () => clearTimeout(t);
-  }, [rueckmeldung]);
-
   // Feste Mitglieder je Team, Chefmonteur zuerst, dann alphabetisch
   const basis = useMemo(() => {
     const m = new Map<string, string[]>();
@@ -625,7 +620,7 @@ export function Planung() {
               { icon: Archive, titel: 'Vergangene Woche', text: 'Zeigt, wo die Teams wirklich waren — und was anders geplant war.' },
             ].map((s, i) => (
               <div key={s.titel} className="flex min-w-[14rem] flex-1 items-start gap-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]"><s.icon size={17} strokeWidth={2.2} aria-hidden="true" /></span>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]"><s.icon size={17} strokeWidth={2.2} aria-hidden="true" /></span>
                 <span><span className="block text-sm font-semibold text-ink">{i + 1}. {s.titel}</span><span className="block text-xs text-ink3">{s.text}</span></span>
               </div>
             ))}
@@ -667,17 +662,21 @@ export function Planung() {
               {mitVergangenheit && (
                 <>
                   <span className="pl-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink3">Ansicht</span>
-                  <div className="flex max-w-full overflow-x-auto schiene" role="group" aria-label="Ansicht">
+                  {/* Am Handy kurze Namen über die ganze Breite (T-36: «Geplant am … | Wirk…» brach als Liste um) */}
+                  <div className="schiene-handy-voll w-full sm:w-auto">
+                  <div className="flex max-w-full schiene" role="group" aria-label="Ansicht">
                     {([
-                      { wert: 'plan', text: 'Aktueller Plan' },
-                      { wert: 'montag', text: `Geplant am Mo ${kurz(start)}` },
-                      { wert: 'ist', text: 'Wirklich gewesen' },
+                      { wert: 'plan', text: 'Aktueller Plan', kurz: 'Aktuell' },
+                      { wert: 'montag', text: `Geplant am Mo ${kurz(start)}`, kurz: `Mo ${kurz(start)}` },
+                      { wert: 'ist', text: 'Wirklich gewesen', kurz: 'Gewesen' },
                     ] as const).map((o) => (
-                      <button key={o.wert} type="button" aria-pressed={ansicht === o.wert} onClick={() => setAnsicht(o.wert)}
+                      <button key={o.wert} type="button" aria-pressed={ansicht === o.wert} onClick={() => setAnsicht(o.wert)} aria-label={o.text} title={o.text}
                         className={'text-[13px] ' + (ansicht === o.wert ? 'schiene-an' : '')}>
-                        {o.text}
+                        <span className="sm:hidden" aria-hidden="true">{o.kurz}</span>
+                        <span className="max-sm:hidden" aria-hidden="true">{o.text}</span>
                       </button>
                     ))}
+                  </div>
                   </div>
                   <span className="text-xs text-ink3">
                     {ansicht === 'plan' && (status === 'entwurf' ? 'Jederzeit änderbar, bis die Woche vorbei ist.' : 'Der Plan, wie er jetzt steht — mit allen Änderungen.')}
@@ -701,8 +700,9 @@ export function Planung() {
           )}
         </section>
 
-        {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">{fehler}</p>}
-        {rueckmeldung && <p className="rounded-[12px] border border-good/30 bg-good-soft px-4 py-2.5 text-sm font-medium text-good-deep" role="status">{rueckmeldung}</p>}
+        {fehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">{fehler}</p>}
+        {/* Rückmeldung als Toast unten (T-36) — vorher ein grünes Band, das den Plan nach unten schob */}
+        <Meldung text={rueckmeldung} weg={() => setRueckmeldung(null)} />
 
         {/* «Zu lösen» nur, wenn es Konflikte gibt */}
         {!laedt && !lesend && teams.length > 0 && endeIso >= heuteIso && (konfliktBloecke.length > 0 || plaene.some((p) => p.bis >= heuteIso)) && (
@@ -820,7 +820,7 @@ export function Planung() {
                       {/* Archiv: was am Montag anders geplant war, gestrichelt unter dem Balken */}
                       {geister.map((g) => (
                         <span key={'g' + g.ab} title={g.text} style={{ gridColumn: tagSpalte(g.ab, g.bis), gridRow: anzSpuren + 1 }}
-                          className="z-[1] mx-1 flex min-w-0 items-center rounded-[8px] border border-dashed border-amber/70 bg-amber-soft/50 px-2 text-[10.5px] font-medium text-amber-deep">
+                          className="z-[1] mx-1 flex min-w-0 items-center rounded-klein border border-dashed border-amber/70 bg-amber-soft/50 px-2 text-[10.5px] font-medium text-amber-deep">
                           <span className="truncate">{g.text}</span>
                         </span>
                       ))}
@@ -832,7 +832,7 @@ export function Planung() {
                           onClick={() => neu(team.id, d)}
                           aria-label={`${team.bezeichnung} am ${lang(d)} planen`}
                           style={{ gridColumn: tagSpalte(i), gridRow: spur + 1 }}
-                          className="group/tag z-[1] mx-1 grid place-items-center rounded-[10px] transition hover:bg-accent-soft/60"
+                          className="group/tag z-[1] mx-1 grid place-items-center rounded-mittel transition hover:bg-accent-soft/60"
                         >
                           <Plus size={15} className="text-accent opacity-0 transition group-hover/tag:opacity-100" aria-hidden="true" />
                         </button>
@@ -867,7 +867,7 @@ export function Planung() {
                             className={
                               'relative z-10 mx-1 flex min-w-0 overflow-hidden border border-line bg-white pr-2 text-left text-ink shadow-[0_1px_2px_rgb(40_30_20/0.05)] transition hover:-translate-y-px hover:shadow-[0_1px_2px_rgb(40_30_20/0.05),0_10px_20px_-12px_rgb(40_30_20/0.35)] ' +
                               (eng ? 'flex-col justify-center gap-px pl-2.5 ' : 'items-center gap-2 pl-3 ') +
-                              (links ? 'rounded-l-[4px]' : 'rounded-l-[10px]') + ' ' + (rechts ? 'rounded-r-[4px]' : 'rounded-r-[10px]') +
+                              (links ? 'rounded-l-[4px]' : 'rounded-l-mittel') + ' ' + (rechts ? 'rounded-r-[4px]' : 'rounded-r-mittel') +
                               (balkenMarkiert ? ' outline-2 outline-offset-2 outline-steel' : '')
                             }
                           >
@@ -900,7 +900,7 @@ export function Planung() {
                       {tage.map((d, i) => {
                         const dIso = iso(d);
                         const gemeldet = istJe.get(`${team.id}|${dIso}`);
-                        const zelle = 'z-[1] mx-1 flex flex-wrap content-center items-center justify-center gap-1 rounded-[8px] border border-transparent px-1 py-1 text-[11px] font-medium tabular-nums transition hover:border-line-strong hover:bg-white';
+                        const zelle = 'z-[1] mx-1 flex flex-wrap content-center items-center justify-center gap-1 rounded-klein border border-transparent px-1 py-1 text-[11px] font-medium tabular-nums transition hover:border-line-strong hover:bg-white';
                         if (lesend && ansicht === 'ist') {
                           const nichts = !gemeldet && geplantAm(team.id, dIso).length > 0 && dIso < heuteIso && !istFrei(d);
                           return (
@@ -1141,7 +1141,7 @@ function ZuLoesen({ liste, heuteIso, naechster, teamName, name, baustelle, artAm
     <section className="card overflow-hidden border-amber/30 p-0" aria-label="Zu lösen">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber/20 bg-gradient-to-br from-[#fffaf0] to-amber-soft/60 px-4 py-3">
         <span className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_119_6/0.6)]"><TriangleAlert size={16} strokeWidth={2.3} aria-hidden="true" /></span>
+          <span className="grid h-8 w-8 place-items-center rounded-mittel bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_119_6/0.6)]"><TriangleAlert size={16} strokeWidth={2.3} aria-hidden="true" /></span>
           <span>
             <span className="block font-display text-[15px] font-semibold text-ink">Zu lösen · {liste.length}</span>
             <span className="block text-[11px] text-ink3">ab heute, in dieser Ansicht — der nächste Tag zuerst</span>
@@ -1194,7 +1194,7 @@ function BaustellenWahl({ baustellen, waehlen, autoFokus = false }: { baustellen
   const q = suche.trim();
   const treffer = q ? baustellenSuchen(baustellen, q, 40) : baustellen.filter((b) => b.status === 'aktiv').slice(0, 40);
   return (
-    <div className="overflow-hidden rounded-[14px] border border-line-strong">
+    <div className="overflow-hidden rounded-gross border border-line-strong">
       <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
         <Search size={15} className="shrink-0 text-ink3" aria-hidden="true" />
         <input ref={ref} value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Name oder Kontonummer …" className="w-full bg-transparent text-sm outline-none placeholder:text-ink3" />
@@ -1404,7 +1404,7 @@ function TagDialog({
                     </span>
                   </>
                 )}
-                <div className={'mb-2 flex items-center justify-between gap-3 rounded-[16px] border border-line bg-white py-2.5 pl-3.5 pr-2.5' + (mitZeit ? ' ml-1' : '')}>
+                <div className={'mb-2 flex items-center justify-between gap-3 rounded-gross border border-line bg-white py-2.5 pl-3.5 pr-2.5' + (mitZeit ? ' ml-1' : '')}>
                   <span className="min-w-0">
                     <span className="flex items-center gap-2"><span className="knr">{p.baustelle?.konto_nr}</span><span className="truncate text-sm font-semibold text-ink">{p.baustelle?.bezeichnung || 'Baustelle'}</span></span>
                     {/* «nur dieser Tag» weg (Konzept 21.11.2026) — nur noch mehrtägige Einsätze nennen ihren Zeitraum */}
@@ -1414,7 +1414,7 @@ function TagDialog({
                       <span className="mt-1 flex items-center gap-1 text-[11.5px] text-ink2"><MapPin size={12} className="text-ink3" aria-hidden="true" />Treffpunkt {TREFFPUNKT_TEXT[p.treffpunkt]}</span>
                     )}
                     {p.hinweis && (
-                      <span className="mt-1.5 flex items-start gap-1.5 rounded-[10px] bg-steel-soft/60 px-2.5 py-1.5 text-[12px] text-ink">
+                      <span className="mt-1.5 flex items-start gap-1.5 rounded-mittel bg-steel-soft/60 px-2.5 py-1.5 text-[12px] text-ink">
                         <MessageSquareText size={13} className="mt-px shrink-0 text-steel" aria-hidden="true" />{p.hinweis}
                       </span>
                     )}
@@ -1422,14 +1422,14 @@ function TagDialog({
                     {p.baustelle && (() => { const x = wetterVon?.(p.baustelle.id); return x ? <WetterZeile w={x.w} gebiet={x.gebiet} /> : null; })()}
                     {/* Einzige Baustelle des Tages, aber Beginn am Nachmittag (21.11.2026) — meist vom Aufteilen übrig */}
                     {geplant.length === 1 && p.beginn_min != null && p.beginn_min >= 12 * 60 && (
-                      <span className="mt-1.5 block rounded-[8px] bg-amber-soft px-2 py-1 text-[11.5px] font-medium text-amber-deep">
+                      <span className="mt-1.5 block rounded-klein bg-amber-soft px-2 py-1 text-[11.5px] font-medium text-amber-deep">
                         Beginn {uhrzeit(p.beginn_min)}, aber die einzige Baustelle an diesem Tag — stimmt die Zeit?
                       </span>
                     )}
                   </span>
                   {(() => { const t = p.von === p.bis ? 'Einsatz ändern' : 'Ganzen Einsatz ändern'; return (
                     <button type="button" onClick={() => onEinsatz(p)} title={t} aria-label={t}
-                      className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-surface-2 text-ink2 transition hover:text-ink">
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-mittel bg-surface-2 text-ink2 transition hover:text-ink">
                       <Pencil size={15} aria-hidden="true" />
                     </button>
                   ); })()}
@@ -1484,9 +1484,9 @@ function TagDialog({
             )}
           </div>
           {einsatzFehlt && (
-            <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">Die Datenbank kennt das Versetzen noch nicht (Migration 0036 fehlt) — die festen Teams gelten.</p>
+            <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">Die Datenbank kennt das Versetzen noch nicht (Migration 0036 fehlt) — die festen Teams gelten.</p>
           )}
-          <ul className="divide-y divide-line rounded-[14px] border border-line">
+          <ul className="divide-y divide-line rounded-gross border border-line">
             {bz.ids.map((id) => {
               const art = abwesend.get(id);
               const dazu = bz.dazu.includes(id);
@@ -1554,7 +1554,7 @@ function TagDialog({
             )}
           </ul>
           {dazuOffen && (
-            <div className="overflow-hidden rounded-[14px] border border-line-strong bg-white">
+            <div className="overflow-hidden rounded-gross border border-line-strong bg-white">
               <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
                 <Search size={15} className="shrink-0 text-ink3" aria-hidden="true" />
                 <input autoFocus value={dazuSuche} onChange={(e) => setDazuSuche(e.target.value)} placeholder="Name suchen …" aria-label="Person suchen"
@@ -1584,7 +1584,7 @@ function TagDialog({
             <Info size={13} className="mt-px shrink-0" aria-hidden="true" />
             Gilt {bereich === 'woche' && mehrTage ? `${tagKurz(d)} bis Freitag (Werktage)` : `nur für ${tagKurz(d)}`} — das feste Team bleibt.
           </p>
-          {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-3.5 py-2.5 text-sm text-accent-deep">{fehler}</p>}
+          {fehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-3.5 py-2.5 text-sm text-accent-deep">{fehler}</p>}
         </section>
       </div>
     </Dialog>
@@ -1626,7 +1626,7 @@ function TeamNeuDialog({ namen, onSchliessen, onGespeichert }: { namen: string[]
         <input className="field" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void anlegen(); }} autoFocus />
       </label>
       <p className="mt-2 text-xs text-ink3">Das Team erscheint sofort in der Planung. Leute kommen über die Tageszeile dazu (nur für die Tage, an denen sie dort sind); fest zuteilen und Chefmonteur bestimmen geht unter Verwaltung → Teams.</p>
-      {fehler && <p className="mt-3 rounded-[12px] border border-accent/40 bg-accent-soft px-3.5 py-2.5 text-sm text-accent-deep">{fehler}</p>}
+      {fehler && <p className="mt-3 rounded-mittel border border-accent/40 bg-accent-soft px-3.5 py-2.5 text-sm text-accent-deep">{fehler}</p>}
     </Dialog>
   );
 }
@@ -1943,7 +1943,7 @@ function EinsatzDialog({
         <div className="space-y-5">
           {/* Serien-Einsatz (0065): Regel in Worten, dann wofür die Änderung gilt — vergangene Tage bleiben, wie sie waren */}
           {istSerie && (
-            <div className="rounded-[18px] border border-line px-4 py-3">
+            <div className="rounded-gross border border-line px-4 py-3">
               <p className="flex items-center gap-2 text-[13.5px] text-ink2">
                 <Repeat size={14} strokeWidth={2.2} className="shrink-0 text-ink3" aria-hidden="true" />
                 <span className="min-w-0"><b className="font-semibold text-ink">Serie</b> · {serie ? regelText(serie) : 'wiederkehrend'}</span>
@@ -1961,7 +1961,7 @@ function EinsatzDialog({
             </div>
           )}
 
-          <div className="rounded-[18px] bg-ground">
+          <div className="rounded-gross bg-ground">
             <div className="flex items-center gap-3 px-4 py-3">
               <span className="w-20 shrink-0 text-[13.5px] font-semibold text-ink3">Team</span>
               <span className="min-w-0 flex-1">
@@ -2050,7 +2050,7 @@ function EinsatzDialog({
                         return (
                           <button key={t} type="button" aria-pressed={an}
                             onClick={() => setWochentage((alt) => (an ? alt.filter((x) => x !== w) : [...alt, w]))}
-                            className={'h-9 rounded-[11px] text-[13px] font-semibold transition ' + (an
+                            className={'h-9 rounded-mittel text-[13px] font-semibold transition ' + (an
                               ? 'bg-steel-soft text-ink shadow-[inset_0_0_0_1.5px_var(--color-steel)]'
                               : 'bg-white shadow-[inset_0_0_0_1px_var(--color-line)] hover:shadow-[inset_0_0_0_1px_var(--color-line-strong)] ' + (w >= 6 ? 'text-ink3' : 'text-ink2'))}>{t}</button>
                         );
@@ -2064,7 +2064,7 @@ function EinsatzDialog({
                   <p className="mt-1 px-1 text-[11px] text-ink3">Pflicht — spätestens {kurzJahr(bisGrenze(von))}</p>
 
                   {/* Vorschau: was genau entsteht. Feiertage und belegte Tage werden angesagt — weglassen entscheidet das Büro */}
-                  <div className="mt-3 rounded-[16px] border border-line bg-white px-4 py-3" aria-live="polite">
+                  <div className="mt-3 rounded-gross border border-line bg-white px-4 py-3" aria-live="polite">
                     {regelHinweis ? (
                       <p className="text-[13.5px] text-ink2">{regelHinweis}</p>
                     ) : (
@@ -2096,7 +2096,7 @@ function EinsatzDialog({
           )}
 
           {folgeKonflikte.length > 0 && (
-            <div className="rounded-[16px] border border-amber/40 bg-amber-soft/60 p-4">
+            <div className="rounded-gross border border-amber/40 bg-amber-soft/60 p-4">
               <p className="font-display text-[15px] font-semibold text-ink">
                 {team?.bezeichnung ?? 'Das Team'} ist an {folgeKonflikte.length === 1 ? 'einem dieser Tage' : `${folgeKonflikte.length} dieser Tage`} schon eingeplant
               </p>
@@ -2133,7 +2133,7 @@ function EinsatzDialog({
           )}
 
           {andere.length > 0 && (
-            <div className="rounded-[16px] border border-amber/40 bg-amber-soft/60 p-4">
+            <div className="rounded-gross border border-amber/40 bg-amber-soft/60 p-4">
               <p className="font-display text-[15px] font-semibold text-ink">
                 {team?.bezeichnung} ist {von === bis ? `am ${tagKurz(ausIso(von))}` : 'in dieser Zeit'} schon eingeplant
               </p>
@@ -2155,7 +2155,7 @@ function EinsatzDialog({
                 ] as const).map(([w, titel, text]) => (
                   <button key={w} type="button" role="radio" aria-checked={doppeltWahl === w} disabled={w === 'zeiten' && felderFehlen}
                     onClick={() => setDoppeltWahl(w)}
-                    className={'flex w-full items-start gap-3 rounded-[12px] bg-white px-3.5 py-2.5 text-left transition disabled:opacity-40 ' + (doppeltWahl === w ? 'shadow-[0_0_0_2px_var(--color-steel)]' : 'shadow-[0_0_0_1px_var(--color-line)] hover:shadow-[0_0_0_1px_var(--color-line-strong)]')}>
+                    className={'flex w-full items-start gap-3 rounded-mittel bg-white px-3.5 py-2.5 text-left transition disabled:opacity-40 ' + (doppeltWahl === w ? 'shadow-[0_0_0_2px_var(--color-steel)]' : 'shadow-[0_0_0_1px_var(--color-line)] hover:shadow-[0_0_0_1px_var(--color-line-strong)]')}>
                     <span className={'mt-0.5 h-4 w-4 shrink-0 rounded-full ' + (doppeltWahl === w ? 'shadow-[inset_0_0_0_5px_var(--color-steel)]' : 'shadow-[inset_0_0_0_2px_#cfcac2]')} aria-hidden="true" />
                     <span>
                       <span className="block text-sm font-semibold text-ink">{titel}</span>
@@ -2203,7 +2203,7 @@ function EinsatzDialog({
             </div>
           )}
 
-          {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-3.5 py-2.5 text-sm text-accent-deep">{fehler}</p>}
+          {fehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-3.5 py-2.5 text-sm text-accent-deep">{fehler}</p>}
         </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
@@ -2219,12 +2219,12 @@ function EinsatzDialog({
             )
           ) : <span />}
           <span className="flex items-center gap-2">
-            <button type="button" className="h-11 rounded-[14px] px-4 text-sm font-semibold text-ink2 hover:bg-surface-2" onClick={onSchliessen}>Abbrechen</button>
+            <button type="button" className="h-11 rounded-gross px-4 text-sm font-semibold text-ink2 hover:bg-surface-2" onClick={onSchliessen}>Abbrechen</button>
             <button
               type="button"
               disabled={!gueltig || speichert}
               onClick={() => void speichern()}
-              className="inline-flex h-11 items-center gap-1.5 rounded-[14px] bg-ink px-5 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_rgb(17_17_19/0.6)] transition hover:bg-ink/90 disabled:opacity-40"
+              className="inline-flex h-11 items-center gap-1.5 rounded-gross bg-ink px-5 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_rgb(17_17_19/0.6)] transition hover:bg-ink/90 disabled:opacity-40"
             >
               {speichert ? 'Speichert …' : folgende ? 'Alle folgenden speichern' : bestehend ? 'Speichern' : neueSerie && serienTageGeplant.length > 0 ? `${serienTageGeplant.length} ${serienTageGeplant.length === 1 ? 'Einsatz' : 'Einsätze'} einplanen` : 'Einplanen'}
             </button>

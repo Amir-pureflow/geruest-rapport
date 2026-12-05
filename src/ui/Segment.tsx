@@ -13,16 +13,20 @@ export function Segment<T extends string | number>({
   label,
   gross = false,
   flach = false,
+  klein = false,
 }: {
-  optionen: { wert: T; text: ReactNode }[];
+  /** `gesperrt`: Teil nicht wählbar (z. B. Rolle, die man nicht vergeben darf); `titel`: Hinweis beim Darüberfahren */
+  optionen: { wert: T; text: ReactNode; gesperrt?: boolean; titel?: string }[];
   wert: T;
   aendern: (w: T) => void;
   label: string;
   gross?: boolean;
   flach?: boolean;
+  /** Niedriger und kleinere Schrift — Filter über Listen (am Handy trotzdem 44 px) */
+  klein?: boolean;
 }) {
   return (
-    <div className={'inline-flex max-w-full schiene' + (flach ? ' schiene-flach' : '')} role="group" aria-label={label}>
+    <div className={'inline-flex max-w-full schiene' + (flach ? ' schiene-flach' : '') + (klein ? ' schiene-klein' : '')} role="group" aria-label={label}>
       {optionen.map((o) => {
         const an = wert === o.wert;
         return (
@@ -30,8 +34,10 @@ export function Segment<T extends string | number>({
             key={String(o.wert)}
             type="button"
             aria-pressed={an}
+            disabled={o.gesperrt}
+            title={o.titel}
             onClick={() => aendern(o.wert)}
-            className={(gross ? 'text-[15px] ' : 'text-[13.5px] ') + (an ? 'schiene-an' : '')}
+            className={(gross ? 'text-[15px] ' : klein ? 'text-xs ' : 'text-[13.5px] ') + (an ? 'schiene-an' : '')}
           >
             {o.text}
           </button>
@@ -45,26 +51,6 @@ export function Segment<T extends string | number>({
 export function SegmentZahl({ n, an }: { n: number; an: boolean }) {
   return (
     <span className={'rounded-full px-[7px] py-px text-[11px] font-semibold tabular-nums ' + (an ? 'bg-surface-3 text-ink' : 'bg-ink/[0.06] text-ink2')}>{n}</span>
-  );
-}
-
-/** Ein/Aus-Schalter mit Text — statt einer nackten Checkbox. */
-export function Schalter({ an, aendern, text, label, gesperrt = false }: {
-  an: boolean;
-  aendern: (an: boolean) => void;
-  text: string;
-  /** Name für Bildschirmleser, wenn `text` allein nicht sagt, was geschaltet wird (z. B. nur «ein»/«aus») */
-  label?: string;
-  /** Während des Speicherns nicht antippbar */
-  gesperrt?: boolean;
-}) {
-  return (
-    <button type="button" role="switch" aria-checked={an} aria-label={label} disabled={gesperrt} onClick={() => aendern(!an)} className="inline-flex items-center gap-2 rounded-full py-1 pr-1 text-xs font-semibold text-ink2 transition hover:text-ink disabled:opacity-60">
-      <span className={'relative h-5 w-9 flex-none rounded-full transition-colors ' + (an ? 'bg-good' : 'bg-ink/15')} aria-hidden="true">
-        <span className={'absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-[0_1px_3px_rgb(17_17_19/0.3)] transition-[left] ' + (an ? 'left-[18px]' : 'left-0.5')} />
-      </span>
-      {text}
-    </button>
   );
 }
 

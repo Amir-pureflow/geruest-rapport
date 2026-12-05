@@ -35,7 +35,7 @@ const ZEICHEN: Record<Zeichen, { icon: LucideIcon; ton: string }> = {
 function ZeichenFeld({ e }: { e: Eintrag }) {
   const z = ZEICHEN[zeichenVon(e)];
   return (
-    <span className={'grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] ' + z.ton} aria-hidden="true">
+    <span className={'grid h-[34px] w-[34px] shrink-0 place-items-center rounded-mittel ' + z.ton} aria-hidden="true">
       <z.icon size={17} strokeWidth={1.8} />
     </span>
   );
@@ -112,7 +112,7 @@ function Vorschau({ e, heuteIso, jetzt, onZiel, erledigenGeht }: { e: Eintrag | 
           <h2 className="text-[19px] font-semibold leading-[normal] tracking-[-0.01em] text-ink">{t.titel}</h2>
         </div>
       </div>
-      <div className="rounded-[16px] bg-white px-[22px] py-5 shadow-[0_1px_2px_rgb(17_17_19/0.04),0_14px_32px_-18px_rgb(17_17_19/0.22)]">
+      <div className="rounded-gross bg-white px-[22px] py-5 shadow-[0_1px_2px_rgb(17_17_19/0.04),0_14px_32px_-18px_rgb(17_17_19/0.22)]">
         {v.kopf && <p className="mb-1.5 text-[12px] text-ink3">{v.kopf}</p>}
         {v.zeilen.length > 0
           ? <div className="space-y-1 text-[15px] leading-[1.55] text-ink" {...bleibt}>{v.zeilen.map((z, i) => <p key={i}>{z}</p>)}</div>
@@ -125,13 +125,13 @@ function Vorschau({ e, heuteIso, jetzt, onZiel, erledigenGeht }: { e: Eintrag | 
       </div>
       <div className={'flex flex-wrap items-center ' + (erledigenGeht ? 'gap-2' : 'gap-4')}>
         <button type="button" onClick={() => onZiel(t.ziel)}
-          className="cta !inline-block !w-auto shrink-0 whitespace-nowrap !rounded-[12px] !px-[18px] !py-[10px] !text-[13.5px] !tracking-normal ![background:var(--color-accent)] !shadow-none hover:!shadow-[0_10px_22px_-10px_rgb(224_48_30/0.6)]">
+          className="cta !inline-block !w-auto shrink-0 whitespace-nowrap !rounded-mittel !px-[18px] !py-[10px] !text-[13.5px] !tracking-normal ![background:var(--color-accent)] !shadow-none hover:!shadow-[0_10px_22px_-10px_rgb(224_48_30/0.6)]">
           {naechsterSchritt(e)}
         </button>
         {erledigenGeht && kannErledigen(e) ? (
           // Konzept A: weisser Knopf mit feinem Rand neben dem roten (T-24, 0068)
           <button type="button" onClick={() => alsErledigt([e.id])}
-            className="shrink-0 whitespace-nowrap rounded-[12px] border border-line bg-white px-[14px] py-[10px] text-[13.5px] leading-[normal] text-ink2 transition-colors hover:border-line-strong hover:text-ink">
+            className="shrink-0 whitespace-nowrap rounded-mittel border border-line bg-white px-[14px] py-[10px] text-[13.5px] leading-[normal] text-ink2 transition-colors hover:border-line-strong hover:text-ink">
             Als erledigt markieren
           </button>
         ) : (
@@ -223,7 +223,7 @@ export function Posteingang() {
       </div>
 
       {p.fehler && (
-        <p className="mx-[18px] my-2 rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="status">
+        <p className="mx-[18px] my-2 rounded-mittel border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="status">
           {navigator.onLine ? 'Posteingang konnte gerade nicht geladen werden.' : 'Ohne Netz — gezeigt wird der letzte Stand.'}
         </p>
       )}
@@ -247,7 +247,7 @@ export function Posteingang() {
     </>
   );
 
-  const flaeche = 'overflow-hidden rounded-[14px] leading-[normal] shadow-[0_30px_60px_-30px_rgb(17_17_19/0.35)]';
+  const flaeche = 'overflow-hidden rounded-gross leading-[normal] shadow-[0_30px_60px_-30px_rgb(17_17_19/0.35)]';
   return (
     <Shell schmal={!zweiSpalten} breit={zweiSpalten}>
       {zweiSpalten ? (

@@ -109,7 +109,7 @@ export function RegieVorschau() {
                 Team meldet: <strong>{nurUeber || !meldung.abweichung_typ ? 'Überstunden (nur die Mehrzeit wird vorgerechnet)' : ABWEICHUNG_TEXT[meldung.abweichung_typ ?? ''] ?? '—'}</strong>
                 {meldung.wer_hats_gewollt && <> · {WER_TEXT[meldung.wer_hats_gewollt] ?? meldung.wer_hats_gewollt}</>}
               </p>
-              {meldung.transkript && <p className="rounded-[10px] bg-ground px-3 py-2 italic text-ink2">«{meldung.transkript}»</p>}
+              {meldung.transkript && <p className="rounded-mittel bg-ground px-3 py-2 italic text-ink2">«{meldung.transkript}»</p>}
               {meldung.foto.length > 0 && <FotoGalerie pfade={meldung.foto.map((f) => f.pfad)} klein />}
             </section>
 

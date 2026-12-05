@@ -70,7 +70,7 @@ export function Auswahl({
   const knopf = art === 'zeile'
     ? 'flex w-full items-center gap-2.5 bg-transparent py-0 text-left text-[15px] font-semibold text-ink outline-none'
     : art === 'pille'
-    ? 'inline-flex max-w-full items-center gap-2 rounded-[8px] border bg-white py-2 pl-3 pr-2.5 text-xs font-semibold text-ink shadow-[0_1px_2px_rgb(20_20_19/0.04)] transition ' + (offen ? 'border-accent shadow-[0_0_0_3px_rgb(224_48_30/0.14)]' : 'border-line-strong hover:border-[#c9c5be]')
+    ? 'inline-flex max-w-full items-center gap-2 rounded-klein border bg-white py-2 pl-3 pr-2.5 text-xs font-semibold text-ink shadow-[0_1px_2px_rgb(20_20_19/0.04)] transition ' + (offen ? 'border-accent shadow-[0_0_0_3px_rgb(224_48_30/0.14)]' : 'border-line-strong hover:border-[#c9c5be]')
     : 'field flex items-center gap-2.5 text-left ' + (gewaehlt?.vorne ? 'py-[0.55rem] ' : '') + (offen ? 'field-offen' : '');
 
   return (
@@ -94,7 +94,7 @@ export function Auswahl({
       </button>
 
       {offen && (
-        <div ref={panel} className={'absolute top-full z-30 mt-1.5 overflow-hidden rounded-[14px] border border-line-strong bg-surface shadow-[0_18px_40px_-18px_rgb(17_17_19/0.35)] ' + (art === 'pille' ? (rechtsbuendig ? 'right-0' : 'left-0') + ' w-[min(300px,85vw)]' : 'inset-x-0')}>
+        <div ref={panel} className={'absolute top-full z-30 mt-1.5 overflow-hidden rounded-gross border border-line-strong bg-surface shadow-[0_18px_40px_-18px_rgb(17_17_19/0.35)] ' + (art === 'pille' ? (rechtsbuendig ? 'right-0' : 'left-0') + ' w-[min(300px,85vw)]' : 'inset-x-0')}>
           {mitSuche && (
             <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
               <Search size={15} className="shrink-0 text-ink3" aria-hidden="true" />
