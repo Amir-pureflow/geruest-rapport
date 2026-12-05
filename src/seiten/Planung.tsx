@@ -606,7 +606,7 @@ export function Planung() {
               type="button"
               onClick={() => neu(teams[0]?.id ?? '', new Date(Math.max(Date.now(), start.getTime())))}
               disabled={teams.length === 0}
-              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-[#ff6d4c] via-accent to-[#9c1409] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_-10px_rgb(224_48_30/0.7),inset_0_1px_0_rgb(255_255_255/0.3)] transition hover:-translate-y-px disabled:opacity-60"
+              className="cta inline-flex w-auto items-center gap-2 px-5 py-2.5 text-sm disabled:opacity-60"
             >
               <Plus size={16} strokeWidth={2.6} aria-hidden="true" /> Einsatz planen
             </button>
@@ -614,14 +614,14 @@ export function Planung() {
         </header>
 
         {hilfeOffen && (
-          <section className="card flex flex-wrap items-start gap-x-6 gap-y-3 border-steel/15 bg-gradient-to-br from-white to-[#eef4fc] py-4">
+          <section className="card flex flex-wrap items-start gap-x-6 gap-y-3 py-4">
             {[
               { icon: CalendarPlus, titel: 'Freies Feld antippen', text: 'Einsatz planen: Team, Baustelle, wie lange.' },
               { icon: MousePointerClick, titel: 'Tag antippen', text: 'Leute versetzen, dazunehmen, Baustelle nur für diesen Tag ändern.' },
               { icon: Archive, titel: 'Vergangene Woche', text: 'Zeigt, wo die Teams wirklich waren — und was anders geplant war.' },
             ].map((s, i) => (
               <div key={s.titel} className="flex min-w-[14rem] flex-1 items-start gap-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]"><s.icon size={17} strokeWidth={2.2} aria-hidden="true" /></span>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-mittel bg-surface-3 text-ink"><s.icon size={17} strokeWidth={2.2} aria-hidden="true" /></span>
                 <span><span className="block text-sm font-semibold text-ink">{i + 1}. {s.titel}</span><span className="block text-xs text-ink3">{s.text}</span></span>
               </div>
             ))}
@@ -1141,10 +1141,12 @@ function ZuLoesen({ liste, heuteIso, naechster, teamName, name, baustelle, artAm
   };
   const sichtbar = alle ? liste : liste.slice(0, ANZAHL);
   return (
-    <section className="card overflow-hidden border-amber/30 p-0" aria-label="Zu lösen">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber/20 bg-gradient-to-br from-[#fffaf0] to-amber-soft/60 px-4 py-3">
-        <span className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-mittel bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_119_6/0.6)]"><TriangleAlert size={16} strokeWidth={2.3} aria-hidden="true" /></span>
+    // Wie der Baustein Hinweis (T-37): weisse Karte mit Linie, nur das Symbol bernstein; je Zeile ein Zweitknopf und
+    // Text-Knöpfe — kein zweiter roter Hauptknopf neben «Einsatz planen»
+    <section className="card overflow-hidden p-0" aria-label="Zu lösen">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <span className="flex items-center gap-3">
+          <TriangleAlert size={18} strokeWidth={2} className="shrink-0 text-amber" aria-hidden="true" />
           <span>
             <span className="block font-display text-[15px] font-semibold text-ink">Zu lösen · {liste.length}</span>
             <span className="block text-[11px] text-ink3">ab heute, in dieser Ansicht — der nächste Tag zuerst</span>
@@ -1170,7 +1172,7 @@ function ZuLoesen({ liste, heuteIso, naechster, teamName, name, baustelle, artAm
               <span className="flex shrink-0 flex-wrap gap-1.5">
                 {z.knoepfe.map((b) => (
                   <button key={b.text} type="button" onClick={b.aktion} title={b.titel}
-                    className={'rounded-full px-3 py-1.5 text-xs font-semibold transition ' + (b.haupt ? 'bg-accent text-white shadow-[0_6px_14px_-8px_rgb(224_48_30/0.7)] hover:-translate-y-px' : 'border border-ink/10 bg-white text-ink2 hover:text-ink')}>
+                    className={b.haupt ? 'btn-ghost text-xs' : 'tbtn px-1.5 py-1.5 text-xs'}>
                     {b.text}
                   </button>
                 ))}

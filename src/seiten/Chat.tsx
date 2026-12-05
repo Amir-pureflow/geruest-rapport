@@ -31,13 +31,14 @@ import { useAnsicht, type Ansicht } from '../lib/ansicht';
 import { zugang } from '../lib/zugang';
 import { fotoVerkleinern } from '../lib/foto';
 import { addTage, iso } from '../lib/datum';
+import { teamKurz, teamTon } from '../lib/teamStil';
 import { chatDateiLesen, chatNochmals, enqueueChat, flushNachSupabase, wartendeChat, warteschlangeBeobachten, type ChatPayload } from '../lib/db';
 import { posteingangLaden } from '../lib/posteingang';
 import { vorratLesen, vorratSchreiben } from '../lib/vorrat';
 import {
   absenderText, bildLinks, chatPfad, dateiPruefen, eingeplantLaden, eingeplantText, endung, filterZahlen, fotosAus, gekuerzt,
   gelesenSetzen, groesseText, heuteChip, tagText, istBild, istEigene, kuerzelVon, listeGruppieren, listenZeit, nachTagen,
-  nachrichtenLaden, SCHNELL_ANTWORTEN, SCHNELL_ANTWORTEN_BUERO, spaeterGesendet, titelAusName, tonVon, uebersichtLaden,
+  nachrichtenLaden, SCHNELL_ANTWORTEN, SCHNELL_ANTWORTEN_BUERO, spaeterGesendet, titelAusName, uebersichtLaden,
   uhr, unterlageAblegen, unterlageAusblenden, unterlagenLaden, useChatLive, vorschauText, zurueckziehbar, zurueckziehen,
   zusammenfuehren, MAX_BYTES, type ChatNachricht, type ChatZeile, type Eingeplant, type Ich, type ListenFilter, type Unterlage,
 } from '../lib/chat';
@@ -99,14 +100,16 @@ function Titelchen({ children, className = '' }: { children: ReactNode; classNam
   return <h2 className={'text-[11px] font-semibold uppercase leading-[1.5] tracking-[0.06em] text-ink3 ' + className}>{children}</h2>;
 }
 
-// Farben wie im Konzept B (Amir 04.12.2026: «genau gleich wie das Konzept») — dieselbe Baustelle sieht immer gleich aus
-const TOENE = ['#2b6cb0', '#1f9d55', '#d9930f', '#7c5cc4', '#e0301e', '#0e8a8a'];
-
-function Kuerzel({ text, schluessel, leise = false, klein = false }: { text: string; schluessel: string; leise?: boolean; klein?: boolean }) {
+/**
+ * Kürzel vor Baustelle oder Team. Baustellen neutral grau (T-37, Stil A: Baustellenfarben gibt es nur in der Planung);
+ * ein Team trägt seine Farbe aus derselben Quelle wie die Karte (`teamTon`/`teamKurz`, lib/teamStil.ts) — «T3» ist im
+ * Chat und auf der Karte gleich.
+ */
+function Kuerzel({ text, leise = false, klein = false, ton }: { text: string; leise?: boolean; klein?: boolean; ton?: string }) {
   return (
     <span
-      className={'grid shrink-0 place-items-center rounded-mittel font-bold text-white ' + (klein ? 'h-[30px] w-[30px] text-[11px]' : 'h-9 w-9 text-[12px]')}
-      style={{ background: leise ? '#cfcac1' : TOENE[tonVon(schluessel) % TOENE.length] }}
+      className={'grid shrink-0 place-items-center rounded-mittel font-bold ' + (ton ? 'text-white ' : leise ? 'bg-surface-2 text-ink3 ' : 'bg-surface-3 text-ink ') + (klein ? 'h-[30px] w-[30px] text-[11px]' : 'h-9 w-9 text-[12px]')}
+      style={ton ? { background: ton } : undefined}
       aria-hidden="true"
     >
       {text}
@@ -176,10 +179,9 @@ function ZeileAktiv({ z, jetzt, an, ersetzen }: { z: ChatZeile; jetzt: Date; an:
         to={`/chat/${z.baustelle_id}`}
         replace={ersetzen}
         aria-current={an ? 'page' : undefined}
-        className={'relative flex items-start gap-[11px] px-[18px] py-[11px] transition-colors ' + (an ? 'bg-[#fbf3f1]' : 'hover:bg-[#faf9f6]')}
+        className={'relative flex items-start gap-[11px] px-[18px] py-[11px] transition-colors ' + (an ? 'bg-surface-3' : 'hover:bg-[#faf9f6]')}
       >
-        {an && <span className="absolute bottom-[10px] left-0 top-[10px] w-[3px] rounded-r-[3px] bg-accent" aria-hidden="true" />}
-        <Kuerzel text={kuerzelVon(z.bezeichnung, z.konto_nr)} schluessel={z.baustelle_id} />
+        <Kuerzel text={kuerzelVon(z.bezeichnung, z.konto_nr)} />
         <span className="min-w-0 flex-1 leading-[1.5]">
           <span className="flex items-baseline gap-1.5">
             <span className="min-w-0 truncate text-[13.5px] font-semibold text-ink" data-bleibt-deutsch>{z.bezeichnung ?? z.adresse ?? 'Baustelle'}</span>
@@ -208,11 +210,10 @@ function ZeileLeise({ z, an, ersetzen }: { z: ChatZeile; an: boolean; ersetzen: 
         to={`/chat/${z.baustelle_id}`}
         replace={ersetzen}
         aria-current={an ? 'page' : undefined}
-        className={'relative flex items-start gap-[11px] px-[18px] py-[11px] transition-colors ' + (an ? 'bg-[#fbf3f1]' : 'hover:bg-[#faf9f6]')}
+        className={'relative flex items-start gap-[11px] px-[18px] py-[11px] transition-colors ' + (an ? 'bg-surface-3' : 'hover:bg-[#faf9f6]')}
         title={z.eingeplant ? 'Heute eingeplant' : undefined}
       >
-        {an && <span className="absolute bottom-[10px] left-0 top-[10px] w-[3px] rounded-r-[3px] bg-accent" aria-hidden="true" />}
-        <Kuerzel text={kuerzelVon(z.bezeichnung, z.konto_nr)} schluessel={z.baustelle_id} leise />
+        <Kuerzel text={kuerzelVon(z.bezeichnung, z.konto_nr)} leise />
         <span className="min-w-0 flex-1 leading-[1.5]" data-bleibt-deutsch>
           <span className="block truncate text-[13.5px] font-medium text-ink2">{z.bezeichnung ?? z.adresse ?? 'Baustelle'}</span>
           <span className="mt-[3px] block text-[12.5px]"><span className="knr text-[12px]">{z.konto_nr}</span></span>
@@ -292,7 +293,7 @@ function ListenInhalt({ l, ich, filter, aktivId, pc }: { l: ListeStand; ich: Ich
         l.zusaetzlich.map((b) => (
           <li key={b.id}>
             <Link to={`/chat/${b.id}`} replace={pc} className="flex items-start gap-[11px] px-[18px] py-[11px] transition-colors hover:bg-[#faf9f6]">
-              <Kuerzel text={kuerzelVon(b.bezeichnung, b.konto_nr)} schluessel={b.id} leise />
+              <Kuerzel text={kuerzelVon(b.bezeichnung, b.konto_nr)} leise />
               <span className="min-w-0 flex-1 leading-[1.5]" data-bleibt-deutsch>
                 <span className="block truncate text-[13.5px] font-medium text-ink2">{b.bezeichnung ?? ''}</span>
                 <span className="mt-[3px] block text-[12.5px]"><span className="knr text-[12px]">{b.konto_nr}</span></span>
@@ -946,7 +947,7 @@ function InfoInhalt({ id, g, eingeplant }: { id: string; g: Gespraech; eingeplan
             <ul className="flex flex-col gap-1.5">
               {eingeplant.map((e) => (
                 <li key={e.team_id} className={karte}>
-                  <Kuerzel text={kuerzelVon(e.team)} schluessel={e.team_id} klein />
+                  <Kuerzel text={teamKurz(e.team)} ton={teamTon(e.team)} klein />
                   <span className="min-w-0 leading-[1.5]">
                     <span className="block truncate text-[13px] font-semibold text-ink">{e.team}</span>
                     <span className="block truncate text-[11.5px] text-ink3">{eingeplantText(e)}</span>

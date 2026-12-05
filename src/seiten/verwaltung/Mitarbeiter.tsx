@@ -208,7 +208,7 @@ export function Mitarbeiter() {
             </button>
           ))}
         </div>
-        <button type="button" onClick={() => { setFehler(''); setHinweis(''); setBearbeitet({ ...LEER }); }} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-br from-[#ff6d4c] via-accent to-[#9c1409] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_22px_-10px_rgb(224_48_30/0.7)] transition hover:-translate-y-px">
+        <button type="button" onClick={() => { setFehler(''); setHinweis(''); setBearbeitet({ ...LEER }); }} className="cta inline-flex w-auto items-center gap-1.5 px-4 py-2 text-sm">
           <Plus size={15} strokeWidth={2.6} aria-hidden="true" />Person
         </button>
       </div>
@@ -293,7 +293,7 @@ export function Mitarbeiter() {
               : <span />}
             <span className="flex items-center gap-2">
               <button type="button" onClick={schliessen} className="btn-ghost">Abbrechen</button>
-              <button type="button" onClick={() => void speichern()} disabled={speichert} className="inline-flex items-center rounded-full bg-gradient-to-br from-[#ff6d4c] via-accent to-[#9c1409] px-5 py-2 text-sm font-semibold text-white shadow-[0_10px_22px_-10px_rgb(224_48_30/0.7)] disabled:opacity-50">{speichert ? 'Speichert …' : 'Speichern'}</button>
+              <button type="button" onClick={() => void speichern()} disabled={speichert} className="cta inline-flex w-auto items-center px-5 py-2 text-sm disabled:opacity-50">{speichert ? 'Speichert …' : 'Speichern'}</button>
             </span>
           </>}
         >

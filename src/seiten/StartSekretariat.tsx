@@ -12,7 +12,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlarmClock, CheckCircle2, Clock, Hourglass } from 'lucide-react';
 import { Shell, navFuer } from '../ui/Shell';
-import { Kachel, NavKarte } from '../ui/Karten';
+import { NavKarte } from '../ui/Karten';
+import { Kennzahl, LEISTE_KZ, type KennzahlDaten } from '../ui/Kennzahl';
+import { Hinweis } from '../ui/Hinweis';
 import { Segment } from '../ui/Segment';
 import { OHNE_BUERO } from '../lib/lohn';
 import { DiagrammKarte, Fristen, RegieMonate } from '../ui/Diagramm';
@@ -202,17 +204,19 @@ export function StartSekretariat() {
           <div className="card text-sm text-ink3">Lädt …</div>
         ) : !geladen ? null : (
           <>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Kachel zu={exportLink} icon={Clock} titel="Stunden" wert={`${stunden(total)} h`} label={`${zeitraum === 'monat' ? 'im Monat' : 'in der Woche'} · ${personen.length} von ${aktive} Mitarbeitenden`} farbe="blau" />
-              <Kachel zu={exportLink} icon={AlarmClock} titel="Überstunden" wert={`${stunden(ueber)} h`} label={zeitraum === 'monat' ? 'im Monat' : 'in der Woche'} farbe="gelb" />
-              <Kachel zu={exportLink} icon={CheckCircle2} titel="Freigegeben" wert={`${stunden(frei)} h`} label="vom Bauführer — bereit für den Lohn" farbe="gruen" />
-              <Kachel zu={exportLink} icon={Hourglass} titel="Offen" wert={`${stunden(offen)} h`} label={offen > 0 ? 'der Bauführer prüft noch' : total === 0 ? 'noch keine Stunden gemeldet' : 'alles freigegeben'} farbe="neutral" />
+            {/* Kennzahl-Karten wie im Leitstand (T-37, gemeinsamer Baustein ui/Kennzahl.tsx) statt der Kacheln mit Verlauf */}
+            <div className={LEISTE_KZ + ' grid-cols-2 md:grid-cols-4'}>
+              <Kennzahl zu={exportLink} symbol={Clock} karte={sekKarte('Stunden', total, `${zeitraum === 'monat' ? 'im Monat' : 'in der Woche'} · ${personen.length} von ${aktive} Mitarbeitenden`, 'blau', null)} />
+              <Kennzahl zu={exportLink} symbol={AlarmClock} karte={sekKarte('Überstunden', ueber, zeitraum === 'monat' ? 'im Monat' : 'in der Woche', ueber > 0 ? 'bernstein' : null, null)} />
+              <Kennzahl zu={exportLink} symbol={CheckCircle2} karte={sekKarte('Freigegeben', frei, 'vom Bauführer — bereit für den Lohn', frei > 0 ? 'gruen' : null, null)} />
+              <Kennzahl zu={exportLink} symbol={Hourglass} karte={sekKarte('Offen', offen, offen > 0 ? 'der Bauführer prüft noch' : total === 0 ? 'noch keine Stunden gemeldet' : 'alles freigegeben',
+                offen > 0 ? 'bernstein' : total > 0 ? 'gruen' : null, offen > 0 ? 'offen' : total > 0 ? 'erledigt' : null)} />
             </div>
 
             {offen > 0 && (
-              <p className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-2.5 text-sm text-amber-deep">
+              <Hinweis art="achtung">
                 {stunden(offen)} h sind noch nicht freigegeben. Sie stehen im Lohn-Excel als «offen» — erst nach der Freigabe des Bauführers sind sie definitiv.
-              </p>
+              </Hinweis>
             )}
 
             <section className="card p-0">
@@ -326,4 +330,9 @@ export function StartSekretariat() {
       </div>
     </Shell>
   );
+}
+
+/** Kennzahl-Karte des Sekretariats (T-37): Stunden mit kleinem «h», eine Zeile Kontext, keine Handlung. */
+function sekKarte(titel: string, minuten: number, kontext: string, ton: KennzahlDaten['ton'], pille: string | null): KennzahlDaten {
+  return { titel, wert: { zahl: stunden(minuten), nach: 'h' }, kontext, zusatz: null, ton, pille, aktion: null, aktionFarbe: 'grau', zustand: 'ok' };
 }

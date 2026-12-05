@@ -633,7 +633,6 @@ export function RegieDetail() {
           if (!offen) return null;
           return (
             <section className="card relative overflow-hidden !p-0">
-              <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-amber" />
               <div className="flex gap-3.5 px-5 py-4">
                 <span aria-hidden className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-amber-soft text-amber-deep">
                   <MessageSquareText size={17} strokeWidth={2} />
@@ -791,7 +790,7 @@ export function RegieDetail() {
               <section className="card space-y-4">
                 <p className="text-[15px] font-semibold">An die Bauleitung senden</p>
                 <div>
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-mittel bg-ground px-3.5 py-3">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-mittel border border-line px-3.5 py-3">
                     <span className="text-sm text-ink2">Die Mail nimmt automatisch ein PDF des Rapports mit.</span>
                     <span className="flex shrink-0 items-center gap-3">{pdfFertig}<button type="button" className="btn-ghost shrink-0" disabled={pdfLaeuft} onClick={() => void pdfAnsehen()}>{pdfLaeuft ? 'Erstellt …' : 'PDF ansehen'}</button></span>
                   </div>
@@ -799,7 +798,7 @@ export function RegieDetail() {
                   {rapport.anhang_pfad ? (
                     <p className="text-sm">
                       📎 {rapport.anhang_pfad.split('/').pop()}{' '}
-                      <label className="ml-1 cursor-pointer text-xs text-steel underline">
+                      <label className="link ml-1 cursor-pointer text-xs">
                         ersetzen
                         <input type="file" className="hidden" onChange={(e) => void anhangWaehlen(e)} />
                       </label>
@@ -879,8 +878,7 @@ export function RegieDetail() {
                 const wa = `https://wa.me/?text=${encodeURIComponent(`Guten Tag, der ${rapport.nummer ? `Regierapport ${rapport.nummer}` : 'Regierapport'} für ${rapport.baustelle?.bezeichnung ?? 'die Baustelle'} ist noch offen. Hier können Sie ihn ansehen und gegenzeichnen: ${link}`)}`;
                 return (
                   // Nur bei abgelaufener Frist: nachfassen statt vergessen (Bestätigen bleibt Sache des Kunden)
-                  <section className="card relative space-y-3 overflow-hidden pl-6" aria-labelledby="nachfrage-titel">
-                    <span className="absolute left-0 top-5 bottom-5 w-[3px] rounded-r-full bg-accent" aria-hidden="true" />
+                  <section className="card relative space-y-3 overflow-hidden" aria-labelledby="nachfrage-titel">
                     <div>
                       <p id="nachfrage-titel" className="text-[15px] font-semibold">Frist {tage > 0 ? `seit ${tage} ${tage === 1 ? 'Tag' : 'Tagen'} ` : ''}abgelaufen</p>
                       <p className="mt-0.5 text-sm text-ink3">Der Kunde hat weder bestätigt noch zurückgefragt.</p>

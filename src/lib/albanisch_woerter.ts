@@ -423,6 +423,8 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Kein Netz — das Büro sieht den letzten Ort noch höchstens 15 Minuten.': 'Pa internet — zyra e sheh vendin e fundit edhe më së shumti 15 minuta.',
   'Ausserhalb der Arbeitszeit — es wird nichts geteilt.': 'Jashtë orarit të punës — nuk ndahet asgjë.',
   'Live-Standort ist für diese Firma nicht eingeschaltet.': 'Vendndodhja live nuk është aktivizuar për këtë firmë.',
+  // T-37 «Farbe raus»: Rückmeldung ohne ✓-Zeichen (das grüne Symbol steht davor)
+  'Gespeichert und gesendet': 'U ruajt dhe u dërgua',
 }));
 
 /**

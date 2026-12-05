@@ -207,6 +207,12 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'vom Kunden bestätigt': 'confirmed by the client', 'warten auf die Unterschrift': 'waiting for the signature', 'bereit zum Verrechnen': 'ready to bill',
   // Sprachnotiz-Text im Video (die App übersetzt ins Deutsche; die Demo zeigt ihn auf Englisch)
   'Wir haben das Gerüst auf die Nordseite versetzt. Etwa eine Stunde mehr.': 'We moved the scaffold to the north side. About one hour more.',
+  // ── T-37 «Farbe raus»: Rückmeldung ohne ✓-Zeichen (Symbol steht davor), Hinweise, Kennzahl-Karten Sekretariat ──
+  'Gespeichert — wird gesendet, sobald Netz da ist': 'Saved — will be sent once there is a network', 'Gespeichert, aber noch nicht gesendet': 'Saved, but not sent yet',
+  'Teams konnten nicht geladen werden.': 'Teams could not be loaded.', 'Verbindung prüfen und nochmals versuchen.': 'Check the connection and try again.',
+  'Woche konnte nicht geladen werden.': 'Week could not be loaded.', 'Gezeigt wird, was auf diesem Gerät liegt.': 'Showing what is stored on this device.',
+  'der Bauführer prüft noch': 'the site manager is still checking', 'vom Bauführer — bereit für den Lohn': 'by the site manager — ready for payroll',
+  'noch keine Stunden gemeldet': 'no hours reported yet',
 }));
 
 /** Muster für Texte mit Zahlen, Daten und Namen — der erste Treffer gilt. */

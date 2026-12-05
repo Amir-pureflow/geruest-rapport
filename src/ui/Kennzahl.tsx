@@ -8,7 +8,8 @@
  * Frist. Genutzt im Leitstand (StartLeitstand.tsx), in den Regierapporten und in der Auswertung. Die Karten stehen in
  * einem Raster mit `LEISTE_KZ` — die vier Zeilen jeder Karte liegen dort im subgrid, so stehen die Zahlen auf einer Linie.
  *
- * Nicht zu verwechseln mit `Kachel` (ui/Karten.tsx): die bleibt für Export, Start, Sekretariat, Zusatzauftrag, Team-Board.
+ * Nicht zu verwechseln mit `Kachel` (ui/Karten.tsx): die bleibt flach (seit T-37 ohne Farbe) für Start am Handy und Zusatzauftrag;
+ * Export und Sekretariat nutzen seit T-37 diesen Baustein.
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -122,7 +123,7 @@ export function Kennzahl({ karte: c, symbol: Symbol, zu, beiKlick, gedrueckt, ge
         {c.zustand === 'fehler' && neuLaden && (
           <>
             <span className="text-ink3"> · </span>
-            <button type="button" className="font-semibold text-steel hover:underline" onClick={neuLaden}>Erneut</button>
+            <button type="button" className="link" onClick={neuLaden}>Erneut</button>
           </>
         )}
       </span>

@@ -29,7 +29,7 @@ const wt = (d: Date) => WOCHENTAG[d.getDay()].slice(0, 2);
 const KARTE = 'rounded-[18px] bg-white shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_30px_-12px_rgb(17_17_19/0.10)]';
 /** Kleine Überschrift der Vorlage (.lbl): 11 px, Versalien, gesperrt */
 const LBL = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-ink3';
-const LNK = 'text-[13px] font-semibold text-steel hover:underline';
+const LNK = 'link text-[13px]';
 
 export interface LeitDaten {
   eintraege: FreigabeEintrag[];
@@ -103,7 +103,7 @@ function Zelle({ z, team, tag }: { z: LeitZelle; team: string; tag: string }) {
         <span role="tooltip" className="pointer-events-none absolute left-1/2 top-[calc(100%+8px)] z-20 hidden -translate-x-1/2 whitespace-nowrap rounded-[10px] bg-white px-[11px] py-2 text-left text-[12px] font-normal leading-[1.4] text-ink2 shadow-[0_0_0_1px_rgb(17_17_19/0.06),0_12px_28px_-10px_rgb(17_17_19/0.28)] group-hover/zelle:block group-focus-visible/zelle:block">
           <b className="block text-[12.5px] font-semibold text-ink">{team} · {tag}</b>
           <span className="block">{stand}</span>
-          <span className="block text-[12px] font-semibold text-steel">In der Wochenübersicht öffnen ›</span>
+          <span className="block text-[12px] font-medium text-ink underline decoration-[#c9c5be] underline-offset-[3px]">In der Wochenübersicht öffnen ›</span>
         </span>
       )}
     </Link>
@@ -185,7 +185,7 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
         <Link to={`/cockpit?woche=${iso(mo)}`} className={LNK + ' shrink-0'}>Wochenübersicht ›</Link>
       </div>
       {sammel && (
-        <div className="mt-4 flex items-center justify-between gap-4 rounded-[12px] border border-line bg-[#faf9f7] py-2.5 pl-4 pr-2.5">
+        <div className="mt-4 flex items-center justify-between gap-4 rounded-[12px] border border-line bg-white py-2.5 pl-4 pr-2.5">
           <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-ink2">
             <i className={'inline-block h-1.5 w-1.5 flex-none rounded-full ' + (sammel.knopf ? 'bg-steel' : 'bg-amber')} aria-hidden="true" />
             <b className="font-semibold text-ink">{sammel.fett}</b>
@@ -203,7 +203,7 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
       {leitFehler && !l && (
         <p className="my-6 text-center text-sm text-ink3">
           Konnte nicht laden: {leitFehler}{' '}
-          <button type="button" className="font-semibold text-steel underline" onClick={() => void neuLaden()}>Nochmals</button>
+          <button type="button" className="link" onClick={() => void neuLaden()}>Nochmals</button>
         </p>
       )}
       {!l && !leitFehler && <div className="my-4 h-[280px] animate-pulse rounded-[12px] bg-surface-2" aria-busy="true" />}
@@ -345,16 +345,16 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
       </div>
       {stufen ? (
         <>
-          {regieFehler && <p className="mt-2 text-[12px] text-ink3">Stand von vorhin — konnte nicht neu laden. <button type="button" className="font-semibold text-steel underline" onClick={() => void neuLaden()}>Erneut</button></p>}
+          {regieFehler && <p className="mt-2 text-[12px] text-ink3">Stand von vorhin — konnte nicht neu laden. <button type="button" className="link" onClick={() => void neuLaden()}>Erneut</button></p>}
           <div className="mt-3.5 grid grid-cols-3 gap-2">
-            <Link to={stufen.offenAuftraege === 0 && stufen.offen > 0 ? '/regie' : '/zusatzauftrag'} className="rounded-[12px] bg-amber-soft p-3 text-amber-deep transition hover:shadow-[inset_0_0_0_1.5px_var(--color-amber)]">
-              <b className="block text-[24px] font-semibold tabular-nums">{stufen.offen}</b><small className="text-[12px]">offen</small>
+            <Link to={stufen.offenAuftraege === 0 && stufen.offen > 0 ? '/regie' : '/zusatzauftrag'} className="rounded-[12px] border border-line p-3 text-ink transition-colors hover:border-line-strong">
+              <b className="block text-[24px] font-semibold tabular-nums">{stufen.offen}</b><small className="text-[12px] text-ink3">offen</small>
             </Link>
-            <Link to="/regie" className="rounded-[12px] bg-steel-soft p-3 text-steel transition hover:shadow-[inset_0_0_0_1.5px_var(--color-steel)]">
-              <b className="block text-[24px] font-semibold tabular-nums">{stufen.beim_kunden}</b><small className="text-[12px]">beim Kunden</small>
+            <Link to="/regie" className="rounded-[12px] border border-line p-3 text-ink transition-colors hover:border-line-strong">
+              <b className="block text-[24px] font-semibold tabular-nums">{stufen.beim_kunden}</b><small className="text-[12px] text-ink3">beim Kunden</small>
             </Link>
-            <Link to="/regie" className="rounded-[12px] bg-good-soft p-3 text-good-deep transition hover:shadow-[inset_0_0_0_1.5px_var(--color-good)]">
-              <b className="block text-[24px] font-semibold tabular-nums">{stufen.bestaetigt}</b><small className="text-[12px]">bestätigt</small>
+            <Link to="/regie" className="rounded-[12px] border border-line p-3 text-ink transition-colors hover:border-line-strong">
+              <b className="block text-[24px] font-semibold tabular-nums">{stufen.bestaetigt}</b><small className="text-[12px] text-ink3">bestätigt</small>
             </Link>
           </div>
           {(stufen.wartetUnterschrift ?? 0) > 0 && (
@@ -364,7 +364,7 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
           )}
         </>
       ) : regieFehler ? (
-        <p className="mt-3 text-[13px] text-ink3">Konnte nicht laden: {regieFehler} <button type="button" className="font-semibold text-steel underline" onClick={() => void neuLaden()}>Erneut</button></p>
+        <p className="mt-3 text-[13px] text-ink3">Konnte nicht laden: {regieFehler} <button type="button" className="link" onClick={() => void neuLaden()}>Erneut</button></p>
       ) : (
         <div className="mt-3.5 h-[74px] animate-pulse rounded-[12px] bg-surface-2" aria-busy="true" />
       )}

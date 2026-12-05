@@ -1,4 +1,4 @@
-import { Camera, Check, CheckCircle2, ChevronLeft, ChevronRight, Flag, Mic, Minus, Pencil, Plus, Car, RotateCcw, Search, Truck, X } from 'lucide-react';
+import { Camera, Check, CheckCircle2, ChevronLeft, ChevronRight, Flag, Mic, Minus, Pencil, Plus, Car, RotateCcw, Search, TriangleAlert, Truck, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Shell } from '../ui/Shell';
@@ -22,6 +22,7 @@ import { vorratLesen, vorratSchreiben } from '../lib/vorrat';
 import { Avatar } from '../ui/Dialog';
 import { ArtPille } from '../ui/ArtPille';
 import { ZeitFeld } from '../ui/ZeitFeld';
+import { Hinweis } from '../ui/Hinweis';
 import { planHinweise, type VerlaufZeile } from '../lib/planung';
 
 /**
@@ -1802,12 +1803,18 @@ export function Erfassung() {
     return (
       <Shell zurueck schmal>
         <div className="space-y-4">
-          <section className={'rounded-gross border px-4 py-4 ' + (stand === 'fehler' ? 'border-amber/50 bg-amber-soft' : 'border-good/40 bg-good-soft')}>
-            <p className={'font-display text-xl font-semibold ' + (stand === 'fehler' ? 'text-amber-deep' : 'text-good-deep')}>
-              {stand === 'gesendet' ? '✓ Gespeichert und gesendet' : stand === 'wartet' ? '✓ Gespeichert — wird gesendet, sobald Netz da ist' : 'Gespeichert, aber noch nicht gesendet'}
-            </p>
-            <p className="mt-1 text-sm text-ink2">{fertig?.text}</p>
-            {hinweis && <p className="mt-1 text-xs text-amber-deep">{hinweis}</p>}
+          {/* Ablauf-Rückmeldung (T-37): weisse Karte mit Linie; grün bleibt nur Symbol und Titel */}
+          <section className="flex items-start gap-3 rounded-gross border border-line bg-surface px-4 py-4" role="status">
+            {stand === 'fehler'
+              ? <TriangleAlert size={22} strokeWidth={2} className="mt-0.5 shrink-0 text-amber" aria-hidden="true" />
+              : <CheckCircle2 size={22} strokeWidth={2} className="mt-0.5 shrink-0 text-good" aria-hidden="true" />}
+            <div className="min-w-0">
+              <p className={'font-display text-xl font-semibold ' + (stand === 'fehler' ? 'text-ink' : 'text-good-deep')}>
+                {stand === 'gesendet' ? 'Gespeichert und gesendet' : stand === 'wartet' ? 'Gespeichert — wird gesendet, sobald Netz da ist' : 'Gespeichert, aber noch nicht gesendet'}
+              </p>
+              <p className="mt-1 text-sm text-ink2">{fertig?.text}</p>
+              {hinweis && <p className="mt-1 text-xs text-amber-deep">{hinweis}</p>}
+            </div>
           </section>
 
           {fertig?.notizUuid && <TranskriptLive clientUuid={fertig.notizUuid} stand={stand} />}
@@ -1869,32 +1876,31 @@ export function Erfassung() {
         </header>
 
         {bestaetigung && (
-          <section className="rounded-gross border border-good/40 bg-good-soft px-4 py-3 text-sm font-semibold text-good-deep" role="status">
-            {bestaetigung}
-          </section>
+          <Hinweis art="ok" rolle="status" titel={bestaetigung} />
         )}
 
         {/* Zu alter Tag im Link, oder über Nacht ein neuer Tag: sagen, welcher Tag jetzt gilt — nie still wechseln */}
         {tagHinweis && (
-          <section className="flex items-start justify-between gap-2 rounded-gross border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="status">
-            <span>{tagHinweis}</span>
-            <button type="button" onClick={() => setTagHinweis(null)} aria-label="Hinweis schliessen" className="grid h-7 w-7 shrink-0 place-items-center rounded-klein text-amber-deep"><X size={15} /></button>
-          </section>
+          <Hinweis art="achtung" rolle="status"
+            aktion={<button type="button" onClick={() => setTagHinweis(null)} aria-label="Hinweis schliessen" className="grid h-7 w-7 shrink-0 place-items-center rounded-klein text-ink3 hover:text-ink"><X size={15} /></button>}>
+            {tagHinweis}
+          </Hinweis>
         )}
 
         {/* Meldungen, die nicht von allein durchkommen — hier wie auf der Startseite, damit es niemand übersieht */}
         <Warteschlange nurProbleme />
 
         {pruefFehler && (
-          <p className="rounded-mittel bg-surface-2 px-4 py-2.5 text-xs text-ink2" role="status">
+          <p className="rounded-mittel border border-line bg-surface px-4 py-2.5 text-xs text-ink2" role="status">
             Konnte nicht prüfen, ob {istHeute ? 'heute' : 'an diesem Tag'} schon gemeldet wurde{heuteGemeldet.some((m) => !m.lokal) ? ' — gezeigt ist der letzte bekannte Stand' : ''}. Melden geht trotzdem.
           </p>
         )}
 
         {/* Schon gemeldet? Zuoberst, damit niemand doppelt meldet — und der Weg zum Nachtrag ist klar. */}
         {heuteGemeldet.length > 0 && (
-          <section className="rounded-gross border border-good/40 bg-good-soft px-4 py-3">
-            <p className="text-sm font-semibold text-good-deep">
+          <section className="rounded-gross border border-line bg-surface px-4 py-3">
+            <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <CheckCircle2 size={16} className="shrink-0 text-good" aria-hidden="true" />
               {istHeute ? 'Heute schon gemeldet' : `Für ${lang(datum)} schon gemeldet`}
             </p>
             <ul className="mt-1 space-y-1 text-sm text-ink2">
@@ -2067,8 +2073,7 @@ export function Erfassung() {
                         <span className="h-px flex-1 bg-line-strong" aria-hidden="true" />{wechsel === arbeitstag().mittagBis ? 'Wechsel nach dem Mittag' : `Wechsel ${uhrzeit(wechsel)}`}<span className="h-px flex-1 bg-line-strong" aria-hidden="true" />
                       </p>
                     )}
-                    <div className="card relative overflow-hidden py-3.5 pl-[1.15rem] pr-4">
-                      {b && <span className={'absolute inset-y-0 left-0 w-1 ' + (i === 0 ? 'bg-amber' : 'bg-good')} aria-hidden="true" />}
+                    <div className="card relative overflow-hidden py-3.5 pl-4 pr-4">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           {b ? (
@@ -2101,26 +2106,31 @@ export function Erfassung() {
                   <Plus size={15} strokeWidth={2.4} aria-hidden="true" /> Zweite Baustelle
                 </button>
               )}
-              {/* Total pro Person — hellgrün statt der langen Erklärung */}
+              {/* Total pro Person — weisse Zeile mit Linie (T-37), Zustand nur im Symbol: grün fertig, bernstein «bis» fehlt */}
               {(() => {
                 const t = aufteilen(spannenMinuten(teamSpannen), normaltagMin());
                 const fehlt = spannenOffen(teamSpannen) === 'fehlt' || !teamSpannen.some(spanneVollstaendig);
                 return (
-                  <div className={'flex items-center justify-between gap-3 rounded-gross border px-4 py-3 ' + (fehlt ? 'border-amber/40 bg-amber-soft' : 'border-good/25 bg-good-soft')}>
-                    <span className={'text-sm font-semibold ' + (fehlt ? 'text-amber-deep' : 'text-good-deep')}>
-                      {fehlt ? '«bis» fehlt noch' : 'Total pro Person'}
-                      {!fehlt && t.ueber_min > 0 && <span className="block text-xs font-semibold text-amber-deep">davon {stunden(t.ueber_min)} h Überstunden</span>}
+                  <div className="flex items-center justify-between gap-3 rounded-gross border border-line bg-surface px-4 py-3">
+                    <span className="flex min-w-0 items-start gap-2.5">
+                      {fehlt
+                        ? <TriangleAlert size={17} strokeWidth={2} className="mt-px shrink-0 text-amber" aria-hidden="true" />
+                        : <CheckCircle2 size={17} strokeWidth={2} className="mt-px shrink-0 text-good" aria-hidden="true" />}
+                      <span className="text-sm font-semibold text-ink">
+                        {fehlt ? '«bis» fehlt noch' : 'Total pro Person'}
+                        {!fehlt && t.ueber_min > 0 && <span className="block text-xs font-medium text-amber-deep">davon {stunden(t.ueber_min)} h Überstunden</span>}
+                      </span>
                     </span>
-                    <span className={'text-[19px] font-bold tabular-nums ' + (fehlt ? 'text-amber-deep' : 'text-good-deep')}>{stunden(t.normal_min + t.ueber_min)} h</span>
+                    <span className={'text-[19px] font-bold tabular-nums ' + (fehlt ? 'text-ink3' : 'text-ink')}>{stunden(t.normal_min + t.ueber_min)} h</span>
                   </div>
                 );
               })()}
               <MittagHinweis spannen={teamSpannen} />
               {/* Zweite Meldung am Tag (oder ein Gast, den schon ein anderes Team gemeldet hat): der normale Tag ist schon belegt */}
               {dabei.some((p) => bisherVon(p.id) > 0) && (
-                <p className="rounded-klein bg-amber-soft px-2.5 py-1.5 text-[11px] text-amber-deep">
+                <Hinweis art="achtung" kompakt>
                   An diesem Tag ist schon etwas gemeldet — was über den normalen Tag ({stunden(normaltagMin())} h) hinausgeht, zählt als Überstunden. Je Person steht es unten.
-                </p>
+                </Hinweis>
               )}
             </div>
           )}

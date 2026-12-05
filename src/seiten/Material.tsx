@@ -21,7 +21,7 @@ import { useAuffrischen } from '../lib/auffrischen';
 import { addTage, iso } from '../lib/datum';
 import { vorratLesen, vorratSchreiben } from '../lib/vorrat';
 import { baustellenSuchen } from '../lib/suche';
-import { teamKurz, teamTon } from '../lib/teamStil';
+import { teamKurz } from '../lib/teamStil';
 import { Blaettern } from '../ui/Segment';
 import {
   enqueueMaterial, flushNachSupabase, materialVergessen, wartendeMaterial, warteschlangeBeobachten, type LokaleMaterialliste,
@@ -286,8 +286,9 @@ function Balken({ anteil, className = '' }: { anteil: number; className?: string
 
 function TeamZeichen({ name, gross = false }: { name: string; gross?: boolean }) {
   return (
-    <span className={'grid shrink-0 place-items-center rounded-lg font-bold text-white ' + (gross ? 'h-7 w-7 text-[11.5px]' : 'h-[26px] w-[26px] text-[11px]')}
-      style={{ background: teamTon(name) }} aria-hidden="true">
+    // Neutral grau (T-37): Teamfarben gibt es nur auf der Karte, Baustellenfarben nur in der Planung
+    <span className={'grid shrink-0 place-items-center rounded-lg bg-surface-3 font-bold text-ink ' + (gross ? 'h-7 w-7 text-[11.5px]' : 'h-[26px] w-[26px] text-[11px]')}
+      aria-hidden="true">
       {teamKurz(name)}
     </span>
   );
@@ -569,7 +570,7 @@ function TeamListe({ liste: l, heute, onHaken }: { liste: Materialliste; heute: 
             <button type="button" onClick={() => onHaken(null, false)} className="btn-ghost inline-flex items-center gap-1.5 text-xs"><RotateCcw size={13} aria-hidden="true" /><span>Wieder öffnen</span></button>
           </div>
         ) : (
-          <button type="button" onClick={() => onHaken(null, true)} className="cta cta-good flex h-[50px] items-center justify-center gap-2 text-base shadow-[0_10px_30px_-12px_rgba(0,0,0,0.35)]">
+          <button type="button" onClick={() => onHaken(null, true)} className="cta cta-good flex h-[50px] items-center justify-center gap-2 text-base">
             <Check size={19} strokeWidth={2.4} aria-hidden="true" /><span>{`Alles bereit · ${team}`}</span>
           </button>
         )}
@@ -945,7 +946,7 @@ function ListeEditor({ teamId, liste, favoriten, vorrat, onFertig }: {
       {fehler && <p className="text-sm font-semibold text-accent-deep" role="alert">{fehler}</p>}
 
       <div className="sticky bottom-3 z-10">
-        <button type="button" disabled={laeuft} onClick={() => void speichern()} className="cta cta-good flex items-center justify-center gap-2 py-4 text-[17px] shadow-[0_10px_30px_-12px_rgba(0,0,0,0.35)]">
+        <button type="button" disabled={laeuft} onClick={() => void speichern()} className="cta cta-good flex items-center justify-center gap-2 py-4 text-[17px]">
           <Check size={20} strokeWidth={2.2} aria-hidden="true" /><span>{liste ? 'Änderung senden' : 'An das Lager senden'}</span>
         </button>
       </div>
