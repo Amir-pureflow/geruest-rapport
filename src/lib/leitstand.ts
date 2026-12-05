@@ -128,11 +128,14 @@ export function freigabeUnter(k: { zuPruefen: number; aelterOffen: number; woche
 /* ── Kennzahl-Karten oben (T-32, Konzept B «Getrennte schwebende Karten», Amir 05.12.2026) ── */
 
 /**
- * Farbe der feinen Linie oben an der Karte. Blau trägt «Teams heute» immer (Amir: die Karte gehört zum Tag, nicht zu
- * einer Aufgabe — Blau ist die Farbe der App, kein Alarm). Bernstein und Rot nur bei Handlungsbedarf, dann steht unten
- * auch die Handlung. Ruhig ist ausser dem Blau keine Farbe da.
+ * Zustandsfarbe der Karte (T-33, Farben Konzept B, Amir 05.12.2026): sie färbt das kleine Symbol-Quadrat vor dem Titel
+ * und die Status-Pille neben der Zahl. Blau = Info («Teams heute»/«Nächster Einsatz», immer, ohne Pille), Bernstein =
+ * offen, Grün = erledigt/in Ordnung, Rot NUR bei abgelaufener Frist. null = noch keine Aussage (Regie lädt, Ladefehler).
  */
-export type KartenTon = 'blau' | 'bernstein' | 'rot' | null;
+export type KartenTon = 'blau' | 'bernstein' | 'gruen' | 'rot' | null;
+
+/** Farbe der Handlung unten: grau, ausser «Freigeben» grün und «Kunde nachfragen» rot. */
+export type AktionFarbe = 'grau' | 'gruen' | 'rot';
 
 export interface KennzahlKarte {
   id: 'teams' | 'freigabe' | 'ueber' | 'regie';
@@ -144,8 +147,11 @@ export interface KennzahlKarte {
   /** Zweiter Teil nach « · »; `leise` = grau */
   zusatz: { text: string; leise: boolean } | null;
   ton: KartenTon;
+  /** Status-Pille rechts neben der Zahl («offen», «erledigt», «in der Frist», «Frist!»); bei 1024 px ausgeblendet */
+  pille: string | null;
   /** Handlung unten («Freigeben»), nur bei Handlungsbedarf */
   aktion: string | null;
+  aktionFarbe: AktionFarbe;
   zu: string;
   zustand: 'ok' | 'laedt' | 'fehler';
 }
@@ -198,7 +204,7 @@ export function kennzahlKarten(e: KartenEingabe): KennzahlKarte[] {
       wert: n > 0 ? { zahl: String(n), nach: n === 1 ? 'Team' : 'Teams' } : null,
       kontext: n > 0 ? `${e.frei.tag} geplant` : `${e.frei.tag} noch nichts geplant`,
       zusatz: { text: `heute ${e.frei.grund}`, leise: true },
-      ton: 'blau', aktion: null, zu: e.zu.planung, zustand: 'ok',
+      ton: 'blau', pille: null, aktion: null, aktionFarbe: 'grau', zu: e.zu.planung, zustand: 'ok',
     });
   } else {
     const g = k.teamsGemeldet, n = k.teams;
@@ -207,26 +213,29 @@ export function kennzahlKarten(e: KartenEingabe): KennzahlKarte[] {
       wert: { zahl: String(g), nach: `von ${n}` },
       kontext: g === 0 ? 'melden am Abend' : g >= n ? 'alle haben gemeldet' : 'gemeldet',
       zusatz: g > 0 && g < n ? { text: nochNicht(e.fehlend, n - g), leise: true } : null,
-      ton: 'blau', aktion: null, zu: e.zu.teams, zustand: 'ok',
+      ton: 'blau', pille: null, aktion: null, aktionFarbe: 'grau', zu: e.zu.teams, zustand: 'ok',
     });
   }
 
-  // Offene Tage sind Handlungsbedarf — die Freigabe ist die tägliche Arbeit des Bauführers, auch ohne Hinweis
+  // Offene Tage sind Handlungsbedarf — die Freigabe ist die tägliche Arbeit des Bauführers, auch ohne Hinweis.
+  // Nichts offen = grün «erledigt» (T-33).
+  const offen = k.zuPruefen > 0;
   karten.push({
     id: 'freigabe', titel: 'Zur Freigabe',
     wert: { zahl: String(k.zuPruefen), nach: tage(k.zuPruefen) },
     kontext: freigabeUnter(k, e.l), zusatz: null,
-    ton: k.zuPruefen > 0 ? 'bernstein' : null,
-    aktion: k.zuPruefen > 0 && e.darfFreigeben ? 'Freigeben' : null,
+    ton: offen ? 'bernstein' : 'gruen', pille: offen ? 'offen' : 'erledigt',
+    aktion: offen && e.darfFreigeben ? 'Freigeben' : null, aktionFarbe: 'gruen',
     zu: e.zu.freigabe, zustand: 'ok',
   });
 
+  const ueber = k.ueberOffen > 0;
   karten.push({
     id: 'ueber', titel: 'Überstunden Vorwoche',
     wert: { zahl: String(k.ueberOffen), nach: tage(k.ueberOffen) },
-    kontext: k.ueberOffen > 0 ? 'mit Notiz, noch offen' : 'alles erledigt', zusatz: null,
-    ton: k.ueberOffen > 0 ? 'bernstein' : null,
-    aktion: k.ueberOffen > 0 ? 'Notiz lesen' : null,
+    kontext: ueber ? 'mit Notiz, noch offen' : 'alles erledigt', zusatz: null,
+    ton: ueber ? 'bernstein' : 'gruen', pille: ueber ? 'offen' : 'erledigt',
+    aktion: ueber ? 'Notiz lesen' : null, aktionFarbe: 'grau',
     zu: e.zu.ueber, zustand: 'ok',
   });
 
@@ -236,7 +245,7 @@ export function kennzahlKarten(e: KartenEingabe): KennzahlKarte[] {
       karten.push({
         id: 'regie', titel: 'Regie beim Kunden', wert: null,
         kontext: e.regieFehler ? 'Konnte nicht laden' : '', zusatz: null,
-        ton: null, aktion: null, zu: e.zu.regie, zustand: e.regieFehler ? 'fehler' : 'laedt',
+        ton: null, pille: null, aktion: null, aktionFarbe: 'grau', zu: e.zu.regie, zustand: e.regieFehler ? 'fehler' : 'laedt',
       });
     } else {
       const b = franken(r.rappen);
@@ -247,8 +256,10 @@ export function kennzahlKarten(e: KartenEingabe): KennzahlKarte[] {
         wert: { vor: 'Fr.', zahl: b.franken, nach: `.${b.rappen}` },
         kontext: frist > 0 || r.anzahl === 0 ? rap : r.anzahl === 1 ? '1 Rapport, in der Frist' : `${rap}, alle in der Frist`,
         zusatz: frist > 0 ? { text: `${frist} ${frist === 1 ? 'Frist' : 'Fristen'} abgelaufen`, leise: false } : null,
-        ton: frist > 0 ? 'rot' : null,
-        aktion: frist > 0 ? 'Kunde nachfragen' : null,
+        // Rot nur bei abgelaufener Frist; sonst grün — «in der Frist», ohne Rapporte beim Kunden «erledigt»
+        ton: frist > 0 ? 'rot' : 'gruen',
+        pille: frist > 0 ? 'Frist!' : r.anzahl > 0 ? 'in der Frist' : 'erledigt',
+        aktion: frist > 0 ? 'Kunde nachfragen' : null, aktionFarbe: 'rot',
         zu: e.zu.regie, zustand: 'ok',
       });
     }

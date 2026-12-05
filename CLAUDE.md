@@ -575,7 +575,14 @@ Karten (ohne Regie drei; Raster per subgrid, Zahlen auf einer Linie): Label norm
 Kontextzeile (bricht um, nie abgeschnitten), keine Balken, kein «›»; ganze Karte = Link. Feine Linie oben: **Blau immer
 bei «Teams heute»/«Nächster Einsatz»** (Amir), Bernstein bei offenen Tagen bzw. Überstunden-Notizen, Rot bei abgelaufener
 Frist — nur dann unten die Handlung («Freigeben →», «Notiz lesen →», «Kunde nachfragen →»). Offene Tage ohne Hinweis
-zählen als Handlungsbedarf. «Team 3 noch nicht» / «Team 3, 5 noch nicht» / «3 noch nicht» aus `teamStand`. Regie-Ladefehler:
+zählen als Handlungsbedarf. «Team 3 noch nicht» / «Team 3, 5 noch nicht» / «3 noch nicht» aus `teamStand`.
+**Farben seit T-33 (Konzept B «Icon-Kachel und Status-Pille», Amir 05.12.2026, Vorlage Render-Cache/Rapporto Konzepte
+Farben/F_B*.png) — ersetzt die feine Linie oben:** getöntes Symbol-Quadrat vor dem Titel (Leute/Kalender, Haken, Uhr,
+Rapport) in der Zustandsfarbe, rechts neben der Zahl eine Pille. Blau = Info («Teams heute»/«Nächster Einsatz», keine
+Pille), Bernstein «offen», Grün «erledigt» (auch Zur Freigabe ohne offene Tage und Überstunden Vorwoche mit 0) bzw. «in der
+Frist», Rot «Frist!» NUR bei abgelaufener Frist. Handlung unten grau, nur «Freigeben» grün und «Kunde nachfragen» rot. Unter
+xl (1024 px) keine Pille, das Quadrat trägt die Farbe. In der Wochentabelle nur die Freigabe-Knöpfe grün (Sammelknopf
+kräftig, Zeilenknopf hellgrün) — sonst unverändert. `ton`, `pille`, `aktionFarbe` aus `kennzahlKarten()`. Regie-Ladefehler:
 «–», «Konnte nicht laden · Erneut» (Karte dann kein Link). Texte/Zustände: `kennzahlKarten()`, `nochNicht()`, `franken()`.
 Wochentabelle «Aktion beim Hover»: Zellen nur Stunden auf blasser Fläche (Notiz mit Punkt), heute = roter Punkt im Kopf,
 Infokarte beim Überfahren/Tastatur; rechts Marke «N offen» / «N Notiz(en)» / «✓ alles frei», beim Überfahren oder Fokus

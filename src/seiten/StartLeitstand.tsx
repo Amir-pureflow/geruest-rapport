@@ -2,7 +2,7 @@
  * Startseite des Bauführers am PC als «Leitstand» (T-27, Konzept B, Amir 04.12.2026) — nur mit der Zusatzfunktion
  * `funk_leitstand` (0070) und nur ab lg. Handy und iPad zeigen weiter die Kacheln (Start.tsx).
  *
- * Oben die Kennzahl-Karten (T-32, Konzept B), in der Mitte die Freigabe-Woche als Tabelle (je Team und Tag die Stunden,
+ * Oben die Kennzahl-Karten (T-32, Konzept B; Farben T-33: Symbol-Quadrat + Status-Pille), in der Mitte die Freigabe-Woche als Tabelle (je Team und Tag die Stunden,
  * Freigabe beim Überfahren der Zeile — T-32), rechts nur, was den Bauführer braucht. «N Tage freigeben» gibt genau die Tage frei, die in der
  * Wochenübersicht «ohne Hinweis» sind — dieselbe Regel und dieselbe Funktion (lib/freigabe.ts). Masse aus der Vorlage
  * «Konzept B» (Render-Cache/Rapporto Konzepte Startseite).
@@ -12,11 +12,11 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Calendar, Check, Clock, FileText, SquareCheckBig, Users, type LucideIcon } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { addTage, ausIso, iso, kurz, kw, montag, stunden } from '../lib/datum';
 import { zeitFreigeben, type FreigabeEintrag } from '../lib/freigabe';
-import { kennzahlKarten, leitstand as leitstandRechnen, sammelLeiste, zeilenMarke, zellStand, type KartenTon, type KennzahlKarte, type LeitTeam, type LeitZelle, type ZellArt } from '../lib/leitstand';
+import { kennzahlKarten, leitstand as leitstandRechnen, sammelLeiste, zeilenMarke, zellStand, type AktionFarbe, type KartenTon, type KennzahlKarte, type LeitTeam, type LeitZelle, type ZellArt } from '../lib/leitstand';
 import type { TeamStand } from '../lib/kennzahlen';
 import type { BrauchtDich, RegieKachel, ZusatzUebersicht } from '../lib/zusatzuebersicht';
 
@@ -65,12 +65,19 @@ export function LeitKopf({ heute, rechts }: { heute: Date; rechts?: ReactNode })
   );
 }
 
-const TON_LINIE: Record<Exclude<KartenTon, null>, string> = { blau: 'before:bg-steel', bernstein: 'before:bg-amber', rot: 'before:bg-accent' };
-const TON_AKTION: Record<Exclude<KartenTon, null>, string> = { blau: 'text-steel', bernstein: 'text-amber-deep', rot: 'text-accent-deep' };
-/** Karte der Vorlage K_B: weiss, 16 px Radius, schwebt; oben bei Bedarf eine 2 px-Linie (Farbe = Ton). */
+/**
+ * Farben Konzept B (T-33, Amir 05.12.2026): getöntes Symbol-Quadrat vor dem Titel und Status-Pille neben der Zahl in
+ * der Zustandsfarbe. Blau = Info, Bernstein = offen, Grün = erledigt, Rot nur bei abgelaufener Frist. Ohne Aussage
+ * (Regie lädt / Ladefehler) bleibt das Quadrat grau.
+ */
+const TON_FLAECHE: Record<Exclude<KartenTon, null> | 'leer', string> = {
+  blau: 'bg-steel-soft text-steel', bernstein: 'bg-amber-soft text-amber-deep', gruen: 'bg-good-soft text-good-deep', rot: 'bg-accent-soft text-accent-deep', leer: 'bg-surface-2 text-ink3',
+};
+const AKTION_FARBE: Record<AktionFarbe, string> = { grau: 'text-ink2', gruen: 'text-good-deep', rot: 'text-accent-deep' };
+const SYMBOL: Record<KennzahlKarte['id'], LucideIcon> = { teams: Users, freigabe: SquareCheckBig, ueber: Clock, regie: FileText };
+/** Karte der Vorlage K_B: weiss, 16 px Radius, schwebt — keine Linie oben mehr (T-33). */
 const KARTE_KZ = 'relative row-span-4 grid min-w-0 grid-rows-subgrid gap-y-0 overflow-hidden rounded-[16px] bg-white px-4 pb-4 pt-[18px] text-left xl:px-[22px] xl:pb-[18px] xl:pt-5 ' +
-  'shadow-[0_1px_2px_rgb(17_17_19/0.04),0_8px_24px_-14px_rgb(17_17_19/0.12)] ' +
-  'before:absolute before:inset-x-0 before:top-0 before:h-[2px]';
+  'shadow-[0_1px_2px_rgb(17_17_19/0.04),0_8px_24px_-14px_rgb(17_17_19/0.12)]';
 
 /**
  * Eine Kennzahl-Karte (T-32, Konzept B): Label, grosse Zahl, eine Zeile Kontext (bricht um, nie abgeschnitten), unten
@@ -79,20 +86,35 @@ const KARTE_KZ = 'relative row-span-4 grid min-w-0 grid-rows-subgrid gap-y-0 ove
  */
 function Kennzahl({ karte: c, neuLaden }: { karte: KennzahlKarte; neuLaden: () => void }) {
   const lang = (c.wert?.zahl.length ?? 0) > 5;
+  // «Nächster Einsatz» zeigt den Kalender, «Teams heute» die Leute
+  const Symbol = c.id === 'teams' && c.titel === 'Nächster Einsatz' ? Calendar : SYMBOL[c.id];
+  const flaeche = TON_FLAECHE[c.ton ?? 'leer'];
   const inhalt = (
     <>
-      <p className="text-[12.5px] font-medium leading-[1.35] text-ink3 xl:text-[13px]">{c.titel}</p>
-      <p className={'mb-2 mt-3.5 self-end whitespace-nowrap font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink ' + (lang ? 'text-[23px] xl:text-[28px]' : 'text-[27px] xl:text-[32px]')}>
-        {c.zustand === 'laedt' ? <span className="inline-block h-[27px] w-28 animate-pulse rounded-lg bg-surface-2 align-middle xl:h-8" aria-busy="true" />
-          : !c.wert ? '–'
-            : (
-              <>
-                {c.wert.vor && <small className="mr-1 text-[15px] font-medium tracking-normal text-ink3">{c.wert.vor}</small>}
-                {c.wert.zahl}
-                {c.wert.nach && <small className={(c.wert.nach.startsWith('.') ? '' : 'ml-1 ') + 'text-[15px] font-medium tracking-normal text-ink3'}>{c.wert.nach}</small>}
-              </>
-            )}
+      <p className="flex min-w-0 items-center gap-2 text-[12.5px] font-medium leading-[1.35] text-ink3 xl:text-[13px]">
+        <span className={'grid h-6 w-6 flex-none place-items-center rounded-[7px] xl:h-7 xl:w-7 xl:rounded-[8px] ' + flaeche} aria-hidden="true">
+          <Symbol strokeWidth={2} className="h-[13px] w-[13px] xl:h-[15px] xl:w-[15px]" />
+        </span>
+        <span className="min-w-0 flex-1">{c.titel}</span>
       </p>
+      {/* Zahl und Pille in einer Zeile. Reicht der Platz nicht, bricht die Pille in die zweite Zeile und wird
+          abgeschnitten — die Zahl nie. Unter xl (1024 px) gibt es keine Pille, das Quadrat trägt die Farbe. */}
+      <div className="mb-2 mt-3.5 flex h-[27px] min-w-0 flex-wrap items-center justify-between gap-x-2 self-end overflow-hidden xl:h-8">
+        <p className={'whitespace-nowrap font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink ' + (lang ? 'text-[23px] xl:text-[28px]' : 'text-[27px] xl:text-[32px]')}>
+          {c.zustand === 'laedt' ? <span className="inline-block h-[27px] w-28 animate-pulse rounded-lg bg-surface-2 align-middle xl:h-8" aria-busy="true" />
+            : !c.wert ? '–'
+              : (
+                <>
+                  {c.wert.vor && <small className="mr-1 text-[15px] font-medium tracking-normal text-ink3">{c.wert.vor}</small>}
+                  {c.wert.zahl}
+                  {c.wert.nach && <small className={(c.wert.nach.startsWith('.') ? '' : 'ml-1 ') + 'text-[15px] font-medium tracking-normal text-ink3'}>{c.wert.nach}</small>}
+                </>
+              )}
+        </p>
+        {c.pille && c.zustand === 'ok' && (
+          <span className={'hidden flex-none whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold leading-[1.5] xl:inline-block ' + flaeche}>{c.pille}</span>
+        )}
+      </div>
       <p className="text-[13px] leading-[1.4] text-ink2 [overflow-wrap:anywhere]">
         {c.kontext}
         {c.zusatz && (
@@ -108,15 +130,15 @@ function Kennzahl({ karte: c, neuLaden }: { karte: KennzahlKarte; neuLaden: () =
           </>
         )}
       </p>
-      {c.aktion && c.ton ? (
-        <p className={'pt-4 text-[12.5px] font-semibold leading-[1.35] xl:text-[13px] ' + TON_AKTION[c.ton]}>
+      {c.aktion ? (
+        <p className={'pt-4 text-[12.5px] font-semibold leading-[1.35] xl:text-[13px] ' + AKTION_FARBE[c.aktionFarbe]}>
           {/* Pfeil im Textfluss: bricht die Handlung bei 1024 px um, bleibt er beim letzten Wort */}
           {c.aktion}<ArrowRight size={14} strokeWidth={2} className="ml-1.5 inline-block align-[-2px] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </p>
       ) : <span aria-hidden="true" />}
     </>
   );
-  const klasse = KARTE_KZ + ' ' + (c.ton ? TON_LINIE[c.ton] : 'before:hidden');
+  const klasse = KARTE_KZ;
   // Ladefehler: keine Link-Karte, damit «Erneut» ein eigener Knopf bleibt (kein Knopf im Link)
   if (c.zustand === 'fehler') return <div className={klasse}>{inhalt}</div>;
   return (
@@ -242,7 +264,7 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
           </p>
           {darfFreigeben && sammel.knopf && l && (
             <button type="button" disabled={gesperrt} onClick={() => void freigeben(l.freigebbar, 'alle', `${l.freigebbarTage} ${l.freigebbarTage === 1 ? 'Tag' : 'Tage'}`)}
-              className="inline-flex flex-none items-center gap-[7px] whitespace-nowrap rounded-[10px] bg-[linear-gradient(180deg,#ef4630,var(--color-accent))] px-3.5 py-[9px] text-[13px] font-semibold leading-none text-white shadow-[0_1px_2px_rgb(196_39_26/0.35),0_6px_14px_-8px_rgb(224_48_30/0.55),inset_0_1px_0_rgb(255_255_255/0.22)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60">
+              className="inline-flex flex-none items-center gap-[7px] whitespace-nowrap rounded-[10px] bg-[linear-gradient(180deg,#25ad60,var(--color-good))] px-3.5 py-[9px] text-[13px] font-semibold leading-none text-white shadow-[0_1px_2px_rgb(21_115_61/0.35),0_6px_14px_-8px_rgb(31_157_85/0.55),inset_0_1px_0_rgb(255_255_255/0.22)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60">
               <Check size={14} strokeWidth={2.2} aria-hidden="true" />{speichert === 'alle' ? 'Speichert …' : sammel.knopf}
             </button>
           )}
@@ -306,7 +328,7 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
                       <button type="button" disabled={gesperrt}
                         aria-label={`${z.team}: ${z.freigebbarTage} ${z.freigebbarTage === 1 ? 'Tag' : 'Tage'} ohne Hinweis freigeben`}
                         onClick={() => void freigeben(z.freigebbar, id, `${z.team}: ${z.freigebbarTage} ${z.freigebbarTage === 1 ? 'Tag' : 'Tage'}`)}
-                        className={'items-center whitespace-nowrap rounded-[10px] bg-accent-soft px-[11px] py-[7px] text-[12.5px] font-semibold leading-none text-accent-deep transition hover:bg-[#fbdcd8] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 ' +
+                        className={'items-center whitespace-nowrap rounded-[10px] bg-good-soft px-[11px] py-[7px] text-[12.5px] font-semibold leading-none text-good-deep transition hover:bg-[#d3eedd] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-good disabled:cursor-not-allowed disabled:opacity-60 ' +
                           (laeuft ? 'inline-flex' : 'hidden group-hover/zeile:inline-flex group-focus-within/zeile:inline-flex [@media(hover:none)]:inline-flex')}>
                         {laeuft ? 'Speichert …' : `${z.freigebbarTage} freigeben`}
                       </button>
