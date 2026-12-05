@@ -595,6 +595,25 @@ der RegieListe und «Regierapport erstellen ›» im aufgeklappten Tag der Woche
   nicht den Weg der Erfassung.
 - Demo: `demo_regie` legt einen Entwurf «vom Büro erfasst» an (feste id `…0000000b2031`).
 
+## Büroseiten am PC breit (T-30, Konzept A «Einfach breiter», Amir 05.12.2026)
+
+Regierapporte, Regierapport-Detail, Auswertung und Verwaltung (alle Reiter) nutzen `Shell breitAbPc` wie Zusatzaufträge:
+Handy und iPad (unter lg) unverändert, ab lg bis 1204 px. Breite per JS: `useBreite()` in `lib/breite.ts` (PC, XL, 1400).
+- **Regierapporte** (`RegieTabelle` in `RegieListe.tsx`): die drei farbigen Köpfe als Filter-Bänder (`?stand=…`, Klick =
+  nur dieser Stand), Rückfrage als eine Zeile, darunter die nach Stand gruppierte Tabelle (Nummer, Baustelle, Kunde,
+  Erstellt · Versand, Frist, Betrag). Kunde kommt aus `baustelle → kunde` (nur gelesen). Konto-Nr. steht unter dem
+  Namen, die Nummer unter 1400 px ebenso, der Kunde unter 1280 px, die Daten unter 1280 px unter der Frist (E-34: bei 1440
+  stehen normale Namen ganz). Rückfrage-Kommentar unter 1280 px in eigener Zeile, bis zwei Zeilen (E-35). **Keine Spalte «Stand»**: die Tabelle wird nie breiter als 1124 px, mit ihr wurden
+  die Baustellen abgeschnitten; der Stand steht in der Gruppenzeile. Texte in `lib/regie_liste.ts` (+ Tests).
+- **Auswertung**: «Pro Baustelle» als Tabelle mit den Spalten der CSV und Totalzeile **erst ab 1280 px** — darunter (auch
+  1024) die bisherige Liste, dort bricht der Name um statt gekürzt zu werden (E-37). Ab 1400 px Kunde als Spalte und Balken
+  unter dem Namen. Kacheln unter 1280 px zwei je Reihe, «Pro Kunde» erst ab 1280 px daneben.
+- **Beträge brechen nie um** (E-36): `whitespace-nowrap tabular-nums`, Geldspalten für «Fr. 99'999.95» bemessen (Regie
+  Betrag 148/152 px bei 14 px, Auswertung 136/140 px bei 13 px). Neue Spalten dürfen diese Breiten nicht wegnehmen.
+- **Verwaltung**: Mitarbeitende mit Team (aus `team_mitglied`), Telefon (ab 1400 px) und «zuletzt …» (`letzte_anmeldung`
+  aus `konten_der_firma`, `lib/zuletzt.ts`); Kunden und Baustellen als Tabellen (Baustelle aufgeklappt: Adresse/Karte links,
+  Rest rechts); Abwesenheiten und Einstellungen zweispaltig; Formulare höchstens `max-w-3xl`.
+
 ## Regie-Mails: Postfach statt Spam (20.10.2026)
 
 Amir: «Sie dürfen nicht im Spam landen.» Regeln in `supabase/functions/regierapport-senden`:

@@ -10,6 +10,8 @@ import { Konto, type KontoInfo } from './Konto';
 import { FUNKTION_BUERO } from '../../lib/benutzername';
 import { Auswahl } from '../../ui/Auswahl';
 import { Pille, Segment } from '../../ui/Segment';
+import { alle } from '../../lib/abfrage';
+import { zuletztText } from '../../lib/zuletzt';
 
 interface Person {
   id?: string;
@@ -90,6 +92,22 @@ export function Mitarbeiter() {
     setKonten(new Map(((data ?? []) as KontoInfo[]).map((k) => [k.mitarbeiter_id, k])));
   }, []);
   useEffect(() => { void kontenLaden(); }, [kontenLaden]);
+
+  /** Team je Person (heute) — nur für die Spalte «Team» am PC (T-30); nur gelesen, ohne Team bleibt die Zelle leer */
+  const [teamVon, setTeamVon] = useState<Map<string, string>>(() => new Map(gemerkt<[string, string][]>('verw|team-von') ?? []));
+  useEffect(() => {
+    if (!supabase) return;
+    const c = supabase;
+    alle<{ mitarbeiter_id: string; team: { bezeichnung: string } | null }>((von, bis) =>
+      c.from('team_mitglied').select('mitarbeiter_id,team:team_id(bezeichnung)').is('bis', null).order('mitarbeiter_id').order('team_id').range(von, bis))
+      .then((r) => {
+        const m = new Map<string, string>();
+        for (const x of r) if (x.team?.bezeichnung) m.set(x.mitarbeiter_id, m.has(x.mitarbeiter_id) ? `${m.get(x.mitarbeiter_id)}, ${x.team.bezeichnung}` : x.team.bezeichnung);
+        merken('verw|team-von', [...m]);
+        setTeamVon(m);
+      })
+      .catch(() => { /* Spalte bleibt leer — die Liste selbst hängt nicht daran */ });
+  }, []);
 
   const sichtbar = useMemo(() => {
     const q = suche.trim().toLowerCase();
@@ -200,9 +218,12 @@ export function Mitarbeiter() {
           <thead className="border-b border-line bg-surface-2/60 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink3">
             <tr>
               <th className="px-4 py-2.5">Name</th>
-              <th className="hidden px-4 py-2.5 md:table-cell">Funktion</th>
+              <th className="hidden px-4 py-2.5 md:table-cell lg:hidden xl:table-cell">Funktion</th>
               <th className="hidden px-4 py-2.5 sm:table-cell">Anstellung</th>
-              <th className="hidden px-4 py-2.5 lg:table-cell">Sprache</th>
+              {/* Am PC (T-30): 1024–1279 Funktion unter dem Namen, Sprache ab 1280, Team und Telefon ab 1400 px — sonst lief die Tabelle rechts aus der Karte */}
+              <th className="hidden px-4 py-2.5 min-[1400px]:table-cell">Team</th>
+              <th className="hidden px-4 py-2.5 xl:table-cell">Sprache</th>
+              {hatTelefon && <th className="hidden px-4 py-2.5 min-[1400px]:table-cell">Telefon</th>}
               {konten && <th className="hidden px-4 py-2.5 sm:table-cell">Konto</th>}
               <th className="px-4 py-2.5 text-right">Weg</th>
               <th className="w-12 py-2.5 pl-0 pr-3"><span className="sr-only">Löschen</span></th>
@@ -217,21 +238,27 @@ export function Mitarbeiter() {
                     <Avatar name={p.name} />
                     <span className="min-w-0">
                       <span className="block truncate font-medium text-ink">{p.name}</span>
-                      <span className="block truncate text-[11px] text-ink3 md:hidden">{funktionText(p.funktion)}</span>
+                      <span className="block truncate text-[11px] text-ink3 md:hidden lg:block xl:hidden">{funktionText(p.funktion)}</span>
                     </span>
                   </span>
                 </td>
-                <td className="hidden px-4 py-2.5 text-ink2 md:table-cell">{funktionText(p.funktion)}</td>
+                <td className="hidden px-4 py-2.5 text-ink2 md:table-cell lg:hidden xl:table-cell">{funktionText(p.funktion)}</td>
                 <td className="hidden px-4 py-2.5 sm:table-cell">
                   {p.typ === 'temporaer'
                     ? <span className="rounded-full bg-amber-soft px-2.5 py-0.5 text-[11px] font-semibold text-amber-deep">temporär{p.temporaerbuero ? ` · ${p.temporaerbuero}` : ''}</span>
                     : <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[11px] font-semibold text-ink2">{p.typ === 'extern' ? `extern${p.subunternehmer_firma ? ` · ${p.subunternehmer_firma}` : ''}` : 'fest'}</span>}
                 </td>
-                <td className="hidden px-4 py-2.5 text-ink2 lg:table-cell">{SPRACHEN.find(([k]) => k === p.sprache)?.[1]}</td>
+                <td className="hidden px-4 py-2.5 text-ink2 min-[1400px]:table-cell">{teamVon.get(p.id) ?? <span className="text-xs text-ink3">—</span>}</td>
+                <td className="hidden px-4 py-2.5 text-ink2 xl:table-cell">{SPRACHEN.find(([k]) => k === p.sprache)?.[1]}</td>
+                {hatTelefon && <td className="hidden whitespace-nowrap px-4 py-2.5 tabular-nums text-ink2 min-[1400px]:table-cell">{p.telefon || <span className="text-xs text-ink3">—</span>}</td>}
                 {konten && (
                   <td className="hidden px-4 py-2.5 sm:table-cell">
                     {konten.get(p.id)
-                      ? <span className="font-mono text-xs text-ink2">{konten.get(p.id)!.email}</span>
+                      ? <>
+                          <span className="font-mono text-xs text-ink2 lg:block lg:max-w-[180px] lg:truncate" title={konten.get(p.id)!.email}>{konten.get(p.id)!.email}</span>
+                          {/* Letzte Anmeldung — liest die App schon für den Konto-Abschnitt (0034); nur am PC */}
+                          {zuletztText(konten.get(p.id)!.letzte_anmeldung) && <span className="hidden text-[11px] text-ink3 lg:block">{zuletztText(konten.get(p.id)!.letzte_anmeldung)}</span>}
+                        </>
                       : <span className="text-xs text-ink3">—</span>}
                   </td>
                 )}
@@ -242,7 +269,7 @@ export function Mitarbeiter() {
               </tr>
               {frage?.ding.id === p.id && !bearbeitet && (
                 <tr>
-                  <td colSpan={konten ? 7 : 6} className="p-0"><LoeschLeiste frage={frage} onAbbrechen={abbrechen} onBestaetigen={loeschFrage.bestaetigen} art="tabelle" /></td>
+                  <td colSpan={(konten ? 7 : 6) + 1 + (hatTelefon ? 1 : 0)} className="p-0"><LoeschLeiste frage={frage} onAbbrechen={abbrechen} onBestaetigen={loeschFrage.bestaetigen} art="tabelle" /></td>
                 </tr>
               )}
               </Fragment>

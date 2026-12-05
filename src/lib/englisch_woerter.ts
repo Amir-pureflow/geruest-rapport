@@ -171,6 +171,12 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Einträge der letzten 30 Tage.': 'Entries from the last 30 days.',
   // Material / Lager (T-29): Kopf, Board, Tagesplan
   'Lager': 'Warehouse', 'Material': 'Material', 'Materiallisten': 'Material lists', 'Keine offenen Listen': 'No open lists', 'offen ·': 'open ·', 'Positionen bereit': 'items ready', 'bereit': 'ready', 'Überfällig': 'Overdue', 'Alles bereit': 'All ready', 'Wieder öffnen': 'Reopen', 'Per Mail': 'By email', 'Per WhatsApp': 'Via WhatsApp', 'Teilen': 'Share', 'Andere App …': 'Other app …', 'wartet': 'waiting', 'Lädt …': 'Loading …', 'Stand': 'Status', 'Überfällig — dieser Tag ist vorbei.': 'Overdue — this day has passed.', 'Für heute ist nichts bestellt.': 'Nothing ordered for today.', 'An diesem Tag ist nichts bestellt.': 'Nothing ordered for this day.', 'Keine offenen Listen. Neue erscheinen hier, sobald ein Team bestellt.': 'No open lists. New ones appear here as soon as a team orders.', 'In den letzten zwei Wochen nichts erledigt.': 'Nothing done in the last two weeks.', 'Ohne Netz — gezeigt wird der letzte Stand.': 'No signal — showing the last known state.', 'Die Materialliste ist für eure Firma nicht eingeschaltet. Bitte im Büro melden.': 'The material list is not switched on for your company. Please contact the office.', 'Material bestellen': 'Order material', 'Was ihr vom Lager braucht — für heute oder den nächsten Arbeitstag.': 'What you need from the warehouse — for today or the next working day.', 'Noch keine Liste für heute oder morgen.': 'No list for today or tomorrow yet.', 'Ändern': 'Change', 'Zurückziehen': 'Withdraw', 'Abgehakte Listen lassen sich nicht mehr ändern — für Nachschub eine neue Liste.': 'Checked lists can no longer be changed — for more, make a new list.',
+  // Büroseiten am PC breit (T-30): Spaltenköpfe und Filter-Bänder
+  'nur diese ›': 'only these ›', 'alle zeigen ×': 'show all ×', 'Nummer': 'Number', 'Erstellt · Versand': 'Created · sent', 'Frist': 'Deadline',
+  'Betrag': 'Amount', 'Rapporte': 'Reports', 'Beim Kunden': 'With the client', 'Total': 'Total', 'Team': 'Team',
+  'Konto-Nr.': 'Account no.', 'Adresse': 'Address', 'Firma': 'Company', 'Bauleitung': 'Site management', 'E-Mail': 'Email',
+  'einzeln': 'single', 'verschickt': 'sent', 'Frist abgelaufen': 'Deadline passed', 'Ohne Migration 0050 keine Adresse.': 'No address without migration 0050.',
+  'kein Kunde': 'no client', 'keine Mail': 'no email', 'Sammel': 'Collective',
   // Sprachnotiz-Text im Video (die App übersetzt ins Deutsche; die Demo zeigt ihn auf Englisch)
   'Wir haben das Gerüst auf die Nordseite versetzt. Etwa eine Stunde mehr.': 'We moved the scaffold to the north side. About one hour more.',
 }));
@@ -241,6 +247,13 @@ export const MUSTER: [RegExp, string | ((...m: string[]) => string)][] = [
   [/^Heute · (Mo|Di|Mi|Do|Fr|Sa|So) (\d{1,2}\.\d{1,2}\.)$/, (_, t, d) => `Today · ${TAGE[t]} ${d}`],
   [/^(Mo|Di|Mi|Do|Fr|Sa|So) (\d{1,2}\.\d{1,2}\.) – (Mo|Di|Mi|Do|Fr|Sa|So) (\d{1,2}\.\d{1,2}\.)$/, (_, a, b, c, d) => `${TAGE[a]} ${b} – ${TAGE[c]} ${d}`],
   [/^(\d+) Arbeitstage?$/, (_, n) => `${n} working day${n === '1' ? '' : 's'}`],
+  [/^zuletzt heute (\d{2}:\d{2})$/, 'last today $1'],
+  [/^zuletzt gestern (\d{2}:\d{2})$/, 'last yesterday $1'],
+  [/^zuletzt (\d{1,2}\.\d{1,2}\.(?:\d{4})?)$/, 'last $1'],
+  [/^bestätigt (\d{1,2}\.\d{1,2}\.)$/, 'confirmed $1'],
+  [/^Rückfrage · (\d{1,2}\.\d{1,2}\.)$/, 'Query · $1'],
+  [/^Rückfragen? · (\d+)$/, (_, n) => `Quer${n === '1' ? 'y' : 'ies'} · ${n}`],
+  [/^Bestätigt: die letzten (\d+) Rapporte\.$/, 'Confirmed: the last $1 reports.'],
   [/^KW (\d+)$/, 'Week $1'],
   [/^KW (\d+) · (.*)$/, 'Week $1 · $2'],
 ];
