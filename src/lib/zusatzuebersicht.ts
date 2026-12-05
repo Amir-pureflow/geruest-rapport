@@ -24,6 +24,7 @@
 import { taetigkeitText } from './zusatzauftrag';
 import { ausIso, iso, montag } from './datum';
 import { istZeitraum, letzterTag, terminKurz } from './termin';
+import { formatChf } from './tarif';
 
 /** Zeile aus `zusatzauftrag_stand` — nur die Spalten, die die Startseite braucht. */
 export interface AuftragStand {
@@ -218,6 +219,58 @@ export interface ZusatzUebersicht {
 
 export function zusatzUebersicht(auftraege: AuftragStand[], rapporte: RapportZeile[], heuteIso: string): ZusatzUebersicht {
   return { stufen: stufenZaehlen(auftraege, rapporte), schritte: naechsteSchritte(auftraege, rapporte, heuteIso) };
+}
+
+/**
+ * Karte «Braucht dich» im Leitstand (T-27, Konzept B): was das Büro jetzt tun muss — aus denselben Daten wie Kachel und
+ * Stufen. Rot: Frist abgelaufen, Rückfrage, Nachtrag abgelehnt. Bernstein: Nachtrag unterschrieben — einplanen (bis der
+ * letzte geplante Tag vorbei ist). Rot zuerst, dann das Älteste. Fristen kommen direkt von den Rapporten (mit oder ohne
+ * Auftrag) — so stimmt die Zahl mit «1 Frist abgelaufen» in der Zahlenleiste überein.
+ */
+export interface BrauchtDich {
+  id: string;
+  dringend: boolean;
+  titel: string;
+  unter: string;
+  /** Text des Links, z. B. «Kunde nachfragen» */
+  aktion: string;
+  zu: string;
+}
+
+export function brauchtDich(auftraege: AuftragStand[], rapporte: RapportZeile[], heuteIso: string): BrauchtDich[] {
+  const out: { datum: string; b: BrauchtDich }[] = [];
+  const ort = (r: RapportZeile) => r.baustelle?.bezeichnung || r.baustelle?.konto_nr || 'Baustelle';
+  for (const r of rapporte) {
+    const rueck = r.status === 'rueckfrage';
+    if (!rueck && !fristAbgelaufen(r.status, r.frist_bis, heuteIso)) continue;
+    out.push({
+      datum: r.versendet_am ?? r.erstellt_am ?? '',
+      b: {
+        id: `rapport-${r.id}`,
+        dringend: true,
+        titel: `${rueck ? 'Rückfrage' : 'Frist abgelaufen'}: ${r.nummer || 'Regierapport'}`,
+        unter: `${ort(r)} · ${formatChf(r.betrag_rappen ?? 0)}`,
+        aktion: rueck ? 'Beantworten' : 'Kunde nachfragen',
+        zu: `/regie/${r.id}`,
+      },
+    });
+  }
+  for (const a of auftraege) {
+    const ortA = a.baustelle_bezeichnung || a.kunde_name || a.konto_nr || 'Baustelle';
+    if (a.stand === 'abgelehnt') {
+      out.push({ datum: a.bestellt_am, b: { id: a.id, dringend: true, titel: 'Nachtrag abgelehnt', unter: ortA, aktion: 'Kunde anrufen', zu: `/zusatzauftrag?auftrag=${a.id}` } });
+      continue;
+    }
+    const ende = letzterTag(a.geplant_fuer, a.geplant_bis);
+    if (a.stand === 'bestellt' && a.nachtrag_stand === 'unterschrieben' && (!ende || ende >= heuteIso)) {
+      const tag = a.geplant_fuer && a.geplant_fuer > heuteIso ? a.geplant_fuer : heuteIso;
+      const termin = a.geplant_fuer ? ` · ${terminKurz(a.geplant_fuer, a.geplant_bis)}` : '';
+      out.push({ datum: a.bestellt_am, b: { id: a.id, dringend: false, titel: 'Nachtrag unterschrieben', unter: ortA + termin, aktion: 'Einplanen', zu: `/planung?woche=${iso(montag(ausIso(tag)))}` } });
+    }
+  }
+  return out
+    .sort((x, y) => Number(y.b.dringend) - Number(x.b.dringend) || x.datum.localeCompare(y.datum) || x.b.id.localeCompare(y.b.id))
+    .map((x) => x.b);
 }
 
 /**

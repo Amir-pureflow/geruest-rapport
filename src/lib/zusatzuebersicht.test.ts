@@ -259,3 +259,37 @@ describe('Nachtrag (T-9, 0063): erst mit Unterschrift freigegeben', () => {
     expect(naechsteSchritte([auftrag({ id: 'a', stand: 'bestellt', nachtrag_stand: null })], [], HEUTE)).toEqual([]);
   });
 });
+
+describe('brauchtDich (Leitstand, T-27)', () => {
+  it('Fristen und Rückfragen direkt von den Rapporten, Nachträge aus den Aufträgen; rot zuerst', async () => {
+    const { brauchtDich } = await import('./zusatzuebersicht');
+    const liste = brauchtDich(
+      [
+        auftrag({ id: 'n1', stand: 'bestellt', nachtrag_stand: 'unterschrieben', geplant_fuer: '2026-12-07', geplant_bis: '2026-12-09', baustelle_bezeichnung: 'Ittigen Talmatt', bestellt_am: '2026-11-01T08:00:00Z' }),
+        auftrag({ id: 'n2', stand: 'bestellt', nachtrag_stand: 'unterschrieben', geplant_fuer: '2026-11-20' }), // vorbei
+        auftrag({ id: 'n3', stand: 'bestellt' }), // kein Nachtrag: das Team ist dran
+        auftrag({ id: 'n4', stand: 'abgelehnt', baustelle_bezeichnung: 'Wankdorf' }),
+      ],
+      [
+        rapport({ id: 'r1', status: 'versendet', frist_bis: '2026-12-01', nummer: 'RR-2026-0032', betrag_rappen: 61240, baustelle: { bezeichnung: 'Brünnenpark, Haus B', konto_nr: '1' }, versendet_am: '2026-11-10' }),
+        rapport({ id: 'r2', status: 'versendet', frist_bis: '2026-12-10' }), // Frist läuft noch
+        rapport({ id: 'r3', status: 'rueckfrage', nummer: 'RR-7' }),
+      ],
+      HEUTE,
+    );
+    expect(liste.map((b) => b.id)).toEqual(expect.arrayContaining(['rapport-r1', 'rapport-r3', 'n4', 'n1']));
+    expect(liste).toHaveLength(4);
+    expect(liste[liste.length - 1].id).toBe('n1');
+    expect(liste.slice(0, 3).every((b) => b.dringend)).toBe(true);
+    const r1 = liste.find((b) => b.id === 'rapport-r1')!;
+    expect(r1).toMatchObject({ titel: 'Frist abgelaufen: RR-2026-0032', unter: "Brünnenpark, Haus B · Fr. 612.40", aktion: 'Kunde nachfragen', zu: '/regie/r1' });
+    expect(liste.find((b) => b.id === 'n1')).toMatchObject({ titel: 'Nachtrag unterschrieben', aktion: 'Einplanen', zu: '/planung?woche=2026-12-07' });
+    expect(liste.find((b) => b.id === 'n1')!.unter).toMatch(/^Ittigen Talmatt · 7\.12\.–9\.12\.$/);
+  });
+
+  it('Frist-Zahl stimmt mit der Zahlenleiste überein', async () => {
+    const { brauchtDich } = await import('./zusatzuebersicht');
+    const rapporte = [rapport({ id: 'a', status: 'frist_abgelaufen' }), rapport({ id: 'b', status: 'versendet', frist_bis: '2026-11-01' })];
+    expect(brauchtDich([], rapporte, HEUTE).length).toBe(regieKachel(rapporte, HEUTE).fristAbgelaufen);
+  });
+});

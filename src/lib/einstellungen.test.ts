@@ -90,14 +90,14 @@ beforeEach(() => {
 describe('Standard: alles aus', () => {
   it('ohne geladene Einstellungen ist jede Zusatzfunktion aus', async () => {
     const e = await laden();
-    expect(e.STANDARD.funktionen).toEqual({ unterschrift: false, nachtrag: false, material: false, serien: false, chat: false, standort: false });
+    expect(e.STANDARD.funktionen).toEqual({ unterschrift: false, nachtrag: false, material: false, serien: false, chat: false, standort: false, leitstand: false });
     for (const f of e.ZUSATZFUNKTIONEN) expect(e.funktion(f)).toBe(false);
     expect(e.funktionenAusDatenbank()).toBeNull();
   });
 
   it('alle sechs in der Reihenfolge der Einstellungen-Seite', async () => {
     const e = await laden();
-    expect(e.ZUSATZFUNKTIONEN).toEqual(['unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'standort']);
+    expect(e.ZUSATZFUNKTIONEN).toEqual(['unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'standort', 'leitstand']);
   });
 
   it('Zwischenspeicher von vor 0061 (ohne Feld) → alle aus, die übrigen Einstellungen bleiben', async () => {
@@ -111,7 +111,7 @@ describe('Standard: alles aus', () => {
   it('Unsinn im Zwischenspeicher zählt nicht als eingeschaltet — nur echtes true', async () => {
     h.speicher.set('firma-einstellungen', JSON.stringify({ funktionen: { chat: 'ja', serien: true, material: 1, standort: null } }));
     const e = await laden();
-    expect(e.einstellungen().funktionen).toEqual({ unterschrift: false, nachtrag: false, material: false, serien: true, chat: false, standort: false });
+    expect(e.einstellungen().funktionen).toEqual({ unterschrift: false, nachtrag: false, material: false, serien: true, chat: false, standort: false, leitstand: false });
   });
 });
 
@@ -130,6 +130,32 @@ describe('Laden aus der Datenbank', () => {
     const nachher = await laden();
     expect(nachher.funktion('material')).toBe(true);
     expect(nachher.funktion('chat')).toBe(true);
+  });
+
+  it('Leitstand (0070) eingeschaltet: wirkt mit und ohne Regie', async () => {
+    h.zeile = { ...VOR_0061, ...AUS, modus_erfassung: 'wochenblatt', funk_leitstand: true };
+    const e = await laden();
+    await e.einstellungenLaden();
+    expect(e.funktion('leitstand')).toBe(true);
+    expect(e.funktion('chat')).toBe(false);
+  });
+
+  it('nur 0070 fehlt: Leitstand aus, die Zusatzfunktionen aus 0061 bleiben gültig', async () => {
+    h.zeile = { ...VOR_0061, ...AUS, funk_chat: true };
+    const e = await laden();
+    await e.einstellungenLaden();
+    expect(e.funktion('leitstand')).toBe(false);
+    expect(e.funktion('chat')).toBe(true);
+    expect(e.funktionenAusDatenbank()).toBe(true);
+  });
+
+  it('kurz kein Netz beim Leitstand: der letzte bekannte Stand bleibt', async () => {
+    h.speicher.set('firma-einstellungen', JSON.stringify({ funktionen: { leitstand: true } }));
+    h.zeile = { ...VOR_0061, ...AUS, funk_leitstand: false };
+    h.netzWeg.funk = true;
+    const e = await laden();
+    await e.einstellungenLaden();
+    expect(e.funktion('leitstand')).toBe(true);
   });
 
   it('Spalten fehlen (0061 nicht eingespielt): alles aus, ohne Fehler, die übrigen Einstellungen bleiben', async () => {
