@@ -75,4 +75,9 @@ describe('Englische Oberfläche (nur Demo-Firma)', () => {
   it('ist ohne Schalter aus (echte Firmen und Geräte ohne Wahl bleiben deutsch)', () => {
     expect(englischGewaehlt()).toBe(false);
   });
+  it('übersetzt die Texte von T-37 («Farbe raus»)', () => {
+    expect(uebersetzen('Gespeichert — wird gesendet, sobald Netz da ist')).toBe('Saved — will be sent once there is a network');
+    expect(uebersetzen('Woche konnte nicht geladen werden.')).toBe('Week could not be loaded.');
+    expect(uebersetzen('der Bauführer prüft noch')).toBe('the site manager is still checking');
+  });
 });

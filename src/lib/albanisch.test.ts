@@ -105,4 +105,7 @@ describe('Zusatzauftrag über mehrere Tage (T-25)', () => {
     expect(sq('für 7.12.')).toBe('për 7.12.');
     expect(sq('für 7.12.–11.12.')).toBe('për 7.12.–11.12.');
   });
+  it('übersetzt die Rückmeldung ohne ✓-Zeichen (T-37)', () => {
+    expect(sq('Gespeichert und gesendet')).toBe('U ruajt dhe u dërgua');
+  });
 });

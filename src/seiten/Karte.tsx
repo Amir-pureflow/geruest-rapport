@@ -200,7 +200,7 @@ export function Karte() {
         {fehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">{fehler}</p>}
 
         {/* Konzept C (T-23, 04.12.2026): eine Fläche — links die Teamkarten (420 px), rechts die Landkarte; am Handy Karte oben */}
-        <div className="flex flex-col overflow-hidden rounded-gross bg-ground leading-[normal] shadow-[0_30px_60px_-30px_rgb(17_17_19/0.35)] lg:h-[calc(100vh-200px)] lg:min-h-[560px] lg:flex-row">
+        <div className="flex flex-col overflow-hidden rounded-gross border border-line bg-ground leading-[normal] lg:h-[calc(100vh-200px)] lg:min-h-[560px] lg:flex-row">
           <section className="order-2 flex min-h-0 flex-col bg-white lg:order-1 lg:w-[420px] lg:shrink-0 lg:border-r lg:border-line" aria-label="Teams">
             <div className="px-[18px] pt-[18px] pb-[10px]">
               <div className="flex items-start justify-between gap-2">
@@ -296,8 +296,8 @@ function TeamKarteZeile({ k, an, status, firmaBeginn, onWahl }: { k: TeamKarte; 
   const b = k.punkt.baustelle;
   return (
     <button type="button" onClick={onWahl} aria-pressed={an}
-      className={'mx-[14px] my-1.5 flex w-[calc(100%-28px)] gap-3 rounded-gross border bg-white p-3 text-left transition-colors '
-        + (an ? 'border-[#f3c6bf] shadow-[inset_3px_0_0_var(--color-accent)]' : 'border-line hover:border-line-strong')}>
+      className={'mx-[14px] my-1.5 flex w-[calc(100%-28px)] gap-3 rounded-gross border p-3 text-left transition-colors '
+        + (an ? 'border-line-strong bg-surface-3' : 'border-line bg-white hover:border-line-strong')}>
       <span className="relative grid h-[34px] w-[34px] shrink-0 place-items-center rounded-mittel text-[12px] font-bold text-white" style={{ background: teamTon(t.team) }} aria-hidden="true">
         {teamKurz(t.team)}
         {status && status.art !== 'aus' && <b className={'absolute -right-[3px] -bottom-[3px] h-[11px] w-[11px] rounded-full border-2 border-white ' + (status.art === 'live' ? 'bg-good' : 'bg-amber')} />}

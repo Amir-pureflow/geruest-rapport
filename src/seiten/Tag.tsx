@@ -207,7 +207,7 @@ export function Tag() {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-[22px] bg-white shadow-[0_0_0_1px_var(--color-line),0_18px_40px_-30px_rgb(40_30_20/0.4)]">
+            <div className="overflow-hidden rounded-gross border border-line bg-white">
               <div className="2xl:grid 2xl:grid-cols-[210px_minmax(0,1.1fr)_minmax(0,1fr)_180px_90px]">
                 <div className={kopf}>Team</div>
                 <div className={kopf}>Baustelle</div>
@@ -228,11 +228,10 @@ export function Tag() {
                   const bs = planFuer(t.id);
                   // Linie unter der Zeile — fehlt nur ganz unten; mit Notiz zieht sie unter der Notiz durch
                   const strich = rand(!letzte || abw.length > 0);
-                  const balken = hinweis ? ' 2xl:shadow-[inset_4px_0_0_var(--color-amber)]' : '';
                   return (
-                    <div key={t.id} className={'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-4 md:gap-x-6 md:px-6 md:py-5 2xl:contents' + (letzte ? '' : ' border-b border-line') + (hinweis ? ' shadow-[inset_4px_0_0_var(--color-amber)] 2xl:shadow-none' : '')}>
+                    <div key={t.id} className={'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-4 md:gap-x-6 md:px-6 md:py-5 2xl:contents' + (letzte ? '' : ' border-b border-line')}>
                       {/* Team */}
-                      <Link to={wochenLink(t.id)} onClick={() => zurWoche(t.id)} className={'order-1 flex min-w-0 items-center gap-3 2xl:order-none ' + zelle + ' ' + (abw.length ? '' : strich) + balken}>
+                      <Link to={wochenLink(t.id)} onClick={() => zurWoche(t.id)} className={'order-1 flex min-w-0 items-center gap-3 2xl:order-none ' + zelle + ' ' + (abw.length ? '' : strich)}>
                         <span className={'grid h-10 w-10 shrink-0 place-items-center rounded-full font-display text-sm font-bold ' + teamFarbe(t.id) + (da ? '' : ' opacity-55')} aria-hidden="true">{initialen(t.chefmonteur?.name) ?? teamKuerzel(t.bezeichnung)}</span>
                         <span className="min-w-0">
                           <span className={'block font-display text-[15px] font-bold ' + (da ? '' : 'text-[#b3ada3]')}>{t.bezeichnung}</span>
@@ -250,7 +249,7 @@ export function Tag() {
                             </div>
                             {(b.fotos > 0 || b.abweichungen.length > 0) && (
                               <div className="mt-1 flex flex-wrap items-center gap-x-2.5 text-xs text-ink3">
-                                {b.fotos > 0 && <Link to={wochenLink(t.id)} onClick={() => zurWoche(t.id)} className="inline-flex items-center gap-1 hover:text-steel"><Camera size={12} aria-hidden="true" />{b.fotos} {b.fotos === 1 ? 'Foto' : 'Fotos'} ansehen</Link>}
+                                {b.fotos > 0 && <Link to={wochenLink(t.id)} onClick={() => zurWoche(t.id)} className="inline-flex items-center gap-1 hover:text-ink hover:underline"><Camera size={12} aria-hidden="true" />{b.fotos} {b.fotos === 1 ? 'Foto' : 'Fotos'} ansehen</Link>}
                                 {b.abweichungen.map((a) => <span key={a.id}>{abwText(a.typ)}</span>)}
                               </div>
                             )}

@@ -67,9 +67,10 @@ export interface PcTeile {
 
 // Masse aus dem Konzept (konzepte.html, Klassen .b, .neu, .f, .fl, .seg, .pill, .steps, .gh, .btn)
 const FL = 'mb-1.5 block text-xs font-semibold text-ink2';
-const KNOPF_ROT = 'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-mittel px-[18px] py-[11px] text-sm font-bold text-white transition hover:brightness-105 active:translate-y-px disabled:opacity-60 ';
-const ROT = 'bg-[linear-gradient(#ef4a35,#d4271a)] shadow-[0_8px_18px_-8px_rgb(224_48_30/0.6)]';
-const GRUEN = 'bg-[linear-gradient(#3fc27a,#1f9d55)] shadow-[0_8px_18px_-8px_rgb(31_157_85/0.6)]';
+/** Hauptknopf = die echten `.cta` / `.cta-good` (T-37: vorher nachgebaute Verläufe, die anders aussahen) */
+const KNOPF_ROT = 'cta inline-flex w-auto shrink-0 items-center justify-center gap-2 whitespace-nowrap px-[18px] py-[11px] text-sm disabled:opacity-60 ';
+const ROT = 'cta-accent';
+const GRUEN = 'cta-good';
 const GH = 'inline-flex items-center gap-1 whitespace-nowrap rounded-mittel border border-[#dcd8d0] bg-white px-[13px] py-2 text-[13px] font-semibold text-ink2 transition hover:border-line-strong hover:text-ink';
 const TH = 'px-3 py-3 min-[1400px]:px-4 text-left text-[11px] font-bold uppercase tracking-[0.07em] text-ink3';
 const TD = 'px-3 py-3.5 align-top min-[1400px]:px-4';
@@ -481,7 +482,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
                 <Fragment key={a.id}>
                   <tr id={`auftrag-${a.id}`}
                     className={(auf ? 'bg-[#fbfaf7] ' : 'border-b border-line last:border-0 ')
-                      + (l.hervor === a.id ? 'shadow-[inset_3px_0_0_var(--color-steel)] ' : '')}>
+                      + (l.hervor === a.id ? 'bg-surface-3 ' : '')}>
                     <td className={TD}>
                       <div className="line-clamp-2 font-semibold leading-snug" title={a.notiz ?? undefined}>{auftragTitel(a.notiz, a.taetigkeit)}</div>
                       {unter && <div className="mt-[3px] text-[12.5px] text-ink3">{unter}</div>}

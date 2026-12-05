@@ -65,7 +65,7 @@ function Zeile({ e, an, zweiSpalten, heuteIso, jetzt, onWahl }: { e: Eintrag; an
         onClick={() => onWahl(e)}
         aria-current={an || undefined}
         className={'flex w-full items-start gap-3 px-4 py-3 text-left transition-colors '
-          + (an ? 'bg-[#fbf3f1] shadow-[inset_3px_0_0_var(--color-accent)]' : 'hover:bg-ground')}
+          + (an ? 'bg-surface-3' : 'hover:bg-ground')}
       >
         <ZeichenFeld e={e} />
         <span className="min-w-0 flex-1">
@@ -113,7 +113,7 @@ function Vorschau({ e, heuteIso, jetzt, onZiel, erledigenGeht }: { e: Eintrag | 
           <h2 className="text-[19px] font-semibold leading-[normal] tracking-[-0.01em] text-ink">{t.titel}</h2>
         </div>
       </div>
-      <div className="rounded-gross bg-white px-[22px] py-5 shadow-[0_1px_2px_rgb(17_17_19/0.04),0_14px_32px_-18px_rgb(17_17_19/0.22)]">
+      <div className="rounded-gross border border-line bg-white px-[22px] py-5">
         {v.kopf && <p className="mb-1.5 text-[12px] text-ink3">{v.kopf}</p>}
         {v.zeilen.length > 0
           ? <div className="space-y-1 text-[15px] leading-[1.55] text-ink" {...bleibt}>{v.zeilen.map((z, i) => <p key={i}>{z}</p>)}</div>
@@ -126,7 +126,7 @@ function Vorschau({ e, heuteIso, jetzt, onZiel, erledigenGeht }: { e: Eintrag | 
       </div>
       <div className={'flex flex-wrap items-center ' + (erledigenGeht ? 'gap-2' : 'gap-4')}>
         <button type="button" onClick={() => onZiel(t.ziel)}
-          className="cta !inline-block !w-auto shrink-0 whitespace-nowrap !rounded-mittel !px-[18px] !py-[10px] !text-[13.5px] !tracking-normal ![background:var(--color-accent)] !shadow-none hover:!shadow-[0_10px_22px_-10px_rgb(224_48_30/0.6)]">
+          className="cta inline-block w-auto shrink-0 whitespace-nowrap px-[18px] py-[10px] text-[13.5px]">
           {naechsterSchritt(e)}
         </button>
         {erledigenGeht && kannErledigen(e) ? (
@@ -245,7 +245,7 @@ export function Posteingang() {
     </>
   );
 
-  const flaeche = 'overflow-hidden rounded-gross leading-[normal] shadow-[0_30px_60px_-30px_rgb(17_17_19/0.35)]';
+  const flaeche = 'overflow-hidden rounded-gross border border-line leading-[normal]';
   return (
     <Shell schmal={!zweiSpalten} breit={zweiSpalten}>
       {zweiSpalten ? (

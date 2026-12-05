@@ -723,7 +723,7 @@ export function Cockpit() {
           </p>
         )}
         {regie && herkunftRapport && (
-          <div className="flex items-center justify-between gap-3 rounded-mittel border border-steel/40 bg-steel-soft px-4 py-2.5 text-sm">
+          <div className="flex items-center justify-between gap-3 rounded-mittel border border-line bg-surface px-4 py-2.5 text-sm">
             <span>Sicht aus dem Regierapport</span>
             <Link to={`/regie/${herkunftRapport}`} className="shrink-0 link">‹ zurück zum Rapport</Link>
           </div>
@@ -1007,8 +1007,7 @@ export function Cockpit() {
                         {korrektur && detail.some((e) => e.id === korrektur.id) && korrektur.total !== korrektur.alt && (
                           // 04.12.2026 (Amir: «cleaner»): weisse Karte mit blauem Strich wie der Regie-Kasten, Abbrechen leise rechts,
                           // «alle im Team» als Pillen unter einer feinen Linie statt unterstrichener Links.
-                          <div className="relative overflow-hidden rounded-gross border border-line bg-surface py-3 pl-5 pr-4 shadow-[0_1px_2px_rgb(17_17_19/0.04)]">
-                            <span className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full bg-steel" aria-hidden="true" />
+                          <div className="relative overflow-hidden rounded-gross border border-line bg-surface py-3 pl-4 pr-4">
                             <div className="flex items-baseline justify-between gap-3">
                               <p className="text-[13px] text-ink2">
                                 <span className="font-semibold text-ink">{detail.find((e) => e.id === korrektur.id)?.mitarbeiter.name}</span>

@@ -9,7 +9,8 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BellRing, CheckCircle2, ChevronLeft, ChevronRight, Clock, Flag, MessageSquareText, Navigation, Package, PencilLine, Share2, Users } from 'lucide-react';
+import { BellRing, CheckCircle2, ChevronLeft, ChevronRight, Clock, Flag, MessageSquareText, Navigation, Package, PencilLine, Share2, Users, WifiOff } from 'lucide-react';
+import { Hinweis } from '../ui/Hinweis';
 import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
 import { addTage, iso, kurz, kw, montag, stunden, WOCHENTAGE } from '../lib/datum';
@@ -290,14 +291,15 @@ export function Warteschlange({ nurProbleme = false }: { nurProbleme?: boolean }
   return (
     <>
       {!nurProbleme && wartendOhneProblem > 0 && (
-        <div className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="status">
-          <p className="font-semibold">{wartendOhneProblem} Meldung{wartendOhneProblem === 1 ? '' : 'en'} noch nicht gesendet — geht automatisch raus.</p>
+        // Offline-Band als ruhiger Hinweis (T-37): weiss mit Linie, nur das Symbol bernstein
+        <Hinweis art="achtung" rolle="status" symbol={WifiOff}
+          titel={`${wartendOhneProblem} Meldung${wartendOhneProblem === 1 ? '' : 'en'} noch nicht gesendet — geht automatisch raus.`}>
           {stand.fehlerText && (
-            <p className="mt-0.5 text-xs">
+            <p className="text-xs">
               Letzter Versuch{um ? ` um ${String(um.getHours()).padStart(2, '0')}:${String(um.getMinutes()).padStart(2, '0')}` : ''}: {stand.fehlerText}
             </p>
           )}
-        </div>
+        </Hinweis>
       )}
       {stand.probleme.map((p) => {
         const wer = p.namen.join(', ');
@@ -329,7 +331,7 @@ export function Warteschlange({ nurProbleme = false }: { nurProbleme?: boolean }
         );
       })}
       {!nurProbleme && stand.fremd.map((f, i) => (
-        <p key={i} className="rounded-mittel bg-surface-2 px-4 py-2.5 text-xs text-ink2">
+        <p key={i} className="rounded-mittel border border-line bg-surface px-4 py-2.5 text-xs text-ink2">
           {f.anzahl} Meldung{f.anzahl === 1 ? '' : 'en'} {f.name ? `von «${f.name}»` : 'einer anderen Anmeldung'} {f.anzahl === 1 ? 'wartet' : 'warten'} auf diesem Gerät — {f.anzahl === 1 ? 'sie geht' : 'sie gehen'} raus, sobald diese Firma hier wieder angemeldet ist.
         </p>
       ))}
@@ -717,10 +719,10 @@ export function StartChef() {
             <button type="button" onClick={() => setWeitereTeams((n) => n + 5)} className="btn-ghost w-full">Weitere Teams …</button>
           )}
           {teams.length === 0 && (teamFehler ? (
-            <div className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="alert">
-              <strong>Teams konnten nicht geladen werden.</strong> Verbindung prüfen und nochmals versuchen.
+            <Hinweis art="achtung" rolle="alert" titel="Teams konnten nicht geladen werden.">
+              Verbindung prüfen und nochmals versuchen.
               <button type="button" className="btn-ghost mt-2 block w-full" onClick={teamsLaden}>Nochmals</button>
-            </div>
+            </Hinweis>
           ) : (
             <p className="card text-sm text-ink3">Keine Teams — als Bauführer unter Verwaltung anlegen{istDemoFirma() ? ' oder den Demo-Betrieb laden' : ''}.</p>
           ))}
@@ -772,9 +774,8 @@ export function StartChef() {
         </header>
 
         {kastenAenderungen.length > 0 && (
-          // Ruhige weisse Karte mit Bernstein-Streifen wie die Rückfrage im Regierapport (04.12.2026, Amir: «cleaner»)
+          // Ruhige weisse Karte wie die Rückfrage im Regierapport (04.12.2026, Amir: «cleaner»; Streifen weg seit T-37)
           <section className="card relative overflow-hidden !p-0" role="status">
-            <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-amber" />
             <div className="flex gap-3 px-4 py-3.5">
               <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-amber-soft text-amber-deep">
                 <BellRing size={15} />
@@ -805,10 +806,10 @@ export function StartChef() {
         <Warteschlange />
 
         {fehler && (
-          <div className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep">
-            <strong>Woche konnte nicht geladen werden.</strong> {navigator.onLine ? fehler : 'Gezeigt wird, was auf diesem Gerät liegt.'}
+          <Hinweis art="achtung" symbol={navigator.onLine ? undefined : WifiOff} titel="Woche konnte nicht geladen werden.">
+            {navigator.onLine ? fehler : 'Gezeigt wird, was auf diesem Gerät liegt.'}
             <button type="button" className="btn-ghost mt-2 block w-full" onClick={() => void laden()}>Nochmals</button>
-          </div>
+          </Hinweis>
         )}
 
         {/* Heute: Baustelle und ein Knopf. Der Plan ist nur ein Vorschlag — wer woanders war, wählt beim Melden. */}

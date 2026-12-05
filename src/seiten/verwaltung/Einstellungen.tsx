@@ -58,7 +58,7 @@ function NormaltagKarte() {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-surface-3 text-ink">
           <Clock3 size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -97,7 +97,7 @@ function NormaltagKarte() {
         </div>
       </div>
 
-      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel border border-line px-3.5 py-2.5 text-xs text-ink2">
         Beispiel: 7:00–12:00 und 13:00–18:00 = {alsStunden(beispiel)} h →{' '}
         <b className="text-ink">{alsStunden(Math.min(beispiel, min))} h normal</b>
         {beispiel > min && <> + <b className="text-amber-deep">{alsStunden(beispiel - min)} h Überstunden</b></>}
@@ -152,7 +152,7 @@ function MarkierenKarte() {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_147_15/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-surface-3 text-ink">
           <Highlighter size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -172,7 +172,7 @@ function MarkierenKarte() {
         aendern={(v) => void waehlen(v)}
       />
 
-      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel border border-line px-3.5 py-2.5 text-xs text-ink2">
         {beispiel !== null ? (
           <>
             Beispiel: {alsStunden(normaltag)} h normal + <b className="text-ink">{alsStunden(beispiel - normaltag)} h Überstunden</b> = {alsStunden(beispiel)} h →
@@ -234,7 +234,7 @@ function NotizKarte() {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(17_17_19/0.35)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-surface-3 text-ink">
           <Mic size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -254,7 +254,7 @@ function NotizKarte() {
         aendern={(v) => void waehlen(v)}
       />
 
-      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel border border-line px-3.5 py-2.5 text-xs text-ink2">
         {beispiel !== null ? (
           <>
             Beispiel: {alsStunden(normaltag)} h normal + {alsStunden(beispiel - normaltag)} h Überstunden = {alsStunden(beispiel)} h →
@@ -319,7 +319,7 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_147_15/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-surface-3 text-ink">
           <Sunrise size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -367,7 +367,7 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
         </div>
       </div>
 
-      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel border border-line px-3.5 py-2.5 text-xs text-ink2">
         Vorgabe im Teamgerät: Vormittag <b className="text-ink">{uhrzeit(a.beginn)}–{uhrzeit(a.mittagVon)}</b>, Nachmittag ab{' '}
         <b className="text-ink">{uhrzeit(a.mittagBis)}</b> (das Ende trägt das Team ein). Mittag {uhrzeit(a.mittagVon)}–{uhrzeit(a.mittagBis)} unbezahlt.
         Bei zwei Baustellen am Tag wählt das Team den Wechsel um {uhrzeit(a.mittagVon)} oder {uhrzeit(a.mittagBis)}.
@@ -414,7 +414,7 @@ function StandortKarte() {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-surface-3 text-ink">
           <MapPin size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -498,7 +498,7 @@ function ZnueniKarte() {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-good text-white shadow-[0_4px_10px_-4px_rgb(31_157_85/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-surface-3 text-ink">
           <Coffee size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -544,7 +544,7 @@ function ZnueniKarte() {
         </div>
       </div>
 
-      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel border border-line px-3.5 py-2.5 text-xs text-ink2">
         Pause {uhrzeit(z.von)}–{uhrzeit(z.bis)} ({dauer} Min.).{' '}
         {z.immer ? (
           <>Vormittag {uhrzeit(a.beginn)}–{uhrzeit(a.mittagVon)} → <b className="text-ink">{stunden(vormittag - dauer)} h bezahlt</b>. Das Teamgerät zeigt {uhrzeit(a.beginn)}–{uhrzeit(z.von)} und {uhrzeit(z.bis)}–{uhrzeit(a.mittagVon)}.</>
@@ -595,7 +595,7 @@ function LieferwagenKarte() {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-surface-3 text-ink">
           <Truck size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -660,7 +660,7 @@ function WerkhofKarte() {
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-surface-3 text-ink">
           <Warehouse size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -822,7 +822,7 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
   return (
     <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-surface-3 text-ink">
           <Puzzle size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>

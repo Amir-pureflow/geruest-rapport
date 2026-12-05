@@ -45,16 +45,14 @@ export function Dialog({ titel, untertitel, icon: Icon, onSchliessen, children, 
   );
 }
 
-/** Initialen im farbigen Kreis — dieselbe Person hat überall dieselbe Farbe. */
-const AVATAR_FARBEN = ['bg-[#fde3df] text-accent-deep', 'bg-[#dcf2e5] text-good-deep', 'bg-[#d6e6f8] text-[#1d4f86]', 'bg-[#fbe6ae] text-amber-deep', 'bg-[#e8e1fb] text-[#4c33a8]', 'bg-[#d3efef] text-[#136a6a]'];
+/** Initialen im grauen Kreis (T-37, Stil A): dunkle Initialen, keine Farbe je Person — Farbe bleibt für Bedeutung. */
+const AVATAR_STIL = 'bg-surface-3 text-ink';
 
 export function Avatar({ name, gross = false, ring = false }: { name: string; gross?: boolean; ring?: boolean }) {
-  let h = 0;
-  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const teile = name.trim().split(/\s+/);
   const kuerzel = ((teile[0]?.[0] ?? '') + (teile.length > 1 ? teile[teile.length - 1][0] : '')).toUpperCase();
   return (
-    <span className={'grid shrink-0 place-items-center rounded-full font-semibold ' + AVATAR_FARBEN[h % AVATAR_FARBEN.length] + (gross ? ' h-9 w-9 text-xs' : ' h-7 w-7 text-[10px]') + (ring ? ' ring-2 ring-white' : '')} aria-hidden="true">
+    <span className={'grid shrink-0 place-items-center rounded-full font-semibold ' + AVATAR_STIL + (gross ? ' h-9 w-9 text-xs' : ' h-7 w-7 text-[10px]') + (ring ? ' ring-2 ring-white' : '')} aria-hidden="true">
       {kuerzel}
     </span>
   );

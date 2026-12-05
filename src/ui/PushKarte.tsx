@@ -49,7 +49,7 @@ export function PushKarte({ teamId }: { teamId: string }) {
         </div>
       </div>
       {stand === 'iphone-installieren' && (
-        <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-sm text-ink2">
+        <p className="rounded-mittel border border-line px-3.5 py-2.5 text-sm text-ink2">
           Auf dem iPhone geht das nur mit Rapporto auf dem Home-Bildschirm: unten auf <Share size={14} className="-mt-0.5 inline" aria-label="Teilen" /> tippen,
           «Zum Home-Bildschirm», dann Rapporto von dort öffnen und hier einschalten.
         </p>

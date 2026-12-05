@@ -31,25 +31,25 @@ function KachelWert({ wert }: { wert: string }) {
 }
 
 /**
- * Sanfter Verlauf + Icon-Chip in Vollfarbe (Vorbild 05.10.2026: Kennzahl-Karten moderner SaaS-Dashboards).
- * Die Farbe sagt, was die Zahl bedeutet (grün gut, gelb wartet, blau unterwegs, rot dringend);
- * die Zahl selbst bleibt dunkel — der Chip und die Fläche tragen die Bedeutung.
+ * Seit T-37 (Stil A «Farbe raus»): flache weisse Karte mit Linie, Symbol im grauen Quadrat mit dunklem Zeichen —
+ * keine Vollfarbe im Chip, kein Verlauf. `farbe` bleibt als Prop (Aufrufer ändern nichts), färbt aber nichts mehr:
+ * der Zustand steht im Text und im Bernstein-`hinweis`.
  */
 const KACHEL_STIL: Record<KachelFarbe, { karte: string; chip: string }> = {
-  neutral: { karte: 'bg-white', chip: 'bg-ink2' },
-  gruen: { karte: 'bg-white', chip: 'bg-good' },
-  gelb: { karte: 'bg-white', chip: 'bg-amber' },
-  blau: { karte: 'bg-white', chip: 'bg-steel' },
-  rot: { karte: 'bg-white', chip: 'bg-accent' },
+  neutral: { karte: 'bg-white', chip: 'bg-surface-3 text-ink' },
+  gruen: { karte: 'bg-white', chip: 'bg-surface-3 text-ink' },
+  gelb: { karte: 'bg-white', chip: 'bg-surface-3 text-ink' },
+  blau: { karte: 'bg-white', chip: 'bg-surface-3 text-ink' },
+  rot: { karte: 'bg-white', chip: 'bg-surface-3 text-ink' },
 };
 
-/** Farbe des Fortschrittsbalkens — dieselbe Familie wie Zahl und Text der Kachel. */
+/** Fortschrittsbalken: eine ruhige dunkle Linie in grauer Spur (T-37). */
 const BALKEN: Record<KachelFarbe, string> = {
-  neutral: 'bg-ink2',
-  gruen: 'bg-good',
-  gelb: 'bg-amber',
-  blau: 'bg-steel',
-  rot: 'bg-accent',
+  neutral: 'bg-ink',
+  gruen: 'bg-ink',
+  gelb: 'bg-ink',
+  blau: 'bg-ink',
+  rot: 'bg-ink',
 };
 
 /** Weiche Trennstellen (U+00AD) in langen Kacheltiteln: unsichtbar, bis das Wort nicht passt — dann «Zusatz-|aufträge». */
@@ -102,7 +102,7 @@ export function Kachel({
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2.5">
           {Icon && (
-            <span className={'grid h-9 w-9 flex-none place-items-center rounded-mittel text-white ' + f.chip} aria-hidden="true">
+            <span className={'grid h-9 w-9 flex-none place-items-center rounded-mittel ' + f.chip} aria-hidden="true">
               <Icon size={18} strokeWidth={2.2} />
             </span>
           )}
@@ -116,7 +116,7 @@ export function Kachel({
       <span className="block">
         <KachelWert wert={wert} />
         {fortschritt && (
-          <span className="mt-2.5 block h-1 w-full overflow-hidden rounded-full bg-ink/10" aria-hidden="true">
+          <span className="mt-2.5 block h-1 w-full overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
             <span
               className={'block h-full rounded-full transition-[width] duration-500 ' + BALKEN[gewaehlt]}
               style={{ width: `${Math.max(anteil * 100, fortschritt.von > 0 ? 3 : 0)}%` }}
@@ -135,44 +135,9 @@ export function Kachel({
   );
 }
 
-/** Kennzahl ohne Link — gleiche Anatomie wie `Kachel`: Icon-Chip + Titel, dunkle Zahl, Farbe nur in der Ecke. */
-export function ZahlKarte({
-  titel,
-  wert,
-  label,
-  farbe = 'neutral',
-  icon: Icon,
-}: {
-  titel: string;
-  wert: string;
-  label?: string;
-  farbe?: KachelFarbe;
-  icon?: LucideIcon;
-}) {
-  const f = KACHEL_STIL[farbe];
-  return (
-    <div className={'@container card flex flex-col justify-between gap-3.5 ' + f.karte}>
-      {/* Schmale Karte (Export bei 1024, Handy): Symbol über dem Titel, damit «Überstunden» ganz bleibt — vorher
-          trennte die Silbentrennung «Überstun-den» (T-36). Breit genug: nebeneinander wie die Kacheln. */}
-      <span className="flex min-w-0 flex-col items-start gap-2 @[11.5rem]:flex-row @[11.5rem]:items-center @[11.5rem]:gap-2.5">
-        {Icon && (
-          <span className={'grid h-9 w-9 flex-none place-items-center rounded-mittel text-white ' + f.chip} aria-hidden="true">
-            <Icon size={18} strokeWidth={2.2} />
-          </span>
-        )}
-        <span className="min-w-0 max-w-full break-words text-sm font-semibold leading-tight text-ink">{titel}</span>
-      </span>
-      <span className="block">
-        <KachelWert wert={wert} />
-        {label && <span className="mt-1.5 block text-xs leading-snug text-ink2 lg:text-[13px]">{label}</span>}
-      </span>
-    </div>
-  );
-}
-
 /**
- * Kennzahl im Seitenkopf (06.10.2026, ersetzt die flachen weissen Pillen): kleine Karte mit farbigem
- * Icon-Chip, Zahl über dem Text — dieselbe Sprache wie die Kacheln der Übersicht, nur kompakt.
+ * Kennzahl im Seitenkopf (06.10.2026, ersetzt die flachen weissen Pillen): kleine Karte mit grauem
+ * Icon-Chip (seit T-37), Zahl über dem Text — dieselbe Sprache wie die Kacheln der Übersicht, nur kompakt.
  */
 export function KennzahlPille({
   wert,
@@ -189,7 +154,7 @@ export function KennzahlPille({
   return (
     <span className={'inline-flex items-center gap-2.5 rounded-mittel border border-line py-1.5 pl-1.5 pr-4 ' + f.karte}>
       {Icon && (
-        <span className={'grid h-8 w-8 flex-none place-items-center rounded-mittel text-white ' + f.chip} aria-hidden="true">
+        <span className={'grid h-8 w-8 flex-none place-items-center rounded-mittel ' + f.chip} aria-hidden="true">
           <Icon size={16} strokeWidth={2.3} />
         </span>
       )}

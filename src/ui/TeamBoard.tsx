@@ -29,10 +29,11 @@ import type { TeamStand } from '../lib/kennzahlen';
 type Zustand = 'gemeldet' | 'ueber' | 'fehlt';
 
 /** Abzeichen rechts trägt Wort oder Uhrzeit (05.10.2026: der Mini-Punkt war auf einen Blick nicht lesbar). */
+/** Seit T-37 flach: weisse Kachel mit Linie, kein Verlauf; nur das Abzeichen trägt den Zustand (grün, bernstein, grau). */
 const STIL: Record<Zustand, { kachel: string; abzeichen: string }> = {
-  gemeldet: { kachel: 'border-white/80 bg-gradient-to-br from-white via-white to-[#dcf2e5]', abzeichen: 'bg-good-soft text-good-deep ring-1 ring-good/20' },
-  ueber: { kachel: 'border-amber/30 bg-gradient-to-br from-white via-white to-[#fbe3a6]', abzeichen: 'bg-amber text-white shadow-[0_3px_8px_-3px_rgb(217_147_15/0.6)]' },
-  fehlt: { kachel: 'border-line bg-white', abzeichen: 'bg-white text-ink3 ring-1 ring-line-strong' },
+  gemeldet: { kachel: 'border-line bg-white', abzeichen: 'bg-good-soft text-good-deep' },
+  ueber: { kachel: 'border-line bg-white', abzeichen: 'bg-amber-soft text-amber-deep' },
+  fehlt: { kachel: 'border-line bg-white', abzeichen: 'bg-surface-2 text-ink3' },
 };
 
 function Kachel({ t }: { t: TeamStand }) {
@@ -42,7 +43,7 @@ function Kachel({ t }: { t: TeamStand }) {
 
   return (
     <li
-      className={'rounded-gross border px-3.5 py-3 shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_24px_-18px_rgb(17_17_19/0.28)] ' + s.kachel}
+      className={'rounded-gross border px-3.5 py-3 ' + s.kachel}
       /* Zustand auch für Vorlesegeräte — nicht nur über die Farbe */
       aria-label={
         `${t.bezeichnung}, ${t.chefmonteur ?? 'kein Chefmonteur'}: ` +

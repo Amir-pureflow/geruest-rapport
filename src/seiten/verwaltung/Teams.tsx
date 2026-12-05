@@ -137,7 +137,7 @@ export function Teams() {
     const chef = leute.find((m) => m.mitarbeiter_id === t.chefmonteur_id)?.mitarbeiter ?? null;
     const andere = leute.filter((m) => m.mitarbeiter_id !== t.chefmonteur_id);
     return (
-      <div key={t.id} className="relative rounded-gross border border-ink/[0.06] bg-white shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_28px_-18px_rgb(17_17_19/0.28)] transition hover:-translate-y-px hover:shadow-[0_1px_2px_rgb(17_17_19/0.05),0_16px_32px_-16px_rgb(17_17_19/0.35)]">
+      <div key={t.id} className="relative rounded-gross border border-line bg-white transition-colors hover:border-line-strong">
         <button type="button" onClick={() => { setFehler(''); setHinweis(''); setGewaehlt(t.id); }} className="block w-full rounded-gross p-4 text-left">
           <span className="flex items-center justify-between gap-2 pr-8">
             <span className="font-display text-[16px] font-semibold text-ink">{t.bezeichnung}</span>
@@ -171,7 +171,7 @@ export function Teams() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <input value={neu} onChange={(e) => setNeu(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void teamAnlegen(); }} placeholder="Neues Team, z. B. Team 21" className="field max-w-sm flex-1" />
-        <button type="button" onClick={() => void teamAnlegen()} disabled={!neu.trim() || legtAn} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-br from-[#ff6d4c] via-accent to-[#9c1409] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_22px_-10px_rgb(224_48_30/0.7)] transition hover:-translate-y-px disabled:opacity-50">
+        <button type="button" onClick={() => void teamAnlegen()} disabled={!neu.trim() || legtAn} className="cta inline-flex w-auto items-center gap-1.5 px-4 py-2 text-sm disabled:opacity-50">
           <Plus size={15} strokeWidth={2.6} aria-hidden="true" />Team anlegen
         </button>
         <span className="text-sm text-ink3">{aktive.length} aktive Teams · {frei.length} Personen ohne Team</span>

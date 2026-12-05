@@ -236,7 +236,7 @@ export function Abwesenheiten() {
     <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:space-y-0">
       <section className="card space-y-4">
         <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-surface-3 text-ink">
             <CalendarOff size={19} strokeWidth={2.2} aria-hidden="true" />
           </span>
           <div>
@@ -300,7 +300,7 @@ export function Abwesenheiten() {
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-mittel bg-ground px-3.5 py-2.5 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-mittel border border-line px-3.5 py-2.5 text-sm">
           <span className="text-ink2">
             {tage.length === 0
               ? <span className="text-amber-deep">Kein Arbeitstag im Zeitraum</span>
