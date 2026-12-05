@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { gemerkt, merken } from '../../lib/merker';
 import { alle } from '../../lib/abfrage';
 import { einstellungen } from '../../lib/einstellungen';
+import { PC, useBreite } from '../../lib/breite';
 
 // Die Spalten praeferenz, anzeige_noetig, frist_tage, weitere_emails gehören zur Regie. Ohne den Schalter
 // `MODUS_ERFASSUNG = regie` sind ihre Eingabefelder weg und die Standardwerte werden mitgespeichert;
@@ -15,6 +16,8 @@ const LEER: Kunde = { name: '', ansprechperson: '', email: '', telefon: '', prae
 export function Kunden() {
   const e = einstellungen();
   const regie = e.erfassung === 'regie';
+  /** Am PC (T-30) die Liste als Tabelle mit Bauleitung, E-Mail, Telefon, Adresse — Handy und iPad wie bisher */
+  const pc = useBreite(PC);
   // Zwischenspeicher (15.11.2026)
   const [liste, setListe] = useState<(Kunde & { id: string; baustellen: number })[]>(() => gemerkt<(Kunde & { id: string; baustellen: number })[]>('verw|kunden') ?? []);
   const [bearbeitet, setBearbeitet] = useState<Kunde | null>(null);
@@ -62,6 +65,8 @@ export function Kunden() {
   const f = (patch: Partial<Kunde>) => setBearbeitet((b) => (b ? { ...b, ...patch } : b));
   const q = suche.trim().toLowerCase();
   const sichtbar = liste.filter((k) => !q || k.name.toLowerCase().includes(q) || (k.ansprechperson ?? '').toLowerCase().includes(q));
+  /** Spalte «Adresse» nur, wenn überhaupt ein Kunde eine hat — sonst stünde überall «—» */
+  const mitAdresse = liste.some((k) => k.adresse?.trim());
 
   return (
     <div className="space-y-3">
@@ -74,7 +79,8 @@ export function Kunden() {
       </div>
 
       {bearbeitet && (
-        <section className="card space-y-3 p-4">
+        // Am PC (T-30) nicht über die ganze Breite
+        <section className="card space-y-3 p-4 lg:max-w-3xl">
           <p className="lbl mb-0">{bearbeitet.id ? 'Bearbeiten' : 'Neuer Kunde'}</p>
           <input value={bearbeitet.name} onChange={(e) => f({ name: e.target.value })} placeholder="Firma" className="field" />
           <div className="grid grid-cols-2 gap-2">
@@ -130,7 +136,45 @@ export function Kunden() {
       )}
       {!bearbeitet && fehler && <p className="card text-sm font-semibold text-accent-deep">{fehler}</p>}
 
-      <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Suchen …" className="field" />
+      <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Suchen …" className={'field' + (pc ? ' max-w-md' : '')} />
+      {pc ? (
+        <div className="card overflow-hidden p-0">
+          <table className="w-full table-fixed text-left text-sm">
+            <thead className="border-b border-line bg-surface-2/60 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink3">
+              <tr>
+                <th className="px-4 py-2.5">Firma</th>
+                <th className="w-[15%] px-4 py-2.5">Bauleitung</th>
+                <th className="w-[24%] px-4 py-2.5">E-Mail</th>
+                <th className="hidden w-[136px] px-4 py-2.5 xl:table-cell">Telefon</th>
+                {mitAdresse && <th className="hidden w-[18%] px-4 py-2.5 min-[1400px]:table-cell">Adresse</th>}
+                {regie && <th className="w-[136px] px-4 py-2.5">Regierapporte</th>}
+                <th className="w-[112px] px-4 py-2.5 text-right">Baustellen</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {sichtbar.map((k) => (
+                <tr key={k.id} onClick={() => setBearbeitet({ ...k })} className="cursor-pointer transition hover:bg-ground/70">
+                  <td className="px-4 py-2.5">
+                    <button type="button" onClick={(ev) => { ev.stopPropagation(); setBearbeitet({ ...k }); }} className="block w-full truncate text-left font-medium text-ink">{k.name}</button>
+                  </td>
+                  <td className="truncate px-4 py-2.5 text-ink2">{k.ansprechperson || <span className="text-ink3">—</span>}</td>
+                  <td className="truncate px-4 py-2.5 font-mono text-xs text-ink2" title={k.email ?? undefined}>{k.email || <span className="font-sans text-ink3">keine Mail</span>}</td>
+                  <td className="hidden whitespace-nowrap px-4 py-2.5 tabular-nums text-ink2 xl:table-cell">{k.telefon || <span className="text-ink3">—</span>}</td>
+                  {mitAdresse && <td className="hidden truncate px-4 py-2.5 text-ink2 min-[1400px]:table-cell" title={k.adresse ?? undefined}>{k.adresse ? k.adresse.split(/\s*\n\s*/).join(', ') : <span className="text-ink3">—</span>}</td>}
+                  {regie && (
+                    <td className="px-4 py-2.5 text-xs text-ink2">
+                      {k.praeferenz === 'sammel' ? <span className="rounded bg-steel-soft px-1.5 py-0.5 font-semibold text-steel">Sammel</span> : 'einzeln'}
+                      {k.frist_tage !== 3 && <span className="ml-1.5 text-ink3">{k.frist_tage} Tage</span>}
+                    </td>
+                  )}
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-ink3">{k.baustellen}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {sichtbar.length === 0 && <p className="p-4 text-sm text-ink3">Nichts gefunden.</p>}
+        </div>
+      ) : (
       <div className="card divide-y divide-line p-0">
         {sichtbar.map((k) => (
           <button key={k.id} type="button" onClick={() => setBearbeitet({ ...k })} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-ground">
@@ -146,6 +190,7 @@ export function Kunden() {
           </button>
         ))}
       </div>
+      )}
     </div>
   );
 }

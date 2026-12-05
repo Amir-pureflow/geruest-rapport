@@ -44,7 +44,7 @@ export function Verwaltung() {
   }
 
   return (
-    <Shell zurueck>
+    <Shell zurueck breitAbPc>
       <div className="space-y-5">
         <header>
           <p className="lbl mb-0.5">Planung &amp; Daten</p>
@@ -67,7 +67,8 @@ export function Verwaltung() {
         {tab === 'baustellen' && <Baustellen />}
         {tab === 'material' && funktion('material') && <MaterialFavoriten />}
         {tab === 'einstellungen' && <Einstellungen />}
-        {tab === 'demo' && istDemoFirma() && <Demo />}
+        {/* Am PC (T-30) nicht über die ganze Breite: ein Formular, keine Liste */}
+        {tab === 'demo' && istDemoFirma() && <div className="lg:max-w-3xl"><Demo /></div>}
       </div>
     </Shell>
   );

@@ -147,6 +147,11 @@ export const WOERTER = new Map<string, string>(Object.entries({
   // Posteingang (24.10.2026) — die Zeilen der Einträge bleiben deutsch, nur der Rahmen
   'Posteingang': 'Inbox', 'Alle gelesen': 'Mark all read', 'Neu': 'New', 'Früher': 'Earlier', 'Nichts Neues': 'Nothing new',
   'Einträge der letzten 30 Tage.': 'Entries from the last 30 days.',
+  // Büroseiten am PC breit (T-30): Spaltenköpfe und Filter-Bänder
+  'nur diese ›': 'only these ›', 'alle zeigen ×': 'show all ×', 'Nummer': 'Number', 'Erstellt · Versand': 'Created · sent', 'Frist': 'Deadline',
+  'Betrag': 'Amount', 'Stand': 'Status', 'Rapporte': 'Reports', 'Beim Kunden': 'With the client', 'Total': 'Total', 'Team': 'Team',
+  'Konto-Nr.': 'Account no.', 'Adresse': 'Address', 'Firma': 'Company', 'Bauleitung': 'Site management', 'E-Mail': 'Email',
+  'einzeln': 'single', 'verschickt': 'sent', 'Frist abgelaufen': 'Deadline passed', 'Ohne Migration 0050 keine Adresse.': 'No address without migration 0050.',
   // Sprachnotiz-Text im Video (die App übersetzt ins Deutsche; die Demo zeigt ihn auf Englisch)
   'Wir haben das Gerüst auf die Nordseite versetzt. Etwa eine Stunde mehr.': 'We moved the scaffold to the north side. About one hour more.',
 }));
@@ -193,6 +198,13 @@ export const MUSTER: [RegExp, string | ((...m: string[]) => string)][] = [
   [/^Heute · (Mo|Di|Mi|Do|Fr|Sa|So) (\d{1,2}\.\d{1,2}\.)$/, (_, t, d) => `Today · ${TAGE[t]} ${d}`],
   [/^(Mo|Di|Mi|Do|Fr|Sa|So) (\d{1,2}\.\d{1,2}\.) – (Mo|Di|Mi|Do|Fr|Sa|So) (\d{1,2}\.\d{1,2}\.)$/, (_, a, b, c, d) => `${TAGE[a]} ${b} – ${TAGE[c]} ${d}`],
   [/^(\d+) Arbeitstage?$/, (_, n) => `${n} working day${n === '1' ? '' : 's'}`],
+  [/^zuletzt heute (\d{2}:\d{2})$/, 'last today $1'],
+  [/^zuletzt gestern (\d{2}:\d{2})$/, 'last yesterday $1'],
+  [/^zuletzt (\d{1,2}\.\d{1,2}\.(?:\d{4})?)$/, 'last $1'],
+  [/^bestätigt (\d{1,2}\.\d{1,2}\.)$/, 'confirmed $1'],
+  [/^Rückfrage · (\d{1,2}\.\d{1,2}\.)$/, 'Query · $1'],
+  [/^Rückfragen? · (\d+)$/, (_, n) => `Quer${n === '1' ? 'y' : 'ies'} · ${n}`],
+  [/^Bestätigt: die letzten (\d+) Rapporte\.$/, 'Confirmed: the last $1 reports.'],
   [/^KW (\d+)$/, 'Week $1'],
   [/^KW (\d+) · (.*)$/, 'Week $1 · $2'],
 ];

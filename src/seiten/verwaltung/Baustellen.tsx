@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, MessagesSquare, Navigation, Plus } from 'lucide-react';
 import { funktion } from '../../lib/einstellungen';
@@ -13,6 +13,7 @@ import { Auswahl } from '../../ui/Auswahl';
 import { LoeschLeiste, useLoeschFrage } from '../../ui/LoeschFrage';
 import { baustelleEntfernen, baustellePruefen } from '../../lib/entfernen';
 import { AdressenNachtragen } from './AdressenNachtragen';
+import { PC, useBreite } from '../../lib/breite';
 
 // Karte mit verschiebbarem Punkt (Schritt 7) — nachgeladen, die Kartenbibliothek ist gross
 const OrtWahl = lazy(() => import('../../ui/OrtWahl').then((m) => ({ default: m.OrtWahl })));
@@ -160,6 +161,8 @@ export function Baustellen() {
   const [ohneOrt, setOhneOrt] = useState(false);
   /** Eben angelegt: Adresssuche gleich offen */
   const [neuAngelegt, setNeuAngelegt] = useState<string | null>(null);
+  /** Am PC (T-30) eine Tabelle; aufgeklappt Adresse und Karte links, der Rest rechts — Handy und iPad wie bisher */
+  const pc = useBreite(PC);
 
   // Seitenweise (13.10.2026): heute 217 aktive, über die Jahre mehr als 1000 Konten — sonst fehlten die neuesten still
   const laden = useCallback(async () => {
@@ -253,13 +256,68 @@ export function Baustellen() {
     setTimeout(() => document.getElementById('bs-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   }
 
+  /** Aufgeklappte Baustelle: Adresse mit Karte, PLZ, Kunde, Chat, Stand und Löschen. Am PC zweispaltig (T-30). */
+  function detail(b: Baustelle) {
+    const adresse = b.lat !== undefined && <AdresseFeld key={b.id} b={b} naehe={naehe} speichern={(patch) => aendern(b.id, patch)} sofortSuchen={neuAngelegt === b.id} />;
+    const rest = (
+      <>
+        <PlzFeld wert={b.plz} speichern={(plz) => aendern(b.id, { plz })} />
+        <div>
+          <span className="lbl">Kunde / Bauleitung</span>
+          <Auswahl label="Kunde / Bauleitung" wert={b.kunde_id ?? ''} aendern={(k) => void aendern(b.id, { kunde_id: k || null })} leer="Kein Kunde gefunden."
+            optionen={[{ wert: '', text: 'Kein Kunde', trenner: true }, ...kunden.map((k) => ({ wert: k.id, text: k.name }))]} />
+        </div>
+        {/* Baustellen-Chat und Unterlagen (T-19, nur mit funk_chat) */}
+        {funktion('chat') && (
+          <Link to={`/chat/${b.id}?tab=unterlagen`} className="flex items-center gap-2 rounded-[10px] bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-ground">
+            <MessagesSquare size={16} className="text-ink3" aria-hidden="true" /> Chat und Unterlagen <span className="ml-auto text-ink3" aria-hidden="true">›</span>
+          </Link>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {b.status === 'aktiv' && (
+            <button type="button" onClick={() => void aendern(b.id, { status: 'fertig_gemeldet', fertigstellung_am: iso(new Date()) })} className="cta w-auto px-4 py-2.5 text-sm">Fertigstellung melden</button>
+          )}
+          {b.status === 'fertig_gemeldet' && (
+            <>
+              <span className="self-center text-xs text-ink3">fertig gemeldet am {b.fertigstellung_am ? lang(ausIso(b.fertigstellung_am)) : '—'} — ab jetzt ist jeder Eingriff zusätzlich (AGB 4.1)</span>
+              <button type="button" onClick={() => void aendern(b.id, { status: 'abgeschlossen' })} className="btn-ghost">abschliessen</button>
+                      </>
+                    )}
+                    {b.status !== 'aktiv' && (
+                      <button type="button" onClick={() => void aendern(b.id, { status: 'aktiv', fertigstellung_am: null })} className="btn-ghost">wieder aktiv</button>
+                    )}
+                    <button type="button" onClick={() => loeschFrage.fragen(b)} disabled={loeschFrage.frage?.ding.id === b.id}
+                      className="ml-auto self-center text-xs font-semibold text-ink3 underline-offset-2 hover:text-accent-deep hover:underline disabled:opacity-50">
+                      Baustelle löschen
+                    </button>
+                  </div>
+                  {loeschFrage.frage?.ding.id === b.id && (
+                    <LoeschLeiste frage={loeschFrage.frage} onAbbrechen={loeschFrage.abbrechen} onBestaetigen={loeschFrage.bestaetigen} art="fenster" />
+                  )}
+      </>
+    );
+    return pc ? (
+      <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start gap-6 bg-surface-2 px-5 py-4">
+        <div>{adresse || <p className="text-sm text-ink3">Ohne Migration 0050 keine Adresse.</p>}</div>
+        <div className="space-y-2">{rest}</div>
+      </div>
+    ) : (
+      <div className="space-y-2 bg-surface-2 px-3 py-3">
+        {adresse}
+        {rest}
+      </div>
+    );
+  }
+
+  const zeileKlick = (b: Baustelle) => { setOffen(offen === b.id ? null : b.id); loeschFrage.abbrechen(); setHinweis(''); };
+
   return (
     <div className="space-y-3">
       {ladeFehler && <p className="card text-sm font-semibold text-accent-deep">{ladeFehler}</p>}
       {hinweis && <p className="rounded-[12px] border border-good/30 bg-good-soft px-4 py-2 text-sm font-medium text-good-deep" role="status">{hinweis}</p>}
       <p className="text-sm text-ink2"><b className="text-ink">{liste.length}</b> Konten · {zaehl('aktiv')} aktiv · {zaehl('fertig_gemeldet')} fertig gemeldet · {zaehl('abgeschlossen')} abgeschlossen</p>
 
-      <section className="card space-y-2 p-3">
+      <section className="card space-y-2 p-3 lg:max-w-3xl">
         <p className="lbl mb-0">Neue Baustelle (bei Auftragsbestätigung)</p>
         <div className="flex gap-2">
           <input value={neuNr} onChange={(e) => setNeuNr(e.target.value)} placeholder="Konto-Nr." inputMode="numeric" className="field w-28 font-mono" />
@@ -272,8 +330,10 @@ export function Baustellen() {
 
       <AdressenNachtragen baustellen={ohneOrtListe} naehe={naehe} onGespeichert={() => void laden()} onOeffnen={oeffnen} />
 
-      <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Strasse, Nummer oder PLZ …" className="field" />
-      <div className="flex gap-1.5">
+      <div className="space-y-3 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
+      <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Strasse, Nummer oder PLZ …" className="field lg:max-w-md" />
+      {/* flex-wrap: am Handy lief «ohne geprüften Ort» rechts aus dem Bild (waagrechter Bildlauf, T-30) */}
+      <div className="flex flex-wrap gap-1.5 lg:flex-1">
         {(['aktiv', 'fertig_gemeldet', 'abgeschlossen', 'alle'] as const).map((k) => (
           <button key={k} type="button" onClick={() => setFilter(k)} className={'chip px-3 py-1 text-xs ' + (filter === k ? 'chip-on' : '')}>{k === 'alle' ? 'alle' : STATUS[k][0]}</button>
         ))}
@@ -283,7 +343,48 @@ export function Baustellen() {
           </button>
         )}
       </div>
+      </div>
 
+      {pc ? (
+        <div className="card overflow-hidden p-0">
+          <table className="w-full table-fixed text-left text-sm">
+            <thead className="border-b border-line bg-surface-2/60 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink3">
+              <tr>
+                <th className="w-[104px] px-4 py-2.5">Konto-Nr.</th>
+                <th className="px-4 py-2.5">Baustelle</th>
+                <th className="hidden w-[24%] px-4 py-2.5 xl:table-cell">Adresse</th>
+                <th className="w-[22%] px-4 py-2.5">Kunde</th>
+                <th className="w-[150px] px-4 py-2.5">Stand</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {sichtbar.map((b) => (
+                <Fragment key={b.id}>
+                  <tr id={'bs-' + b.id} onClick={() => zeileKlick(b)} className={'scroll-mt-20 cursor-pointer transition hover:bg-ground/70 ' + (offen === b.id ? 'bg-surface-2' : '')}>
+                    <td className="px-4 py-2.5"><span className="knr">{b.konto_nr}</span></td>
+                    <td className="px-4 py-2.5">
+                      <button type="button" onClick={(ev) => { ev.stopPropagation(); zeileKlick(b); }} aria-expanded={offen === b.id} className="block w-full truncate text-left font-medium text-ink">{b.bezeichnung}</button>
+                    </td>
+                    <td className="hidden px-4 py-2.5 xl:table-cell">
+                      <span className="flex min-w-0 items-center gap-1.5 text-ink2">
+                        {hatKoordinaten(b) && <MapPin size={13} className="shrink-0 text-good" aria-label="Ort geprüft" />}
+                        <span className="truncate">{[b.strasse, [b.plz, b.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ') || <span className="text-ink3">—</span>}</span>
+                      </span>
+                    </td>
+                    <td className="truncate px-4 py-2.5 text-ink2">{kunden.find((k) => k.id === b.kunde_id)?.name ?? <span className="text-ink3">kein Kunde</span>}</td>
+                    <td className="px-4 py-2.5"><span className={'rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold ' + STATUS[b.status][1]}>{STATUS[b.status][0]}</span></td>
+                  </tr>
+                  {offen === b.id && (
+                    <tr><td colSpan={5} className="p-0">{detail(b)}</td></tr>
+                  )}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+          {sichtbar.length === 0 && <p className="p-3 text-sm text-ink3">Nichts gefunden.</p>}
+          {liste.length > 60 && sichtbar.length === 60 && <p className="border-t border-line p-3 text-[11px] text-ink3">Die ersten 60 — bitte Suche eingrenzen.</p>}
+        </div>
+      ) : (
       <div className="card divide-y divide-line p-0">
         {sichtbar.map((b) => (
           <div key={b.id} id={'bs-' + b.id} className="scroll-mt-20">
@@ -299,49 +400,13 @@ export function Baustellen() {
               </span>
               <span className={'rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold ' + STATUS[b.status][1]}>{STATUS[b.status][0]}</span>
             </button>
-            {offen === b.id && (
-              <div className="space-y-2 bg-surface-2 px-3 py-3">
-                {b.lat !== undefined && <AdresseFeld key={b.id} b={b} naehe={naehe} speichern={(patch) => aendern(b.id, patch)} sofortSuchen={neuAngelegt === b.id} />}
-                <PlzFeld wert={b.plz} speichern={(plz) => aendern(b.id, { plz })} />
-                <div>
-                  <span className="lbl">Kunde / Bauleitung</span>
-                  <Auswahl label="Kunde / Bauleitung" wert={b.kunde_id ?? ''} aendern={(k) => void aendern(b.id, { kunde_id: k || null })} leer="Kein Kunde gefunden."
-                    optionen={[{ wert: '', text: 'Kein Kunde', trenner: true }, ...kunden.map((k) => ({ wert: k.id, text: k.name }))]} />
-                </div>
-                {/* Baustellen-Chat und Unterlagen (T-19, nur mit funk_chat) */}
-                {funktion('chat') && (
-                  <Link to={`/chat/${b.id}?tab=unterlagen`} className="flex items-center gap-2 rounded-[10px] bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-ground">
-                    <MessagesSquare size={16} className="text-ink3" aria-hidden="true" /> Chat und Unterlagen <span className="ml-auto text-ink3" aria-hidden="true">›</span>
-                  </Link>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  {b.status === 'aktiv' && (
-                    <button type="button" onClick={() => void aendern(b.id, { status: 'fertig_gemeldet', fertigstellung_am: iso(new Date()) })} className="cta w-auto px-4 py-2.5 text-sm">Fertigstellung melden</button>
-                  )}
-                  {b.status === 'fertig_gemeldet' && (
-                    <>
-                      <span className="self-center text-xs text-ink3">fertig gemeldet am {b.fertigstellung_am ? lang(ausIso(b.fertigstellung_am)) : '—'} — ab jetzt ist jeder Eingriff zusätzlich (AGB 4.1)</span>
-                      <button type="button" onClick={() => void aendern(b.id, { status: 'abgeschlossen' })} className="btn-ghost">abschliessen</button>
-                    </>
-                  )}
-                  {b.status !== 'aktiv' && (
-                    <button type="button" onClick={() => void aendern(b.id, { status: 'aktiv', fertigstellung_am: null })} className="btn-ghost">wieder aktiv</button>
-                  )}
-                  <button type="button" onClick={() => loeschFrage.fragen(b)} disabled={loeschFrage.frage?.ding.id === b.id}
-                    className="ml-auto self-center text-xs font-semibold text-ink3 underline-offset-2 hover:text-accent-deep hover:underline disabled:opacity-50">
-                    Baustelle löschen
-                  </button>
-                </div>
-                {loeschFrage.frage?.ding.id === b.id && (
-                  <LoeschLeiste frage={loeschFrage.frage} onAbbrechen={loeschFrage.abbrechen} onBestaetigen={loeschFrage.bestaetigen} art="fenster" />
-                )}
-              </div>
-            )}
+            {offen === b.id && detail(b)}
           </div>
         ))}
         {sichtbar.length === 0 && <p className="p-3 text-sm text-ink3">Nichts gefunden.</p>}
         {liste.length > 60 && sichtbar.length === 60 && <p className="p-3 text-[11px] text-ink3">Die ersten 60 — bitte Suche eingrenzen.</p>}
       </div>
+      )}
     </div>
   );
 }

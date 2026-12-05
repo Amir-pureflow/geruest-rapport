@@ -586,7 +586,7 @@ export function RegieDetail() {
   }
 
   return (
-    <Shell zurueck krume={rapport.nummer ?? 'Regierapport'}>
+    <Shell zurueck breitAbPc krume={rapport.nummer ?? 'Regierapport'}>
       {entwurf && tarifWarnung && (
         <p className={'mb-4 rounded-xl px-4 py-3 text-sm ' + (tarifWarnung.art === 'abgelaufen' ? 'bg-accent-soft text-accent-deep' : 'bg-amber-soft text-ink')} role="status">
           {tarifWarnung.text}
