@@ -52,7 +52,7 @@ export function Wisch({ children, className = '', innen = '', links = '0px', zie
   const maske = rand.links && rand.rechts ? 'wisch-beide' : rand.rechts ? 'wisch-rechts' : rand.links ? 'wisch-links' : '';
   const stil = { '--wl': links } as CSSProperties;
   return (
-    <div className={'relative min-w-0 ' + className} style={stil}>
+    <div className={'relative isolate min-w-0 ' + className} style={stil}>
       <div ref={rahmen} className={'overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ' + maske + ' ' + innen}>
         {children}
       </div>

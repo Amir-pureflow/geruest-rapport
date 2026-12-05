@@ -1019,7 +1019,7 @@ export function RegieDetail() {
                       {rapport.zusatzauftrag.geplant_fuer && <> · geplant für {terminText(rapport.zusatzauftrag.geplant_fuer, rapport.zusatzauftrag.geplant_bis)}</>}
                       {rapport.zusatzauftrag.notiz && <> · {rapport.zusatzauftrag.notiz}</>}
                     </p>
-                    <Link to="/zusatzauftrag" className="mt-1 inline-block text-xs link">Zu den Zusatzaufträgen ›</Link>
+                    <Link to="/zusatzauftrag" className="tippflaeche mt-1 inline-block text-xs link">Zu den Zusatzaufträgen ›</Link>
                   </div>
                 )}
                 {!rapport.tagesmeldung && !herkunft.vomBuero && (

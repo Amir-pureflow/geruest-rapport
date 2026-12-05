@@ -1863,7 +1863,7 @@ export function Erfassung() {
             <p className="mt-0.5 text-xs text-ink3">
               {istHeute ? lang(datum) : <span className="font-semibold text-accent-deep">Nachtrag — nicht heute</span>}
               {' · '}
-              <button type="button" onClick={() => setSchritt('team')} className="link">
+              <button type="button" onClick={() => setSchritt('team')} className="tippflaeche link">
                 {team?.bezeichnung ?? 'Team'}{kennzeichen(team?.fahrzeug) ? ` · ${kennzeichen(team?.fahrzeug)}` : ''} · ändern
               </button>
             </p>
