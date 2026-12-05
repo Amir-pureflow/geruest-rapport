@@ -971,13 +971,23 @@
   .nav-link:hover .nav-tipp, .nav-link:focus-visible .nav-tipp { opacity: 1; transform: translate(0, -50%); }
 }
 
+/* z-Stufen (T-36, E-46) — wer liegt über wem:
+   Inhalt, der scrollt ........ 0–10  (klebende Spalten/Köpfe in Tabellen z-10/z-20 nur innerhalb ihrer Reihe;
+                                      Wisch ist `isolate`, seine Pfeile (z 2) bleiben in der Reihe)
+   App-Kopf (.appbar) ......... 20    klebt oben, über allem, was scrollt
+   Seitenleiste / Ausklapp-Menüs 30   (Auswahl, Konto-Menü)
+   Hinweis der Seitenleiste ... 40
+   Dialoge (ui/Dialog) ........ 50
+   Datumsblatt, Einführung .... 69–70
+   Meldungen (.meldung-bereich) 80    immer zuoberst
+   Neue Elemente mit eigenem z-index unterhalb von 20 halten oder `isolate` um die Gruppe legen. */
 /* Wischbare Reihe (ui/Wisch.tsx): weicher Rand, wo es weitergeht, und ein kleiner Pfeil */
 .wisch-rechts { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
 /* Links beginnt die Maske erst nach einer festen Spalte (`--wl`, z. B. die Team-Spalte der Planung) */
 .wisch-links { -webkit-mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px)); mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px)); }
 .wisch-beide { -webkit-mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px), #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px), #000 calc(100% - 48px), transparent); }
 .wisch-pfeil {
-  position: absolute; z-index: 25; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
+  position: absolute; z-index: 2; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
   width: 28px; height: 28px; border-radius: 999px; background: #fff; color: var(--color-ink2);
   box-shadow: 0 0 0 1px var(--color-line), 0 2px 6px -2px rgb(17 17 19 / 0.2);
 }

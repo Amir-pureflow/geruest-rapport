@@ -282,7 +282,7 @@ function ListenInhalt({ l, ich, filter, aktivId, pc }: { l: ListeStand; ich: Ich
         'Noch kein Gespräch',
         kurz.zeigen.map((z) => <ZeileLeise key={z.baustelle_id} z={z} an={z.baustelle_id === aktivId} ersetzen={pc} />),
         (kurz.weitere > 0 || (offen && !l.q && ohne.length > max + 1)) && (
-          <button type="button" onClick={() => setOffen((o) => !o)} className={'block text-left text-[12px] leading-[1.5] text-ink3 hover:text-ink ' + (pc ? 'px-[18px] pb-[14px] pt-1' : 'mt-1.5 px-1 py-1')}>
+          <button type="button" onClick={() => setOffen((o) => !o)} className={'tippflaeche block text-left text-[12px] leading-[1.5] text-ink3 hover:text-ink ' + (pc ? 'px-[18px] pb-[14px] pt-1' : 'mt-1.5 px-1 py-1')}>
             {kurz.weitere > 0 ? `+ ${kurz.weitere} weitere Baustellen` : 'Weniger zeigen'}
           </button>
         ),
