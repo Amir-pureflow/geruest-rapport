@@ -60,6 +60,11 @@ describe('Englische Oberfläche (nur Demo-Firma)', () => {
     expect(uebersetzen(`Vormonat${NBSP}Fr.${NBSP}3'571.20`)).toBe("previous month CHF 3'571.20");
     expect(uebersetzen('5 Rapporte · bereit zum Verrechnen')).toBe('5 reports · ready to bill');
     expect(uebersetzen('1 Rapport · noch nicht verschickt')).toBe('1 report · not sent yet');
+    expect(uebersetzen('3 Rapporte · 1 überfällig · 1 Rückfrage')).toBe('3 reports · 1 overdue · 1 query');
+    expect(uebersetzen('2 Rapporte · 2 Rückfragen')).toBe('2 reports · 2 queries');
+    expect(uebersetzen('Frist verstrichen · 22.11.')).toBe('Deadline passed · 22.11.');
+    expect(uebersetzen('Frist heute')).toBe('Deadline today');
+    expect(uebersetzen('noch 1 Tag')).toBe('1 day left');
   });
   it('lässt Namen, Baustellen und Unbekanntes unverändert', () => {
     expect(uebersetzen('Neubau Wankdorffeld, Baufeld C')).toBeNull();
