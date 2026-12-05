@@ -321,8 +321,8 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
             <li key={b.id} className={'flex gap-3 py-3 ' + (i > 0 ? 'border-t border-line' : '')}>
               <Punkt farbe={b.dringend ? 'bg-accent' : 'bg-amber'} />
               <div className="min-w-0 flex-1">
-                <b className="block text-[13.5px] font-semibold text-ink">{b.titel}</b>
-                <small className="mt-0.5 block text-[12.5px] text-ink3">{b.unter}</small>
+                <b className="block [overflow-wrap:anywhere] text-[13.5px] font-semibold text-ink">{b.titel}</b>
+                <small className="mt-0.5 block [overflow-wrap:anywhere] text-[12.5px] text-ink3">{b.unter}</small>
                 <Link to={b.zu} className={LNK + ' mt-1.5 inline-block'}>{b.aktion} ›</Link>
               </div>
             </li>
