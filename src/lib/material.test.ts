@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  abhakenLokal, adresseZeile, alphabetisch, betreff, favoritEinfuegen, favoritenSortieren, fehlerDeuten, fortschritt, mailLink,
+  abhakenLokal, adresseZeile, alphabetisch, bestellZeit, betreff, boardSpalten, handyStartTag, handyTage, tagTitel, zusammenfassung, favoritEinfuegen, favoritenSortieren, fehlerDeuten, fortschritt, mailLink,
   mitWarteschlange, nachTagUndBaustelle, positionenBereinigen, positionText, stand, tagKurz, tagWahl, tagWort, teilenText,
   verschieben, whatsappLink, zurueckziehbar, type Materialliste,
 } from './material';
@@ -212,5 +212,81 @@ describe('Demo', () => {
   });
   it('Favoriten ohne Doppel', () => {
     expect(new Set(DEMO_FAVORITEN.map((x) => x.toLowerCase())).size).toBe(DEMO_FAVORITEN.length);
+  });
+});
+
+describe('Lager: Board, Tagesplan, Kopf (T-29)', () => {
+  const h = new Date(2026, 11, 7, 9); // Montag
+  const pos = (n: number, fertig: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, bezeichnung: `X${i}`, menge: '1', erledigt: i < fertig }));
+  const alle = [
+    liste({ id: 'ueb2', tag: '2026-12-04', erstellt_am: '2026-12-03T15:00:00Z', positionen: pos(3, 2) }),
+    liste({ id: 'ueb1', tag: '2026-12-03', erstellt_am: '2026-12-03T16:00:00Z', positionen: pos(1, 0) }),
+    liste({ id: 'h2', tag: '2026-12-07', erstellt_am: '2026-12-07T06:40:00Z', positionen: pos(5, 0) }),
+    liste({ id: 'h1', tag: '2026-12-07', erstellt_am: '2026-12-07T06:12:00Z', positionen: pos(6, 4) }),
+    liste({ id: 'm1', tag: '2026-12-08', erstellt_am: '2026-12-07T15:48:00Z', positionen: pos(7, 0) }),
+    liste({ id: 'w1', tag: '2026-12-10', erstellt_am: '2026-12-07T16:00:00Z', positionen: pos(2, 0) }),
+    liste({ id: 'e1', tag: '2026-12-04', erledigt_am: '2026-12-04T10:00:00Z', positionen: pos(2, 2) }),
+  ];
+  const offen = alle.filter((l) => !l.erledigt_am);
+
+  it('Tagesüberschrift ohne doppeltes Datum', () => {
+    expect(tagTitel('2026-12-07', h)).toEqual({ wort: 'Heute', datum: 'Mo 7.12.' });
+    expect(tagTitel('2026-12-08', h)).toEqual({ wort: 'Morgen', datum: 'Di 8.12.' });
+    expect(tagTitel('2026-12-04', h)).toEqual({ wort: 'Freitag', datum: '4.12.' });
+    expect(tagTitel('2026-12-10', h)).toEqual({ wort: 'Donnerstag', datum: '10.12.' });
+    for (const t of ['2026-12-04', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-10']) {
+      const x = tagTitel(t, h);
+      expect(x.wort).not.toBe(x.datum);
+      expect(x.wort.includes('.')).toBe(false);
+    }
+  });
+
+  it('Board: Überfällig zuerst (alle Tage vor heute), dann je Tag aufsteigend, darin nach Bestellzeit', () => {
+    const s = boardSpalten(offen, h, 'offen');
+    expect(s.map((x) => x.schluessel)).toEqual(['ueberfaellig', '2026-12-07', '2026-12-08', '2026-12-10']);
+    expect(s[0]).toMatchObject({ ueberfaellig: true, tage: ['2026-12-03', '2026-12-04'], erledigt: 2, total: 4 });
+    expect(s[0].listen.map((l) => l.id)).toEqual(['ueb1', 'ueb2']);
+    expect(s[1].listen.map((l) => l.id)).toEqual(['h1', 'h2']);
+    expect(s[1]).toMatchObject({ erledigt: 4, total: 11 });
+  });
+
+  it('Board: keine Überfällig-Spalte, wenn nichts überfällig ist', () => {
+    const s = boardSpalten(offen.filter((l) => l.tag >= '2026-12-07'), h, 'offen');
+    expect(s.some((x) => x.ueberfaellig)).toBe(false);
+    expect(s[0].schluessel).toBe('2026-12-07');
+  });
+
+  it('Board erledigt: neuester Tag zuerst, nie überfällig', () => {
+    const s = boardSpalten([...alle.filter((l) => l.erledigt_am), liste({ id: 'e2', tag: '2026-12-07', erledigt_am: 'x' })], h, 'erledigt');
+    expect(s.map((x) => x.schluessel)).toEqual(['2026-12-07', '2026-12-04']);
+    expect(s.every((x) => !x.ueberfaellig)).toBe(true);
+  });
+
+  it('Kopf zählt nur offene Listen', () => {
+    expect(zusammenfassung(alle, h)).toEqual({ listen: 6, erledigt: 6, total: 24, ueberfaellig: 2 });
+    expect(zusammenfassung([], h)).toEqual({ listen: 0, erledigt: 0, total: 0, ueberfaellig: 0 });
+  });
+
+  it('Handy: Tage mit Listen, heute immer dabei, vorbei = überfällig; Start bei heute', () => {
+    const t = handyTage(offen, h, 'offen');
+    expect(t).toEqual([
+      { tag: '2026-12-03', anzahl: 1, ueberfaellig: true },
+      { tag: '2026-12-04', anzahl: 1, ueberfaellig: true },
+      { tag: '2026-12-07', anzahl: 2, ueberfaellig: false },
+      { tag: '2026-12-08', anzahl: 1, ueberfaellig: false },
+      { tag: '2026-12-10', anzahl: 1, ueberfaellig: false },
+    ]);
+    expect(handyStartTag(t, h)).toBe('2026-12-07');
+    const leer = handyTage([], h, 'offen');
+    expect(leer).toEqual([{ tag: '2026-12-07', anzahl: 0, ueberfaellig: false }]);
+    const erl = handyTage(alle.filter((l) => l.erledigt_am), h, 'erledigt');
+    expect(erl).toEqual([{ tag: '2026-12-04', anzahl: 1, ueberfaellig: false }]);
+    expect(handyStartTag(erl, h)).toBe('2026-12-04');
+  });
+
+  it('Bestellzeit: heute nur Uhrzeit, sonst mit Wochentag', () => {
+    expect(bestellZeit(new Date(2026, 11, 7, 6, 12).toISOString(), h)).toBe('06:12');
+    expect(bestellZeit(new Date(2026, 11, 4, 15, 31).toISOString(), h)).toBe('Fr 15:31');
+    expect(bestellZeit(null, h)).toBe('');
   });
 });

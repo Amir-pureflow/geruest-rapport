@@ -11,7 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Mail, MessageCircle, Package, Plus, Share2, Trash2, X, Clock, RotateCcw } from 'lucide-react';
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, Clock, Mail, MapPin, MessageCircle, MessageSquareText, Package, Plus, RotateCcw, Share2, Trash2, X } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
 import { useAnsicht } from '../lib/ansicht';
@@ -20,22 +20,22 @@ import { useAuffrischen } from '../lib/auffrischen';
 import { addTage, iso } from '../lib/datum';
 import { vorratLesen, vorratSchreiben } from '../lib/vorrat';
 import { baustellenSuchen } from '../lib/suche';
+import { teamKurz, teamTon } from '../lib/teamStil';
+import { Blaettern } from '../ui/Segment';
 import {
   enqueueMaterial, flushNachSupabase, materialVergessen, wartendeMaterial, warteschlangeBeobachten, type LokaleMaterialliste,
 } from '../lib/db';
 import {
-  abhaken, abhakenLokal, adresseZeile, aenderbar, favoritEinfuegen, favoritenLaden, fortschritt, listenLaden, mailLink,
-  mitWarteschlange, nachTagUndBaustelle, positionenBereinigen, stand, tagKurz, tagWahl, tagWort, teilenText,
-  textBereinigen, whatsappLink, zurueckziehbar, MAX_BEMERKUNG, MAX_BEZEICHNUNG, MAX_MENGE,
-  type Favorit, type ListeFassung, type MaterialBaustelle, type Materialliste,
+  abhaken, abhakenLokal, adresseZeile, aenderbar, bestellZeit, boardSpalten, favoritEinfuegen, favoritenLaden, fortschritt,
+  handyStartTag, handyTage, listenLaden, mailLink, mitWarteschlange, nachTagUndBaustelle, positionenBereinigen, stand, tagKurz,
+  tagTitel, tagWahl, teilenText, textBereinigen, whatsappLink, zurueckziehbar, zusammenfassung, MAX_BEMERKUNG, MAX_BEZEICHNUNG,
+  MAX_MENGE, type BoardSpalte, type Favorit, type ListeFassung, type MaterialBaustelle, type Materialliste,
 } from '../lib/material';
 
 /** Dieselben Schlüssel wie StartChef.tsx / Erfassung.tsx. */
 const TEAM_KEY = 'teamgeraet-team-id';
 /** Neue Listen und Abhaken sofort sehen (0064 nimmt beide Tabellen in die Live-Publikation). */
 const LIVE = ['materialliste', 'materialposition'] as const;
-
-const uhr = (ts?: string | null) => (ts ? new Date(ts).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : '');
 
 // ════════════════════════════════════════════════════════════════════════════════════════════
 // Seite /material
@@ -45,47 +45,59 @@ export function Material() {
   const ansicht = useAnsicht();
   if (ansicht === 'chef') return <ChefMaterial />;
   return (
-    <Shell mittel>
-      <div className="space-y-5">
-        <header>
-          <p className="lbl mb-0.5">Lager</p>
-          <h1 className="font-display text-2xl font-semibold">Material</h1>
-          <p className="mt-1 text-sm text-ink3">Was die Teams beim Lager bestellt haben — nach Tag und Baustelle. Abhaken, was bereitsteht.</p>
-        </header>
-        <LagerListen />
-      </div>
+    <Shell board>
+      <LagerSeite titel="Material" />
     </Shell>
   );
 }
 
 /** Startseite der Rolle «Lager»: nur die Materiallisten, sonst nichts. */
 export function StartLager() {
-  const heute = new Date();
   return (
-    <Shell>
-      <div className="space-y-5">
-        <header>
-          <p className="lbl mb-0.5">{`Lager · ${tagKurz(iso(heute))}`}</p>
-          <h1 className="font-display text-2xl font-semibold">Materiallisten</h1>
-        </header>
-        {funktion('material')
-          ? <LagerListen />
-          : <p className="card text-sm text-ink3">Die Materialliste ist für eure Firma nicht eingeschaltet. Bitte im Büro melden.</p>}
-      </div>
+    <Shell board>
+      {funktion('material')
+        ? <LagerSeite titel="Materiallisten" />
+        : (
+          <div className="space-y-5">
+            <header>
+              <p className="lbl mb-0.5">Lager</p>
+              <h1 className="font-display text-2xl font-semibold">Materiallisten</h1>
+            </header>
+            <p className="card text-sm text-ink3">Die Materialliste ist für eure Firma nicht eingeschaltet. Bitte im Büro melden.</p>
+          </div>
+        )}
     </Shell>
   );
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════════════
-// Lager und Büro: offen / erledigt, nach Tag und Baustelle, abhaken
+// Lager und Büro (T-29): am PC ein Board mit einer Spalte je Tag (Konzept A «Kommissionier-Board»),
+// am Handy/iPad ein Tag nach dem anderen, je Baustelle ein Blatt (Konzept C «Tagesplan / Lieferschein»).
+// Beide zeigen jede Bestellung gleich: Team, Baustelle, Balken, Abhak-Zeilen, Bemerkung, «Alles bereit».
 // ════════════════════════════════════════════════════════════════════════════════════════════
 
-function LagerListen() {
+const PC = '(min-width: 1024px)';
+function useAbPc(): boolean {
+  const [an, setAn] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(PC).matches);
+  useEffect(() => {
+    const m = typeof window !== 'undefined' ? window.matchMedia?.(PC) : undefined;
+    if (!m) return;
+    const f = () => setAn(m.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
+  return an;
+}
+
+type Haken_ = (l: Materialliste, positionId: string | null, erledigt: boolean) => void;
+
+function LagerSeite({ titel }: { titel: string }) {
   const [listen, setListen] = useState<Materialliste[] | null>(() => vorratLesen<Materialliste[]>('material:lager'));
   const [fehler, setFehler] = useState<string | null>(null);
   const [reiter, setReiter] = useState<'offen' | 'erledigt'>('offen');
   const [stand_, setStand] = useState<string | null>(null);
   const laeuft = useRef(0);
+  const pc = useAbPc();
 
   const laden = useCallback(async () => {
     if (!supabase) return;
@@ -123,139 +135,282 @@ function LagerListen() {
     if (laeuft.current === 0) void laden();
   }
 
+  const heute = new Date();
   const offen = useMemo(() => (listen ?? []).filter((l) => !l.erledigt_am), [listen]);
   const erledigt = useMemo(() => (listen ?? []).filter((l) => l.erledigt_am), [listen]);
-  const gruppen = useMemo(
-    () => (reiter === 'offen' ? nachTagUndBaustelle(offen, 'auf') : nachTagUndBaustelle(erledigt, 'ab')),
-    [reiter, offen, erledigt],
-  );
-  const heute = new Date();
+  const sicht = reiter === 'offen' ? offen : erledigt;
+  const z = zusammenfassung(listen ?? [], heute);
+  const onHaken: Haken_ = (l, p, e) => void haken(l, p, e);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+    <div className="space-y-5 lg:space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <p className="lbl mb-0.5">Lager</p>
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] lg:text-[26px] lg:font-bold">{titel}</h1>
+          {listen !== null && (
+            <p className="mt-1.5 text-sm text-ink3">
+              {z.listen === 0 ? 'Keine offenen Listen' : (
+                <>
+                  <b className="font-semibold text-ink">{`${z.listen} ${z.listen === 1 ? 'Liste' : 'Listen'}`}</b>
+                  {' offen · '}
+                  <b className="font-semibold text-ink tabular-nums">{`${z.erledigt} von ${z.total}`}</b>
+                  {' Positionen bereit'}
+                  {z.ueberfaellig > 0 && <span className="whitespace-nowrap text-amber-deep">{` · ${z.ueberfaellig} überfällig`}</span>}
+                </>
+              )}
+            </p>
+          )}
+        </div>
         <div className="inline-flex schiene" role="tablist" aria-label="Stand">
           <button type="button" role="tab" aria-selected={reiter === 'offen'} onClick={() => setReiter('offen')} className={'text-sm ' + (reiter === 'offen' ? 'schiene-an' : '')}>
             <span>Offen</span>{offen.length > 0 && <span className="zahl">{offen.length}</span>}
           </button>
           <button type="button" role="tab" aria-selected={reiter === 'erledigt'} onClick={() => setReiter('erledigt')} className={'text-sm ' + (reiter === 'erledigt' ? 'schiene-an' : '')}>
-            Erledigt
+            <span>Erledigt</span>{erledigt.length > 0 && <span className="zahl">{erledigt.length}</span>}
           </button>
         </div>
-      </div>
+      </header>
 
       {fehler && <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="alert">{fehler}</p>}
       {stand_ && <p className="text-[11px] text-amber-deep">{stand_}</p>}
 
       {listen === null ? (
         <p className="text-sm text-ink3">Lädt …</p>
-      ) : gruppen.length === 0 ? (
+      ) : sicht.length === 0 ? (
         <div className="card flex items-center gap-3 text-sm text-ink3">
           <Package size={18} strokeWidth={1.7} aria-hidden="true" />
           <span>{reiter === 'offen' ? 'Keine offenen Listen. Neue erscheinen hier, sobald ein Team bestellt.' : 'In den letzten zwei Wochen nichts erledigt.'}</span>
         </div>
+      ) : pc ? (
+        <Board spalten={boardSpalten(sicht, heute, reiter)} heute={heute} onHaken={onHaken} />
       ) : (
-        gruppen.map((g) => (
-          <section key={g.tag} className="space-y-2.5" aria-label={tagKurz(g.tag)}>
-            <h2 className="flex items-baseline gap-2 border-b border-line pb-1.5">
-              <span className="text-[15px] font-semibold text-ink">{tagWort(g.tag, heute)}</span>
-              <span className="text-xs text-ink3">{tagKurz(g.tag)}</span>
-              {reiter === 'offen' && g.tag < iso(heute) && <span className="rounded-md bg-amber-soft px-1.5 py-0.5 text-[10px] font-semibold text-amber-deep">überfällig</span>}
-            </h2>
-            {g.baustellen.map((b) => (
-              <div key={b.baustelle_id} className="space-y-2">
-                <BaustelleKopf b={b.baustelle} />
-                {b.listen.map((l) => <ListeKarte key={l.id} liste={l} onHaken={(p, e) => void haken(l, p, e)} />)}
-              </div>
-            ))}
-          </section>
-        ))
+        <Tagesplan key={reiter} listen={sicht} reiter={reiter} heute={heute} onHaken={onHaken} />
       )}
     </div>
   );
 }
 
-function BaustelleKopf({ b }: { b: MaterialBaustelle | null }) {
-  const adr = adresseZeile(b);
+// ── PC: Kommissionier-Board ──────────────────────────────────────────────────────────────────
+
+function Board({ spalten, heute, onHaken }: { spalten: BoardSpalte[]; heute: Date; onHaken: Haken_ }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [rand, setRand] = useState({ links: false, rechts: false });
+  const messen = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    setRand({ links: el.scrollLeft > 4, rechts: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+  }, []);
+  useEffect(() => {
+    messen();
+    window.addEventListener('resize', messen);
+    return () => window.removeEventListener('resize', messen);
+  }, [messen, spalten.length]);
+  const schieben = (r: -1 | 1) => ref.current?.scrollBy({ left: r * 356, behavior: 'smooth' });
   return (
-    <div className="flex min-w-0 items-baseline gap-2 px-0.5" data-bleibt-deutsch>
-      {b && <span className="knr">{b.konto_nr}</span>}
-      <span className="min-w-0 truncate text-sm font-medium text-ink">{b?.bezeichnung ?? 'Baustelle'}</span>
-      {adr && <span className="hidden min-w-0 truncate text-xs text-ink3 sm:inline">{adr}</span>}
+    // Mehr als drei Spalten: waagrecht weiter (nicht quetschen) — mindestens 340 px je Spalte, Pfeil am Rand
+    <div className="relative">
+      <div ref={ref} onScroll={messen} className="-mx-10 overflow-x-auto px-10 pb-3 [scrollbar-width:thin]">
+        <div className="grid grid-flow-col items-start gap-4" style={{ gridAutoColumns: 'minmax(340px, calc((100% - 32px) / 3))' }}>
+          {spalten.map((s) => <BoardSpalteAnsicht key={s.schluessel} s={s} heute={heute} onHaken={onHaken} />)}
+        </div>
+      </div>
+      {rand.links && <RandPfeil seite="links" onClick={() => schieben(-1)} />}
+      {rand.rechts && <RandPfeil seite="rechts" onClick={() => schieben(1)} />}
     </div>
   );
 }
 
-/** Eine Liste mit Haken je Position. `onHaken` fehlt = nur lesen (Chefmonteur). */
-function ListeKarte({ liste: l, onHaken, aktionen }: {
+function RandPfeil({ seite, onClick }: { seite: 'links' | 'rechts'; onClick: () => void }) {
+  const rechts = seite === 'rechts';
+  return (
+    <div className={'pointer-events-none absolute inset-y-0 flex w-20 items-start pt-3 ' + (rechts ? '-right-10 justify-end bg-gradient-to-l pr-4' : '-left-10 justify-start bg-gradient-to-r pl-4') + ' from-ground via-ground/70 to-transparent'}>
+      <button type="button" onClick={onClick} aria-label={rechts ? 'Weitere Tage' : 'Frühere Tage'}
+        className="pointer-events-auto grid h-9 w-9 place-items-center rounded-full border border-line bg-surface text-ink2 shadow-[0_4px_14px_-6px_rgb(17_17_19/0.3)] transition-colors hover:text-ink">
+        {rechts ? <ChevronRight size={18} aria-hidden="true" /> : <ChevronLeft size={18} aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}
+
+function BoardSpalteAnsicht({ s, heute, onHaken }: { s: BoardSpalte; heute: Date; onHaken: Haken_ }) {
+  const t = s.ueberfaellig
+    ? { wort: 'Überfällig', datum: s.tage.length === 1 ? tagKurz(s.tage[0]) : `${tagKurz(s.tage[0])} – ${tagKurz(s.tage[s.tage.length - 1])}` }
+    : tagTitel(s.schluessel, heute);
+  const n = s.listen.length;
+  return (
+    <section
+      className={'rounded-[20px] p-2 ' + (s.ueberfaellig
+        ? 'bg-amber/[0.075] shadow-[inset_0_0_0_1px_rgb(217_147_15/0.18)]'
+        : 'bg-ink/[0.035] shadow-[inset_0_0_0_1px_rgb(26_25_23/0.04)]')}
+      aria-label={`${t.wort} ${t.datum}`}
+    >
+      <header className="px-2.5 pb-3.5 pt-2.5">
+        <div className="flex items-baseline gap-2">
+          {s.ueberfaellig && <AlertTriangle size={15} className="self-center text-amber-deep" aria-hidden="true" />}
+          <h2 className={'text-base font-semibold tracking-[-0.01em] ' + (s.ueberfaellig ? 'text-amber-deep' : 'text-ink')}>{t.wort}</h2>
+          <span className="text-[13px] text-ink3">{t.datum}</span>
+          <span className={'ml-auto self-center rounded-full px-[7px] py-px text-[11px] font-semibold tabular-nums ' + (s.ueberfaellig ? 'bg-amber/15 text-amber-deep' : 'bg-surface-2 text-ink3')}>
+            {`${n} ${n === 1 ? 'Liste' : 'Listen'}`}
+          </span>
+        </div>
+        <Stand erledigt={s.erledigt} total={s.total} className="mt-2.5" />
+      </header>
+      <div className="space-y-2">
+        {s.listen.map((l) => (
+          <Packliste key={l.id} liste={l} heute={heute} onHaken={(p, e) => onHaken(l, p, e)} fuerTag={s.ueberfaellig && s.tage.length > 1 ? l.tag : undefined} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Balken mit «4/6 bereit» daneben. */
+function Stand({ erledigt, total, className = '' }: { erledigt: number; total: number; className?: string }) {
+  return (
+    <div className={'flex items-center gap-2.5 text-[12.5px] text-ink3 ' + className}>
+      <Balken anteil={total > 0 ? erledigt / total : 0} />
+      <span className="whitespace-nowrap"><b className="font-semibold tabular-nums text-ink">{`${erledigt}/${total}`}</b>{' bereit'}</span>
+    </div>
+  );
+}
+
+function Balken({ anteil, className = '' }: { anteil: number; className?: string }) {
+  return (
+    <span className={'block h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[#eeebe5] ' + className} aria-hidden="true">
+      <span className="block h-full rounded-full bg-gradient-to-r from-[#3fc27a] to-good transition-[width] duration-300" style={{ width: `${Math.round(anteil * 100)}%` }} />
+    </span>
+  );
+}
+
+function TeamZeichen({ name, gross = false }: { name: string; gross?: boolean }) {
+  return (
+    <span className={'grid shrink-0 place-items-center rounded-lg font-bold text-white ' + (gross ? 'h-7 w-7 text-[11.5px]' : 'h-[26px] w-[26px] text-[11px]')}
+      style={{ background: teamTon(name) }} aria-hidden="true">
+      {teamKurz(name)}
+    </span>
+  );
+}
+
+function Bemerkung({ text, className = '' }: { text: string; className?: string }) {
+  return (
+    <p className={'flex items-start gap-2 rounded-[10px] bg-amber-soft px-3 py-2 text-[13px] leading-[1.45] text-[#6f4a06] ' + className}>
+      <MessageSquareText size={15} className="mt-px shrink-0 text-amber-deep" aria-hidden="true" />
+      <span className="min-w-0 break-words" dir="auto">{text}</span>
+    </p>
+  );
+}
+
+/**
+ * Eine Bestellung als Packliste (Board am PC, Chefmonteur): Team mit Kürzel, Bestellzeit, Teilen; Baustelle als Titel
+ * mit Konto-Nr. und Adresse; Balken; Abhak-Zeilen; Bemerkung; «Alles bereit». `onHaken` fehlt = nur lesen.
+ */
+function Packliste({ liste: l, heute, onHaken, aktionen, fuerTag }: {
   liste: Materialliste;
+  heute: Date;
   onHaken?: (positionId: string | null, erledigt: boolean) => void;
   aktionen?: ReactNode;
+  /** In der Überfällig-Spalte mit mehreren Tagen: für welchen Tag bestellt */
+  fuerTag?: string;
 }) {
   const f = fortschritt(l);
   const s = stand(l);
+  const team = l.team?.bezeichnung ?? 'Team';
+  const adr = adresseZeile(l.baustelle);
   return (
-    <article className={'card space-y-2.5 py-3 ' + (s === 'erledigt' ? 'opacity-80' : '')}>
-      <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 text-sm">
-          <span className="font-semibold text-ink">{l.team?.bezeichnung ?? 'Team'}</span>
-          {l.erstellt_von_name && <span className="text-ink3" data-bleibt-deutsch> · {l.erstellt_von_name}</span>}
-          {l.erstellt_am && !l.lokal && <span className="text-ink3"> · {uhr(l.erstellt_am)}</span>}
-        </p>
-        <span className="flex shrink-0 items-center gap-1.5">
+    <article className={'card px-4 pb-3.5 pt-4 ' + (s === 'erledigt' ? 'opacity-90' : '')}>
+      <div className="flex min-w-0 items-center gap-2 text-[13px]">
+        <TeamZeichen name={team} />
+        <b className="shrink-0 font-semibold text-ink">{team}</b>
+        {l.erstellt_von_name && <span className="min-w-0 truncate text-ink3" data-bleibt-deutsch>{`· ${l.erstellt_von_name}`}</span>}
+        <span className="ml-auto flex shrink-0 items-center gap-1">
           {l.lokal ? (
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-deep"><Clock size={13} aria-hidden="true" /><span>wartet</span></span>
-          ) : s === 'erledigt' ? (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-good-deep"><Check size={14} aria-hidden="true" /><span>erledigt</span></span>
           ) : (
-            <span className="font-mono text-xs tabular-nums text-ink3" aria-label={`${f.erledigt} von ${f.total} bereit`}>{f.erledigt}/{f.total}</span>
+            <span className="text-[12.5px] tabular-nums text-ink3" title="bestellt">{bestellZeit(l.erstellt_am, heute)}</span>
           )}
           <TeilenKnoepfe liste={l} />
         </span>
       </div>
 
-      <ul className="divide-y divide-line/70 border-t border-line/70">
-        {l.positionen.map((p) => (
-          <li key={p.id}>
-            {onHaken ? (
-              <button type="button" onClick={() => onHaken(p.id, !p.erledigt)} aria-pressed={p.erledigt}
-                className="flex min-h-11 w-full items-center gap-3 py-2 text-left">
-                <Haken an={p.erledigt} />
-                <PositionZeile bezeichnung={p.bezeichnung} menge={p.menge} erledigt={p.erledigt} />
-              </button>
-            ) : (
-              <div className="flex min-h-10 items-center gap-3 py-2">
-                {p.erledigt ? <Haken an /> : <span className="h-5 w-5 shrink-0 rounded-[6px] border border-line" aria-hidden="true" />}
-                <PositionZeile bezeichnung={p.bezeichnung} menge={p.menge} erledigt={p.erledigt} />
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+      <h3 className="mt-2.5 break-words text-[15.5px] font-semibold leading-[1.3] tracking-[-0.01em] text-ink" data-bleibt-deutsch>{l.baustelle?.bezeichnung ?? 'Baustelle'}</h3>
+      <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] text-ink3" data-bleibt-deutsch>
+        {l.baustelle && <span className="knr">{l.baustelle.konto_nr}</span>}
+        {adr && <><span aria-hidden="true">·</span><MapPin size={13} className="shrink-0" aria-hidden="true" /><span className="min-w-0 truncate">{adr}</span></>}
+      </p>
+      {fuerTag && <p className="mt-1.5"><span className="rounded-md bg-amber-soft px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-deep">{`für ${tagKurz(fuerTag)}`}</span></p>}
 
-      {l.bemerkung && <p className="rounded-[10px] bg-surface-2/70 px-3 py-2 text-sm text-ink2" dir="auto">{l.bemerkung}</p>}
+      <Stand erledigt={f.erledigt} total={f.total} className="mt-3" />
 
-      {(onHaken || aktionen) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-          {s === 'erledigt'
-            ? <p className="text-xs text-ink3">{`Erledigt ${uhr(l.erledigt_am)}`}{l.erledigt_von ? <span data-bleibt-deutsch> · {l.erledigt_von}</span> : null}</p>
-            : <span />}
-          <span className="flex flex-wrap gap-2">
-            {aktionen}
-            {onHaken && (s === 'erledigt'
-              ? <button type="button" onClick={() => onHaken(null, false)} className="btn-ghost inline-flex items-center gap-1.5 text-xs"><RotateCcw size={13} aria-hidden="true" /><span>Wieder öffnen</span></button>
-              : <button type="button" onClick={() => onHaken(null, true)} className="cta cta-good inline-flex w-auto items-center gap-1.5 px-4 py-2 text-sm"><Check size={16} strokeWidth={2.2} aria-hidden="true" /><span>Alles bereit</span></button>)}
-          </span>
+      <Zeilen liste={l} onHaken={onHaken} />
+
+      {l.bemerkung && <Bemerkung text={l.bemerkung} className="mt-3" />}
+
+      {s === 'erledigt' ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-good-deep">
+            <Check size={14} strokeWidth={2.4} aria-hidden="true" />
+            <span>{`Erledigt ${bestellZeit(l.erledigt_am, heute)}`}</span>
+            {l.erledigt_von ? <span className="font-normal text-ink3" data-bleibt-deutsch>{`· ${l.erledigt_von}`}</span> : null}
+          </p>
+          {onHaken && <button type="button" onClick={() => onHaken(null, false)} className="btn-ghost inline-flex items-center gap-1.5 text-xs"><RotateCcw size={13} aria-hidden="true" /><span>Wieder öffnen</span></button>}
         </div>
+      ) : onHaken && (
+        <button type="button" onClick={() => onHaken(null, true)}
+          className="mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-good-soft text-sm font-semibold text-good-deep shadow-[inset_0_0_0_1px_rgb(31_157_85/0.22)] transition-colors hover:bg-[#d3efdd]">
+          <Check size={16} strokeWidth={2.4} aria-hidden="true" /><span>Alles bereit</span>
+        </button>
       )}
+      {aktionen && <div className="mt-3 flex flex-wrap items-center justify-end gap-2">{aktionen}</div>}
     </article>
   );
 }
 
-function Haken({ an }: { an: boolean }) {
+/** Menge nur aus Ziffern steht in der Mengenspalte rechtsbündig; «2 Rollen» steht fett vor dem Material. */
+const nurZahl = (m: string | null) => !!m && /^\d+([.,]\d+)?$/.test(m.trim());
+
+/** Abhak-Zeilen — dieselbe Darstellung am PC (kompakt) und am Handy (`gross`: Handschuh-tauglich). */
+function Zeilen({ liste: l, onHaken, gross = false }: {
+  liste: Materialliste;
+  onHaken?: (positionId: string | null, erledigt: boolean) => void;
+  gross?: boolean;
+}) {
+  const raster = gross
+    ? 'grid min-h-14 w-full grid-cols-[26px_44px_minmax(0,1fr)] items-center gap-3 px-4 text-left text-base md:px-6'
+    : 'grid min-h-[38px] w-full grid-cols-[20px_34px_minmax(0,1fr)] items-center gap-2.5 py-1.5 text-left text-sm';
   return (
-    <span className={'grid h-5 w-5 shrink-0 place-items-center rounded-[6px] border transition-colors ' + (an ? 'border-good bg-good text-white' : 'border-line-strong bg-surface')} aria-hidden="true">
-      {an && <Check size={13} strokeWidth={3} />}
+    <ul className={gross ? '' : 'mt-2.5 border-t border-line/80'}>
+      {l.positionen.map((p) => {
+        const inhalt = (
+          <>
+            <Haken an={p.erledigt} gross={gross} leer={!onHaken} />
+            <span className={'text-right font-semibold tabular-nums ' + (gross ? 'text-[17px] font-bold ' : 'text-[13.5px] ') + (p.erledigt ? 'text-ink3' : 'text-ink')} data-bleibt-deutsch>
+              {nurZahl(p.menge) ? p.menge : ''}
+            </span>
+            <span className={'min-w-0 break-words ' + (p.erledigt ? 'text-ink3 line-through decoration-ink3/50' : 'text-ink')} data-bleibt-deutsch dir="auto">
+              {p.menge && !nurZahl(p.menge) && <b className="font-semibold">{`${p.menge} `}</b>}
+              {p.bezeichnung}
+            </span>
+          </>
+        );
+        return (
+          <li key={p.id} className={'border-b ' + (gross ? 'border-line/75' : 'border-line/60')}>
+            {onHaken
+              ? <button type="button" onClick={() => onHaken(p.id, !p.erledigt)} aria-pressed={p.erledigt} className={raster}>{inhalt}</button>
+              : <div className={raster}>{inhalt}</div>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Haken({ an, gross = false, leer = false }: { an: boolean; gross?: boolean; leer?: boolean }) {
+  return (
+    <span className={'grid shrink-0 place-items-center border transition-colors '
+      + (gross ? 'h-[26px] w-[26px] rounded-[8px] ' : 'h-5 w-5 rounded-[6px] ')
+      + (an ? 'border-good bg-good text-white' : leer ? 'border-line bg-surface' : 'border-line-strong bg-surface')} aria-hidden="true">
+      {an && <Check size={gross ? 16 : 13} strokeWidth={3} />}
     </span>
   );
 }
@@ -291,6 +446,126 @@ function TeilenKnoepfe({ liste }: { liste: Materialliste }) {
         </span>
       )}
     </span>
+  );
+}
+
+// ── Handy und iPad: Tagesplan, je Baustelle ein Blatt ────────────────────────────────────────
+
+function Tagesplan({ listen, reiter, heute, onHaken }: { listen: Materialliste[]; reiter: 'offen' | 'erledigt'; heute: Date; onHaken: Haken_ }) {
+  const tage = handyTage(listen, heute, reiter);
+  const [wahl, setWahl] = useState<string | null>(null);
+  const tag = wahl && tage.some((t) => t.tag === wahl) ? wahl : handyStartTag(tage, heute);
+  const i = tage.findIndex((t) => t.tag === tag);
+  const h = iso(heute);
+  if (!tag) return null;
+  const t = tagTitel(tag, heute);
+  const blaetter = nachTagUndBaustelle(listen.filter((l) => l.tag === tag), 'auf')[0]?.baustellen ?? [];
+
+  return (
+    <div className="space-y-3.5">
+      <div className="[&>.leiste]:flex [&>.leiste]:w-full">
+        <Blaettern
+          titel={`${t.wort} · ${t.datum}`}
+          zurueck={() => { if (i > 0) setWahl(tage[i - 1].tag); }}
+          vor={() => { if (i < tage.length - 1) setWahl(tage[i + 1].tag); }}
+          vorGesperrt={i >= tage.length - 1}
+          labelZurueck="Tag davor" labelVor="Nächster Tag"
+          heute={reiter === 'offen' ? { da: tag === h, los: () => setWahl(h) } : undefined}
+          breite="min-w-0 flex-1"
+        />
+      </div>
+
+      {tage.length > 1 && (
+        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:-mx-8 md:px-8" role="group" aria-label="Tage mit Listen">
+          {tage.map((x) => {
+            const an = x.tag === tag;
+            return (
+              <button key={x.tag} type="button" aria-pressed={an} onClick={() => setWahl(x.tag)}
+                className={'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold tabular-nums shadow-[0_1px_2px_rgb(17_17_19/0.05)] transition-colors '
+                  + (an ? 'border-ink bg-ink text-white' : x.ueberfaellig ? 'border-amber/45 bg-amber-soft text-amber-deep' : 'border-ink/10 bg-surface text-ink2')}>
+                <span>{tagKurz(x.tag)}</span>
+                <span className={'rounded-full px-1.5 text-[11px] ' + (an ? 'bg-white/20 text-white' : x.ueberfaellig ? 'bg-amber/20 text-amber-deep' : 'bg-surface-2 text-ink3')}>{x.anzahl}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {tage[i]?.ueberfaellig && (
+        <p className="flex items-center gap-2 rounded-[12px] bg-amber-soft px-3.5 py-2.5 text-[13px] font-semibold text-amber-deep">
+          <AlertTriangle size={15} aria-hidden="true" /><span>Überfällig — dieser Tag ist vorbei.</span>
+        </p>
+      )}
+
+      {blaetter.length === 0 ? (
+        <div className="card flex items-center gap-3 text-sm text-ink3">
+          <Package size={18} strokeWidth={1.7} aria-hidden="true" />
+          <span>{tag === h ? 'Für heute ist nichts bestellt.' : 'An diesem Tag ist nichts bestellt.'}</span>
+        </div>
+      ) : blaetter.map((b) => <Blatt key={b.baustelle_id} baustelle={b.baustelle} listen={b.listen} heute={heute} onHaken={onHaken} />)}
+    </div>
+  );
+}
+
+/** Lieferschein einer Baustelle: Adresse gross, darunter die Listen der Teams. */
+function Blatt({ baustelle: b, listen, heute, onHaken }: { baustelle: MaterialBaustelle | null; listen: Materialliste[]; heute: Date; onHaken: Haken_ }) {
+  const adr = adresseZeile(b);
+  return (
+    <article className="card p-0">
+      <header className="px-4 pb-3.5 pt-4 md:px-6 md:pt-5" data-bleibt-deutsch>
+        {b && <span className="knr">{b.konto_nr}</span>}
+        <h2 className="mt-0.5 break-words text-lg font-semibold leading-[1.2] tracking-[-0.02em] text-ink md:text-xl">{b?.bezeichnung ?? 'Baustelle'}</h2>
+        {adr && <p className="mt-1.5 flex items-center gap-1.5 text-[13.5px] text-ink2"><MapPin size={14} className="shrink-0 text-ink3" aria-hidden="true" /><span className="min-w-0 break-words">{adr}</span></p>}
+      </header>
+      {listen.map((l) => <TeamListe key={l.id} liste={l} heute={heute} onHaken={(p, e) => onHaken(l, p, e)} />)}
+    </article>
+  );
+}
+
+function TeamListe({ liste: l, heute, onHaken }: { liste: Materialliste; heute: Date; onHaken: (positionId: string | null, erledigt: boolean) => void }) {
+  const f = fortschritt(l);
+  const s = stand(l);
+  const team = l.team?.bezeichnung ?? 'Team';
+  const kannTeilen = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  return (
+    // Die Leiste mit «Alles bereit» klebt unten, solange diese Liste im Bild ist — mit Handschuhen nicht erst scrollen
+    <section className="relative border-t border-line" aria-label={team}>
+      <div className="flex min-w-0 items-center gap-2 border-b border-line bg-[#fbfaf8] px-4 py-2.5 text-[13px] md:px-6">
+        <TeamZeichen name={team} />
+        <b className="shrink-0 font-semibold text-ink">{team}</b>
+        <span className="min-w-0 truncate text-ink3">
+          {l.erstellt_von_name && <span data-bleibt-deutsch>{`· ${l.erstellt_von_name} `}</span>}
+          <span className="md:hidden">{`· ${bestellZeit(l.erstellt_am, heute)}`}</span>
+          <span className="hidden md:inline">{`· bestellt ${bestellZeit(l.erstellt_am, heute)}`}</span>
+        </span>
+        <span className="ml-auto shrink-0 font-semibold tabular-nums text-ink">{`${f.erledigt}/${f.total}`}</span>
+      </div>
+      {l.bemerkung && <Bemerkung text={l.bemerkung} className="mx-4 mb-0.5 mt-3 md:mx-6" />}
+      <Zeilen liste={l} onHaken={onHaken} gross />
+      <div className="flex flex-wrap gap-2 px-4 pt-3 md:px-6">
+        <a href={mailLink(l)} className="btn-ghost"><Mail size={15} aria-hidden="true" /><span>Per Mail</span></a>
+        <a href={whatsappLink(l)} target="_blank" rel="noreferrer" className="btn-ghost"><MessageCircle size={15} aria-hidden="true" /><span>WhatsApp</span></a>
+        {kannTeilen && (
+          <button type="button" className="btn-ghost" onClick={() => { void navigator.share({ title: 'Materialliste', text: teilenText(l) }).catch(() => undefined); }}>
+            <Share2 size={15} aria-hidden="true" /><span>Teilen</span>
+          </button>
+        )}
+      </div>
+      <div className="sticky bottom-3 z-10 px-3 pb-3 pt-3 md:px-5">
+        {s === 'erledigt' ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-good-soft px-4 py-2.5">
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-good-deep">
+              <Check size={16} strokeWidth={2.4} aria-hidden="true" /><span>{`Erledigt ${bestellZeit(l.erledigt_am, heute)}`}</span>
+            </span>
+            <button type="button" onClick={() => onHaken(null, false)} className="btn-ghost inline-flex items-center gap-1.5 text-xs"><RotateCcw size={13} aria-hidden="true" /><span>Wieder öffnen</span></button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => onHaken(null, true)} className="cta cta-good flex h-[50px] items-center justify-center gap-2 text-base shadow-[0_10px_30px_-12px_rgba(0,0,0,0.35)]">
+            <Check size={19} strokeWidth={2.4} aria-hidden="true" /><span>{`Alles bereit · ${team}`}</span>
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -403,27 +678,25 @@ function ChefMaterial() {
 
         {tage.length === 0 ? (
           <p className="text-center text-sm text-ink3">Noch keine Liste für heute oder morgen.</p>
-        ) : tage.map((g) => (
-          <section key={g.tag} className="space-y-2.5">
-            <h2 className="flex items-baseline gap-2 border-b border-line pb-1.5">
-              <span className="text-[15px] font-semibold text-ink">{tagWort(g.tag, heute)}</span>
-              <span className="text-xs text-ink3">{tagKurz(g.tag)}</span>
-            </h2>
-            {g.baustellen.map((b) => (
-              <div key={b.baustelle_id} className="space-y-2">
-                <BaustelleKopf b={b.baustelle} />
-                {b.listen.map((l) => (
-                  <ListeKarte key={l.id} liste={l} aktionen={
-                    <>
-                      {zurueckziehbar(l) && <Zurueckziehen onJa={() => void enqueueMaterial(l.id, { art: 'loeschen' }).then(() => { if (supabase) void flushNachSupabase(supabase).catch(() => undefined); void laden(); })} />}
-                      {aenderbar(l) && <button type="button" onClick={() => setBearbeiten(l)} className="btn-ghost text-xs font-semibold">Ändern</button>}
-                    </>
-                  } />
-                ))}
-              </div>
-            ))}
-          </section>
-        ))}
+        ) : tage.map((g) => {
+          const t = tagTitel(g.tag, heute);
+          return (
+            <section key={g.tag} className="space-y-2.5" aria-label={`${t.wort} ${t.datum}`}>
+              <h2 className="flex items-baseline gap-2 border-b border-line pb-1.5">
+                <span className="text-[15px] font-semibold text-ink">{t.wort}</span>
+                <span className="text-xs text-ink3">{t.datum}</span>
+              </h2>
+              {g.baustellen.flatMap((b) => b.listen).map((l) => (
+                <Packliste key={l.id} liste={l} heute={heute} aktionen={(zurueckziehbar(l) || aenderbar(l)) ? (
+                  <>
+                    {zurueckziehbar(l) && <Zurueckziehen onJa={() => void enqueueMaterial(l.id, { art: 'loeschen' }).then(() => { if (supabase) void flushNachSupabase(supabase).catch(() => undefined); void laden(); })} />}
+                    {aenderbar(l) && <button type="button" onClick={() => setBearbeiten(l)} className="btn-ghost text-xs font-semibold">Ändern</button>}
+                  </>
+                ) : undefined} />
+              ))}
+            </section>
+          );
+        })}
         {listen.some((l) => !aenderbar(l)) && <p className="text-center text-[11px] text-ink3">Abgehakte Listen lassen sich nicht mehr ändern — für Nachschub eine neue Liste.</p>}
       </div>
     </Shell>
