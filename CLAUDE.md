@@ -577,8 +577,9 @@ Regierapporte, Regierapport-Detail, Auswertung und Verwaltung (alle Reiter) nutz
 Handy und iPad (unter lg) unverändert, ab lg bis 1204 px. Breite per JS: `useBreite()` in `lib/breite.ts` (PC, XL, 1400).
 - **Regierapporte** (`RegieTabelle` in `RegieListe.tsx`): die drei farbigen Köpfe als Filter-Bänder (`?stand=…`, Klick =
   nur dieser Stand), Rückfrage als eine Zeile, darunter die nach Stand gruppierte Tabelle (Nummer, Baustelle, Kunde,
-  Erstellt · Versand, Frist, Betrag). Kunde kommt aus `baustelle → kunde` (nur gelesen). Unter 1280 px Nummer/Kunde unter
-  der Baustelle, Daten unter der Frist. **Keine Spalte «Stand»**: die Tabelle wird nie breiter als 1124 px, mit ihr wurden
+  Erstellt · Versand, Frist, Betrag). Kunde kommt aus `baustelle → kunde` (nur gelesen). Konto-Nr. steht unter dem
+  Namen, die Nummer unter 1400 px ebenso, der Kunde unter 1280 px, die Daten unter 1280 px unter der Frist (E-34: bei 1440
+  stehen normale Namen ganz). Rückfrage-Kommentar unter 1280 px in eigener Zeile, bis zwei Zeilen (E-35). **Keine Spalte «Stand»**: die Tabelle wird nie breiter als 1124 px, mit ihr wurden
   die Baustellen abgeschnitten; der Stand steht in der Gruppenzeile. Texte in `lib/regie_liste.ts` (+ Tests).
 - **Auswertung**: «Pro Baustelle» als Tabelle mit den Spalten der CSV und Totalzeile; Balken erst ab 1400 px; Kacheln unter
   1280 px zwei je Reihe.

@@ -243,10 +243,11 @@ type ProBaustelle = { konto_nr: string; bezeichnung: string; kunde: string; entw
  */
 function BaustellenTabelle({ zeilen, xl, mitBalken }: { zeilen: ProBaustelle[]; xl: boolean; mitBalken: boolean }) {
   // Unter 1280 px (iPad quer, kleiner Laptop) etwas enger, damit die Baustelle Platz behält
-  const px = xl ? 'px-4' : 'px-3';
+  const px = 'px-3 first:pl-4 last:pr-4';
   const TH = px + ' py-3 text-left text-[11px] font-bold uppercase tracking-[0.07em] text-ink3';
   const TD = px + ' py-3 align-middle';
-  const W = xl ? { n: 'w-[88px]', g: 'w-[110px]', k: 'w-[120px]' } : { n: 'w-[80px]', g: 'w-[104px]', k: 'w-[116px]' };
+  // Feste Spalten schlank (Skeptiker E-34): bei 1440 sollen normale Namen von Baustelle und Kunde ganz stehen
+  const W = xl ? { n: 'w-[88px]', g: 'w-[104px]', k: 'w-[120px]' } : { n: 'w-[80px]', g: 'w-[104px]', k: 'w-[116px]' };
   const geld = (r: number, farbe: string) => r > 0 ? <span className={farbe}>{formatChf(r)}</span> : <span className="text-ink3">—</span>;
   const summe = (f: (z: ProBaustelle) => number) => zeilen.reduce((s, z) => s + f(z), 0);
   return (
@@ -254,9 +255,9 @@ function BaustellenTabelle({ zeilen, xl, mitBalken }: { zeilen: ProBaustelle[]; 
       <thead>
         <tr className="border-y border-line bg-[#f7f5f0]">
           <th scope="col" className={TH}>Baustelle</th>
-          {xl && <th scope="col" className={TH + ' w-[15%]'}>Kunde</th>}
+          {xl && <th scope="col" className={TH + ' w-[18%]'}>Kunde</th>}
           <th scope="col" className={TH + ' text-right ' + W.n}>Rapporte</th>
-          {mitBalken && <th scope="col" className={TH + ' w-[112px]'}>Stand</th>}
+          {mitBalken && <th scope="col" className={TH + ' w-[96px]'}>Stand</th>}
           <th scope="col" className={TH + ' text-right ' + W.g}>Entwurf</th>
           <th scope="col" className={TH + ' text-right whitespace-nowrap ' + W.k}>Beim Kunden</th>
           <th scope="col" className={TH + ' text-right ' + W.g}>Bestätigt</th>
@@ -274,17 +275,9 @@ function BaustellenTabelle({ zeilen, xl, mitBalken }: { zeilen: ProBaustelle[]; 
           return (
             <tr key={z.konto_nr} className="border-b border-line">
               <td className={TD}>
-                {xl ? (
-                  <span className="flex min-w-0 items-baseline gap-2">
-                    <span className="knr shrink-0">{z.konto_nr}</span>
-                    <span className="truncate font-semibold" title={z.bezeichnung}>{z.bezeichnung}</span>
-                  </span>
-                ) : (
-                  <>
-                    <span className="block truncate font-semibold" title={z.bezeichnung}>{z.bezeichnung}</span>
-                    <span className="mt-0.5 block truncate text-[12.5px] text-ink3"><span className="knr">{z.konto_nr}</span> · {z.kunde}</span>
-                  </>
-                )}
+                {/* Konto-Nr. unter dem Namen: so bleibt der ganze Platz für die Bezeichnung (E-34) */}
+                <span className="block truncate font-semibold" title={z.bezeichnung}>{z.bezeichnung}</span>
+                <span className="mt-0.5 block truncate text-[12.5px] text-ink3"><span className="knr">{z.konto_nr}</span>{xl ? '' : ` · ${z.kunde}`}</span>
               </td>
               {xl && <td className={TD + ' truncate text-ink2'} title={z.kunde}>{z.kunde}</td>}
               <td className={TD + ' text-right font-mono tabular-nums text-ink2'}>{z.anzahl}</td>

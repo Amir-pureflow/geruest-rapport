@@ -13,7 +13,7 @@ import { iso } from '../lib/datum';
 import { formatChf, tarifHinweis } from '../lib/tarif';
 import { baustellenSuchen } from '../lib/suche';
 import { GRUPPE_VON, erstelltVersand, fristSpalte, kurz, zeile2, type Gruppe } from '../lib/regie_liste';
-import { PC, XL, useBreite } from '../lib/breite';
+import { PC, SEHR_BREIT, XL, useBreite } from '../lib/breite';
 
 interface Zeile {
   id: string;
@@ -364,12 +364,16 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
 }) {
   const navigate = useNavigate();
   const xl = useBreite(XL);
+  /** Spalte «Nummer» erst ab 1400 px — darunter steht sie unter der Baustelle (E-34) */
+  const mitNummer = useBreite(SEHR_BREIT);
   const summe = (l: Zeile[]) => l.reduce((s, z) => s + (z.betrag_rappen ?? 0), 0);
-  const spalten = 3 + (xl ? 3 : 0);
+  const spalten = 3 + (xl ? 2 : 0) + (mitNummer ? 1 : 0);
   const gezeigt = GRUPPEN.filter((g) => !standFilter || g.key === standFilter);
   const rf = [...rueckfragenOffen.values()].sort((a, b) => b.zeitpunkt.localeCompare(a.zeitpunkt));
-  const TH = 'px-4 py-3 text-left text-[11px] font-bold uppercase tracking-[0.07em] text-ink3';
-  const TD = 'px-4 py-3 align-middle';
+  // Ab 1280 px schlanke feste Spalten (px-3), damit Baustelle und Kunde bei 1440 ganz stehen (Skeptiker E-34)
+  const px = xl ? 'px-3 first:pl-4 last:pr-4' : 'px-4';
+  const TH = px + ' py-3 text-left text-[11px] font-bold uppercase tracking-[0.07em] text-ink3';
+  const TD = px + ' py-3 align-middle';
   const PUNKT: Record<Gruppe, string> = { entwurf: 'bg-amber', kunde: 'bg-steel', bestaetigt: 'bg-good' };
 
   return (
@@ -407,11 +411,16 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
               const z = zeilen.find((x) => x.id === r.regierapport_id);
               if (!z) return null;
               return (
-                <Link key={r.regierapport_id} to={`/regie/${z.id}`} className="flex min-w-0 items-baseline gap-3 rounded-[12px] bg-surface px-3.5 py-2 transition-colors hover:bg-ground">
-                  <span className="shrink-0 text-sm font-semibold">{z.baustelle?.bezeichnung ?? 'Baustelle'}</span>
-                  {z.nummer && <span className="shrink-0 font-mono text-xs text-ink3">{z.nummer}</span>}
-                  <span className="min-w-0 flex-1 truncate text-sm italic text-ink2" title={r.kommentar ?? undefined}>{r.kommentar ? `«${r.kommentar}»` : ''}</span>
-                  <span className="shrink-0 text-xs text-ink3">{kurz(r.zeitpunkt)} · {z.status === 'entwurf' ? 'zurück auf Entwurf — nochmals senden' : 'wartet auf deine Antwort'} ›</span>
+                <Link key={r.regierapport_id} to={`/regie/${z.id}`} className="block rounded-[12px] bg-surface px-3.5 py-2 transition-colors hover:bg-ground">
+                  {/* Ab 1280 px eine Zeile, der Kommentar behält mindestens 220 px; darunter steht er in einer eigenen Zeile
+                      (bis zwei Zeilen) — vorher verschwand er bei 1024 ganz (Skeptiker E-35) */}
+                  <span className="flex min-w-0 items-baseline gap-3">
+                    <span className="min-w-0 truncate text-sm font-semibold">{z.baustelle?.bezeichnung ?? 'Baustelle'}</span>
+                    {z.nummer && <span className="shrink-0 font-mono text-xs text-ink3">{z.nummer}</span>}
+                    {xl && r.kommentar && <span className="min-w-[220px] flex-1 truncate text-sm italic text-ink2" title={r.kommentar}>«{r.kommentar}»</span>}
+                    <span className={'shrink-0 text-xs text-ink3' + (xl && r.kommentar ? '' : ' ml-auto')}>{kurz(r.zeitpunkt)} · {z.status === 'entwurf' ? 'zurück auf Entwurf — nochmals senden' : 'wartet auf deine Antwort'} ›</span>
+                  </span>
+                  {!xl && r.kommentar && <span className="mt-0.5 line-clamp-2 text-sm italic text-ink2" title={r.kommentar}>«{r.kommentar}»</span>}
                 </Link>
               );
             })}
@@ -423,12 +432,12 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
         <table className="w-full table-fixed border-collapse text-[14px]">
           <thead>
             <tr className="border-b border-line">
-              {xl && <th scope="col" className={TH + ' w-[132px]'}>Nummer</th>}
+              {mitNummer && <th scope="col" className={TH + ' w-[124px]'}>Nummer</th>}
               <th scope="col" className={TH}>Baustelle</th>
-              {xl && <th scope="col" className={TH + ' w-[17%]'}>Kunde</th>}
-              {xl && <th scope="col" className={TH + ' w-[168px] whitespace-nowrap'}>Erstellt · Versand</th>}
-              <th scope="col" className={TH + ' w-[200px]'}>Frist</th>
-              <th scope="col" className={TH + ' w-[124px] text-right'}>Betrag</th>
+              {xl && <th scope="col" className={TH + (mitNummer ? ' w-[17%]' : ' w-[21%]')}>Kunde</th>}
+              {xl && <th scope="col" className={TH + ' w-[156px] whitespace-nowrap'}>Erstellt · Versand</th>}
+              <th scope="col" className={TH + (xl ? ' w-[184px]' : ' w-[200px]')}>Frist</th>
+              <th scope="col" className={TH + (xl ? ' w-[112px]' : ' w-[124px]') + ' text-right'}>Betrag</th>
             </tr>
           </thead>
           <tbody>
@@ -456,15 +465,17 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
                       <tr key={z.id} onClick={() => navigate(`/regie/${z.id}`)}
                         className={'cursor-pointer border-b border-line transition-colors last:border-0 '
                           + (v.warn === 'rot' ? 'bg-accent-soft/60 hover:bg-accent-soft' : v.warn === 'gelb' ? 'bg-amber-soft/50 hover:bg-amber-soft' : 'hover:bg-ground')}>
-                        {xl && <td className={TD + ' whitespace-nowrap font-mono text-[13px] text-ink2'}>{z.nummer ?? '—'}</td>}
+                        {mitNummer && <td className={TD + ' whitespace-nowrap font-mono text-[13px] text-ink2'}>{z.nummer ?? '—'}</td>}
                         <td className={TD}>
-                          <Link to={`/regie/${z.id}`} onClick={(e) => e.stopPropagation()} className="flex min-w-0 items-baseline gap-2">
-                            {z.baustelle && <span className="knr shrink-0">{z.baustelle.konto_nr}</span>}
-                            <span className="truncate font-semibold text-ink" title={z.baustelle?.bezeichnung ?? undefined}>{z.baustelle?.bezeichnung ?? 'Baustelle'}</span>
+                          {/* Konto-Nr. (und unter 1400 px die Nummer, unter 1280 px der Kunde) unter dem Namen — so bleibt der
+                              Platz für die Bezeichnung (E-34) */}
+                          <Link to={`/regie/${z.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-semibold text-ink" title={z.baustelle?.bezeichnung ?? undefined}>
+                            {z.baustelle?.bezeichnung ?? 'Baustelle'}
                           </Link>
-                          {!xl && (z.nummer || kunde) && (
-                            <span className="mt-0.5 block truncate text-[12.5px] text-ink3">{[z.nummer, kunde].filter(Boolean).join(' · ')}</span>
-                          )}
+                          <span className="mt-0.5 block truncate text-[12.5px] text-ink3">
+                            {z.baustelle && <span className="knr">{z.baustelle.konto_nr}</span>}
+                            {[!mitNummer ? z.nummer : null, !xl ? kunde : null].filter(Boolean).map((t) => ` · ${t}`).join('')}
+                          </span>
                         </td>
                         {xl && <td className={TD + ' truncate text-ink2'} title={kunde ?? undefined}>{kunde ?? <span className="text-ink3">—</span>}</td>}
                         {xl && <td className={TD + ' whitespace-nowrap text-[13px] tabular-nums text-ink3'}>{erstelltVersand(z)}</td>}
