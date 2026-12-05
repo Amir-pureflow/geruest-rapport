@@ -187,12 +187,34 @@ describe('Arbeitstag und Kennzeichen', () => {
     expect(sql(`select count(*) from regie_position where regierapport_id='${id}';`)).toBe('2');
   });
 
+  it('direkt (am Formular vorbei): «vom Büro erfasst» nicht frei setzbar, Arbeitstag begrenzt — beim Anlegen und Ändern', async () => {
+    const k = c['A.buero'];
+    const neu = (x: object) => k.from('regierapport').insert({ id: uuid(), baustelle_id: F.A.baustelle, betrag_rappen: 0, ...x });
+    expect((await neu({ arbeitstag: tag(-2), erfasst_vom_buero: true })).error?.message).toMatch(/nur über/);
+    expect((await neu({ arbeitstag: tag(1) })).error?.message).toMatch(/Zukunft/);
+    expect((await neu({ arbeitstag: tag(-367) })).error?.message).toMatch(/Jahr/);
+    // im Rahmen und ohne Kennzeichen: geht wie bisher (z. B. ältere App-Fassung)
+    const ok = uuid();
+    expect((await k.from('regierapport').insert({ id: ok, baustelle_id: F.A.baustelle, betrag_rappen: 0, arbeitstag: tag(-2) })).error).toBeNull();
+    expect(sql(`select erfasst_vom_buero from regierapport where id='${ok}';`)).toBe('f');
+    // Ändern im Entwurf: in die Zukunft oder über ein Jahr zurück nicht
+    const id = uuid();
+    await anlegen(k, { p_id: id });
+    expect((await k.from('regierapport').update({ arbeitstag: tag(1) }).eq('id', id)).error?.message).toMatch(/Zukunft/);
+    expect((await k.from('regierapport').update({ arbeitstag: tag(-367) }).eq('id', id)).error?.message).toMatch(/Jahr/);
+    expect(sql(`select arbeitstag from regierapport where id='${id}';`)).toBe(tag(-2));
+    // der Schalter der RPC gilt nur für ihr eigenes Insert — danach ist er wieder aus
+    expect((await neu({ arbeitstag: tag(-2), erfasst_vom_buero: true })).error).not.toBeNull();
+  });
+
   it('Demo-Firma ausgenommen: das Kennzeichen lässt sich beim Zurücksetzen der Demo schreiben', async () => {
     const id = uuid();
     await anlegen(c['A.buero'], { p_id: id });
     demo('A', true);
     try {
       expect((await c['A.buero'].from('regierapport').update({ erfasst_vom_buero: false }).eq('id', id)).error).toBeNull();
+      // «Demo laden» legt das Beispiel «vom Büro erfasst» direkt an
+      expect((await c['A.buero'].from('regierapport').insert({ id: uuid(), baustelle_id: F.A.baustelle, betrag_rappen: 0, arbeitstag: tag(-2), erfasst_vom_buero: true })).error).toBeNull();
     } finally {
       demo('A', false);
     }

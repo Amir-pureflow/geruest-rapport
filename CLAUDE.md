@@ -593,6 +593,12 @@ der RegieListe und «Regierapport erstellen ›» im aufgeklappten Tag der Woche
   ohne Meldung gibt, die nicht vom Büro erfasst sind; nachträglich nicht änderbar (Demo ausgenommen). Sichtbar nur
   intern (Pille in RegieDetail, Abschnitt «Ursprung»); **nicht auf dem Kunden-PDF** — der Kunde bestätigt die Arbeit,
   nicht den Weg der Erfassung.
+- **Am Formular vorbei:** `erfasst_vom_buero` setzt der Browser nicht direkt — nur die RPC schaltet es für ihr eigenes
+  Insert frei (`rapporto.ohne_meldung`); einen selbst gesetzten Arbeitstag begrenzt der Auslöser für `authenticated`
+  (nicht Zukunft, höchstens 366 Tage). Demo ausgenommen.
+- **Doppelt verrechnen:** «selbst eintragen», obwohl es an dem Tag auf der Baustelle schon Rapporte gibt (aus der
+  Meldung oder vom Büro) → gelbe Warnung mit Link und den Namen, die schon drin sind; Speichern erst nach Häkchen
+  «Das ist andere Arbeit» (`doppeltePruefen`). Kein Verbot. Netzfehler auf Deutsch (`regieFehlerText`).
 - Demo: `demo_regie` legt einen Entwurf «vom Büro erfasst» an (feste id `…0000000b2031`).
 
 ## Büroseiten am PC breit (T-30, Konzept A «Einfach breiter», Amir 05.12.2026)

@@ -146,3 +146,28 @@ describe('Speichern ohne Meldung', () => {
       .toEqual({ fehler: 'Diese Funktion ist noch nicht eingerichtet (Migration 0071).' });
   });
 });
+
+describe('Doppelte Verrechnung und Fehlertexte', () => {
+  it('warnt bei bestehendem Rapport der Meldung und bei Büro-Rapporten mit denselben Leuten — ohne zu verbieten', async () => {
+    const { doppeltePruefen } = await import('./regie_erstellen');
+    const zeilen: PersonZeile[] = [
+      { schluessel: 'p1', name: 'Nuhi Vaiti', funktion: 'gruppe', min: 60 },
+      { schluessel: 'x9', name: 'Neu Person', funktion: 'monteur', min: 60 },
+    ];
+    const mitRapport = meldung({ regierapport: [{ id: 'r1', nummer: 'RR-1', status: 'entwurf' }] });
+    const w = doppeltePruefen(zeilen, [mitRapport], [{ id: 'r2', nummer: 'RR-2', status: 'versendet', positionen: [{ bezeichnung: 'Neu Person · 2.0 h' }, { bezeichnung: 'Andere · 1.0 h' }] }]);
+    expect(w).toEqual([
+      { id: 'r1', nummer: 'RR-1', status: 'entwurf', gleiche: ['Nuhi Vaiti'] },
+      { id: 'r2', nummer: 'RR-2', status: 'versendet', gleiche: ['Neu Person'] },
+    ]);
+    // Meldung ohne Rapport, keine Büro-Rapporte → nichts zu warnen
+    expect(doppeltePruefen(zeilen, [meldung()], [])).toEqual([]);
+  });
+
+  it('Netzfehler auf Deutsch, andere Fehler unverändert', async () => {
+    const { regieFehlerText } = await import('./regie_erstellen');
+    expect(regieFehlerText('AbortError: Failed to fetch (kein Netz)')).toMatch(/^Keine Verbindung zum Server/);
+    expect(regieFehlerText('TypeError: Failed to fetch')).toMatch(/^Keine Verbindung/);
+    expect(regieFehlerText('Einen Regierapport erstellt nur das Büro.')).toBe('Einen Regierapport erstellt nur das Büro.');
+  });
+});

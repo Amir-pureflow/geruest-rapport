@@ -64,10 +64,26 @@ set search_path = public
 as $$
 declare
   demo boolean := coalesce((select ist_demo from firma where id = new.firma_id), false);
+  -- Nur Anfragen aus der App (Browser) werden begrenzt; Service-Rolle und Datenbank-Wartung nicht.
+  -- (security definer: current_user ist hier der Eigentümer — darum die Rolle aus der Anmeldung.)
+  app boolean := coalesce(auth.role(), '') in ('authenticated', 'anon');
 begin
   -- Mit Meldung: deren Datum, immer (auch wenn eine alte App-Fassung nichts oder etwas anderes schickt)
   if new.tagesmeldung_id is not null then
     new.arbeitstag := coalesce((select datum from tagesmeldung where id = new.tagesmeldung_id), new.arbeitstag);
+  end if;
+  if app and not demo then
+    -- Ohne Meldung setzt der Browser den Tag selbst: wie die RPC nicht in der Zukunft, höchstens 366 Tage zurück
+    if new.tagesmeldung_id is null and new.arbeitstag is not null
+       and (tg_op = 'INSERT' or new.arbeitstag is distinct from old.arbeitstag)
+       and (new.arbeitstag > heute_ch() or new.arbeitstag < heute_ch() - 366) then
+      raise exception 'Der Arbeitstag liegt in der Zukunft oder mehr als ein Jahr zurück.' using errcode = 'RPG01';
+    end if;
+    -- «Vom Büro erfasst» entsteht nur über regierapport_ohne_meldung (die setzt den Schalter nur für ihr eigenes Insert)
+    if tg_op = 'INSERT' and new.erfasst_vom_buero
+       and coalesce(current_setting('rapporto.ohne_meldung', true), '') <> 'an' then
+      raise exception '«Vom Büro erfasst» entsteht nur über «Regierapport erstellen».' using errcode = 'RPG01';
+    end if;
   end if;
   if tg_op = 'UPDATE' and not demo then
     if new.erfasst_vom_buero is distinct from old.erfasst_vom_buero then
@@ -165,6 +181,8 @@ begin
     raise exception 'Ungültige Position (Stunden 0.01–24 h je Person, Beträge ohne Vorzeichen).' using errcode = 'RPG01';
   end if;
 
+  -- Schalter nur für dieses eine Insert (Auslöser regierapport_arbeitstag_setzen prüft ihn), danach sofort wieder aus
+  perform set_config('rapporto.ohne_meldung', 'an', true);
   begin
     insert into regierapport (id, baustelle_id, zusatzauftrag_id, tagesmeldung_id, arbeitstag, erfasst_vom_buero,
                               beschrieb, beschrieb_quelle, betrag_rappen)
@@ -172,11 +190,13 @@ begin
             v_text, case when v_text is null then null else 'hand' end,
             regie_rund5((select coalesce(sum((p->>'betrag_rappen')::bigint), 0)::bigint from jsonb_array_elements(p_positionen) p)));
   exception when unique_violation then
+    perform set_config('rapporto.ohne_meldung', '', true);
     -- Gleichzeitig zweimal gedrückt: der andere Aufruf war schneller
     select id into v_rid from regierapport where id = p_id;
     if v_rid is null then raise; end if;
     return v_rid;
   end;
+  perform set_config('rapporto.ohne_meldung', '', true);
 
   insert into regie_position (regierapport_id, tarif_code, bezeichnung, menge_hundertstel, ansatz_rappen, betrag_rappen)
   select p_id, btrim(x.tarif_code), btrim(x.bezeichnung), x.menge_hundertstel, x.ansatz_rappen, x.betrag_rappen

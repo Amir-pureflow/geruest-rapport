@@ -158,6 +158,49 @@ export async function rapportOhneMeldungAnlegen(
     p_beschrieb: opts.beschrieb,
     p_zusatzauftrag: opts.zusatzauftragId,
   });
-  if (error) return { fehler: rpcFehlt(error) ? 'Diese Funktion ist noch nicht eingerichtet (Migration 0071).' : error.message };
+  if (error) return { fehler: rpcFehlt(error) ? 'Diese Funktion ist noch nicht eingerichtet (Migration 0071).' : regieFehlerText(error.message) };
   return typeof data === 'string' && data ? { id: data } : { fehler: 'Rapport konnte nicht angelegt werden.' };
+}
+
+/** Fehlertext für den Bildschirm: Netz- und Zeitfehler auf Deutsch statt «AbortError: Failed to fetch (kein Netz)». */
+export function regieFehlerText(text: string): string {
+  if (/Failed to fetch|NetworkError|Load failed|AbortError|Zeitüberschreitung|kein Netz/i.test(text)) {
+    return 'Keine Verbindung zum Server — bitte Netz prüfen und nochmals tippen. Es wird nichts doppelt gespeichert.';
+  }
+  return text;
+}
+
+/** Ein Rapport, der an diesem Tag auf dieser Baustelle schon besteht (vom Büro: Namen aus den Positionen). */
+export interface RapportAmTag {
+  id: string;
+  nummer: string | null;
+  status: string;
+  /** Bezeichnungen der Positionen, z. B. «Nuhi Vaiti · 2.5 h» */
+  positionen?: { bezeichnung: string }[];
+}
+export interface DoppeltWarnung {
+  id: string;
+  nummer: string | null;
+  status: string;
+  /** wer im Formular steht und schon in diesem Rapport bzw. in dessen Meldung */
+  gleiche: string[];
+}
+
+/**
+ * Doppelte Verrechnung (Fall 2 «selbst eintragen»): alle Rapporte, die es an diesem Tag auf dieser Baustelle schon gibt —
+ * aus einer Meldung oder vom Büro — und wer davon im Formular wieder steht. Kein Verbot: das Büro bestätigt bewusst.
+ */
+export function doppeltePruefen(zeilen: PersonZeile[], meldungen: MeldungFuerRegie[], buero: RapportAmTag[]): DoppeltWarnung[] {
+  const aus: DoppeltWarnung[] = [];
+  for (const m of meldungen) {
+    const r = m.regierapport[0];
+    if (!r) continue;
+    const ids = new Set(m.zeiteintrag.map((e) => e.mitarbeiter?.id).filter(Boolean));
+    aus.push({ id: r.id, nummer: r.nummer, status: r.status, gleiche: zeilen.filter((z) => ids.has(z.schluessel)).map((z) => z.name) });
+  }
+  for (const r of buero) {
+    const namen = new Set((r.positionen ?? []).map((p) => p.bezeichnung.split(' · ')[0].trim()));
+    aus.push({ id: r.id, nummer: r.nummer, status: r.status, gleiche: zeilen.filter((z) => namen.has(z.name)).map((z) => z.name) });
+  }
+  return aus;
 }

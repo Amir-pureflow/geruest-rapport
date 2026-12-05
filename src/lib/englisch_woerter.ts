@@ -162,6 +162,10 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Lieferwagen, Etappenzuschlag und Materialmiete kommen im Entwurf dazu.': 'Van, stage surcharge and material rental are added in the draft.',
   'Speichert …': 'Saving …', 'Danach wie jeder Regierapport: prüfen, an den Kunden senden, PDF.': 'Then like any extra-work report: check, send to the client, PDF.',
   'Mindestens eine Person mit Stunden.': 'At least one person with hours.',
+  'Achtung: doppelt verrechnen?': 'Careful: billing twice?',
+  'An diesem Tag gibt es auf dieser Baustelle schon einen Regierapport:': 'There is already an extra-work report for this site on this day:',
+  'Das ist andere Arbeit — trotzdem einen weiteren Rapport erstellen.': 'This is different work — create another report anyway.',
+  'Bitte zuerst bestätigen, dass es nicht dieselbe Arbeit ist wie im bestehenden Rapport.': "Please first confirm that it isn't the same work as in the existing report.",
   'vom Büro erfasst': 'entered by the office', '· vom Büro erfasst': '· entered by the office', 'Vom Büro erfasst': 'Entered by the office',
   'Keine Meldung des Teams — Leute und Stunden hat das Büro eingetragen.': 'No report from the team — the office entered the people and hours.',
   'Diese Stunden gehen nur an den Kunden, nicht in den Lohn. Der Vermerk ist intern und steht nicht auf dem PDF.': "These hours go to the client only, not into payroll. The note is internal and isn't on the PDF.",
@@ -185,6 +189,8 @@ export const WOERTER = new Map<string, string>(Object.entries({
 export const MUSTER: [RegExp, string | ((...m: string[]) => string)][] = [
   // Regierapport ohne Regie-Meldung (T-31)
   [/^(.+) war dort$/, '$1 was there'],
+  [/^An diesem Tag gibt es auf dieser Baustelle schon (\d+) Regierapporte:$/, 'There are already $1 extra-work reports for this site on this day:'],
+  [/^— schon drin: (.+)$/, '— already in it: $1'],
   [/^· (\d+) (Person|Leute) · ([\d.]+) h$/, (_, n, __, h) => `· ${n} ${n === '1' ? 'person' : 'people'} · ${h} h`],
   [/^· davon ([\d.]+) h Überstunden$/, '· of which $1 h overtime'],
   [/^Schon erstellt: (.+) › ?$/, 'Already created: $1 ›'],

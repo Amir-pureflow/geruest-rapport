@@ -29,13 +29,13 @@ import { baustellenSuchen } from '../lib/suche';
 import { regierapportAnlegen, summe } from '../lib/regie';
 import {
   NEU_MIN, SCHRITT_MIN, TAGE_ZURUECK, anteilText, meldungKurz, minutenBegrenzen, personenAusMeldung, positionenAusPersonen,
-  rapportOhneMeldungAnlegen, stundenAendern, stundenLesen, summeMin, tagErlaubt, tarifText, type MeldungFuerRegie, type PersonZeile,
+  doppeltePruefen, rapportOhneMeldungAnlegen, regieFehlerText, stundenAendern, stundenLesen, summeMin, tagErlaubt, tarifText, type MeldungFuerRegie, type PersonZeile, type RapportAmTag,
 } from '../lib/regie_erstellen';
 
 interface Baustelle { id: string; konto_nr: string; bezeichnung: string | null; status: string | null; plz: string | null }
 interface Person { id: string; name: string; funktion: string }
 interface PlanTeam { id: string; bezeichnung: string; leute: Person[] }
-interface Vorhanden { id: string; nummer: string | null; status: string }
+type Vorhanden = RapportAmTag;
 
 const STAND: Record<string, string> = { entwurf: 'Entwurf', versendet: 'beim Kunden', rueckfrage: 'Rückfrage', frist_abgelaufen: 'Frist abgelaufen', bestaetigt: 'bestätigt' };
 const MELDUNG_SPALTEN = 'id,datum,normalfall,team:team_id(id,bezeichnung),zeiteintrag(normal_min,ueber_min,mitarbeiter:mitarbeiter_id(id,name,funktion)),regierapport(id,nummer,status)';
@@ -85,6 +85,8 @@ export function RegieErstellen() {
   const [auftragId, setAuftragId] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
   const [fehler, setFehler] = useState('');
+  /** Fall 2 trotz bestehender Rapporte am selben Tag: bewusst bestätigt (keine doppelte Verrechnung aus Versehen) */
+  const [doppeltOk, setDoppeltOk] = useState(false);
   const [tippen, setTippen] = useState<{ schluessel: string; text: string } | null>(null);
   /** Kennung vom Gerät: ein zweiter Klick oder ein Wiederholen nach Funkloch ergibt denselben Rapport (Regel #5) */
   const rapportId = useRef<string>(crypto.randomUUID());
@@ -106,7 +108,7 @@ export function RegieErstellen() {
     ]).then(([b, m]) => {
       setBaustellen(b);
       setMitarbeiter(m.map(({ id, name, funktion }) => ({ id, name, funktion })));
-    }, (e: unknown) => setLadeFehler(e instanceof Error ? e.message : String(e)));
+    }, (e: unknown) => setLadeFehler(regieFehlerText(e instanceof Error ? e.message : String(e))));
   }, []);
 
   // Baustelle + Tag gewählt → Meldungen, schon vorhandene Rapporte ohne Meldung, eingeplante Teams, offener Auftrag
@@ -114,6 +116,7 @@ export function RegieErstellen() {
     setQuelle(null);
     setZeilen([]);
     setFehler('');
+    setDoppeltOk(false);
     setMeldungen(null);
     setSchonOhneMeldung([]);
     setPlanTeams([]);
@@ -126,12 +129,12 @@ export function RegieErstellen() {
       const [m, ohne, plan, auftrag] = await Promise.all([
         c.from('tagesmeldung').select(MELDUNG_SPALTEN).eq('baustelle_id', baustelleId).eq('datum', tag).order('id'),
         // 0071: Rapporte ohne Meldung am selben Tag — damit niemand denselben Tag zweimal erfasst (ohne 0071: leer)
-        c.from('regierapport').select('id,nummer,status').eq('baustelle_id', baustelleId).eq('arbeitstag', tag).is('tagesmeldung_id', null),
+        c.from('regierapport').select('id,nummer,status,positionen:regie_position(bezeichnung)').eq('baustelle_id', baustelleId).eq('arbeitstag', tag).is('tagesmeldung_id', null),
         c.from('jahresplan').select('team:team_id(id,bezeichnung,team_mitglied(mitarbeiter:mitarbeiter_id(id,name,funktion,aktiv)))').eq('baustelle_id', baustelleId).lte('von', tag).gte('bis', tag),
         c.from('zusatzauftrag_stand').select('id').eq('baustelle_id', baustelleId).in('stand', ['bestellt', 'gemeldet']).order('bestellt_am').limit(1),
       ]);
       if (weg) return;
-      if (m.error) { setLadeFehler(m.error.message); setMeldungen([]); return; }
+      if (m.error) { setLadeFehler(regieFehlerText(m.error.message)); setMeldungen([]); return; }
       setLadeFehler('');
       const liste = (m.data ?? []) as unknown as MeldungFuerRegie[];
       setMeldungen(liste);
@@ -183,12 +186,15 @@ export function RegieErstellen() {
 
   const positionen = useMemo(() => positionenAusPersonen(zeilen), [zeilen]);
   const total = summe(positionen);
+  // Fall 2: gibt es an dem Tag schon Rapporte (aus einer Meldung oder vom Büro)? Dann warnen — kein Verbot
+  const doppelt = useMemo(() => (quelle?.art === 'selbst' ? doppeltePruefen(zeilen, meldungen ?? [], schonOhneMeldung) : []), [quelle, zeilen, meldungen, schonOhneMeldung]);
   const leer = positionen.length === 0;
 
   async function speichern() {
     if (!supabase || !gewaehlt || !quelle || speichert) return;
     if (leer) { setFehler('Mindestens eine Person mit Stunden.'); return; }
     if (!tagErlaubt(tag, heuteIso)) { setFehler('Der Tag liegt in der Zukunft oder mehr als ein Jahr zurück.'); return; }
+    if (doppelt.length > 0 && !doppeltOk) { setFehler('Bitte zuerst bestätigen, dass es nicht dieselbe Arbeit ist wie im bestehenden Rapport.'); return; }
     setSpeichert(true);
     setFehler('');
     const c = supabase;
@@ -196,7 +202,7 @@ export function RegieErstellen() {
     const erg = quelle.art === 'meldung'
       ? await regierapportAnlegen(c, { meldungId: quelle.meldung.id, baustelleId: gewaehlt.id, zusatzauftragId: auftragId, positionen })
       : await rapportOhneMeldungAnlegen(c, { id: rapportId.current, baustelleId: gewaehlt.id, tag, positionen, beschrieb: text, zusatzauftragId: auftragId });
-    if ('fehler' in erg) { setSpeichert(false); setFehler(erg.fehler); return; }
+    if ('fehler' in erg) { setSpeichert(false); setFehler(regieFehlerText(erg.fehler)); return; }
     const id = erg.id;
     // Mit Meldung: Beschrieb danach (regierapport_anlegen kennt ihn nicht). Scheitert es, steht der Entwurf trotzdem.
     if (quelle.art === 'meldung' && text) await c.from('regierapport').update({ beschrieb: text, beschrieb_quelle: 'hand' }).eq('id', id).eq('status', 'entwurf');
@@ -235,8 +241,8 @@ export function RegieErstellen() {
         </header>
         {ladeFehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">Konnte nicht laden: {ladeFehler}</p>}
 
-        <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
-          <div className="space-y-5 lg:col-span-7">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+          <div className="min-w-0 space-y-5 lg:col-span-7">
             <Schritt nr={1} titel="Baustelle und Tag">
               {gewaehlt ? (
                 <button type="button" onClick={() => { setSuche(''); setzen('', tag); }}
@@ -302,7 +308,7 @@ export function RegieErstellen() {
                             <span className="text-ink2">{` · ${k.leute} ${k.leute === 1 ? 'Person' : 'Leute'} · ${stunden(k.min)} h`}</span>
                             {k.ueber_min > 0 && <span className="text-amber-deep">{` · davon ${stunden(k.ueber_min)} h Überstunden`}</span>}
                           </p>
-                          <p className="mt-0.5 text-xs text-ink3">{m.zeiteintrag.map((e) => e.mitarbeiter?.name ?? '?').join(', ')}</p>
+                          <p className="mt-0.5 break-words text-xs text-ink3">{m.zeiteintrag.map((e) => e.mitarbeiter?.name ?? '?').join(', ')}</p>
                           <div className="mt-2.5 flex flex-wrap items-center gap-2">
                             {rapport ? (
                               <Link to={`/regie/${rapport.id}`} className="btn-ghost border-steel text-steel">
@@ -353,10 +359,10 @@ export function RegieErstellen() {
                 {zeilen.length > 0 ? (
                   <div className="divide-y divide-line rounded-[12px] border border-line">
                     {zeilen.map((z) => (
-                      <div key={z.schluessel} className={'flex items-center justify-between gap-3 px-3 py-2 ' + (z.min === 0 ? 'opacity-60' : '')}>
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium">{z.name}</span>
-                          <span className="block truncate text-[11px] text-ink3">
+                      <div key={z.schluessel} className={'flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-2 ' + (z.min === 0 ? 'opacity-60' : '')}>
+                        <span className="min-w-[10rem] flex-1">
+                          <span className="block break-words text-sm font-medium">{z.name}</span>
+                          <span className="block break-words text-[11px] text-ink3">
                             {z.gemeldet_min !== undefined ? `${tarifText(z.funktion)} · gemeldet ${stunden(z.gemeldet_min)} h` : tarifText(z.funktion)}
                           </span>
                         </span>
@@ -420,7 +426,7 @@ export function RegieErstellen() {
           </div>
 
           {gewaehlt && quelle && (
-            <div className="space-y-3 lg:sticky lg:top-6 lg:col-span-5">
+            <div className="min-w-0 space-y-3 lg:sticky lg:top-6 lg:col-span-5">
               <section className="card">
                 <p className="lbl">So wird der Rapport · SGUV 2026/27</p>
                 <p className="mb-2 text-xs text-ink3"><span data-kein-englisch>{gewaehlt.bezeichnung}</span>{` · ${lang(ausIso(tag))}`}{quelle.art === 'selbst' ? ' · vom Büro erfasst' : ` · ${meldungKurz(quelle.meldung).team}`}</p>
@@ -430,7 +436,7 @@ export function RegieErstellen() {
                   <div className="divide-y divide-line">
                     {positionen.map((p, i) => (
                       <div key={i} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-                        <span className="min-w-0 truncate">{p.bezeichnung}</span>
+                        <span className="min-w-0 break-words">{p.bezeichnung}</span>
                         <span className="font-mono tabular-nums">{formatChf(p.betrag_rappen)}</span>
                       </div>
                     ))}
@@ -448,8 +454,26 @@ export function RegieErstellen() {
                 </div>
                 <p className="mt-1 text-[11px] text-ink3">Lieferwagen, Etappenzuschlag und Materialmiete kommen im Entwurf dazu.</p>
               </section>
+              {doppelt.length > 0 && (
+                <section className="rounded-[14px] border border-amber/50 bg-amber-soft/70 px-3.5 py-3 text-sm" role="alert">
+                  <p className="font-semibold text-amber-deep">Achtung: doppelt verrechnen?</p>
+                  <p className="mt-1 text-ink2">{doppelt.length === 1 ? 'An diesem Tag gibt es auf dieser Baustelle schon einen Regierapport:' : `An diesem Tag gibt es auf dieser Baustelle schon ${doppelt.length} Regierapporte:`}</p>
+                  <ul className="mt-1.5 space-y-1">
+                    {doppelt.map((d) => (
+                      <li key={d.id} className="break-words">
+                        <Link to={`/regie/${d.id}`} className="font-semibold text-steel">{`${d.nummer ?? 'Regierapport'} · ${STAND[d.status] ?? d.status} ›`}</Link>
+                        {d.gleiche.length > 0 && <span className="text-accent-deep">{` — schon drin: ${d.gleiche.join(', ')}`}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                  <label className="mt-2.5 flex items-start gap-2 text-ink">
+                    <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent)]" checked={doppeltOk} onChange={(e) => setDoppeltOk(e.target.checked)} />
+                    <span>Das ist andere Arbeit — trotzdem einen weiteren Rapport erstellen.</span>
+                  </label>
+                </section>
+              )}
               {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep" role="alert">Nicht gespeichert: {fehler}</p>}
-              <button type="button" className="cta" disabled={speichert || leer} onClick={() => void speichern()}>
+              <button type="button" className="cta" disabled={speichert || leer || (doppelt.length > 0 && !doppeltOk)} onClick={() => void speichern()}>
                 {speichert ? 'Speichert …' : 'Als Entwurf speichern'}
               </button>
               <p className="text-center text-[11px] text-ink3">Danach wie jeder Regierapport: prüfen, an den Kunden senden, PDF.</p>
