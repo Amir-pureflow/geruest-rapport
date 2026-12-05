@@ -255,3 +255,40 @@ export function kennzahlKarten(e: KartenEingabe): KennzahlKarte[] {
   }
   return karten;
 }
+
+/* ── Wochentabelle «Aktion beim Hover» (T-32, Konzept B der Wochen-Runde, Amir 05.12.2026) ── */
+
+/** Stand einer Zelle in Worten (Infokarte beim Überfahren, aria-label). */
+export function zellStand(art: ZellArt): string {
+  switch (art) {
+    case 'frei': return 'freigegeben';
+    case 'wartet': return 'wartet auf Freigabe';
+    case 'notiz': return 'Team meldet einen Hinweis — Notiz lesen';
+    case 'abends': return 'meldet am Abend';
+    case 'spaeter': return 'noch nicht';
+    default: return 'kein Einsatz';
+  }
+}
+
+/**
+ * Marke rechts in der Zeile (Ruhezustand): «N offen» (Tage ohne Hinweis — die gibt «N freigeben» frei), sonst
+ * «N Notiz»/«N Notizen», wenn nur Tage mit Hinweis offen sind, sonst «alles frei» (nur wenn etwas gemeldet ist).
+ */
+export function zeilenMarke(z: Pick<LeitZeile, 'freigebbarTage' | 'hinweisTage' | 'zellen'>): { art: 'offen' | 'notiz' | 'frei' | 'nichts'; text: string } {
+  if (z.freigebbarTage > 0) return { art: 'offen', text: `${z.freigebbarTage} offen` };
+  if (z.hinweisTage > 0) return { art: 'notiz', text: z.hinweisTage === 1 ? '1 Notiz' : `${z.hinweisTage} Notizen` };
+  if (z.zellen.some((c) => c.art === 'frei')) return { art: 'frei', text: 'alles frei' };
+  return { art: 'nichts', text: '' };
+}
+
+/**
+ * Sammelleiste oben in der Karte: «13 Tage ohne Hinweis» «warten auf dich» «· 1 Tag mit Notiz bleibt offen» und der
+ * Knopf «Alle 13 freigeben». null = nichts offen (dann keine Leiste).
+ */
+export function sammelLeiste(l: Pick<Leitstand, 'freigebbarTage' | 'hinweisTage'>): { fett: string; text: string; rest: string | null; knopf: string | null } | null {
+  const n = l.freigebbarTage, m = l.hinweisTage;
+  if (n === 0 && m === 0) return null;
+  const rest = m === 0 ? null : `${m} ${m === 1 ? 'Tag' : 'Tage'} mit Notiz ${m === 1 ? 'bleibt' : 'bleiben'} offen`;
+  if (n === 0) return { fett: 'Keine Tage ohne Hinweis', text: 'offen', rest, knopf: null };
+  return { fett: `${n} ${n === 1 ? 'Tag' : 'Tage'} ohne Hinweis`, text: n === 1 ? 'wartet auf dich' : 'warten auf dich', rest, knopf: n === 1 ? '1 freigeben' : `Alle ${n} freigeben` };
+}

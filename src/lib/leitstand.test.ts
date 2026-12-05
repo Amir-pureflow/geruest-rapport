@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ausIso } from './datum';
 import { hinweisKontext, ohneHinweis, teamTage, zeitFreigeben, zellStatus, type FreigabeEintrag } from './freigabe';
-import { franken, freigabeUnter, kennzahlKarten, leitstand, nochNicht, zellArt, type KartenEingabe, type LeitTeam } from './leitstand';
+import { franken, freigabeUnter, kennzahlKarten, leitstand, nochNicht, sammelLeiste, zeilenMarke, zellArt, zellStand, type KartenEingabe, type LeitTeam } from './leitstand';
 
 const MO = '2026-11-30';
 const HEUTE = '2026-12-04'; // Freitag
@@ -281,5 +281,38 @@ describe('Kennzahl-Karten (T-32, Konzept B)', () => {
     expect(franken(421260)).toEqual({ franken: "4'212", rappen: '60' });
     expect(franken(9999995)).toEqual({ franken: "99'999", rappen: '95' });
     expect(franken(5)).toEqual({ franken: '0', rappen: '05' });
+  });
+});
+
+describe('Wochentabelle «Aktion beim Hover» (T-32)', () => {
+  const zelle = (art: 'frei' | 'wartet' | 'notiz' | 'leer') => ({ datum: MO, art, min: 480, zu: '/x' });
+  it('Marke rechts: offen vor Notiz vor alles frei', () => {
+    expect(zeilenMarke({ freigebbarTage: 4, hinweisTage: 1, zellen: [] })).toEqual({ art: 'offen', text: '4 offen' });
+    expect(zeilenMarke({ freigebbarTage: 0, hinweisTage: 1, zellen: [] })).toEqual({ art: 'notiz', text: '1 Notiz' });
+    expect(zeilenMarke({ freigebbarTage: 0, hinweisTage: 2, zellen: [] })).toEqual({ art: 'notiz', text: '2 Notizen' });
+    expect(zeilenMarke({ freigebbarTage: 0, hinweisTage: 0, zellen: [zelle('frei'), zelle('leer')] })).toEqual({ art: 'frei', text: 'alles frei' });
+    expect(zeilenMarke({ freigebbarTage: 0, hinweisTage: 0, zellen: [zelle('leer')] })).toEqual({ art: 'nichts', text: '' });
+  });
+  it('Sammelleiste wie W_B, Einzahl, nur Notizen, nichts offen', () => {
+    expect(sammelLeiste({ freigebbarTage: 13, hinweisTage: 1 })).toEqual({ fett: '13 Tage ohne Hinweis', text: 'warten auf dich', rest: '1 Tag mit Notiz bleibt offen', knopf: 'Alle 13 freigeben' });
+    expect(sammelLeiste({ freigebbarTage: 1, hinweisTage: 2 })).toEqual({ fett: '1 Tag ohne Hinweis', text: 'wartet auf dich', rest: '2 Tage mit Notiz bleiben offen', knopf: '1 freigeben' });
+    expect(sammelLeiste({ freigebbarTage: 5, hinweisTage: 0 })?.rest).toBeNull();
+    expect(sammelLeiste({ freigebbarTage: 0, hinweisTage: 1 })).toMatchObject({ knopf: null, rest: '1 Tag mit Notiz bleibt offen' });
+    expect(sammelLeiste({ freigebbarTage: 0, hinweisTage: 0 })).toBeNull();
+  });
+  it('Zählung der Leiste = Summe der Zeilen (dieselben Tage wie «N freigeben»)', () => {
+    const l = leitstand([
+      e({ team: 't1', datum: MO }), e({ team: 't1', datum: '2026-12-01', ueber: 60 }),
+      e({ team: 't2', datum: MO }), e({ team: 't2', datum: '2026-12-01' }), e({ team: 't2', datum: '2026-12-02', status: 'freigegeben' }),
+    ], TEAMS, ausIso(MO), HEUTE, false);
+    expect(l.freigebbarTage).toBe(3);
+    expect(l.hinweisTage).toBe(1);
+    expect(l.zeilen.map((z) => zeilenMarke(z).text)).toEqual(['1 offen', '2 offen', '']);
+    expect(sammelLeiste(l)?.knopf).toBe('Alle 3 freigeben');
+  });
+  it('Stand in Worten für jede Zelle', () => {
+    expect(['frei', 'wartet', 'notiz', 'abends', 'spaeter', 'leer'].map((a) => zellStand(a as never))).toEqual([
+      'freigegeben', 'wartet auf Freigabe', 'Team meldet einen Hinweis — Notiz lesen', 'meldet am Abend', 'noch nicht', 'kein Einsatz',
+    ]);
   });
 });

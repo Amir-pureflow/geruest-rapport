@@ -37,6 +37,14 @@ describe('Englische Oberfläche (nur Demo-Firma)', () => {
     expect(uebersetzen('3 Rapporte')).toBe('3 reports');
     expect(uebersetzen('2 Rapporte, alle in der Frist')).toBe('2 reports, all within the deadline');
     expect(uebersetzen('Kunde nachfragen')).toBe('Follow up with the client');
+    expect(uebersetzen('13 Tage ohne Hinweis')).toBe('13 days without a flag');
+    expect(uebersetzen('1 Tag mit Notiz bleibt offen')).toBe('1 day with a note stays open');
+    expect(uebersetzen('2 Tage mit Notiz bleiben offen')).toBe('2 days with a note stay open');
+    expect(uebersetzen('Alle 13 freigeben')).toBe('Approve all 13');
+    expect(uebersetzen('4 offen')).toBe('4 open');
+    expect(uebersetzen('30.5 h · wartet auf Freigabe')).toBe('30.5 h · waiting for approval');
+    expect(uebersetzen('Woche 49 · Stunden je Team')).toBe('Week 49 · hours per team');
+    expect(uebersetzen('· Stunden je Team')).toBe('· hours per team');
   });
   it('lässt Namen, Baustellen und Unbekanntes unverändert', () => {
     expect(uebersetzen('Neubau Wankdorffeld, Baufeld C')).toBeNull();
