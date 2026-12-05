@@ -16,6 +16,14 @@ describe('Englische Oberfläche (nur Demo-Firma)', () => {
     expect(uebersetzen('Dienstag (morgen):')).toBe('Tuesday (tomorrow):');
     expect(uebersetzen('Gespeichert ✓ und gesendet')).toBe('Saved ✓ and sent');
   });
+  it('übersetzt die neuen Texte der breiten Büroseiten (T-30)', () => {
+    expect(uebersetzen('nur diese ›')).toBe('only these ›');
+    expect(uebersetzen('Erstellt · Versand')).toBe('Created · sent');
+    expect(uebersetzen('zuletzt heute 06:52')).toBe('last today 06:52');
+    expect(uebersetzen('bestätigt 1.12.')).toBe('confirmed 1.12.');
+    expect(uebersetzen('Rückfrage · 4.12.')).toBe('Query · 4.12.');
+    expect(uebersetzen('Rückfragen · 2')).toBe('Queries · 2');
+  });
   it('lässt Namen, Baustellen und Unbekanntes unverändert', () => {
     expect(uebersetzen('Neubau Wankdorffeld, Baufeld C')).toBeNull();
     expect(uebersetzen('Francesco Gallo')).toBeNull();

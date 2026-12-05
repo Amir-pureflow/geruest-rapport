@@ -3,8 +3,8 @@
  * Entwürfe (Bernstein) · Beim Kunden (Stahlblau) · Bestätigt (Grün). Jede Spalte: farbiger Kopf mit Summe,
  * darunter eine ruhige Zeile pro Rapport. Überfällige Rapporte sind rot hinterlegt. Keine Urteile, nur Stände (#1).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, FileText, Send, CheckCircle2, X, Check, Search, MessageCircleQuestion } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
@@ -12,6 +12,8 @@ import { alle, stuecke } from '../lib/abfrage';
 import { iso } from '../lib/datum';
 import { formatChf, tarifHinweis } from '../lib/tarif';
 import { baustellenSuchen } from '../lib/suche';
+import { GRUPPE_VON, erstelltVersand, fristSpalte, kurz, zeile2, type Gruppe } from '../lib/regie_liste';
+import { PC, SEHR_BREIT, XL, useBreite } from '../lib/breite';
 
 interface Zeile {
   id: string;
@@ -22,14 +24,12 @@ interface Zeile {
   erstellt_am: string;
   versendet_am: string | null;
   bestaetigt_am: string | null;
-  baustelle: { bezeichnung: string | null; konto_nr: string } | null;
+  baustelle: { bezeichnung: string | null; konto_nr: string; kunde?: { name: string | null } | null } | null;
 }
-
-type Gruppe = 'entwurf' | 'kunde' | 'bestaetigt';
 
 /** Bestätigte Rapporte: nur die jüngsten — offene (Entwurf, beim Kunden, Rückfrage, Frist) kommen immer alle. */
 const BESTAETIGT_ANZAHL = 100;
-const SPALTEN = 'id,nummer,status,betrag_rappen,frist_bis,erstellt_am,versendet_am,bestaetigt_am,baustelle:baustelle_id(bezeichnung,konto_nr)';
+const SPALTEN = 'id,nummer,status,betrag_rappen,frist_bis,erstellt_am,versendet_am,bestaetigt_am,baustelle:baustelle_id(bezeichnung,konto_nr,kunde:kunde_id(name))';
 
 /** Rückfrage der Bauleitung, die noch nicht beantwortet ist: jüngster Eintrag «rueckfrage» nach dem letzten Versand. */
 interface OffeneRueckfrage { regierapport_id: string; zeitpunkt: string; kommentar: string | null }
@@ -51,35 +51,11 @@ export function offeneRueckfragen(logs: LogZeile[], statusVon: (id: string) => s
   return rueckfrage;
 }
 
-const GRUPPE_VON: Record<string, Gruppe> = {
-  entwurf: 'entwurf',
-  versendet: 'kunde',
-  rueckfrage: 'kunde',
-  frist_abgelaufen: 'kunde',
-  bestaetigt: 'bestaetigt',
-};
-
 const GRUPPEN: { key: Gruppe; titel: string; text: string; icon: typeof FileText; kopf: string; leer: string }[] = [
   { key: 'entwurf', titel: 'Entwürfe', text: 'noch nicht verschickt', icon: FileText, kopf: 'bg-amber', leer: 'Keine Entwürfe — Regierapporte entstehen aus der Wochenübersicht.' },
   { key: 'kunde', titel: 'Beim Kunden', text: 'warten auf die Unterschrift', icon: Send, kopf: 'bg-steel', leer: 'Nichts beim Kunden.' },
   { key: 'bestaetigt', titel: 'Bestätigt', text: 'bereit zum Verrechnen', icon: CheckCircle2, kopf: 'bg-good', leer: 'Noch nichts bestätigt.' },
 ];
-
-function kurz(ts: string): string {
-  const d = new Date(ts.length === 10 ? ts + 'T12:00:00' : ts);
-  return `${d.getDate()}.${d.getMonth() + 1}.`;
-}
-
-/** Zweite Zeile je Rapport: Datum des Standes — beim Kunden die Frist, in Worten und in Rot, wenn sie verstrichen ist. */
-function zeile2(z: Zeile, gruppe: Gruppe, heuteIso: string): { text: string; warn: 'rot' | 'gelb' | null } {
-  if (gruppe === 'entwurf') return { text: kurz(z.erstellt_am), warn: null };
-  if (gruppe === 'bestaetigt') return { text: kurz(z.bestaetigt_am ?? z.versendet_am ?? z.erstellt_am), warn: null };
-  if (z.status === 'rueckfrage') return { text: 'Rückfrage des Kunden', warn: 'gelb' };
-  const tage = z.frist_bis ? Math.round((new Date(z.frist_bis + 'T12:00:00').getTime() - new Date(heuteIso + 'T12:00:00').getTime()) / 86400000) : null;
-  if (z.status === 'frist_abgelaufen' || (tage !== null && tage < 0)) return { text: `Frist verstrichen · ${z.frist_bis ? kurz(z.frist_bis) : ''}`.trim(), warn: 'rot' };
-  if (tage === null) return { text: z.versendet_am ? `verschickt ${kurz(z.versendet_am)}` : 'verschickt', warn: null };
-  return { text: tage === 0 ? 'Frist heute' : tage === 1 ? 'noch 1 Tag' : `noch ${tage} Tage`, warn: tage === 0 ? 'gelb' : null };
-}
 
 /** Baustellen-Filter als eigenes Auswahlfenster (kein Browser-Select): Suche, Anzahl je Baustelle, Haken bei der gewählten. */
 function BaustellenWahl({ baustellen, wert, setzen }: { baustellen: { konto_nr: string; bezeichnung: string; n: number }[]; wert: string; setzen: (knr: string) => void }) {
@@ -157,7 +133,16 @@ export function RegieListe() {
   // Baustellen-Filter in der URL (?baustelle=903091), damit man einen Link darauf setzen kann
   const [params, setParams] = useSearchParams();
   const baustelleFilter = params.get('baustelle') ?? '';
-  const baustelleSetzen = (knr: string) => setParams(knr ? { baustelle: knr } : {}, { replace: true });
+  const baustelleSetzen = (knr: string) => paramSetzen('baustelle', knr);
+  /** PC (T-30): Klick auf einen farbigen Kopf = nur dieser Stand (?stand=kunde) */
+  const standFilter = (['entwurf', 'kunde', 'bestaetigt'] as const).find((g) => g === params.get('stand')) ?? null;
+  function paramSetzen(name: string, wert: string) {
+    const neu = new URLSearchParams(params);
+    if (wert) neu.set(name, wert); else neu.delete(name);
+    setParams(neu, { replace: true });
+  }
+  /** Ab lg die Tabelle (Konzept A «Einfach breiter», T-30) — Handy und iPad behalten die Karten */
+  const pc = useBreite(PC);
 
   /**
    * Vorher die jüngsten 100 Rapporte überhaupt — ein alter Rapport beim Kunden oder mit Rückfrage fiel so still aus der
@@ -220,9 +205,19 @@ export function RegieListe() {
 
   const ueberfaellig = proGruppe.kunde.filter((z) => zeile2(z, 'kunde', heuteIso).warn === 'rot').length;
   const rueckfragen = proGruppe.kunde.filter((z) => rueckfragenOffen.has(z.id)).length;
+  /** Unterzeile im farbigen Kopf: Anzahl, beim Kunden dazu überfällig und Rückfragen */
+  function unter(g: Gruppe): string {
+    const liste = proGruppe[g];
+    const text = GRUPPEN.find((x) => x.key === g)?.text ?? '';
+    return g === 'kunde'
+      ? [`${liste.length} ${liste.length === 1 ? 'Rapport' : 'Rapporte'}`, ueberfaellig > 0 ? `${ueberfaellig} überfällig` : '', rueckfragen > 0 ? `${rueckfragen} Rückfrage${rueckfragen === 1 ? '' : 'n'}` : ''].filter(Boolean).join(' · ')
+      : g === 'bestaetigt' && gekuerzt
+        ? `die letzten ${liste.length} Rapporte · ${text}`
+        : `${liste.length} ${liste.length === 1 ? 'Rapport' : 'Rapporte'} · ${text}`;
+  }
 
   return (
-    <Shell zurueck>
+    <Shell zurueck breitAbPc>
       {tarifWarnung && (
         <p className={'mb-4 rounded-xl px-4 py-3 text-sm ' + (tarifWarnung.art === 'abgelaufen' ? 'bg-accent-soft text-accent-deep' : 'bg-amber-soft text-ink')} role="status">
           {tarifWarnung.text}
@@ -243,16 +238,21 @@ export function RegieListe() {
               )}
             </p>
           </div>
-          <Link to="/cockpit" className="btn-ghost">Wochenübersicht ›</Link>
+          {pc ? (
+            <span className="flex items-center gap-2.5">
+              {baustellen.length > 1 && <BaustellenWahl baustellen={baustellen} wert={baustelleFilter} setzen={baustelleSetzen} />}
+              <Link to="/cockpit" className="btn-ghost">Wochenübersicht ›</Link>
+            </span>
+          ) : <Link to="/cockpit" className="btn-ghost">Wochenübersicht ›</Link>}
         </header>
 
-        {baustellen.length > 1 && (
+        {!pc && baustellen.length > 1 && (
           <div className="flex justify-end">
             <BaustellenWahl baustellen={baustellen} wert={baustelleFilter} setzen={baustelleSetzen} />
           </div>
         )}
         {baustelleFilter && (
-          <p className="-mt-3 text-xs text-ink3">
+          <p className={(pc ? '-mt-2' : '-mt-3') + ' text-xs text-ink3'}>
             Nur <span className="knr">{baustelleFilter}</span> {baustellen.find((b) => b.konto_nr === baustelleFilter)?.bezeichnung} · {gefiltert.length} {gefiltert.length === 1 ? 'Rapport' : 'Rapporte'} · {formatChf(summe(gefiltert))}
           </p>
         )}
@@ -270,7 +270,12 @@ export function RegieListe() {
         )}
 
         {/* Rückfragen der Bauleitung — die eine Sache, die eine Antwort braucht, darum zuoberst */}
-        {!laedt && rueckfragenOffen.size > 0 && (
+        {pc && !laedt && gefiltert.length > 0 && (
+          <RegieTabelle proGruppe={proGruppe} rueckfragenOffen={rueckfragenOffen} zeilen={zeilen} heuteIso={heuteIso} gekuerzt={gekuerzt}
+            standFilter={standFilter} setStandFilter={(g) => paramSetzen('stand', g ?? '')} unter={unter} />
+        )}
+
+        {!pc && !laedt && rueckfragenOffen.size > 0 && (
           <section className="rounded-[16px] border border-amber/40 bg-amber-soft/50 p-4">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-amber-deep">
               <MessageCircleQuestion size={16} strokeWidth={2} aria-hidden="true" />
@@ -294,24 +299,18 @@ export function RegieListe() {
           </section>
         )}
 
-        {!laedt && gefiltert.length > 0 && (
+        {!pc && !laedt && gefiltert.length > 0 && (
           <div className="grid gap-4 lg:grid-cols-3">
             {GRUPPEN.map((g) => {
               const liste = proGruppe[g.key];
               const I = g.icon;
-              const unter =
-                g.key === 'kunde'
-                  ? [`${liste.length} ${liste.length === 1 ? 'Rapport' : 'Rapporte'}`, ueberfaellig > 0 ? `${ueberfaellig} überfällig` : '', rueckfragen > 0 ? `${rueckfragen} Rückfrage${rueckfragen === 1 ? '' : 'n'}` : ''].filter(Boolean).join(' · ')
-                  : g.key === 'bestaetigt' && gekuerzt
-                    ? `die letzten ${liste.length} Rapporte · ${g.text}`
-                    : `${liste.length} ${liste.length === 1 ? 'Rapport' : 'Rapporte'} · ${g.text}`;
               return (
                 <section key={g.key} className="overflow-hidden rounded-[16px] bg-surface shadow-[0_1px_2px_rgb(17_17_19/0.04),0_8px_24px_rgb(17_17_19/0.04)]">
                   {/* Farbiger Kopf: Stand, Summe, Anzahl — das ist die Zahl, die zählt */}
                   <div className={'px-4 py-3 text-white ' + g.kopf}>
                     <p className="flex items-center gap-1.5 text-xs font-medium opacity-90"><I size={14} strokeWidth={2} aria-hidden="true" />{g.titel}</p>
                     <p className="mt-0.5 font-mono text-[22px] font-semibold tabular-nums leading-tight">{formatChf(summe(liste))}</p>
-                    <p className="mt-0.5 text-[11px] opacity-80">{unter}</p>
+                    <p className="mt-0.5 text-[11px] opacity-80">{unter(g.key)}</p>
                   </div>
                   {liste.length === 0 ? (
                     <p className="px-4 py-4 text-xs text-ink3">{g.leer}</p>
@@ -343,5 +342,161 @@ export function RegieListe() {
         )}
       </div>
     </Shell>
+  );
+}
+
+/**
+ * Regierapporte am PC (T-30, Konzept A «Einfach breiter», Amir 05.12.2026): die drei farbigen Köpfe bleiben oben als
+ * Filter-Bänder (Klick = nur dieser Stand), die Rückfrage schrumpft auf eine Zeile, darunter eine nach Stand gruppierte
+ * Tabelle. Unter 1280 px stehen Nummer und Kunde unter der Baustelle, Erstellt · Versand unter der Frist. Eine Spalte «Stand» gibt es nicht: die Tabelle wird
+ * nie breiter als 1124 px (Shell), und mit ihr wurden bei 1440 px die Baustellen abgeschnitten — der Stand steht schon in
+ * der Gruppenzeile, Frist und Rückfrage in der Spalte «Frist».
+ */
+function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt, standFilter, setStandFilter, unter }: {
+  proGruppe: Record<Gruppe, Zeile[]>;
+  rueckfragenOffen: Map<string, OffeneRueckfrage>;
+  zeilen: Zeile[];
+  heuteIso: string;
+  gekuerzt: boolean;
+  standFilter: Gruppe | null;
+  setStandFilter: (g: Gruppe | null) => void;
+  unter: (g: Gruppe) => string;
+}) {
+  const navigate = useNavigate();
+  const xl = useBreite(XL);
+  /** Spalte «Nummer» erst ab 1400 px — darunter steht sie unter der Baustelle (E-34) */
+  const mitNummer = useBreite(SEHR_BREIT);
+  const summe = (l: Zeile[]) => l.reduce((s, z) => s + (z.betrag_rappen ?? 0), 0);
+  const spalten = 3 + (xl ? 2 : 0) + (mitNummer ? 1 : 0);
+  const gezeigt = GRUPPEN.filter((g) => !standFilter || g.key === standFilter);
+  const rf = [...rueckfragenOffen.values()].sort((a, b) => b.zeitpunkt.localeCompare(a.zeitpunkt));
+  // Ab 1280 px schlanke feste Spalten (px-3), damit Baustelle und Kunde bei 1440 ganz stehen (Skeptiker E-34)
+  const px = xl ? 'px-3 first:pl-4 last:pr-4' : 'px-4';
+  const TH = px + ' py-3 text-left text-[11px] font-bold uppercase tracking-[0.07em] text-ink3';
+  const TD = px + ' py-3 align-middle';
+  const PUNKT: Record<Gruppe, string> = { entwurf: 'bg-amber', kunde: 'bg-steel', bestaetigt: 'bg-good' };
+
+  return (
+    <>
+      {/* Filter-Bänder: Stand, Summe, Anzahl — Klick zeigt nur diesen Stand, nochmals Klick alle */}
+      <div className="grid grid-cols-3 gap-4">
+        {GRUPPEN.map((g) => {
+          const I = g.icon;
+          const an = standFilter === g.key;
+          const aus = !!standFilter && !an;
+          return (
+            <button key={g.key} type="button" onClick={() => setStandFilter(an ? null : g.key)} aria-pressed={an}
+              className={'rounded-[16px] px-5 py-3.5 text-left text-white shadow-[0_1px_2px_rgb(17_17_19/0.06),0_10px_24px_-14px_rgb(17_17_19/0.35)] transition hover:brightness-105 '
+                + g.kopf + (aus ? ' opacity-45 hover:opacity-80' : '') + (an ? ' ring-2 ring-offset-2 ring-ink/25' : '')}>
+              <span className="flex items-center gap-1.5 text-[13px] font-semibold opacity-95"><I size={15} strokeWidth={2} aria-hidden="true" />{g.titel}</span>
+              <span className="mt-0.5 block font-mono text-[26px] font-semibold tabular-nums leading-tight">{formatChf(summe(proGruppe[g.key]))}</span>
+              <span className="mt-1 flex items-end justify-between gap-3 text-[12px]">
+                <span className="line-clamp-2 min-w-0 opacity-85">{unter(g.key)}</span>
+                <span className="shrink-0 font-semibold">{an ? 'alle zeigen ×' : 'nur diese ›'}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Rückfragen der Bauleitung — je eine Zeile, Text gekürzt; ganz zu lesen im Rapport */}
+      {rf.length > 0 && (
+        <section className="flex items-start gap-4 rounded-[16px] border border-amber/40 bg-amber-soft/50 px-4 py-3">
+          <h2 className="flex shrink-0 items-center gap-2 py-2 text-sm font-semibold text-amber-deep">
+            <MessageCircleQuestion size={16} strokeWidth={2} aria-hidden="true" />
+            Rückfrage{rf.length === 1 ? '' : 'n'} · {rf.length}
+          </h2>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            {rf.map((r) => {
+              const z = zeilen.find((x) => x.id === r.regierapport_id);
+              if (!z) return null;
+              return (
+                <Link key={r.regierapport_id} to={`/regie/${z.id}`} className="block rounded-[12px] bg-surface px-3.5 py-2 transition-colors hover:bg-ground">
+                  {/* Ab 1280 px eine Zeile, der Kommentar behält mindestens 220 px; darunter steht er in einer eigenen Zeile
+                      (bis zwei Zeilen) — vorher verschwand er bei 1024 ganz (Skeptiker E-35) */}
+                  <span className="flex min-w-0 items-baseline gap-3">
+                    <span className="min-w-0 truncate text-sm font-semibold">{z.baustelle?.bezeichnung ?? 'Baustelle'}</span>
+                    {z.nummer && <span className="shrink-0 font-mono text-xs text-ink3">{z.nummer}</span>}
+                    {xl && r.kommentar && <span className="min-w-[220px] flex-1 truncate text-sm italic text-ink2" title={r.kommentar}>«{r.kommentar}»</span>}
+                    <span className={'shrink-0 text-xs text-ink3' + (xl && r.kommentar ? '' : ' ml-auto')}>{kurz(r.zeitpunkt)} · {z.status === 'entwurf' ? 'zurück auf Entwurf — nochmals senden' : 'wartet auf deine Antwort'} ›</span>
+                  </span>
+                  {!xl && r.kommentar && <span className="mt-0.5 line-clamp-2 text-sm italic text-ink2" title={r.kommentar}>«{r.kommentar}»</span>}
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <section className="card overflow-hidden p-0" aria-label="Regierapporte nach Stand">
+        <table className="w-full table-fixed border-collapse text-[14px]">
+          <thead>
+            <tr className="border-b border-line">
+              {mitNummer && <th scope="col" className={TH + ' w-[124px]'}>Nummer</th>}
+              <th scope="col" className={TH}>Baustelle</th>
+              {xl && <th scope="col" className={TH + (mitNummer ? ' w-[17%]' : ' w-[21%]')}>Kunde</th>}
+              {xl && <th scope="col" className={TH + ' w-[132px]'}>Erstellt · Versand</th>}
+              <th scope="col" className={TH + (xl ? ' w-[184px]' : ' w-[200px]')}>Frist</th>
+              {/* Betrag nie umbrechen (E-36): «Fr. 99'999.95» = 118 px Text + Polster (xl 12+16, sonst 16+16) */}
+              <th scope="col" className={TH + (xl ? ' w-[148px]' : ' w-[152px]') + ' text-right'}>Betrag</th>
+            </tr>
+          </thead>
+          <tbody>
+            {gezeigt.map((g) => {
+              const liste = proGruppe[g.key];
+              return (
+                <Fragment key={g.key}>
+                  <tr className="border-b border-line bg-[#f7f5f0]">
+                    <td colSpan={spalten - 1} className="px-4 py-2 text-[13px]">
+                      <span className="flex items-center gap-2">
+                        <span className={'h-2 w-2 shrink-0 rounded-full ' + PUNKT[g.key]} aria-hidden="true" />
+                        <span className="font-semibold text-ink">{g.titel}</span>
+                        <span className="truncate text-ink3">{unter(g.key)}</span>
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2 text-right font-mono text-[13px] font-semibold tabular-nums text-ink2">{formatChf(summe(liste))}</td>
+                  </tr>
+                  {liste.length === 0 && (
+                    <tr className="border-b border-line"><td colSpan={spalten} className="px-4 py-3 text-[13px] text-ink3">{g.leer}</td></tr>
+                  )}
+                  {liste.map((z) => {
+                    const v = fristSpalte(z, g.key, heuteIso, rueckfragenOffen.get(z.id)?.zeitpunkt);
+                    const kunde = z.baustelle?.kunde?.name ?? null;
+                    return (
+                      <tr key={z.id} onClick={() => navigate(`/regie/${z.id}`)}
+                        className={'cursor-pointer border-b border-line transition-colors last:border-0 '
+                          + (v.warn === 'rot' ? 'bg-accent-soft/60 hover:bg-accent-soft' : v.warn === 'gelb' ? 'bg-amber-soft/50 hover:bg-amber-soft' : 'hover:bg-ground')}>
+                        {mitNummer && <td className={TD + ' whitespace-nowrap font-mono text-[13px] text-ink2'}>{z.nummer ?? '—'}</td>}
+                        <td className={TD}>
+                          {/* Konto-Nr. (und unter 1400 px die Nummer, unter 1280 px der Kunde) unter dem Namen — so bleibt der
+                              Platz für die Bezeichnung (E-34) */}
+                          <Link to={`/regie/${z.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-semibold text-ink" title={z.baustelle?.bezeichnung ?? undefined}>
+                            {z.baustelle?.bezeichnung ?? 'Baustelle'}
+                          </Link>
+                          <span className="mt-0.5 block truncate text-[12.5px] text-ink3">
+                            {z.baustelle && <span className="knr">{z.baustelle.konto_nr}</span>}
+                            {[!mitNummer ? z.nummer : null, !xl ? kunde : null].filter(Boolean).map((t) => ` · ${t}`).join('')}
+                          </span>
+                        </td>
+                        {xl && <td className={TD + ' truncate text-ink2'} title={kunde ?? undefined}>{kunde ?? <span className="text-ink3">—</span>}</td>}
+                        {xl && <td className={TD + ' whitespace-nowrap text-[13px] tabular-nums text-ink3'}>{erstelltVersand(z)}</td>}
+                        <td className={TD + ' text-[13px]'}>
+                          <span className={'block truncate ' + (v.warn === 'rot' ? 'font-semibold text-accent-deep' : v.warn === 'gelb' ? 'font-semibold text-amber-deep' : 'text-ink3')} title={v.text}>{v.text}</span>
+                          {!xl && <span className="mt-0.5 block whitespace-nowrap text-[12px] tabular-nums text-ink3" title="Erstellt · Versand">{erstelltVersand(z)}</span>}
+                        </td>
+                        <td className={TD + ' whitespace-nowrap text-right font-mono font-semibold tabular-nums'}>{z.betrag_rappen != null ? formatChf(z.betrag_rappen) : '—'}</td>
+                      </tr>
+                    );
+                  })}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+      {gekuerzt && (!standFilter || standFilter === 'bestaetigt') && (
+        <p className="-mt-2 text-xs text-ink3">Bestätigt: die letzten {proGruppe.bestaetigt.length} Rapporte.</p>
+      )}
+    </>
   );
 }

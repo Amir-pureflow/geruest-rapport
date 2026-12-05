@@ -914,18 +914,19 @@ export function Einstellungen() {
   }
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-ink2">
+    // Am PC (T-30) zwei Karten nebeneinander — die Formulare werden nicht 1200 px breit
+    <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
+      <p className="text-sm text-ink2 lg:col-span-2">
         Gilt für {firma?.name ?? 'diese Firma'} und für alle ihre Geräte. Andere Firmen arbeiten in derselben App, sehen aber
         weder diese Einstellungen noch diese Daten.
       </p>
       {ohneDatenbank && !fehler && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-2.5 text-sm text-amber-deep">
+        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-2.5 text-sm text-amber-deep lg:col-span-2">
           Diese Einstellungen konnten nicht gelesen werden. Entweder fehlt Migration 0019, oder dieser Zugang hängt an
           keiner Firma. Bis dahin gilt, was unten angekreuzt ist, und Umschalten wird abgewiesen.
         </p>
       )}
-      {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-2.5 text-sm text-accent-deep">{fehler}</p>}
+      {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-2.5 text-sm text-accent-deep lg:col-span-2">{fehler}</p>}
 
       <ArbeitstagKarte geaendert={() => neuZeichnen((n) => n + 1)} />
       {funktion('standort') && <StandortKarte />}
@@ -971,7 +972,7 @@ export function Einstellungen() {
       {werte.erfassung === 'regie' && <BriefkopfKarte />}
 
       {modusWaehlbar && (
-        <p className="text-[11px] text-ink3">
+        <p className="text-[11px] text-ink3 lg:col-span-2">
           Nach dem Umschalten lädt die App neu. Was schon gemeldet wurde, bleibt so, wie es ist.
         </p>
       )}

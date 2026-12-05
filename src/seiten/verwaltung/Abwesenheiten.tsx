@@ -232,7 +232,8 @@ export function Abwesenheiten() {
   const schonDa = personId && personId !== ALLE ? liste.filter((a) => a.mitarbeiter_id === personId && tage.includes(a.datum)).length : 0;
 
   return (
-    <div className="space-y-4">
+    // Am PC (T-30): Eintragen links, die Liste des Monats rechts — das Formular wird nicht 1200 px breit
+    <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:space-y-0">
       <section className="card space-y-4">
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
@@ -383,7 +384,7 @@ export function Abwesenheiten() {
           </ul>
         )}
       </section>
-      <p className="text-xs text-ink3">Ein Zeitraum über das Monatsende steht in beiden Monaten mit seinen Tagen; gelöscht werden die Tage des angezeigten Monats.</p>
+      <p className="text-xs text-ink3 lg:col-span-2">Ein Zeitraum über das Monatsende steht in beiden Monaten mit seinen Tagen; gelöscht werden die Tage des angezeigten Monats.</p>
     </div>
   );
 }
