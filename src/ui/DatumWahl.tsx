@@ -110,12 +110,12 @@ export function DatumWahl({
           if (!offen) setMonat(ersterVon(wert ? ausIso(wert) : new Date()));
           setOffen(!offen);
         }}
-        className={'@container field flex items-center gap-2.5 text-left ' + (wert && leerErlaubt ? 'pr-10 ' : '') + (offen ? 'border-accent shadow-[0_0_0_3px_rgb(224_48_30/0.12)]' : '')}
+        className={'@container field flex items-center gap-2.5 text-left ' + (wert && leerErlaubt ? 'pr-10 ' : '') + (offen ? 'field-offen' : '')}
       >
-        <CalendarDays size={16} className={'shrink-0 ' + (wert ? 'text-accent' : 'text-ink3')} aria-hidden="true" />
+        <CalendarDays size={16} className="shrink-0 text-ink3" aria-hidden="true" />
         {/* «Morgen ·» nur bei genug Platz (21.10.2026): im schmalen Feld beim Zusatzauftrag stand sonst «Morgen · Do 2…» */}
         <span className={'min-w-0 flex-1 truncate ' + (wert ? 'font-medium text-ink' : 'text-ink3')}>
-          {wert ? (() => { const a = anzeige(wert, heuteIso); return <>{a.vor && <span className="hidden @min-[11rem]:inline">{a.vor}<span> · </span></span>}{a.text}</>; })() : platzhalter}
+          {wert ? (() => { const a = anzeige(wert, heuteIso); return <>{a.vor && <span className="hidden font-medium text-ink3 @min-[11rem]:inline">{a.vor}<span> · </span></span>}{a.text}</>; })() : platzhalter}
         </span>
       </button>
       {wert && leerErlaubt && !offen && (
@@ -141,9 +141,9 @@ export function DatumWahl({
                 const an = wert === i;
                 return (
                   <button key={text} type="button" disabled={(!!min && i < min) || (!!max && i > max)} onClick={() => waehlen(i)}
-                    className={'rounded-[12px] px-2 py-2 text-xs font-semibold transition disabled:opacity-40 ' + (an ? 'bg-ink text-white shadow-sm' : 'bg-surface-2 text-ink2 hover:text-ink')}>
+                    className={'rounded-[12px] px-2 py-2 text-xs font-semibold transition disabled:opacity-40 ' + (an ? 'bg-white text-ink ring-1 ring-line-strong shadow-[0_1px_2px_rgb(20_20_19/0.1)]' : 'bg-surface-3 text-ink2 hover:text-ink')}>
                     {text}
-                    <span className={'block text-[10px] font-medium ' + (an ? 'text-white/70' : 'text-ink3')}>{TAG[d.getDay()]} {d.getDate()}.{d.getMonth() + 1}.</span>
+                    <span className={'block text-[10px] font-medium ' + (an ? 'text-ink2' : 'text-ink3')}>{TAG[d.getDay()]} {d.getDate()}.{d.getMonth() + 1}.</span>
                   </button>
                 );
               })}
@@ -193,7 +193,7 @@ export function DatumWahl({
             {leerErlaubt
               ? <button type="button" onClick={() => waehlen('')} className="text-xs font-semibold text-ink3 hover:text-ink">Ohne Datum</button>
               : <span />}
-            <button type="button" onClick={() => setMonat(ersterVon(new Date()))} className="text-xs font-semibold text-steel">Zu heute</button>
+            <button type="button" onClick={() => setMonat(ersterVon(new Date()))} className="tbtn text-xs">Zu heute</button>
           </div>
         </div>,
         document.body,

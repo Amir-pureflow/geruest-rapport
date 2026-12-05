@@ -691,8 +691,8 @@ export function Planung() {
                   <span><b className="text-ink">{teams.length - ohneEinsatz.length} von {teams.length}</b> Teams eingeplant</span>
                   {ohneEinsatz.map((t) => (
                     <button key={t.id} type="button" onClick={() => neu(t.id, new Date(Math.max(Date.now(), start.getTime())))}
-                      className="inline-flex h-7 items-center gap-1 rounded-full bg-accent-soft px-2.5 text-xs font-semibold text-accent-deep transition hover:bg-accent-soft/70">
-                      <Plus size={12} strokeWidth={2.6} aria-hidden="true" />{t.bezeichnung}
+                      className="pille pille-plus">
+                      <span className="pille-icon" aria-hidden="true"><Plus size={12} strokeWidth={2.8} /></span>{t.bezeichnung}
                     </button>
                   ))}
                 </span>

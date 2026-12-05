@@ -233,7 +233,7 @@ export function Teams() {
                       </span>
                       <span className="flex shrink-0 items-center gap-1">
                         <button type="button" onClick={() => void aendern({ chefmonteur_id: m.mitarbeiter_id })} aria-pressed={chef} title={chef ? 'Chefmonteur' : 'Zum Chefmonteur machen'}
-                          className={'grid h-8 w-8 place-items-center rounded-full transition ' + (chef ? 'bg-accent text-white' : 'text-ink3 hover:bg-surface-2 hover:text-ink')}>
+                          className={'grid h-8 w-8 place-items-center rounded-full transition ' + (chef ? 'bg-ink text-white' : 'text-ink3 hover:bg-surface-2 hover:text-ink')}>
                           <Star size={14} fill={chef ? 'currentColor' : 'none'} aria-hidden="true" />
                         </button>
                         <button type="button" onClick={() => void entfernen(m)} className="rounded-full px-2.5 py-1 text-xs font-semibold text-ink3 hover:bg-surface-2 hover:text-ink">entfernen</button>

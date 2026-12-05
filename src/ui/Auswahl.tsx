@@ -70,8 +70,8 @@ export function Auswahl({
   const knopf = art === 'zeile'
     ? 'flex w-full items-center gap-2.5 bg-transparent py-0 text-left text-[15px] font-semibold text-ink outline-none'
     : art === 'pille'
-    ? 'inline-flex max-w-full items-center gap-2 rounded-full border bg-white py-2 pl-3 pr-2.5 text-xs font-semibold text-ink shadow-[0_1px_2px_rgb(17_17_19/0.06)] transition ' + (offen ? 'border-accent' : 'border-ink/10 hover:border-ink/20')
-    : 'field flex items-center gap-2.5 text-left ' + (gewaehlt?.vorne ? 'py-[0.55rem] ' : '') + (offen ? 'border-accent' : '');
+    ? 'inline-flex max-w-full items-center gap-2 rounded-[8px] border bg-white py-2 pl-3 pr-2.5 text-xs font-semibold text-ink shadow-[0_1px_2px_rgb(20_20_19/0.04)] transition ' + (offen ? 'border-accent shadow-[0_0_0_3px_rgb(224_48_30/0.14)]' : 'border-line-strong hover:border-[#c9c5be]')
+    : 'field flex items-center gap-2.5 text-left ' + (gewaehlt?.vorne ? 'py-[0.55rem] ' : '') + (offen ? 'field-offen' : '');
 
   return (
     <div ref={box} className={'relative ' + (art === 'pille' ? 'inline-block max-w-full' : '')} onKeyDown={(e) => { if (e.key === 'Escape' && offen) { e.stopPropagation(); setOffen(false); } }}>
@@ -107,7 +107,7 @@ export function Auswahl({
             {treffer.map((o, i) => (
               <div key={o.wert}>
                 <button type="button" role="option" aria-selected={wert === o.wert} onClick={() => waehlen(o.wert)}
-                  className={'flex w-full items-center gap-2.5 px-3 py-2 text-left transition hover:bg-ground ' + (wert === o.wert ? 'bg-ground' : '')}>
+                  className={'flex w-full items-center gap-2.5 px-3 py-2 text-left transition hover:bg-surface-3 ' + (wert === o.wert ? 'bg-ground' : '')}>
                   {o.vorne}
                   <span className="min-w-0 flex-1">
                     <span className={'block truncate text-sm text-ink ' + (o.unter ? 'font-semibold' : '')}>{o.text}</span>
@@ -140,5 +140,5 @@ function Marken({ marken }: { marken?: Marke[] }) {
 
 /** Rundes Symbol vorne in einem Eintrag (z. B. «Alle Mitarbeitenden», «Kein Kunde») */
 export function SymbolRund({ children }: { children: ReactNode }) {
-  return <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-steel-soft text-steel">{children}</span>;
+  return <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-surface-3 text-ink2">{children}</span>;
 }

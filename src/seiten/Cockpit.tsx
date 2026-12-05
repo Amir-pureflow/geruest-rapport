@@ -696,7 +696,7 @@ export function Cockpit() {
                       role="option"
                       aria-selected={aktiv}
                       onClick={() => { setWochenStart(d); setWochenwahlOffen(false); }}
-                      className={'flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors ' + (aktiv ? 'bg-accent-soft text-accent-deep' : zukunft ? 'text-ink3 hover:bg-surface-2' : 'hover:bg-surface-2')}
+                      className={'flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors ' + (aktiv ? 'bg-surface-3 text-ink' : zukunft ? 'text-ink3 hover:bg-surface-2' : 'hover:bg-surface-2')}
                     >
                       <span className={aktiv ? 'font-semibold' : 'font-medium'}>KW {kw(d)}</span>
                       <span className="tabular-nums text-ink3">{ch(d)} – {ch(addTage(d, 6))}{heute ? ' · jetzt' : ''}</span>
@@ -766,9 +766,9 @@ export function Cockpit() {
                 role="tab"
                 aria-selected={filter === c.key}
                 onClick={() => setFilter(c.key)}
-                className={'-mb-px border-b-2 pb-2.5 text-sm transition-colors duration-150 ' + (filter === c.key ? 'border-accent font-medium text-ink' : 'border-transparent text-ink3 hover:text-ink')}
+                className={'-mb-px border-b-2 pb-2.5 text-sm transition-colors duration-150 ' + (filter === c.key ? 'border-ink font-medium text-ink' : 'border-transparent text-ink3 hover:text-ink')}
               >
-                {c.label} <span className={'ml-1 tabular-nums ' + (filter === c.key ? 'text-accent-deep' : 'text-ink3')}>{c.n}</span>
+                {c.label} <span className={'ml-1 tabular-nums ' + (filter === c.key ? 'text-ink2' : 'text-ink3')}>{c.n}</span>
               </button>
             ))}
           </div>
@@ -1137,7 +1137,7 @@ export function Cockpit() {
                                 : <>{stunden(liste.reduce((s, e) => s + e.normal_min + e.ueber_min, 0))} h {meldung.abweichung_typ === 'laenger' ? 'länger' : 'Zusatzarbeit'}</>}
                               {regie && !info && (
                                 <> ·{' '}
-                                  <span className="font-mono font-semibold text-accent-deep">
+                                  <span className="font-mono font-semibold text-ink">
                                     {formatChf(betragVorgerechnet(meldung.normalfall ? liste.map((e) => ({ ...e, normal_min: e.ueber_min, ueber_min: 0 })) : liste))}
                                   </span>
                                   <span className="text-xs text-ink3"> vorgerechnet</span>
@@ -1165,7 +1165,7 @@ export function Cockpit() {
                                     {darfFreigeben && (
                                       <button type="button" className="btn-ghost" onClick={() => setKeineRegieFrage(keineRegieFrage === meldung.id ? null : meldung.id)}>Keine Regie …</button>
                                     )}
-                                    <Link to={`/regie/neu?meldung=${meldung.id}${meldung.normalfall ? '&nur=ueber' : ''}`} className="btn-ghost border-accent text-accent-deep">
+                                    <Link to={`/regie/neu?meldung=${meldung.id}${meldung.normalfall ? '&nur=ueber' : ''}`} className="btn-ghost">
                                       Regierapport vorrechnen ›
                                     </Link>
                                   </>

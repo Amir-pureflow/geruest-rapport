@@ -4,7 +4,7 @@
  * für alle Geräte dieser Firma. Nach dem Umschalten lädt die App neu, damit Menü und Erfassung passen.
  */
 import { useEffect, useState } from 'react';
-import { Clock3, Coffee, Highlighter, MapPin, Mic, Minus, Plus, Puzzle, Sunrise, Truck, Warehouse } from 'lucide-react';
+import { Check, Clock3, Coffee, Highlighter, MapPin, Mic, Minus, Plus, Puzzle, Sunrise, Truck, Warehouse } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AdressSuche } from '../../ui/AdressSuche';
 import {
@@ -876,8 +876,8 @@ function SpracheKarte() {
           const aktiv = en === o.wert;
           return (
             <button key={o.label} type="button" onClick={() => { if (!aktiv) englischSetzen(o.wert); }} aria-pressed={aktiv}
-              className={'rounded-[12px] border p-3 text-left transition ' + (aktiv ? 'border-accent/40 bg-accent-soft' : 'border-line bg-surface hover:bg-ground')}>
-              <span className={'block text-sm font-semibold ' + (aktiv ? 'text-accent-deep' : '')}>{aktiv ? '✓ ' : ''}{o.label}</span>
+              className={'rounded-[12px] border p-3 text-left transition ' + (aktiv ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface hover:bg-ground')}>
+              <span className="flex items-center gap-2 text-sm font-semibold">{aktiv && <span className="hak h-4 w-4" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>}{o.label}</span>
               <span className="mt-1 block text-xs leading-snug text-ink2">{o.text}</span>
             </button>
           );
@@ -954,10 +954,10 @@ export function Einstellungen() {
                   disabled={speichert !== null}
                   onClick={() => void setzen(w.feld, o.wert as never)}
                   aria-pressed={aktiv}
-                  className={'rounded-[12px] border p-3 text-left transition disabled:opacity-60 ' + (aktiv ? 'border-accent/40 bg-accent-soft' : 'border-line bg-surface hover:bg-ground')}
+                  className={'rounded-[12px] border p-3 text-left transition disabled:opacity-60 ' + (aktiv ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface hover:bg-ground')}
                 >
-                  <span className={'block text-sm font-semibold ' + (aktiv ? 'text-accent-deep' : '')}>
-                    {aktiv ? '✓ ' : ''}{o.label}
+                  <span className="flex items-center gap-2 text-sm font-semibold">
+                    {aktiv && <span className="hak h-4 w-4" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>}{o.label}
                   </span>
                   <span className="mt-1 block text-xs leading-snug text-ink2">{o.text}</span>
                 </button>

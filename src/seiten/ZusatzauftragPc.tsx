@@ -130,7 +130,7 @@ function TaetigkeitWahl({ wert, aendern }: { wert: string; aendern: (w: string) 
       <button ref={knopf} id="taetigkeit" type="button" onClick={() => (offen ? setOffen(false) : oeffnen())} aria-haspopup="listbox" aria-expanded={offen}
         aria-controls="taetigkeit-liste"
         onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); oeffnen(); } }}
-        className={'field flex items-center gap-1.5 text-left ' + (offen ? 'border-accent shadow-[0_0_0_3px_rgb(224_48_30/0.12)]' : '')}>
+        className={'field flex items-center gap-1.5 text-left ' + (offen ? 'field-offen' : '')}>
         <span className="truncate text-ink">{TAETIGKEIT_LABEL[wert] ?? wert}</span>
         <ChevronDown size={13} strokeWidth={2.4} className="shrink-0 text-ink3" aria-hidden="true" />
       </button>
@@ -152,9 +152,9 @@ function TaetigkeitWahl({ wert, aendern }: { wert: string; aendern: (w: string) 
               <li key={w} id={`taetigkeit-${w}`} role="option" aria-selected={an}
                 onClick={() => { aendern(w); schliessen(); }} onMouseEnter={() => setAktiv(i)}
                 className={'flex w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[13.5px] transition '
-                  + (an ? 'bg-accent-soft font-semibold text-accent-deep' : 'text-ink')
-                  + (i === aktiv ? (an ? ' ring-2 ring-inset ring-accent/30' : ' bg-ground') : '')}>
-                <Icon size={16} strokeWidth={2} className={an ? 'text-accent' : 'text-ink3'} aria-hidden="true" />
+                  + (an ? 'font-semibold text-ink' : 'text-ink')
+                  + (i === aktiv ? ' bg-surface-3' : an ? ' bg-ground' : '')}>
+                <Icon size={16} strokeWidth={2} className={an ? 'text-ink' : 'text-ink3'} aria-hidden="true" />
                 {label}
                 {an && <Check size={14} strokeWidth={2.6} className="ml-auto text-accent" aria-hidden="true" />}
               </li>
@@ -236,7 +236,8 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
             <label className={FL} htmlFor="baustelle-suche">Baustelle</label>
             {f.gewaehlt ? (
               <button type="button" onClick={() => { f.setGewaehlt(null); f.setSuche(''); }} title="Andere Baustelle wählen"
-                className="field flex items-center gap-2 border-accent/40 bg-accent-soft/40 text-left">
+                className="field flex items-center gap-2 text-left">
+                <span className="hak h-4 w-4" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>
                 <span className="min-w-0 flex-1 truncate font-medium text-ink">{f.gewaehlt.bezeichnung ?? f.gewaehlt.konto_nr}</span>
                 <span className="knr shrink-0">{f.gewaehlt.konto_nr}</span>
                 <X size={14} className="shrink-0 text-ink3" aria-label="ändern" />
@@ -365,7 +366,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {f.mailVorschlaege.map((m) => (
                           <button key={m} type="button" onClick={() => { f.setKundeMail(m); f.setKundeMailBeruehrt(true); f.setFehler(''); }}
-                            className={'chip rounded-full px-3 py-1 text-xs font-semibold ' + (f.kundeMail.trim().toLowerCase() === m ? 'chip-on' : '')}>
+                            className={'chip px-3 py-1 text-xs ' + (f.kundeMail.trim().toLowerCase() === m ? 'chip-on' : '')}>
                             {m}
                           </button>
                         ))}
