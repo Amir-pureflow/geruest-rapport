@@ -626,7 +626,8 @@ der RegieListe und «Regierapport erstellen ›» im aufgeklappten Tag der Woche
 ## Büroseiten am PC breit (T-30, Konzept A «Einfach breiter», Amir 05.12.2026)
 
 Regierapporte, Regierapport-Detail, Auswertung und Verwaltung (alle Reiter) nutzen `Shell breitAbPc` wie Zusatzaufträge:
-Handy und iPad (unter lg) unverändert, ab lg bis 1204 px. Breite per JS: `useBreite()` in `lib/breite.ts` (PC, XL, 1400).
+Handy und iPad (unter lg) unverändert, ab lg bis 1204 px. **Ausnahme seit T-35 (E-43, Entscheid Lead):** die Auswertung
+nutzt die Kennzahl-Karten und den neuen Stil (Liste, feiner Balken) in allen Breiten, auch am Handy. Breite per JS: `useBreite()` in `lib/breite.ts` (PC, XL, 1400).
 - **Regierapporte** (`RegieTabelle` in `RegieListe.tsx`): die drei farbigen Köpfe als Filter-Bänder (`?stand=…`, Klick =
   nur dieser Stand), Rückfrage als eine Zeile, darunter die nach Stand gruppierte Tabelle (Nummer, Baustelle, Kunde,
   Erstellt · Versand, Frist, Betrag). Kunde kommt aus `baustelle → kunde` (nur gelesen). Konto-Nr. steht unter dem
@@ -642,9 +643,11 @@ Handy und iPad (unter lg) unverändert, ab lg bis 1204 px. Breite per JS: `useBr
   Karte (Quadrat bernstein/blau/grün, Betrag mit kleinem «Fr.» und Rappen, Pille «offen» / «Frist!» rot nur bei verstrichener
   Frist, sonst «Rückfrage» bernstein / «bereit» grün; Klick = `?stand=`, «nur diese →» bzw. «alle zeigen ×»). Gruppen als
   leichte Überschrift mit kurzem farbigem Strich (keine grauen Bänder), Köpfe normal geschrieben, «Frist verstrichen» Hauch
-  Rosa + roter Rand links + roter Punkt, «Frist heute»/Rückfrage nur Bernstein-Text mit Punkt. Auswertung: vier Karten
+  Rosa + roter Rand links + roter Punkt, «Frist heute»/Rückfrage nur Bernstein-Text mit Punkt. Das Datum der Fristspalte wird nie gekürzt
+  (`fristTeile()`, E-44; Englisch «Overdue · 22.11.»). Auswertung: vier Karten
   (Regie total blau, Entwurf bernstein «offen», Beim Kunden blau «Frist!» nur bei `frist_abgelaufen` im Monat, Bestätigt grün
-  «bereit»; Links auf `/regie?stand=…`), Tabellenkopf ohne Fläche, Total weiss mit kräftigerer Linie, Balken fein und in Teilen.
+  «bereit»; Links auf `/regie?stand=…`). «Frist!» nach derselben Regel wie die Liste (`fristVerstrichen()`: Status oder
+  Frist-Datum vor heute, Monat wie `regie_auswertung` über `auswertungsMonat()`), Tabellenkopf ohne Fläche, Total weiss mit kräftigerer Linie, Balken fein und in Teilen.
   `Kachel` (ui/Karten.tsx) bleibt für Export, Start, Sekretariat, Zusatzauftrag, Team-Board.
 - **Beträge brechen nie um** (E-36): `whitespace-nowrap tabular-nums`, Geldspalten für «Fr. 99'999.95» bemessen (Regie
   Betrag 148/152 px bei 14 px, Auswertung 136/140 px bei 13 px). Neue Spalten dürfen diese Breiten nicht wegnehmen.

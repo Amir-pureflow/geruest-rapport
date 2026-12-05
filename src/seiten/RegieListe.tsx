@@ -12,7 +12,7 @@ import { alle, stuecke } from '../lib/abfrage';
 import { iso } from '../lib/datum';
 import { formatChf, tarifHinweis } from '../lib/tarif';
 import { baustellenSuchen } from '../lib/suche';
-import { GRUPPE_VON, erstelltVersand, fristSpalte, kurz, zeile2, type Gruppe } from '../lib/regie_liste';
+import { GRUPPE_VON, erstelltVersand, fristSpalte, fristTeile, kurz, zeile2, type Gruppe } from '../lib/regie_liste';
 import { PC, SEHR_BREIT, XL, useBreite } from '../lib/breite';
 import { franken } from '../lib/leitstand';
 import { Kennzahl, LEISTE_KZ, type KennzahlDaten, type KennzahlTon } from '../ui/Kennzahl';
@@ -223,9 +223,10 @@ export function RegieListe() {
     const n = proGruppe.kunde.length;
     return (
       <>
-        {`${n} ${n === 1 ? 'Rapport' : 'Rapporte'}`}
-        {ueberfaellig > 0 && <><span className="text-ink3"> · </span><span className="font-medium text-accent-deep">{`${ueberfaellig} überfällig`}</span></>}
-        {rueckfragen > 0 && <><span className="text-ink3"> · </span>{`${rueckfragen} Rückfrage${rueckfragen === 1 ? '' : 'n'}`}</>}
+        {/* Zahl und Wort bleiben zusammen (nie «1 / Rückfrage» bei 1024) */}
+        <span className="whitespace-nowrap">{`${n} ${n === 1 ? 'Rapport' : 'Rapporte'}`}</span>
+        {ueberfaellig > 0 && <><span className="text-ink3"> · </span><span className="whitespace-nowrap font-medium text-accent-deep">{`${ueberfaellig} überfällig`}</span></>}
+        {rueckfragen > 0 && <><span className="text-ink3"> · </span><span className="whitespace-nowrap">{`${rueckfragen} Rückfrage${rueckfragen === 1 ? '' : 'n'}`}</span></>}
       </>
     );
   }
@@ -524,7 +525,9 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
                           {v.warn ? (
                             <span className={'flex min-w-0 items-center gap-1.5 font-semibold ' + (v.warn === 'rot' ? 'text-accent-deep' : 'text-amber-deep')}>
                               <span className={'h-1.5 w-1.5 shrink-0 rounded-full ' + (v.warn === 'rot' ? 'bg-accent' : 'bg-amber')} aria-hidden="true" />
-                              <span className="truncate" title={v.text}>{v.text}</span>
+                              {/* Wort darf gekürzt werden, das Datum nie (E-44: auf Englisch fehlte «22.11.») */}
+                              <span className="truncate" title={v.text}>{fristTeile(v.text).wort}</span>
+                              {fristTeile(v.text).datum && <span className="shrink-0 whitespace-nowrap tabular-nums">{`· ${fristTeile(v.text).datum}`}</span>}
                             </span>
                           ) : <span className="block truncate text-ink3" title={v.text}>{v.text}</span>}
                           {!xl && <span className="mt-0.5 block whitespace-nowrap text-[12px] tabular-nums text-ink3" title="Erstellt · Versand">{erstelltVersand(z)}</span>}

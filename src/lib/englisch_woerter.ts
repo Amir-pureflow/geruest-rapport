@@ -202,7 +202,7 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'einzeln': 'single', 'verschickt': 'sent', 'Frist abgelaufen': 'Deadline passed', 'Ohne Migration 0050 keine Adresse.': 'No address without migration 0050.',
   'kein Kunde': 'no client', 'keine Mail': 'no email', 'Sammel': 'Collective',
   // Kennzahl-Karten in Regierapporte und Auswertung (T-35); «offen», «bereit», «Frist!», «Beim Kunden», «Bestätigt» stehen schon oben
-  'Frist heute': 'Deadline today', 'nur diese': 'only these', 'alle zeigen': 'show all', 'Entwürfe': 'Drafts', 'Rückfrage': 'Query', 'Regie total': 'Extra work total',
+  'Frist heute': 'Due today', 'Frist verstrichen': 'Overdue', 'nur diese': 'only these', 'alle zeigen': 'show all', 'Entwürfe': 'Drafts', 'Rückfrage': 'Query', 'Regie total': 'Extra work total',
   'noch nicht verschickt': 'not sent yet', 'verschickt, wartet auf Bestätigung': 'sent, waiting for confirmation',
   'vom Kunden bestätigt': 'confirmed by the client', 'warten auf die Unterschrift': 'waiting for the signature', 'bereit zum Verrechnen': 'ready to bill',
   // Sprachnotiz-Text im Video (die App übersetzt ins Deutsche; die Demo zeigt ihn auf Englisch)
@@ -258,7 +258,7 @@ export const MUSTER: [RegExp, string | ((...m: string[]) => string)][] = [
   [/^(\d+) überfällig$/, '$1 overdue'],
   [/^(\d+) Rapporte? · (\d+) überfällig(?: · (\d+) Rückfragen?)?$/, (_, n, u, r) => `${n} report${n === '1' ? '' : 's'} · ${u} overdue${r ? ` · ${r} quer${r === '1' ? 'y' : 'ies'}` : ''}`],
   [/^(\d+) Rapporte? · (\d+) Rückfragen?$/, (_, n, r) => `${n} report${n === '1' ? '' : 's'} · ${r} quer${r === '1' ? 'y' : 'ies'}`],
-  [/^Frist verstrichen · (.+)$/, 'Deadline passed · $1'],
+  [/^Frist verstrichen · (.+)$/, 'Overdue · $1'],
   [/^noch (\d+) Tage?$/, (_, n) => `${n} day${n === '1' ? '' : 's'} left`],
   [/^(\d+) Rückfragen?$/, (_, n) => `${n} quer${n === '1' ? 'y' : 'ies'}`],
   [/^im (Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember) (\d{4})$/, (_, m, j) => `in ${MONAT_LANG[m]} ${j}`],

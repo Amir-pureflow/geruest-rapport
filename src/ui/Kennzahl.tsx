@@ -50,7 +50,7 @@ const KARTE_KZ = 'relative row-span-4 grid min-w-0 grid-rows-subgrid gap-y-0 ove
 const SCHWEBEN = ' transition duration-150 hover:-translate-y-px hover:shadow-[0_1px_2px_rgb(17_17_19/0.05),0_14px_30px_-14px_rgb(17_17_19/0.22)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-steel';
 
 /**
- * Eine Kennzahl-Karte. Die ganze Karte ist ein Link (`zu`) oder ein Knopf (`beiKlick`, z. B. Filter «nur diese»).
+ * Eine Kennzahl-Karte. Innen nur <span> (auch als <button> gültiges HTML). Die ganze Karte ist ein Link (`zu`) oder ein Knopf (`beiKlick`, z. B. Filter «nur diese»).
  * Beim Ladefehler (`zustand: 'fehler'`) keine Link-Karte, damit «Erneut» ein eigener Knopf bleibt.
  */
 export function Kennzahl({ karte: c, symbol: Symbol, zu, beiKlick, gedrueckt, gedimmt, aktionSymbol: AktionSymbol = ArrowRight, neuLaden }: {
@@ -71,7 +71,7 @@ export function Kennzahl({ karte: c, symbol: Symbol, zu, beiKlick, gedrueckt, ge
   const pille = c.pille && c.zustand === 'ok' ? c.pille : null;
   // Passt die Pille nicht neben die Zahl (langer Betrag, englischer Text, 1280 px), bricht sie in der Zeile um und wäre
   // abgeschnitten — dann steht sie rechts in der Titelzeile (E-39). Gemessen: ragt sie aus der Zeile, wandert sie hoch.
-  const zeileRef = useRef<HTMLDivElement>(null);
+  const zeileRef = useRef<HTMLSpanElement>(null);
   const pilleRef = useRef<HTMLSpanElement>(null);
   const [oben, setOben] = useState(false);
   useLayoutEffect(() => {
@@ -88,17 +88,17 @@ export function Kennzahl({ karte: c, symbol: Symbol, zu, beiKlick, gedrueckt, ge
   const pilleKlasse = 'hidden flex-none whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold leading-[1.5] xl:inline-block ' + pilleFlaeche;
   const inhalt = (
     <>
-      <p className="flex min-w-0 items-center gap-2 text-[12.5px] font-medium leading-[1.35] text-ink3 xl:text-[13px]">
+      <span className="flex min-w-0 items-center gap-2 text-[12.5px] font-medium leading-[1.35] text-ink3 xl:text-[13px]">
         <span className={'grid h-6 w-6 flex-none place-items-center rounded-[7px] xl:h-7 xl:w-7 xl:rounded-[8px] ' + flaeche} aria-hidden="true">
           <Symbol strokeWidth={2} className="h-[13px] w-[13px] xl:h-[15px] xl:w-[15px]" />
         </span>
         <span className="min-w-0 flex-1">{c.titel}</span>
         {pille && oben && <span className={pilleKlasse}>{pille}</span>}
-      </p>
+      </span>
       {/* Zahl und Pille in einer Zeile. Reicht der Platz nicht, bricht die Pille in die zweite Zeile und wird
           abgeschnitten — die Zahl nie. Unter xl (1024 px) gibt es keine Pille, das Quadrat trägt die Farbe. */}
-      <div ref={zeileRef} className="relative mb-2 mt-3.5 flex h-[27px] min-w-0 flex-wrap items-center justify-between gap-x-2 self-end overflow-hidden xl:h-8">
-        <p className={'whitespace-nowrap font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink ' + (lang ? 'text-[23px] xl:text-[28px]' : 'text-[27px] xl:text-[32px]')}>
+      <span ref={zeileRef} className="relative mb-2 mt-3.5 flex h-[27px] min-w-0 flex-wrap items-center justify-between gap-x-2 self-end overflow-hidden xl:h-8">
+        <span className={'block whitespace-nowrap font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink ' + (lang ? 'text-[23px] xl:text-[28px]' : 'text-[27px] xl:text-[32px]')}>
           {c.zustand === 'laedt' ? <span className="inline-block h-[27px] w-28 animate-pulse rounded-lg bg-surface-2 align-middle xl:h-8" aria-busy="true" />
             : !c.wert ? '–'
               : (
@@ -108,10 +108,10 @@ export function Kennzahl({ karte: c, symbol: Symbol, zu, beiKlick, gedrueckt, ge
                   {c.wert.nach && <small className={(c.wert.nach.startsWith('.') ? '' : 'ml-1 ') + 'text-[15px] font-medium tracking-normal text-ink3'}>{c.wert.nach}</small>}
                 </>
               )}
-        </p>
+        </span>
         {pille && <span ref={pilleRef} aria-hidden={oben || undefined} className={pilleKlasse}>{pille}</span>}
-      </div>
-      <p className="text-[13px] leading-[1.4] text-ink2 [overflow-wrap:anywhere]">
+      </span>
+      <span className="block text-[13px] leading-[1.4] text-ink2 [overflow-wrap:anywhere]">
         {c.kontext}
         {c.zusatz && (
           <>
@@ -125,12 +125,12 @@ export function Kennzahl({ karte: c, symbol: Symbol, zu, beiKlick, gedrueckt, ge
             <button type="button" className="font-semibold text-steel hover:underline" onClick={neuLaden}>Erneut</button>
           </>
         )}
-      </p>
+      </span>
       {c.aktion ? (
-        <p className={'pt-4 text-[12.5px] font-semibold leading-[1.35] xl:text-[13px] ' + AKTION_FARBE[c.aktionFarbe]}>
+        <span className={'block pt-4 text-[12.5px] font-semibold leading-[1.35] xl:text-[13px] ' + AKTION_FARBE[c.aktionFarbe]}>
           {/* Pfeil im Textfluss: bricht die Handlung bei 1024 px um, bleibt er beim letzten Wort */}
           {c.aktion}<AktionSymbol size={14} strokeWidth={2} className="ml-1.5 inline-block align-[-2px] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-        </p>
+        </span>
       ) : <span aria-hidden="true" />}
     </>
   );

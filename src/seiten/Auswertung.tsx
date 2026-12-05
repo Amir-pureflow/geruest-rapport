@@ -13,6 +13,8 @@ import { Banknote, CircleCheck, PencilLine, Send } from 'lucide-react';
 import { MONATE } from '../ui/Karten';
 import { Kennzahl, LEISTE_KZ, type KennzahlDaten, type KennzahlTon } from '../ui/Kennzahl';
 import { franken } from '../lib/leitstand';
+import { auswertungsMonat, fristVerstrichen, type RapportStand } from '../lib/regie_liste';
+import { iso } from '../lib/datum';
 import { Segment } from '../ui/Segment';
 import { SEHR_BREIT, XL, useBreite } from '../lib/breite';
 
@@ -48,6 +50,8 @@ export function Auswertung() {
   const [monat, setMonat] = useState(monate[0]);
   const [zeilen, setZeilen] = useState<Zeile[]>([]);
   const [gruende, setGruende] = useState<Grund[]>([]);
+  /** Rapporte beim Kunden (Stand, Frist, Daten) — für «Frist!» nach derselben Regel wie die Regierapporte (Datum oder Status) */
+  const [beimKunden, setBeimKunden] = useState<RapportStand[] | null>(null);
   const [laedt, setLaedt] = useState(true);
   const [fehler, setFehler] = useState('');
   /** Ab lg «Pro Baustelle» als Tabelle mit den Spalten der CSV (T-30, Konzept A) — Handy und iPad wie bisher */
@@ -62,10 +66,14 @@ export function Auswertung() {
     void (async () => {
       // Sechs Monate × Baustellen × Stand werden bei einer Regie-Firma schnell mehr als 1000 Zeilen — seitenweise, in fester
       // Reihenfolge (eine Zeile je Monat, Baustelle und Stand)
-      const [a, g] = await Promise.all([
+      const [a, g, k] = await Promise.all([
         alleOderFehler<Zeile>((von, bis) => c.from('regie_auswertung').select('*').in('monat', monate).order('monat').order('baustelle_id').order('status').range(von, bis)),
         c.from('zusatzauftrag_ohne_regie_gruende').select('*').in('monat', monate),
+        alleOderFehler<RapportStand>((von, bis) => c.from('regierapport').select('status,frist_bis,erstellt_am,versendet_am,bestaetigt_am')
+          .in('status', [...BEIM_KUNDEN]).order('id').range(von, bis)),
       ]);
+      // Fehlt die Liste (Netz), zählt nur der Status — wie bisher
+      setBeimKunden(k.error ? null : k.data ?? []);
       if (a.error) {
         setFehler(/does not exist|schema cache/i.test(a.error.message) ? 'Die Auswertung braucht Migration 0009 — bitte im Supabase-SQL-Editor ausführen.' : a.error.message);
       } else {
@@ -96,7 +104,12 @@ export function Auswertung() {
   const monatVorher = monate[monate.indexOf(monat) + 1];
   const totalVorher = zeilen.filter((z) => z.monat === monatVorher).reduce((s, z) => s + z.summe_rappen, 0);
   /** Rapporte dieses Monats mit verstrichener Frist — nur dann die rote Pille «Frist!» (Farblogik: Rot nur dafür) */
-  const fristAbgelaufen = zeilen.filter((z) => z.monat === monat && z.status === 'frist_abgelaufen').reduce((s, z) => s + z.anzahl, 0);
+  // Dieselbe Regel wie in den Regierapporte (fristVerstrichen): Status oder Frist-Datum vor heute, nicht nur der Status,
+  // den der nächtliche Lauf setzt. Monat wie die Sicht regie_auswertung (Versand, sonst Erstellung).
+  const heuteIso = iso(new Date());
+  const fristAbgelaufen = beimKunden
+    ? beimKunden.filter((r) => auswertungsMonat(r) === monat && fristVerstrichen(r, heuteIso)).length
+    : zeilen.filter((z) => z.monat === monat && z.status === 'frist_abgelaufen').reduce((s, z) => s + z.anzahl, 0);
   /** Eine Kennzahl-Karte: «Fr.» klein davor, Rappen klein danach; unten der Weg zu den Regierapporten */
   function karte(titel: string, rappen: number, ton: KennzahlTon, pille: [string, KennzahlTon] | null, kontext: string,
     zusatz: KennzahlDaten['zusatz'] = null): KennzahlDaten {
