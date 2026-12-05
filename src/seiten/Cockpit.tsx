@@ -928,6 +928,16 @@ export function Cockpit() {
                           </p>
                           <p className="font-mono text-xs tabular-nums text-ink3">{stunden(tag.min)} h · {personenN} Pers.</p>
                         </div>
+                        {/* T-31: Regie vergessen? Der Bauführer erstellt den Rapport für Baustelle und Tag selbst (nur Regie-Modus) */}
+                        {regie && baustellen.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                            {baustellen.map((b) => (
+                              <Link key={b.id} to={`/regie/erstellen?baustelle=${b.id}&tag=${tag.datum}`} className="text-xs font-semibold text-steel">
+                                Regierapport erstellen{mehrereBaustellen ? <> · <span className="knr">{b.konto_nr}</span></> : ''} ›
+                              </Link>
+                            ))}
+                          </div>
+                        )}
                         {fotoPfade.length > 0 && <FotoGalerie pfade={fotoPfade} klein />}
 
                         {/* Ein Block pro Person, der Name einmal (08.10.2026 — vorher stand jede Person doppelt da, wenn sie

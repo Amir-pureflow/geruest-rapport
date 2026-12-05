@@ -77,6 +77,12 @@ export interface DemoRegie {
   unterschriften: DemoUnterschrift[];
   /** Nur mit `nachtrag: true` gefüllt (0063) */
   nachtraege: DemoNachtrag[];
+  /**
+   * T-31 (0071): ein Regierapport «vom Büro erfasst» — das Team hat an dem Tag keine Regie gemeldet, der Bauführer hat
+   * Leute und Stunden selbst eingetragen. Ohne Meldung, mit Arbeitstag; Entwurf. Eigenes Feld, weil die Spalten erst mit
+   * 0071 kommen (fehlen sie, wird er übersprungen).
+   */
+  bueroRapport: { rapport: RegierapportRow & { arbeitstag: string; erfasst_vom_buero: true; beschrieb: string; beschrieb_quelle: 'hand' }; positionen: RegiePositionRow[] } | null;
 }
 
 /** Derselbe Zufall wie in demo.ts (mulberry32) — eigener Seed, damit die Grunddaten unberührt bleiben. */
@@ -340,7 +346,41 @@ export function erzeugeDemoRegie(d: DemoBetrieb, opts: { heute: Date; userId: st
     });
   }
 
-  return { zusatzauftraege, regierapporte, positionen, zustellungen, unterschriften, nachtraege };
+  return { zusatzauftraege, regierapporte, positionen, zustellungen, unterschriften, nachtraege, bueroRapport: demoBueroRapport(d, heute, nummer, kundeVon) };
+}
+
+/**
+ * T-31: ein Regierapport «vom Büro erfasst» (ohne Meldung). Ohne Zufall — die übrigen Demodaten bleiben gleich.
+ * Tag: der vorletzte Arbeitstag (Mo–Fr) vor heute; Baustelle: die erste aktive mit Kunde, auf der das Team an dem Tag
+ * nichts gemeldet hat; Leute: ein Gruppenleiter und ein Monteur, je 2.5 h.
+ */
+function demoBueroRapport(d: DemoBetrieb, heute: Date, nummer: number, kundeVon: (b: string) => { email: string } | undefined): DemoRegie['bueroRapport'] {
+  let tag = addTage(heute, -2);
+  while (tag.getDay() === 0 || tag.getDay() === 6) tag = addTage(tag, -1);
+  const tagIso = iso(tag);
+  const bs = d.baustellen.find((b) => b.status === 'aktiv' && kundeVon(b.id) && !d.meldungen.some((m) => m.baustelle_id === b.id && m.datum === tagIso));
+  const chef = d.mitarbeiter.find((m) => m.aktiv && m.funktion === 'gruppe');
+  const monteur = d.mitarbeiter.find((m) => m.aktiv && m.funktion === 'monteur');
+  if (!bs || !chef || !monteur) return null;
+  const k = kundeVon(bs.id)!;
+  const rid = 'b0b0b0b0-0000-4000-8000-0000000b2031';
+  const positionen: RegiePositionRow[] = [chef, monteur].map((m, i) => {
+    let ansatz = RUECKFALL_ANSATZ_RAPPEN;
+    try { ansatz = tarifNachCode(m.funktion).ansatz_rappen; } catch { /* Monteursansatz */ }
+    const p = { code: m.funktion, bezeichnung: '', mengeHundertstel: 250, ansatzRappen: ansatz };
+    return { id: `b0b0b0b0-0000-4000-8000-0000000b203${i + 2}`, regierapport_id: rid, tarif_code: m.funktion, bezeichnung: `${m.name} · 2.5 h`, menge_hundertstel: 250, ansatz_rappen: ansatz, betrag_rappen: positionBetrag(p) };
+  });
+  const erstellt = new Date(Math.min(new Date(ts(addTage(tag, 1), 16, 20)).getTime(), heute.getTime()));
+  return {
+    rapport: {
+      id: rid, zusatzauftrag_id: null, tagesmeldung_id: null, baustelle_id: bs.id, nummer: `RR-2026-${String(nummer).padStart(4, '0')}`,
+      status: 'entwurf', betrag_rappen: rund5(positionen.reduce((s, p) => s + p.betrag_rappen, 0)), frist_bis: null,
+      erstellt_am: erstellt.toISOString(), versendet_am: null, bestaetigt_am: null, empfaenger_email: k.email,
+      arbeitstag: tagIso, erfasst_vom_buero: true, beschrieb_quelle: 'hand',
+      beschrieb: 'Gerüst an der Nordseite auf Wunsch der Bauleitung um ein Feld verlängert, damit der Spengler die Rinne montieren kann.',
+    },
+    positionen,
+  };
 }
 
 /** Die vier Regie-Tabellen füllen. Wird nur im Regie-Modus aufgerufen (siehe `demoLaden`). */
@@ -364,6 +404,13 @@ export async function demoRegieLaden(
   await einfuegen('zustellung_log', r.zustellungen);
   if (r.unterschriften.length > 0) await demoUnterschriftenLaden(client, r.unterschriften, log);
   if (r.nachtraege.length > 0) await demoNachtraegeLaden(client, r.nachtraege, log);
+  if (r.bueroRapport) {
+    // T-31: Rapport «vom Büro erfasst» — die Spalten kommen mit 0071; fehlen sie, ohne ihn weiter
+    const { error } = await client.from('regierapport').insert(r.bueroRapport.rapport);
+    if (error && (error.code === '42703' || error.code === 'PGRST204')) log('Rapport «vom Büro erfasst» übersprungen — Migration 0071 fehlt noch');
+    else if (error) throw new Error('regierapport (Büro): ' + error.message);
+    else await einfuegen('regie_position', r.bueroRapport.positionen);
+  }
   return { auftraege: r.zusatzauftraege.length, rapporte: r.regierapporte.length };
 }
 

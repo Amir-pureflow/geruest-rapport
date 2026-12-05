@@ -238,12 +238,19 @@ export function RegieListe() {
               )}
             </p>
           </div>
+          {/* T-31: «Regierapport erstellen» — auch ohne Regie-Meldung des Teams, Baustelle und Tag wählen */}
           {pc ? (
             <span className="flex items-center gap-2.5">
               {baustellen.length > 1 && <BaustellenWahl baustellen={baustellen} wert={baustelleFilter} setzen={baustelleSetzen} />}
               <Link to="/cockpit" className="btn-ghost">Wochenübersicht ›</Link>
+              <Link to="/regie/erstellen" className="btn-ghost border-accent text-accent-deep">+ Regierapport erstellen</Link>
             </span>
-          ) : <Link to="/cockpit" className="btn-ghost">Wochenübersicht ›</Link>}
+          ) : (
+            <span className="flex flex-wrap gap-2">
+              <Link to="/regie/erstellen" className="btn-ghost border-accent text-accent-deep">+ Regierapport erstellen</Link>
+              <Link to="/cockpit" className="btn-ghost">Wochenübersicht ›</Link>
+            </span>
+          )}
         </header>
 
         {!pc && baustellen.length > 1 && (

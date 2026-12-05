@@ -186,3 +186,30 @@ describe('Nachträge in der Demo (T-9, 0063)', () => {
     }
   });
 });
+
+describe('Demo: Regierapport «vom Büro erfasst» (T-31, 0071)', () => {
+  it('ohne Meldung, mit Arbeitstag an einem Werktag vor heute, auf einer Baustelle ohne Meldung an dem Tag', () => {
+    const b = r.bueroRapport!;
+    expect(b).not.toBeNull();
+    expect(b.rapport.tagesmeldung_id).toBeNull();
+    expect(b.rapport.erfasst_vom_buero).toBe(true);
+    expect(b.rapport.status).toBe('entwurf');
+    expect(b.rapport.arbeitstag < '2026-09-03').toBe(true);
+    expect([0, 6]).not.toContain(new Date(b.rapport.arbeitstag + 'T12:00:00').getDay());
+    expect(betrieb.meldungen.some((m) => m.baustelle_id === b.rapport.baustelle_id && m.datum === b.rapport.arbeitstag)).toBe(false);
+    expect(b.rapport.empfaenger_email).toMatch(/\.example$/);
+  });
+
+  it('Positionen Menge × Ansatz, Kopf = Summe auf 5 Rappen, Nummer nach den übrigen', () => {
+    const b = r.bueroRapport!;
+    expect(b.positionen).toHaveLength(2);
+    for (const p of b.positionen) {
+      expect(p.regierapport_id).toBe(b.rapport.id);
+      expect(p.betrag_rappen).toBe(Math.round((p.menge_hundertstel * p.ansatz_rappen) / 100));
+    }
+    expect(b.rapport.betrag_rappen).toBe(rund5(b.positionen.reduce((s, p) => s + p.betrag_rappen, 0)));
+    expect(r.regierapporte.map((x) => x.nummer)).not.toContain(b.rapport.nummer);
+    // Die übrigen Demodaten bleiben unverändert (kein Zufall verbraucht)
+    expect(erzeugeDemoRegie(betrieb, { heute, userId }).regierapporte).toEqual(r.regierapporte);
+  });
+});

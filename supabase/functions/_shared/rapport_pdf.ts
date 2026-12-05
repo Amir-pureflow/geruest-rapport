@@ -10,6 +10,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { pfadPasst } from './zugang.ts';
 import { chf, gruppieren, totalAusZeilen, type Klassenzeile, type Position } from './tarifklassen.ts';
 import { zeitCh } from './unterschrift.ts';
+import { arbeitstagLaden, arbeitstagWaehlen } from './arbeitstag.ts';
 
 export { chf };
 function menge(hundertstel: number): string {
@@ -329,6 +330,8 @@ export async function rapportPdfErzeugen(supa: SupabaseClient, regierapportId: s
     return data ? new Uint8Array(await data.arrayBuffer()) : null;
   }))).filter((b): b is Uint8Array => !!b);
   const firma: Record<string, string> = Object.fromEntries((conf ?? []).map((k: { schluessel: string; wert: string }) => [k.schluessel, k.wert]));
+  // Arbeitstag (0071): Spalte am Rapport, sonst das Datum der Meldung — ein Rapport ohne Meldung (vom Büro erfasst) hat sonst keinen Tag
+  const arbeitsdatum = arbeitstagWaehlen(await arbeitstagLaden(supa, r.id), r.tagesmeldung?.datum);
 
   // Unterschrift aus dem Kundenlink (0062) — eigene Abfrage: ohne die Spalten (0062 nicht eingespielt) wie bisher
   let unterschrift: RapportDaten['unterschrift'] = null;
@@ -367,7 +370,7 @@ export async function rapportPdfErzeugen(supa: SupabaseClient, regierapportId: s
     erstellt_am: r.erstellt_am,
     frist_tage: Math.min(60, Math.max(1, Number(r.baustelle?.kunde?.frist_tage ?? 3) || 3)),
     link: basis ? `${basis}/b/${r.link_token}` : null,
-    arbeitsdatum: r.tagesmeldung?.datum ?? null,
+    arbeitsdatum,
     kunde: r.baustelle?.kunde ? { name: r.baustelle.kunde.name, adresse: r.baustelle.kunde.adresse, ansprechperson: r.baustelle.kunde.ansprechperson } : null,
     baustelle: r.baustelle ? { bezeichnung: r.baustelle.bezeichnung, konto_nr: r.baustelle.konto_nr, strasse: r.baustelle.strasse, plz: r.baustelle.plz, ort: r.baustelle.ort } : null,
     sachbearbeiter: opts.sachbearbeiter || us?.versendet_von || null,

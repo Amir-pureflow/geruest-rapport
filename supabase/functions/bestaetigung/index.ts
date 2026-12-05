@@ -22,6 +22,7 @@ import { pfadPasst } from '../_shared/zugang.ts';
 import { bestaetigtPdfPfad, rapportPdfErzeugen } from '../_shared/rapport_pdf.ts';
 import { gruppieren, totalAusZeilen, type Position } from '../_shared/tarifklassen.ts';
 import { ABGELAUFEN_TEXT, linkAbgelaufen } from '../_shared/linkfrist.ts';
+import { arbeitstagLaden, arbeitstagWaehlen } from '../_shared/arbeitstag.ts';
 import { nameBereinigen, namePruefen, unterschriftPfad, unterschriftPruefen, unterschriftTinte, unterschriftVerlangt } from '../_shared/unterschrift.ts';
 
 /** In diesen Ständen liegt der Rapport beim Kunden — nur dann zählt seine Antwort. */
@@ -155,7 +156,8 @@ Deno.serve(async (req) => {
         frist_bis: r.frist_bis,
         bezeichnung: bs?.bezeichnung ?? null,
         konto_nr: bs?.konto_nr ?? null,
-        datum: tm?.datum ?? null,
+        // Arbeitstag (0071) mit Rückfall auf die Meldung — ein Rapport ohne Meldung zeigt sonst keinen Tag
+        datum: arbeitstagWaehlen(await arbeitstagLaden(supa, r.id), tm?.datum),
         beschrieb: (r as { beschrieb?: string | null }).beschrieb ?? null,
         positionen: [...personal, ...rest].map((z) => ({
           bezeichnung: z.me === 'h' ? `${z.text} · ${(z.menge / 100).toFixed(2)} h` : z.text,

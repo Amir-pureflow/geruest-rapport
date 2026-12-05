@@ -29,7 +29,7 @@ function anzeige(wert: string, heuteIso: string): { vor: string; text: string } 
 const ersterVon = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1, 12);
 
 export function DatumWahl({
-  wert, aendern, label, platzhalter = 'Datum wählen', min, schnell = true, leerErlaubt = true,
+  wert, aendern, label, platzhalter = 'Datum wählen', min, max, schnell = true, leerErlaubt = true,
 }: {
   wert: string;
   aendern: (iso: string) => void;
@@ -37,6 +37,8 @@ export function DatumWahl({
   platzhalter?: string;
   /** Frühestes wählbares Datum (ISO), z. B. «bis» nicht vor «von». */
   min?: string;
+  /** Spätestes wählbares Datum (ISO), z. B. «nicht in der Zukunft» beim Regierapport (T-31). */
+  max?: string;
   schnell?: boolean;
   leerErlaubt?: boolean;
 }) {
@@ -138,7 +140,7 @@ export function DatumWahl({
                 const i = iso(d);
                 const an = wert === i;
                 return (
-                  <button key={text} type="button" disabled={!!min && i < min} onClick={() => waehlen(i)}
+                  <button key={text} type="button" disabled={(!!min && i < min) || (!!max && i > max)} onClick={() => waehlen(i)}
                     className={'rounded-[12px] px-2 py-2 text-xs font-semibold transition disabled:opacity-40 ' + (an ? 'bg-ink text-white shadow-sm' : 'bg-surface-2 text-ink2 hover:text-ink')}>
                     {text}
                     <span className={'block text-[10px] font-medium ' + (an ? 'text-white/70' : 'text-ink3')}>{TAG[d.getDay()]} {d.getDate()}.{d.getMonth() + 1}.</span>
@@ -171,7 +173,7 @@ export function DatumWahl({
               const heute = i === heuteIso;
               const wochenende = d.getDay() === 0 || d.getDay() === 6;
               return (
-                <button key={i} type="button" disabled={!!min && i < min} onClick={() => waehlen(i)} aria-pressed={an} aria-label={lang(d)}
+                <button key={i} type="button" disabled={(!!min && i < min) || (!!max && i > max)} onClick={() => waehlen(i)} aria-pressed={an} aria-label={lang(d)}
                   className={
                     'mx-auto grid h-9 w-9 place-items-center rounded-full text-sm tabular-nums transition disabled:cursor-not-allowed disabled:opacity-25 ' +
                     (an

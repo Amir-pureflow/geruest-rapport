@@ -25,6 +25,7 @@ const NACHLADEN = {
   regieListe: () => import('./seiten/RegieListe'),
   regieDetail: () => import('./seiten/RegieDetail'),
   regieVorschau: () => import('./seiten/RegieVorschau'),
+  regieErstellen: () => import('./seiten/RegieErstellen'),
   auswertung: () => import('./seiten/Auswertung'),
   planung: () => import('./seiten/Planung'),
   // Tageskarte (24.10.2026) — MapLibre lädt erst die Seite, wenn sie gezeigt wird
@@ -38,6 +39,7 @@ const Zusatzauftrag = lazy(() => NACHLADEN.zusatzauftrag().then((m) => ({ defaul
 const RegieListe = lazy(() => NACHLADEN.regieListe().then((m) => ({ default: m.RegieListe })));
 const RegieDetail = lazy(() => NACHLADEN.regieDetail().then((m) => ({ default: m.RegieDetail })));
 const RegieVorschau = lazy(() => NACHLADEN.regieVorschau().then((m) => ({ default: m.RegieVorschau })));
+const RegieErstellen = lazy(() => NACHLADEN.regieErstellen().then((m) => ({ default: m.RegieErstellen })));
 const Auswertung = lazy(() => NACHLADEN.auswertung().then((m) => ({ default: m.Auswertung })));
 const Planung = lazy(() => NACHLADEN.planung().then((m) => ({ default: m.Planung })));
 const Tageskarte = lazy(() => NACHLADEN.karte().then((m) => ({ default: m.Karte })));
@@ -331,6 +333,7 @@ function App() {
         {hat('zusatzauftrag') && <Route path="/zusatzauftrag" element={<Zusatzauftrag />} />}
         {hat('regie') && <Route path="/regie" element={<RegieListe />} />}
         {hat('regie') && <Route path="/regie/neu" element={<RegieVorschau />} />}
+        {hat('regie') && <Route path="/regie/erstellen" element={<RegieErstellen />} />}
         {hat('regie') && <Route path="/regie/:id" element={<RegieDetail />} />}
         {hat('auswertung') && <Route path="/auswertung" element={<Auswertung />} />}
         {hat('planung') && <Route path="/planung" element={<Planung />} />}
