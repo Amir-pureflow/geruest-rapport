@@ -3,9 +3,9 @@
  * Entwürfe (Bernstein) · Beim Kunden (Stahlblau) · Bestätigt (Grün). Jede Spalte: farbiger Kopf mit Summe,
  * darunter eine ruhige Zeile pro Rapport. Überfällige Rapporte sind rot hinterlegt. Keine Urteile, nur Stände (#1).
  */
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronDown, FileText, Send, CheckCircle2, X, Check, Search, MessageCircleQuestion } from 'lucide-react';
+import { ArrowRight, ChevronDown, FileText, Send, CheckCircle2, X, Check, Search, MessageCircleQuestion } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
 import { alle, stuecke } from '../lib/abfrage';
@@ -14,6 +14,8 @@ import { formatChf, tarifHinweis } from '../lib/tarif';
 import { baustellenSuchen } from '../lib/suche';
 import { GRUPPE_VON, erstelltVersand, fristSpalte, kurz, zeile2, type Gruppe } from '../lib/regie_liste';
 import { PC, SEHR_BREIT, XL, useBreite } from '../lib/breite';
+import { franken } from '../lib/leitstand';
+import { Kennzahl, LEISTE_KZ, type KennzahlDaten, type KennzahlTon } from '../ui/Kennzahl';
 
 interface Zeile {
   id: string;
@@ -215,6 +217,18 @@ export function RegieListe() {
         ? `die letzten ${liste.length} Rapporte · ${text}`
         : `${liste.length} ${liste.length === 1 ? 'Rapport' : 'Rapporte'} · ${text}`;
   }
+  /** Dieselbe Zeile für die Kennzahl-Karte am PC — «N überfällig» rot (Konzept A); jeder Teil ein eigener Textknoten (Englisch) */
+  function unterKarte(g: Gruppe): ReactNode {
+    if (g !== 'kunde') return unter(g);
+    const n = proGruppe.kunde.length;
+    return (
+      <>
+        {`${n} ${n === 1 ? 'Rapport' : 'Rapporte'}`}
+        {ueberfaellig > 0 && <><span className="text-ink3"> · </span><span className="font-medium text-accent-deep">{`${ueberfaellig} überfällig`}</span></>}
+        {rueckfragen > 0 && <><span className="text-ink3"> · </span>{`${rueckfragen} Rückfrage${rueckfragen === 1 ? '' : 'n'}`}</>}
+      </>
+    );
+  }
 
   return (
     <Shell zurueck breitAbPc>
@@ -279,7 +293,8 @@ export function RegieListe() {
         {/* Rückfragen der Bauleitung — die eine Sache, die eine Antwort braucht, darum zuoberst */}
         {pc && !laedt && gefiltert.length > 0 && (
           <RegieTabelle proGruppe={proGruppe} rueckfragenOffen={rueckfragenOffen} zeilen={zeilen} heuteIso={heuteIso} gekuerzt={gekuerzt}
-            standFilter={standFilter} setStandFilter={(g) => paramSetzen('stand', g ?? '')} unter={unter} />
+            standFilter={standFilter} setStandFilter={(g) => paramSetzen('stand', g ?? '')} unter={unter}
+            unterKarte={unterKarte} ueberfaellig={ueberfaellig} rueckfragen={rueckfragen} />
         )}
 
         {!pc && !laedt && rueckfragenOffen.size > 0 && (
@@ -353,13 +368,14 @@ export function RegieListe() {
 }
 
 /**
- * Regierapporte am PC (T-30, Konzept A «Einfach breiter», Amir 05.12.2026): die drei farbigen Köpfe bleiben oben als
- * Filter-Bänder (Klick = nur dieser Stand), die Rückfrage schrumpft auf eine Zeile, darunter eine nach Stand gruppierte
- * Tabelle. Unter 1280 px stehen Nummer und Kunde unter der Baustelle, Erstellt · Versand unter der Frist. Eine Spalte «Stand» gibt es nicht: die Tabelle wird
+ * Regierapporte am PC (T-30, Konzept A «Einfach breiter», Amir 05.12.2026): oben je Stand eine Kennzahl-Karte wie im
+ * Leitstand (seit T-35; Klick = nur dieser Stand), die Rückfrage schrumpft auf eine Zeile, darunter eine nach Stand gruppierte
+ * Tabelle. Stil seit T-35 nach Konzept A der Tabellen-Runde: Gruppen als leichte Überschrift mit farbigem Strich, Köpfe
+ * normal geschrieben, «Frist verstrichen» mit Hauch Rosa und rotem Rand links, «Frist heute» nur im Text. Unter 1280 px stehen Nummer und Kunde unter der Baustelle, Erstellt · Versand unter der Frist. Eine Spalte «Stand» gibt es nicht: die Tabelle wird
  * nie breiter als 1124 px (Shell), und mit ihr wurden bei 1440 px die Baustellen abgeschnitten — der Stand steht schon in
  * der Gruppenzeile, Frist und Rückfrage in der Spalte «Frist».
  */
-function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt, standFilter, setStandFilter, unter }: {
+function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt, standFilter, setStandFilter, unter, unterKarte, ueberfaellig, rueckfragen }: {
   proGruppe: Record<Gruppe, Zeile[]>;
   rueckfragenOffen: Map<string, OffeneRueckfrage>;
   zeilen: Zeile[];
@@ -368,6 +384,9 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
   standFilter: Gruppe | null;
   setStandFilter: (g: Gruppe | null) => void;
   unter: (g: Gruppe) => string;
+  unterKarte: (g: Gruppe) => ReactNode;
+  ueberfaellig: number;
+  rueckfragen: number;
 }) {
   const navigate = useNavigate();
   const xl = useBreite(XL);
@@ -379,29 +398,41 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
   const rf = [...rueckfragenOffen.values()].sort((a, b) => b.zeitpunkt.localeCompare(a.zeitpunkt));
   // Ab 1280 px schlanke feste Spalten (px-3), damit Baustelle und Kunde bei 1440 ganz stehen (Skeptiker E-34)
   const px = xl ? 'px-3 first:pl-4 last:pr-4' : 'px-4';
-  const TH = px + ' py-3 text-left text-[11px] font-bold uppercase tracking-[0.07em] text-ink3';
+  // Konzept A (T-35): Spaltenköpfe normal geschrieben, grau, ohne Fläche
+  const TH = px + ' py-[11px] text-left text-[12px] font-medium text-ink3';
   const TD = px + ' py-3 align-middle';
-  const PUNKT: Record<Gruppe, string> = { entwurf: 'bg-amber', kunde: 'bg-steel', bestaetigt: 'bg-good' };
+  /** Rand links bei verstrichener Frist (an der ersten Zelle der Zeile) */
+  const RAND_ROT = ' shadow-[inset_2px_0_0_var(--color-accent)]';
+  /** Kurzer farbiger Strich vor dem Stand in der Gruppenzeile */
+  const STRICH: Record<Gruppe, string> = { entwurf: 'bg-amber', kunde: 'bg-steel', bestaetigt: 'bg-good' };
+  /** Kennzahl-Karte je Stand: Quadrat in der Farbe des Standes, Pille nur mit Aussage — «Frist!» rot nur bei verstrichener Frist */
+  function standKarte(g: Gruppe, liste: Zeile[], an: boolean): KennzahlDaten {
+    const b = franken(summe(liste));
+    const n = liste.length;
+    const pille: [string, KennzahlTon] | null = g === 'entwurf' ? (n > 0 ? ['offen', 'bernstein'] : null)
+      : g === 'kunde' ? (ueberfaellig > 0 ? ['Frist!', 'rot'] : rueckfragen > 0 ? ['Rückfrage', 'bernstein'] : null)
+        : n > 0 ? ['bereit', 'gruen'] : null;
+    return {
+      titel: GRUPPEN.find((x) => x.key === g)?.titel ?? '',
+      wert: { vor: 'Fr.', zahl: b.franken, nach: `.${b.rappen}` },
+      kontext: unterKarte(g),
+      zusatz: null,
+      ton: g === 'entwurf' ? 'bernstein' : g === 'kunde' ? 'blau' : 'gruen',
+      pille: pille?.[0] ?? null, pilleTon: pille?.[1] ?? null,
+      aktion: an ? 'alle zeigen' : 'nur diese', aktionFarbe: 'grau', zustand: 'ok',
+    };
+  }
 
   return (
     <>
-      {/* Filter-Bänder: Stand, Summe, Anzahl — Klick zeigt nur diesen Stand, nochmals Klick alle */}
-      <div className="grid grid-cols-3 gap-4">
+      {/* Kennzahl-Karten wie im Leitstand (T-35, Konzept A der Tabellen-Runde): Stand, Summe, Anzahl — Klick zeigt nur
+          diesen Stand, nochmals Klick alle (?stand=…, wie die Filter-Bänder aus T-30) */}
+      <div className={LEISTE_KZ + ' grid-cols-3'}>
         {GRUPPEN.map((g) => {
-          const I = g.icon;
           const an = standFilter === g.key;
-          const aus = !!standFilter && !an;
           return (
-            <button key={g.key} type="button" onClick={() => setStandFilter(an ? null : g.key)} aria-pressed={an}
-              className={'rounded-[16px] px-5 py-3.5 text-left text-white shadow-[0_1px_2px_rgb(17_17_19/0.06),0_10px_24px_-14px_rgb(17_17_19/0.35)] transition hover:brightness-105 '
-                + g.kopf + (aus ? ' opacity-45 hover:opacity-80' : '') + (an ? ' ring-2 ring-offset-2 ring-ink/25' : '')}>
-              <span className="flex items-center gap-1.5 text-[13px] font-semibold opacity-95"><I size={15} strokeWidth={2} aria-hidden="true" />{g.titel}</span>
-              <span className="mt-0.5 block font-mono text-[26px] font-semibold tabular-nums leading-tight">{formatChf(summe(proGruppe[g.key]))}</span>
-              <span className="mt-1 flex items-end justify-between gap-3 text-[12px]">
-                <span className="line-clamp-2 min-w-0 opacity-85">{unter(g.key)}</span>
-                <span className="shrink-0 font-semibold">{an ? 'alle zeigen ×' : 'nur diese ›'}</span>
-              </span>
-            </button>
+            <Kennzahl key={g.key} karte={standKarte(g.key, proGruppe[g.key], an)} symbol={g.icon}
+              beiKlick={() => setStandFilter(an ? null : g.key)} gedrueckt={an} gedimmt={!!standFilter && !an} aktionSymbol={an ? X : ArrowRight} />
           );
         })}
       </div>
@@ -449,32 +480,34 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
             </tr>
           </thead>
           <tbody>
-            {gezeigt.map((g) => {
+            {gezeigt.map((g, i) => {
               const liste = proGruppe[g.key];
               return (
                 <Fragment key={g.key}>
-                  <tr className="border-b border-line bg-[#f7f5f0]">
-                    <td colSpan={spalten - 1} className="px-4 py-2 text-[13px]">
-                      <span className="flex items-center gap-2">
-                        <span className={'h-2 w-2 shrink-0 rounded-full ' + PUNKT[g.key]} aria-hidden="true" />
-                        <span className="font-semibold text-ink">{g.titel}</span>
+                  {/* Gruppe als leichte Überschrift (Konzept A): kurzer farbiger Strich, Stand, Zusatz grau, Summe rechts schwarz */}
+                  <tr className="border-b border-line">
+                    <td colSpan={spalten - 1} className={'px-4 pb-2.5 text-[13px] ' + (i === 0 ? 'pt-4' : 'pt-[22px]')}>
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span className={'h-4 w-[3px] shrink-0 rounded-[2px] ' + STRICH[g.key]} aria-hidden="true" />
+                        <span className="whitespace-nowrap text-[14px] font-semibold text-ink">{g.titel}</span>
                         <span className="truncate text-ink3">{unter(g.key)}</span>
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-2 text-right font-mono text-[13px] font-semibold tabular-nums text-ink2">{formatChf(summe(liste))}</td>
+                    <td className={'whitespace-nowrap px-4 pb-2.5 text-right font-mono text-[14px] font-semibold tabular-nums text-ink ' + (i === 0 ? 'pt-4' : 'pt-[22px]')}>{formatChf(summe(liste))}</td>
                   </tr>
                   {liste.length === 0 && (
-                    <tr className="border-b border-line"><td colSpan={spalten} className="px-4 py-3 text-[13px] text-ink3">{g.leer}</td></tr>
+                    <tr><td colSpan={spalten} className="px-4 py-3.5 text-[13px] text-ink3">{g.leer}</td></tr>
                   )}
-                  {liste.map((z) => {
+                  {liste.map((z, j) => {
                     const v = fristSpalte(z, g.key, heuteIso, rueckfragenOffen.get(z.id)?.zeitpunkt);
                     const kunde = z.baustelle?.kunde?.name ?? null;
                     return (
+                      // «Frist verstrichen»: Hauch Rosa und roter Rand links; «Frist heute» und Rückfrage nur im Text (Konzept A)
                       <tr key={z.id} onClick={() => navigate(`/regie/${z.id}`)}
-                        className={'cursor-pointer border-b border-line transition-colors last:border-0 '
-                          + (v.warn === 'rot' ? 'bg-accent-soft/60 hover:bg-accent-soft' : v.warn === 'gelb' ? 'bg-amber-soft/50 hover:bg-amber-soft' : 'hover:bg-ground')}>
-                        {mitNummer && <td className={TD + ' whitespace-nowrap font-mono text-[13px] text-ink2'}>{z.nummer ?? '—'}</td>}
-                        <td className={TD}>
+                        className={'cursor-pointer transition-colors ' + (j < liste.length - 1 ? 'border-b border-[#f1efea] ' : '')
+                          + (v.warn === 'rot' ? 'bg-[#fdf6f5] hover:bg-[#fbeeec]' : 'hover:bg-ground')}>
+                        {mitNummer && <td className={TD + ' whitespace-nowrap font-mono text-[13px] text-ink2' + (v.warn === 'rot' ? RAND_ROT : '')}>{z.nummer ?? '—'}</td>}
+                        <td className={TD + (v.warn === 'rot' && !mitNummer ? RAND_ROT : '')}>
                           {/* Konto-Nr. (und unter 1400 px die Nummer, unter 1280 px der Kunde) unter dem Namen — so bleibt der
                               Platz für die Bezeichnung (E-34) */}
                           <Link to={`/regie/${z.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-semibold text-ink" title={z.baustelle?.bezeichnung ?? undefined}>
@@ -488,7 +521,12 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
                         {xl && <td className={TD + ' truncate text-ink2'} title={kunde ?? undefined}>{kunde ?? <span className="text-ink3">—</span>}</td>}
                         {xl && <td className={TD + ' whitespace-nowrap text-[13px] tabular-nums text-ink3'}>{erstelltVersand(z)}</td>}
                         <td className={TD + ' text-[13px]'}>
-                          <span className={'block truncate ' + (v.warn === 'rot' ? 'font-semibold text-accent-deep' : v.warn === 'gelb' ? 'font-semibold text-amber-deep' : 'text-ink3')} title={v.text}>{v.text}</span>
+                          {v.warn ? (
+                            <span className={'flex min-w-0 items-center gap-1.5 font-semibold ' + (v.warn === 'rot' ? 'text-accent-deep' : 'text-amber-deep')}>
+                              <span className={'h-1.5 w-1.5 shrink-0 rounded-full ' + (v.warn === 'rot' ? 'bg-accent' : 'bg-amber')} aria-hidden="true" />
+                              <span className="truncate" title={v.text}>{v.text}</span>
+                            </span>
+                          ) : <span className="block truncate text-ink3" title={v.text}>{v.text}</span>}
                           {!xl && <span className="mt-0.5 block whitespace-nowrap text-[12px] tabular-nums text-ink3" title="Erstellt · Versand">{erstelltVersand(z)}</span>}
                         </td>
                         <td className={TD + ' whitespace-nowrap text-right font-mono font-semibold tabular-nums'}>{z.betrag_rappen != null ? formatChf(z.betrag_rappen) : '—'}</td>

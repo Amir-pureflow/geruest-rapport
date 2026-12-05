@@ -10,7 +10,9 @@ import { supabase } from '../lib/supabase';
 import { alleOderFehler } from '../lib/abfrage';
 import { formatChf } from '../lib/tarif';
 import { Banknote, CircleCheck, PencilLine, Send } from 'lucide-react';
-import { Kachel, MONATE } from '../ui/Karten';
+import { MONATE } from '../ui/Karten';
+import { Kennzahl, LEISTE_KZ, type KennzahlDaten, type KennzahlTon } from '../ui/Kennzahl';
+import { franken } from '../lib/leitstand';
 import { Segment } from '../ui/Segment';
 import { SEHR_BREIT, XL, useBreite } from '../lib/breite';
 
@@ -29,6 +31,8 @@ interface Grund { monat: string; erledigt_grund: string; anzahl: number }
 
 const GRUND_TEXT: Record<string, string> = { abgesagt: 'vom Kunden abgesagt', pauschale: 'in der Pauschale', kulanz: 'Kulanz', doppelt: 'doppelt erfasst' };
 const BEIM_KUNDEN = new Set(['versendet', 'rueckfrage', 'frist_abgelaufen']);
+/** Geschütztes Leerzeichen */
+const NBSP = String.fromCharCode(0xa0);
 
 function monatsAnfang(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
@@ -91,6 +95,17 @@ export function Auswertung() {
   const total = summe((z) => z.entwurf + z.kunde_r + z.bestaetigt);
   const monatVorher = monate[monate.indexOf(monat) + 1];
   const totalVorher = zeilen.filter((z) => z.monat === monatVorher).reduce((s, z) => s + z.summe_rappen, 0);
+  /** Rapporte dieses Monats mit verstrichener Frist — nur dann die rote Pille «Frist!» (Farblogik: Rot nur dafür) */
+  const fristAbgelaufen = zeilen.filter((z) => z.monat === monat && z.status === 'frist_abgelaufen').reduce((s, z) => s + z.anzahl, 0);
+  /** Eine Kennzahl-Karte: «Fr.» klein davor, Rappen klein danach; unten der Weg zu den Regierapporten */
+  function karte(titel: string, rappen: number, ton: KennzahlTon, pille: [string, KennzahlTon] | null, kontext: string,
+    zusatz: KennzahlDaten['zusatz'] = null): KennzahlDaten {
+    const b = franken(rappen);
+    return {
+      titel, wert: { vor: 'Fr.', zahl: (rappen < 0 ? '-' : '') + b.franken, nach: `.${b.rappen}` }, kontext, zusatz, ton,
+      pille: pille?.[0] ?? null, pilleTon: pille?.[1] ?? null, aktion: 'Regierapporte', aktionFarbe: 'grau', zustand: 'ok',
+    };
+  }
 
   // Pro Kunde (für den Geschäftsführer: wer bestellt Regie, wer bestätigt)
   const proKunde = useMemo(() => {
@@ -138,23 +153,28 @@ export function Auswertung() {
 
         {!laedt && !fehler && (
           <>
-            {/* Gleiche Kacheln wie in der Übersicht — klickbar mit Hover (Amir, 08.10.2026). Ziel: die Regierapporte,
-                dort stehen Entwürfe, Beim Kunden und Bestätigt nebeneinander. */}
-            {/* Am PC (T-30): unter 1280 px zwei je Reihe — vier waren dort so schmal, dass «Entwurf» abgeschnitten wurde */}
-            <div className="grid grid-cols-2 gap-2.5 lg:gap-4 xl:grid-cols-4">
-              <Kachel zu="/regie" titel="Regie total" icon={Banknote} wert={formatChf(total)} label={`im ${monatsName(monat)}${monatVorher ? ` · Vormonat ${formatChf(totalVorher)}` : ''}`} />
-              <Kachel zu="/regie" titel="Entwurf" icon={PencilLine} farbe="gelb" wert={formatChf(summe((z) => z.entwurf))} label="noch nicht verschickt" />
-              <Kachel zu="/regie" titel="Beim Kunden" icon={Send} farbe="blau" wert={formatChf(summe((z) => z.kunde_r))} label="verschickt, wartet auf Bestätigung" />
-              <Kachel zu="/regie" titel="Bestätigt" icon={CircleCheck} farbe="gruen" wert={formatChf(summe((z) => z.bestaetigt))} label="vom Kunden bestätigt" />
+            {/* Kennzahl-Karten wie im Leitstand (T-35, Konzept A der Tabellen-Runde) — Werte wie bisher die Kacheln. Unter
+                1280 px zwei je Reihe (T-30: vier waren dort zu schmal), ohne Pille; das Quadrat trägt die Farbe. */}
+            <div className={LEISTE_KZ + ' grid-cols-2 xl:grid-cols-4'}>
+              <Kennzahl symbol={Banknote} zu="/regie" karte={karte('Regie total', total, 'blau', null, `im ${monatsName(monat)}`,
+                // geschützte Leerzeichen: «Vormonat Fr. 2'613.65» bricht als Ganzes um, nicht zwischen «Fr.» und Betrag
+                monatVorher ? { text: `Vormonat ${formatChf(totalVorher)}`.replace(/ /g, NBSP), leise: true } : null)} />
+              <Kennzahl symbol={PencilLine} zu="/regie?stand=entwurf" karte={karte('Entwurf', summe((z) => z.entwurf), 'bernstein',
+                summe((z) => z.entwurf) > 0 ? ['offen', 'bernstein'] : null, 'noch nicht verschickt')} />
+              <Kennzahl symbol={Send} zu="/regie?stand=kunde" karte={karte('Beim Kunden', summe((z) => z.kunde_r), 'blau',
+                fristAbgelaufen > 0 ? ['Frist!', 'rot'] : null, 'verschickt, wartet auf Bestätigung')} />
+              <Kennzahl symbol={CircleCheck} zu="/regie?stand=bestaetigt" karte={karte('Bestätigt', summe((z) => z.bestaetigt), 'gruen',
+                summe((z) => z.bestaetigt) > 0 ? ['bereit', 'gruen'] : null, 'vom Kunden bestätigt')} />
             </div>
 
             <section className="card p-0">
               <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4">
                 <p className="lbl mb-0">Pro Baustelle · {proBaustelle.length}</p>
-                <p className="flex flex-wrap gap-x-3 text-[11px] text-ink3">
-                  <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-amber" />Entwurf</span>
-                  <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-steel" />beim Kunden</span>
-                  <span><span className="mr-1 inline-block h-2 w-2 rounded-sm bg-good" />bestätigt</span>
+                {/* Legende wie Konzept A: kleine runde Punkte */}
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink3">
+                  <span className="inline-flex items-center gap-[5px]"><span className="inline-block h-1.5 w-1.5 rounded-full bg-amber" aria-hidden="true" />Entwurf</span>
+                  <span className="inline-flex items-center gap-[5px]"><span className="inline-block h-1.5 w-1.5 rounded-full bg-steel" aria-hidden="true" />beim Kunden</span>
+                  <span className="inline-flex items-center gap-[5px]"><span className="inline-block h-1.5 w-1.5 rounded-full bg-good" aria-hidden="true" />bestätigt</span>
                 </p>
               </div>
               {proBaustelle.length === 0 ? (
@@ -162,7 +182,7 @@ export function Auswertung() {
               ) : xl ? (
                 <BaustellenTabelle zeilen={proBaustelle} breit={breit} />
               ) : (
-                <div className="mt-3 divide-y divide-line">
+                <div className="mt-3 divide-y divide-[#f1efea]">
                   {proBaustelle.map((z) => {
                     const t = z.entwurf + z.kunde_r + z.bestaetigt;
                     const teile = [
@@ -179,9 +199,7 @@ export function Auswertung() {
                         </div>
                         <div className="min-w-0">
                           {/* Ein Balken je Baustelle: wie viel davon schon bestätigt, beim Kunden oder noch Entwurf ist */}
-                          <div className="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-ground">
-                            {teile.map((x) => <span key={x.label} className={x.farbe} style={{ width: `${(x.wert / t) * 100}%` }} />)}
-                          </div>
+                          <Balken teile={teile} total={t} breit />
                           <p className="mt-1 flex flex-wrap gap-x-3 text-xs">
                             {teile.length === 1
                               ? <span className={teile[0].text}>alles {teile[0].label}</span>
@@ -192,7 +210,7 @@ export function Auswertung() {
                       </div>
                     );
                   })}
-                  <div className="flex items-baseline justify-between gap-3 px-4 py-3 text-sm font-semibold">
+                  <div className="flex items-baseline justify-between gap-3 border-t border-line-strong px-4 py-3.5 text-sm font-semibold">
                     <span>Total · {summe((z) => z.anzahl)} Rapporte</span>
                     <span className="font-mono tabular-nums">{formatChf(total)}</span>
                   </div>
@@ -244,19 +262,22 @@ type ProBaustelle = { konto_nr: string; bezeichnung: string; kunde: string; entw
  * Entwurf, Beim Kunden, Bestätigt, Total — mit Totalzeile. Darunter (iPad quer, 1024) bleibt die Liste, weil die Tabelle
  * dort die Namen kürzen müsste (Skeptiker E-37). Unter 1400 px steht der Kunde unter der Baustelle, ab 1400 px dort der
  * Stand-Balken. Beträge brechen nie um (E-36): Spalten für «Fr. 99'999.95» bemessen.
+ * Stil seit T-35 (Konzept A der Tabellen-Runde): Kopf ohne Fläche und normal geschrieben, beim Kunden blau, bestätigt grün,
+ * Total-Zeile weiss mit kräftigerer Linie, feiner Balken in Teilen.
  */
 function BaustellenTabelle({ zeilen, breit }: { zeilen: ProBaustelle[]; breit: boolean }) {
   const px = 'px-3 first:pl-4 last:pr-4';
-  const TH = px + ' py-3 text-left text-[11px] font-bold uppercase tracking-[0.07em] text-ink3';
+  // Konzept A (T-35): Köpfe normal geschrieben, grau, ohne Fläche
+  const TH = px + ' py-[11px] text-left text-[12px] font-medium text-ink3';
   const TD = px + ' py-3 align-middle';
   // 13 px Mono: «Fr. 99'999.95» = 110 px Text + 24 px Polster (die letzte Spalte 28 px)
   const GELD = TD + ' whitespace-nowrap text-right font-mono text-[13px] tabular-nums';
-  const geld = (r: number, farbe: string) => r > 0 ? <span className={farbe}>{formatChf(r)}</span> : <span className="text-ink3">—</span>;
+  const geld = (r: number, farbe: string) => r > 0 ? <span className={farbe}>{formatChf(r)}</span> : <span className="text-[#bdb8af]">—</span>;
   const summe = (f: (z: ProBaustelle) => number) => zeilen.reduce((s, z) => s + f(z), 0);
   return (
     <table className="mt-3 w-full table-fixed border-collapse text-[14px]">
       <thead>
-        <tr className="border-y border-line bg-[#f7f5f0]">
+        <tr className="border-b border-line">
           <th scope="col" className={TH}>Baustelle</th>
           {breit && <th scope="col" className={TH + ' w-[17%]'}>Kunde</th>}
           <th scope="col" className={TH + ' w-[84px] text-right'}>Rapporte</th>
@@ -275,16 +296,14 @@ function BaustellenTabelle({ zeilen, breit }: { zeilen: ProBaustelle[]; breit: b
             { wert: z.entwurf, farbe: 'bg-amber', label: 'Entwurf' },
           ].filter((x) => x.wert > 0);
           return (
-            <tr key={z.konto_nr} className="border-b border-line">
+            <tr key={z.konto_nr} className="border-b border-[#f1efea] last:border-0">
               <td className={TD}>
                 {/* Konto-Nr. unter dem Namen: so bleibt der ganze Platz für die Bezeichnung (E-34) */}
                 <span className="block truncate font-semibold" title={z.bezeichnung}>{z.bezeichnung}</span>
                 <span className="mt-0.5 flex min-w-0 items-center gap-3 text-[12.5px] text-ink3">
                   <span className="min-w-0 truncate"><span className="knr">{z.konto_nr}</span>{breit ? '' : ` · ${z.kunde}`}</span>
                   {breit && (
-                    <span className="flex h-1.5 w-24 shrink-0 gap-px overflow-hidden rounded-full bg-ground" role="img" aria-label={teile.map((x) => `${formatChf(x.wert)} ${x.label}`).join(', ')}>
-                      {teile.map((x) => <span key={x.label} className={x.farbe} style={{ width: `${(x.wert / t) * 100}%` }} />)}
-                    </span>
+                    <Balken teile={teile} total={t} />
                   )}
                 </span>
               </td>
@@ -299,15 +318,28 @@ function BaustellenTabelle({ zeilen, breit }: { zeilen: ProBaustelle[]; breit: b
         })}
       </tbody>
       <tfoot>
-        <tr className="bg-[#f7f5f0] font-semibold">
-          <td className={TD} colSpan={breit ? 2 : 1}>Total</td>
-          <td className={TD + ' text-right font-mono tabular-nums'}>{summe((z) => z.anzahl)}</td>
-          <td className={GELD}>{formatChf(summe((z) => z.entwurf))}</td>
-          <td className={GELD}>{formatChf(summe((z) => z.kunde_r))}</td>
-          <td className={GELD}>{formatChf(summe((z) => z.bestaetigt))}</td>
-          <td className={GELD}>{formatChf(summe((z) => z.entwurf + z.kunde_r + z.bestaetigt))}</td>
+        {/* Total-Zeile weiss, mit kräftigerer Linie darüber (Konzept A) */}
+        <tr className="border-t border-line-strong font-semibold">
+          <td className={TD + ' py-3.5'} colSpan={breit ? 2 : 1}>Total</td>
+          <td className={TD + ' py-3.5 text-right font-mono tabular-nums'}>{summe((z) => z.anzahl)}</td>
+          <td className={GELD + ' py-3.5'}>{formatChf(summe((z) => z.entwurf))}</td>
+          <td className={GELD + ' py-3.5'}>{formatChf(summe((z) => z.kunde_r))}</td>
+          <td className={GELD + ' py-3.5'}>{formatChf(summe((z) => z.bestaetigt))}</td>
+          <td className={GELD + ' py-3.5'}>{formatChf(summe((z) => z.entwurf + z.kunde_r + z.bestaetigt))}</td>
         </tr>
       </tfoot>
     </table>
+  );
+}
+
+/**
+ * Stand-Balken je Baustelle (Konzept A, T-35): fein (4 px), in Teile getrennt — bestätigt, beim Kunden, Entwurf, jeder
+ * Teil mit eigenen runden Enden und 2 px Abstand. `breit` = volle Breite (Liste unter 1280 px), sonst 96 px (Tabelle).
+ */
+function Balken({ teile, total, breit }: { teile: { wert: number; farbe: string; label: string }[]; total: number; breit?: boolean }) {
+  return (
+    <span className={'flex h-1 gap-0.5 ' + (breit ? 'w-full' : 'w-24 shrink-0')} role="img" aria-label={teile.map((x) => `${formatChf(x.wert)} ${x.label}`).join(', ')}>
+      {teile.map((x) => <span key={x.label} className={'min-w-1 rounded-full ' + x.farbe} style={{ width: `${(x.wert / total) * 100}%` }} />)}
+    </span>
   );
 }

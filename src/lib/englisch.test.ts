@@ -49,6 +49,18 @@ describe('Englische Oberfläche (nur Demo-Firma)', () => {
   it('übersetzt die Status-Pillen der Kennzahl-Karten (T-33)', () => {
     expect(['offen', 'erledigt', 'in der Frist', 'Frist!'].map(uebersetzen)).toEqual(['open', 'done', 'within deadline', 'Deadline!']);
   });
+  it('übersetzt die Kennzahl-Karten in Regierapporte und Auswertung (T-35)', () => {
+    const NBSP = String.fromCharCode(0xa0);
+    expect(['nur diese', 'alle zeigen', 'Entwürfe', 'Rückfrage', 'Regie total', 'bereit'].map(uebersetzen))
+      .toEqual(['only these', 'show all', 'Drafts', 'Query', 'Extra work total', 'ready']);
+    expect(uebersetzen('1 überfällig')).toBe('1 overdue');
+    expect(uebersetzen('2 Rückfragen')).toBe('2 queries');
+    expect(uebersetzen('im Dezember 2026')).toBe('in December 2026');
+    expect(uebersetzen("Vormonat Fr. 3'571.20")).toBe("previous month CHF 3'571.20");
+    expect(uebersetzen(`Vormonat${NBSP}Fr.${NBSP}3'571.20`)).toBe("previous month CHF 3'571.20");
+    expect(uebersetzen('5 Rapporte · bereit zum Verrechnen')).toBe('5 reports · ready to bill');
+    expect(uebersetzen('1 Rapport · noch nicht verschickt')).toBe('1 report · not sent yet');
+  });
   it('lässt Namen, Baustellen und Unbekanntes unverändert', () => {
     expect(uebersetzen('Neubau Wankdorffeld, Baufeld C')).toBeNull();
     expect(uebersetzen('Francesco Gallo')).toBeNull();

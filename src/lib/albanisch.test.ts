@@ -92,6 +92,12 @@ describe('Leitstand: Status-Pillen (T-33)', () => {
   });
 });
 
+describe('Kennzahl-Karten Regie (T-35)', () => {
+  it('bereit, Rückfrage, nur diese, alle zeigen', () => {
+    expect(['bereit', 'Rückfrage', 'nur diese', 'alle zeigen'].map(sq)).toEqual(['gati', 'Pyetje', 'vetëm këto', 'shfaq të gjitha']);
+  });
+});
+
 describe('Zusatzauftrag über mehrere Tage (T-25)', () => {
   it('Umschalter, Felder, Hinweise und «für 7.12.–11.12.»', () => {
     expect(['Ein Tag', 'Mehrere Tage', 'Erster Tag', 'Letzter Tag'].map(sq)).toEqual(['Një ditë', 'Disa ditë', 'Dita e parë', 'Dita e fundit']);
