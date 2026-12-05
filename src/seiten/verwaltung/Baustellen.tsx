@@ -319,11 +319,11 @@ export function Baustellen() {
 
       <section className="card space-y-2 p-3 lg:max-w-3xl">
         <p className="lbl mb-0">Neue Baustelle (bei Auftragsbestätigung)</p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <input value={neuNr} onChange={(e) => setNeuNr(e.target.value)} placeholder="Konto-Nr." inputMode="numeric" className="field w-28 font-mono" />
           <input value={neuPlz} onChange={(e) => setNeuPlz(e.target.value)} placeholder="PLZ" inputMode="numeric" maxLength={4} aria-label="Postleitzahl" className="field w-20 font-mono" />
-          <input value={neuBez} onChange={(e) => setNeuBez(e.target.value)} placeholder="Ort Strasse Nr." className="field" />
-          <button type="button" onClick={() => void anlegen()} disabled={legtAn} className="btn-ghost whitespace-nowrap disabled:opacity-50"><Plus size={15} strokeWidth={2.4} aria-hidden="true" /> Anlegen</button>
+          <input value={neuBez} onChange={(e) => setNeuBez(e.target.value)} placeholder="Ort Strasse Nr." className="field min-w-0 flex-1 basis-48" />
+          <button type="button" onClick={() => void anlegen()} disabled={legtAn} className="btn-ghost whitespace-nowrap disabled:opacity-50 max-sm:w-full"><Plus size={15} strokeWidth={2.4} aria-hidden="true" /> Anlegen</button>
         </div>
         {fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>}
       </section>
