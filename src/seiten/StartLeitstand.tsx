@@ -12,11 +12,11 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Moon } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { addTage, ausIso, iso, kurz, kw, montag, stunden } from '../lib/datum';
 import { zeitFreigeben, type FreigabeEintrag } from '../lib/freigabe';
-import { freigabeUnter, leitstand as leitstandRechnen, type LeitTeam, type LeitZelle, type ZellArt } from '../lib/leitstand';
+import { kennzahlKarten, leitstand as leitstandRechnen, type KartenTon, type KennzahlKarte, type LeitTeam, type LeitZelle, type ZellArt } from '../lib/leitstand';
 import type { TeamStand } from '../lib/kennzahlen';
 import type { BrauchtDich, RegieKachel, ZusatzUebersicht } from '../lib/zusatzuebersicht';
 
@@ -65,24 +65,65 @@ export function LeitKopf({ heute, rechts }: { heute: Date; rechts?: ReactNode })
   );
 }
 
-/** Eine Zelle der Zahlenleiste: Titel, grosse Zahl, Untertitel, dünner Balken, «›» oben rechts. Die ganze Zelle ist ein Link. */
-function Zahl({ zu, titel, wert, unter, balken, erste }: {
-  zu: string; titel: string; wert: ReactNode; unter: ReactNode; balken: { anteil: number; farbe: string } | null; erste?: boolean;
-}) {
+const TON_LINIE: Record<Exclude<KartenTon, null>, string> = { blau: 'before:bg-steel', bernstein: 'before:bg-amber', rot: 'before:bg-accent' };
+const TON_AKTION: Record<Exclude<KartenTon, null>, string> = { blau: 'text-steel', bernstein: 'text-amber-deep', rot: 'text-accent-deep' };
+/** Karte der Vorlage K_B: weiss, 16 px Radius, schwebt; oben bei Bedarf eine 2 px-Linie (Farbe = Ton). */
+const KARTE_KZ = 'relative row-span-4 grid min-w-0 grid-rows-subgrid gap-y-0 overflow-hidden rounded-[16px] bg-white px-4 pb-4 pt-[18px] text-left xl:px-[22px] xl:pb-[18px] xl:pt-5 ' +
+  'shadow-[0_1px_2px_rgb(17_17_19/0.04),0_8px_24px_-14px_rgb(17_17_19/0.12)] ' +
+  'before:absolute before:inset-x-0 before:top-0 before:h-[2px]';
+
+/**
+ * Eine Kennzahl-Karte (T-32, Konzept B): Label, grosse Zahl, eine Zeile Kontext (bricht um, nie abgeschnitten), unten
+ * die Handlung nur bei Handlungsbedarf. Die ganze Karte ist ein Link. Die vier Zeilen liegen im Raster der Leiste
+ * (subgrid) — so stehen die Zahlen auf einer Linie, auch wenn ein Label bei 1024 px umbricht.
+ */
+function Kennzahl({ karte: c, neuLaden }: { karte: KennzahlKarte; neuLaden: () => void }) {
+  const lang = (c.wert?.zahl.length ?? 0) > 5;
+  const inhalt = (
+    <>
+      <p className="text-[12.5px] font-medium leading-[1.35] text-ink3 xl:text-[13px]">{c.titel}</p>
+      <p className={'mb-2 mt-3.5 self-end whitespace-nowrap font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink ' + (lang ? 'text-[23px] xl:text-[28px]' : 'text-[27px] xl:text-[32px]')}>
+        {c.zustand === 'laedt' ? <span className="inline-block h-[27px] w-28 animate-pulse rounded-lg bg-surface-2 align-middle xl:h-8" aria-busy="true" />
+          : !c.wert ? '–'
+            : (
+              <>
+                {c.wert.vor && <small className="mr-1 text-[15px] font-medium tracking-normal text-ink3">{c.wert.vor}</small>}
+                {c.wert.zahl}
+                {c.wert.nach && <small className={(c.wert.nach.startsWith('.') ? '' : 'ml-1 ') + 'text-[15px] font-medium tracking-normal text-ink3'}>{c.wert.nach}</small>}
+              </>
+            )}
+      </p>
+      <p className="text-[13px] leading-[1.4] text-ink2 [overflow-wrap:anywhere]">
+        {c.kontext}
+        {c.zusatz && (
+          <>
+            {c.kontext && <span className="text-ink3"> · </span>}
+            <span className={c.zusatz.leise ? 'text-ink3' : ''}>{c.zusatz.text}</span>
+          </>
+        )}
+        {c.zustand === 'fehler' && (
+          <>
+            <span className="text-ink3"> · </span>
+            <button type="button" className="font-semibold text-steel hover:underline" onClick={neuLaden}>Erneut</button>
+          </>
+        )}
+      </p>
+      {c.aktion && c.ton ? (
+        <p className={'flex items-center gap-1.5 pt-4 text-[13px] font-semibold ' + TON_AKTION[c.ton]}>
+          {c.aktion}<ArrowRight size={14} strokeWidth={2} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+        </p>
+      ) : <span aria-hidden="true" />}
+    </>
+  );
+  const klasse = KARTE_KZ + ' ' + (c.ton ? TON_LINIE[c.ton] : 'before:hidden');
+  // Ladefehler: keine Link-Karte, damit «Erneut» ein eigener Knopf bleibt (kein Knopf im Link)
+  if (c.zustand === 'fehler') return <div className={klasse}>{inhalt}</div>;
   return (
-    <Link to={zu} className={'group relative block min-w-0 px-5 py-5 xl:px-6 transition-colors first:rounded-l-[18px] last:rounded-r-[18px] hover:bg-ground/60 ' + (erste ? '' : 'border-l border-line')}>
-      <p className={LBL + ' pr-4'}>{titel}</p>
-      <p className="mb-1 mt-2 whitespace-nowrap text-[32px] font-semibold leading-none tracking-[-0.035em] tabular-nums text-ink xl:text-[40px]">{wert}</p>
-      <div className="flex min-h-[20px] items-center gap-1.5 text-[13px] text-ink3">{unter}</div>
-      <div className="mt-3.5 h-1 overflow-hidden rounded-[3px] bg-line" aria-hidden="true">
-        {balken && <i className={'block h-full ' + balken.farbe} style={{ width: `${Math.max(0, Math.min(1, balken.anteil)) * 100}%` }} />}
-      </div>
-      <span className="absolute right-5 top-5 text-ink3 transition-transform group-hover:translate-x-0.5" aria-hidden="true">›</span>
+    <Link to={c.zu} className={'group ' + klasse + ' transition duration-150 hover:-translate-y-px hover:shadow-[0_1px_2px_rgb(17_17_19/0.05),0_14px_30px_-14px_rgb(17_17_19/0.22)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-steel'}>
+      {inhalt}
     </Link>
   );
 }
-
-const KLEIN = 'text-[18px] font-medium tracking-normal text-ink3';
 
 /** Zelle der Wochentabelle (.c der Vorlage) */
 const ZELLE: Record<ZellArt, string> = {
@@ -163,49 +204,22 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
     try { await neuLaden(); } finally { setSpeichert(null); }
   }
 
-  /* ── Zahlenleiste ── */
-  const frank = rz ? Math.floor(rz.kachel.rappen / 100) : 0;
-  const rappen = rz ? String(rz.kachel.rappen % 100).padStart(2, '0') : '00';
-  const stufenSumme = rz ? rz.zusatz.stufen.offen + rz.zusatz.stufen.beim_kunden + rz.zusatz.stufen.bestaetigt : 0;
-  const teamsNaechster = frei ? new Set(frei.einsaetze.map((e) => e.teamId)).size : 0;
-  const freigabeHinweis = !!l && l.hinweisTage > 0 && l.offenTage === k.zuPruefen;
+  /* ── Kennzahl-Karten (T-32, Konzept B) ── */
+  const karten = kennzahlKarten({
+    k, l, regie, darfFreigeben,
+    fehlend: stand ? stand.filter((t) => !t.gemeldetUm).map((t) => t.bezeichnung) : null,
+    frei: frei ? { grund: frei.grund, tag: WOCHENTAG[frei.naechster.getDay()], teams: new Set(frei.einsaetze.map((e) => e.teamId)).size } : null,
+    regieKachel: rz ? rz.kachel : null,
+    regieFehler: !!regieFehler,
+    zu: {
+      teams: '/heute', planung: '/planung',
+      freigabe: `/cockpit?woche=${k.aelterOffen > 0 ? iso(freigabeMo) : iso(montag(heute))}`,
+      ueber: `/cockpit?woche=${vorwoche}`, regie: '/regie',
+    },
+  });
   const leiste = (
-    <div className={KARTE + ' grid ' + (regie ? 'grid-cols-4' : 'grid-cols-3')}>
-      {frei ? (
-        <Zahl erste zu="/planung" titel="Teams heute" wert={<span className="text-[26px] xl:text-[30px]">Kein Einsatz</span>}
-          unter={<span className="truncate">{frei.grund} · {WOCHENTAG[frei.naechster.getDay()]}: {teamsNaechster === 0 ? 'noch nichts geplant' : `${teamsNaechster} ${teamsNaechster === 1 ? 'Team' : 'Teams'} geplant`}</span>}
-          balken={null} />
-      ) : (
-        <Zahl erste zu="/heute" titel="Teams heute"
-          wert={<>{k.teamsGemeldet}<small className={KLEIN}> / {k.teams}</small></>}
-          unter={k.teamsGemeldet === 0
-            ? <><Moon size={14} strokeWidth={1.8} aria-hidden="true" />melden am Abend</>
-            : k.teamsGemeldet >= k.teams
-              ? <span className="flex items-center gap-1.5 text-good-deep"><Check size={14} strokeWidth={2} aria-hidden="true" />alle haben gemeldet</span>
-              : 'haben gemeldet'}
-          balken={{ anteil: k.teams > 0 ? k.teamsGemeldet / k.teams : 0, farbe: 'bg-steel' }} />
-      )}
-      <Zahl zu={`/cockpit?woche=${k.aelterOffen > 0 ? iso(freigabeMo) : iso(montag(heute))}`} titel="Zur Freigabe"
-        wert={<>{k.zuPruefen}<small className={KLEIN}> {k.zuPruefen === 1 ? 'Tag' : 'Tage'}</small></>}
-        unter={<span className={freigabeHinweis ? 'text-amber-deep' : ''}>{freigabeUnter(k, l)}</span>}
-        balken={l && l.gesamtTage > 0 ? { anteil: l.freiTage / l.gesamtTage, farbe: 'bg-good' } : null} />
-      <Zahl zu={`/cockpit?woche=${vorwoche}`} titel="Überstunden Vorwoche" wert={k.ueberOffen}
-        unter={k.ueberOffen === 0
-          ? <span className="flex items-center gap-1.5 text-good-deep"><Check size={14} strokeWidth={2} aria-hidden="true" />alles erledigt</span>
-          : <span className="text-amber-deep">{k.ueberOffen === 1 ? 'Tag' : 'Tage'} — Notiz lesen</span>}
-        balken={{ anteil: 1, farbe: k.ueberOffen === 0 ? 'bg-good' : 'bg-amber' }} />
-      {regie && (
-        <Zahl zu="/regie" titel="Regie beim Kunden"
-          wert={rz
-            ? <><small className="text-[16px] font-medium tracking-normal text-ink3">Fr.&nbsp;</small>{frank.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'")}<small className={KLEIN}>.{rappen}</small></>
-            : regieFehler ? '–' : <span className="inline-block h-[32px] w-32 animate-pulse rounded-lg bg-surface-2 align-middle" />}
-          unter={!rz
-            ? (regieFehler ? 'Konnte nicht laden' : '')
-            : rz.kachel.fristAbgelaufen > 0
-              ? <span className="flex items-center gap-1.5 text-accent"><i className="inline-block h-2 w-2 rounded-full bg-accent" aria-hidden="true" />{rz.kachel.fristAbgelaufen} {rz.kachel.fristAbgelaufen === 1 ? 'Frist' : 'Fristen'} abgelaufen</span>
-              : `${rz.kachel.anzahl} ${rz.kachel.anzahl === 1 ? 'Rapport' : 'Rapporte'} beim Kunden`}
-          balken={rz && stufenSumme > 0 ? { anteil: rz.zusatz.stufen.beim_kunden / stufenSumme, farbe: 'bg-steel' } : null} />
-      )}
+    <div className={'grid grid-rows-[auto_auto_auto_auto] gap-3 xl:gap-4 ' + (karten.length === 4 ? 'grid-cols-4' : 'grid-cols-3')}>
+      {karten.map((c) => <Kennzahl key={c.id} karte={c} neuLaden={() => void neuLaden()} />)}
     </div>
   );
 

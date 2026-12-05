@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ausIso } from './datum';
 import { hinweisKontext, ohneHinweis, teamTage, zeitFreigeben, zellStatus, type FreigabeEintrag } from './freigabe';
-import { freigabeUnter, leitstand, zellArt, type LeitTeam } from './leitstand';
+import { franken, freigabeUnter, kennzahlKarten, leitstand, nochNicht, zellArt, type KartenEingabe, type LeitTeam } from './leitstand';
 
 const MO = '2026-11-30';
 const HEUTE = '2026-12-04'; // Freitag
@@ -186,5 +186,100 @@ describe('zeitFreigeben', () => {
     const rpc = vi.fn();
     expect(await zeitFreigeben({ rpc } as unknown as Parameters<typeof zeitFreigeben>[0], [{ id: 'a', status: 'freigegeben' }], 'u1')).toBeNull();
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('Kennzahl-Karten (T-32, Konzept B)', () => {
+  const ZU = { teams: '/heute', planung: '/planung', freigabe: '/cockpit?woche=2026-11-30', ueber: '/cockpit?woche=2026-11-23', regie: '/regie' };
+  const werktag: KartenEingabe = {
+    k: { teamsGemeldet: 4, teams: 5, zuPruefen: 6, aelterOffen: 0, wocheMeldungen: 18, ueberOffen: 2 },
+    l: { offenTage: 6, hinweisTage: 2 },
+    fehlend: ['Team 3'],
+    frei: null,
+    regie: true,
+    regieKachel: { rappen: 421260, anzahl: 3, fristAbgelaufen: 1 },
+    regieFehler: false,
+    darfFreigeben: true,
+    zu: ZU,
+  };
+  const ruhig: KartenEingabe = {
+    ...werktag,
+    k: { teamsGemeldet: 0, teams: 5, zuPruefen: 0, aelterOffen: 0, wocheMeldungen: 24, ueberOffen: 0 },
+    l: { offenTage: 0, hinweisTage: 0 },
+    fehlend: null,
+    frei: { grund: 'Wochenende', tag: 'Montag', teams: 3 },
+    regieKachel: { rappen: 183515, anzahl: 2, fristAbgelaufen: 0 },
+  };
+
+  it('Werktag wie K_B: Texte, Zahlen, Farben, Handlungen', () => {
+    const [t, f, u, r] = kennzahlKarten(werktag);
+    expect(t).toMatchObject({ titel: 'Teams heute', wert: { zahl: '4', nach: 'von 5' }, kontext: 'gemeldet', zusatz: { text: 'Team 3 noch nicht', leise: true }, ton: 'blau', aktion: null, zu: '/heute' });
+    expect(f).toMatchObject({ titel: 'Zur Freigabe', wert: { zahl: '6', nach: 'Tage' }, kontext: '2 mit Überstunden', ton: 'bernstein', aktion: 'Freigeben' });
+    expect(u).toMatchObject({ titel: 'Überstunden Vorwoche', wert: { zahl: '2', nach: 'Tage' }, kontext: 'mit Notiz, noch offen', ton: 'bernstein', aktion: 'Notiz lesen' });
+    expect(r).toMatchObject({ titel: 'Regie beim Kunden', wert: { vor: 'Fr.', zahl: "4'212", nach: '.60' }, kontext: '3 Rapporte', zusatz: { text: '1 Frist abgelaufen', leise: false }, ton: 'rot', aktion: 'Kunde nachfragen' });
+  });
+
+  it('ruhig (Wochenende): «Nächster Einsatz», keine Farbe ausser Blau, keine Handlung', () => {
+    const k = kennzahlKarten(ruhig);
+    expect(k[0]).toMatchObject({ titel: 'Nächster Einsatz', wert: { zahl: '3', nach: 'Teams' }, kontext: 'Montag geplant', zusatz: { text: 'heute Wochenende', leise: true }, ton: 'blau', zu: '/planung' });
+    expect(k.slice(1).map((c) => c.ton)).toEqual([null, null, null]);
+    expect(k.map((c) => c.aktion)).toEqual([null, null, null, null]);
+    expect(k.map((c) => c.kontext)).toEqual(['Montag geplant', 'alles freigegeben', 'alles erledigt', '2 Rapporte, alle in der Frist']);
+  });
+
+  it('freier Tag ohne Planung: «–» und «noch nichts geplant»; ein Team in der Einzahl', () => {
+    expect(kennzahlKarten({ ...ruhig, frei: { grund: 'Wochenende', tag: 'Montag', teams: 0 } })[0]).toMatchObject({ wert: null, kontext: 'Montag noch nichts geplant' });
+    expect(kennzahlKarten({ ...ruhig, frei: { grund: 'Weihnachten', tag: 'Montag', teams: 1 } })[0]).toMatchObject({ wert: { zahl: '1', nach: 'Team' }, zusatz: { text: 'heute Weihnachten' } });
+  });
+
+  it('Teams heute: alle, keiner, mehrere fehlen', () => {
+    const k = (g: number, fehlend: string[] | null) => kennzahlKarten({ ...werktag, k: { ...werktag.k, teamsGemeldet: g }, fehlend })[0];
+    expect(k(5, [])).toMatchObject({ kontext: 'alle haben gemeldet', zusatz: null, ton: 'blau' });
+    expect(k(0, ['Team 1', 'Team 2', 'Team 3', 'Team 4', 'Team 5'])).toMatchObject({ kontext: 'melden am Abend', zusatz: null });
+    expect(k(3, ['Team 3', 'Team 5']).zusatz?.text).toBe('Team 3, 5 noch nicht');
+    expect(k(2, ['Team 1', 'Team 3', 'Team 5']).zusatz?.text).toBe('3 noch nicht');
+    expect(k(3, null).zusatz?.text).toBe('2 noch nicht');
+  });
+
+  it('nochNicht kürzt sinnvoll', () => {
+    expect(nochNicht(['Team Nord'], 1)).toBe('Team Nord noch nicht');
+    expect(nochNicht(['Team 10', 'Team 2'], 2)).toBe('Team 10, 2 noch nicht');
+    expect(nochNicht(['Team Nord', 'Team 2 alt'], 2)).toBe('2 noch nicht');
+    expect(nochNicht([], 1)).toBe('1 noch nicht');
+  });
+
+  it('ohne Regie nur drei Karten', () => {
+    expect(kennzahlKarten({ ...werktag, regie: false }).map((c) => c.id)).toEqual(['teams', 'freigabe', 'ueber']);
+  });
+
+  it('Regie: lädt, Ladefehler (ohne Farbe), Einzahl, keine beim Kunden', () => {
+    const r = (x: Partial<KartenEingabe>) => kennzahlKarten({ ...werktag, ...x })[3];
+    expect(r({ regieKachel: null })).toMatchObject({ zustand: 'laedt', wert: null, ton: null, aktion: null });
+    expect(r({ regieKachel: null, regieFehler: true })).toMatchObject({ zustand: 'fehler', wert: null, kontext: 'Konnte nicht laden', ton: null });
+    expect(r({ regieKachel: { rappen: 61240, anzahl: 1, fristAbgelaufen: 0 } })).toMatchObject({ kontext: '1 Rapport, in der Frist', ton: null });
+    expect(r({ regieKachel: { rappen: 0, anzahl: 0, fristAbgelaufen: 0 } })).toMatchObject({ wert: { zahl: '0', nach: '.00' }, kontext: 'keine Rapporte beim Kunden' });
+    expect(r({ regieKachel: { rappen: 300000, anzahl: 4, fristAbgelaufen: 2 } }).zusatz?.text).toBe('2 Fristen abgelaufen');
+    // Ein alter Stand bleibt bei einem Fehler stehen
+    expect(r({ regieFehler: true }).zustand).toBe('ok');
+  });
+
+  it('Zur Freigabe: offen ohne Hinweis ist Handlungsbedarf; ohne Recht keine Handlung; ein Tag', () => {
+    const f = (x: Partial<KartenEingabe>) => kennzahlKarten({ ...werktag, ...x })[1];
+    expect(f({ k: { ...werktag.k, zuPruefen: 15 }, l: { offenTage: 15, hinweisTage: 0 } })).toMatchObject({ kontext: 'alle ohne Hinweis', ton: 'bernstein', aktion: 'Freigeben' });
+    expect(f({ darfFreigeben: false })).toMatchObject({ ton: 'bernstein', aktion: null });
+    expect(f({ k: { ...werktag.k, zuPruefen: 1 }, l: { offenTage: 1, hinweisTage: 0 } })).toMatchObject({ wert: { zahl: '1', nach: 'Tag' }, kontext: 'ohne Hinweis' });
+    expect(f({ k: { ...werktag.k, zuPruefen: 0, wocheMeldungen: 0 } })).toMatchObject({ kontext: 'noch keine Meldungen', ton: null, aktion: null });
+  });
+
+  it('Überstunden Vorwoche: ein Tag, nichts offen', () => {
+    const u = (n: number) => kennzahlKarten({ ...werktag, k: { ...werktag.k, ueberOffen: n } })[2];
+    expect(u(1)).toMatchObject({ wert: { zahl: '1', nach: 'Tag' }, ton: 'bernstein' });
+    expect(u(0)).toMatchObject({ kontext: 'alles erledigt', ton: null, aktion: null });
+  });
+
+  it('franken mit Hochkomma', () => {
+    expect(franken(421260)).toEqual({ franken: "4'212", rappen: '60' });
+    expect(franken(9999995)).toEqual({ franken: "99'999", rappen: '95' });
+    expect(franken(5)).toEqual({ franken: '0', rappen: '05' });
   });
 });

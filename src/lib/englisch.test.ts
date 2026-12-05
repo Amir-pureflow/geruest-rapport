@@ -24,6 +24,20 @@ describe('Englische Oberfläche (nur Demo-Firma)', () => {
     expect(uebersetzen('Rückfrage · 4.12.')).toBe('Query · 4.12.');
     expect(uebersetzen('Rückfragen · 2')).toBe('Queries · 2');
   });
+  it('übersetzt die Kennzahl-Karten des Leitstands (T-32)', () => {
+    expect(uebersetzen('Zur Freigabe')).toBe('To approve');
+    expect(uebersetzen('von 5')).toBe('of 5');
+    expect(uebersetzen('Team 3 noch nicht')).toBe('Team 3 not yet');
+    expect(uebersetzen('Team 3, 5 noch nicht')).toBe('Team 3, 5 not yet');
+    expect(uebersetzen('2 noch nicht')).toBe('2 not yet');
+    expect(uebersetzen('2 mit Überstunden')).toBe('2 with overtime');
+    expect(uebersetzen('Montag geplant')).toBe('Monday planned');
+    expect(uebersetzen('Montag noch nichts geplant')).toBe('Monday nothing planned yet');
+    expect(uebersetzen('1 Frist abgelaufen')).toBe('1 deadline passed');
+    expect(uebersetzen('3 Rapporte')).toBe('3 reports');
+    expect(uebersetzen('2 Rapporte, alle in der Frist')).toBe('2 reports, all within the deadline');
+    expect(uebersetzen('Kunde nachfragen')).toBe('Follow up with the client');
+  });
   it('lässt Namen, Baustellen und Unbekanntes unverändert', () => {
     expect(uebersetzen('Neubau Wankdorffeld, Baufeld C')).toBeNull();
     expect(uebersetzen('Francesco Gallo')).toBeNull();

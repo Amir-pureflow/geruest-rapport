@@ -124,3 +124,134 @@ export function freigabeUnter(k: { zuPruefen: number; aelterOffen: number; woche
   if (k.aelterOffen > 0) return k.aelterOffen === k.zuPruefen ? 'aus der Vorwoche' : `${k.aelterOffen} aus der Vorwoche`;
   return k.zuPruefen === 1 ? 'wartet auf dich' : 'warten auf dich';
 }
+
+/* ── Kennzahl-Karten oben (T-32, Konzept B «Getrennte schwebende Karten», Amir 05.12.2026) ── */
+
+/**
+ * Farbe der feinen Linie oben an der Karte. Blau trägt «Teams heute» immer (Amir: die Karte gehört zum Tag, nicht zu
+ * einer Aufgabe — Blau ist die Farbe der App, kein Alarm). Bernstein und Rot nur bei Handlungsbedarf, dann steht unten
+ * auch die Handlung. Ruhig ist ausser dem Blau keine Farbe da.
+ */
+export type KartenTon = 'blau' | 'bernstein' | 'rot' | null;
+
+export interface KennzahlKarte {
+  id: 'teams' | 'freigabe' | 'ueber' | 'regie';
+  titel: string;
+  /** null = «–» (keine Zahl, z. B. Regie konnte nicht laden oder nichts geplant) */
+  wert: { vor?: string; zahl: string; nach?: string } | null;
+  /** Eine Zeile Kontext — darf umbrechen, wird nie abgeschnitten */
+  kontext: string;
+  /** Zweiter Teil nach « · »; `leise` = grau */
+  zusatz: { text: string; leise: boolean } | null;
+  ton: KartenTon;
+  /** Handlung unten («Freigeben»), nur bei Handlungsbedarf */
+  aktion: string | null;
+  zu: string;
+  zustand: 'ok' | 'laedt' | 'fehler';
+}
+
+export interface KartenEingabe {
+  k: { teamsGemeldet: number; teams: number; zuPruefen: number; aelterOffen: number; wocheMeldungen: number; ueberOffen: number };
+  l: Pick<Leitstand, 'offenTage' | 'hinweisTage'> | null;
+  /** Namen der aktiven Teams ohne Meldung heute; null = noch nicht geladen */
+  fehlend: string[] | null;
+  /** Wochenende/Feiertag ohne Meldung: Grund, Wochentag des nächsten Arbeitstags («Montag»), dort geplante Teams */
+  frei: { grund: string; tag: string; teams: number } | null;
+  regie: boolean;
+  regieKachel: { rappen: number; anzahl: number; fristAbgelaufen: number } | null;
+  regieFehler: boolean;
+  darfFreigeben: boolean;
+  zu: { teams: string; planung: string; freigabe: string; ueber: string; regie: string };
+}
+
+const tage = (n: number) => (n === 1 ? 'Tag' : 'Tage');
+
+/** Frankenbetrag mit Hochkomma: 421260 → { franken: "4'212", rappen: "60" } */
+export function franken(rappen: number): { franken: string; rappen: string } {
+  const fr = Math.floor(Math.abs(rappen) / 100);
+  return { franken: String(fr).replace(/\B(?=(\d{3})+(?!\d))/g, "'"), rappen: String(Math.abs(rappen) % 100).padStart(2, '0') };
+}
+
+/**
+ * Wer heute noch nicht gemeldet hat, kurz: «Team 3 noch nicht», «Team 3, 5 noch nicht», sonst «3 noch nicht».
+ * `anzahl` gilt, wenn die Namen fehlen (noch nicht geladen) oder nicht zur Zahl passen.
+ */
+export function nochNicht(fehlend: string[] | null, anzahl: number): string {
+  const namen = fehlend && fehlend.length > 0 ? fehlend : null;
+  if (namen && namen.length === 1) return `${namen[0]} noch nicht`;
+  if (namen && namen.length === 2) {
+    const nr = namen.map((n) => /^Team (\S+)$/.exec(n)?.[1]);
+    if (nr.every(Boolean)) return `Team ${nr[0]}, ${nr[1]} noch nicht`;
+  }
+  return `${namen ? namen.length : anzahl} noch nicht`;
+}
+
+/** Die drei oder vier Karten (ohne Regie drei). Reine Funktion — Texte und Zustände sind getestet. */
+export function kennzahlKarten(e: KartenEingabe): KennzahlKarte[] {
+  const { k } = e;
+  const karten: KennzahlKarte[] = [];
+
+  if (e.frei) {
+    const n = e.frei.teams;
+    karten.push({
+      id: 'teams', titel: 'Nächster Einsatz',
+      wert: n > 0 ? { zahl: String(n), nach: n === 1 ? 'Team' : 'Teams' } : null,
+      kontext: n > 0 ? `${e.frei.tag} geplant` : `${e.frei.tag} noch nichts geplant`,
+      zusatz: { text: `heute ${e.frei.grund}`, leise: true },
+      ton: 'blau', aktion: null, zu: e.zu.planung, zustand: 'ok',
+    });
+  } else {
+    const g = k.teamsGemeldet, n = k.teams;
+    karten.push({
+      id: 'teams', titel: 'Teams heute',
+      wert: { zahl: String(g), nach: `von ${n}` },
+      kontext: g === 0 ? 'melden am Abend' : g >= n ? 'alle haben gemeldet' : 'gemeldet',
+      zusatz: g > 0 && g < n ? { text: nochNicht(e.fehlend, n - g), leise: true } : null,
+      ton: 'blau', aktion: null, zu: e.zu.teams, zustand: 'ok',
+    });
+  }
+
+  // Offene Tage sind Handlungsbedarf — die Freigabe ist die tägliche Arbeit des Bauführers, auch ohne Hinweis
+  karten.push({
+    id: 'freigabe', titel: 'Zur Freigabe',
+    wert: { zahl: String(k.zuPruefen), nach: tage(k.zuPruefen) },
+    kontext: freigabeUnter(k, e.l), zusatz: null,
+    ton: k.zuPruefen > 0 ? 'bernstein' : null,
+    aktion: k.zuPruefen > 0 && e.darfFreigeben ? 'Freigeben' : null,
+    zu: e.zu.freigabe, zustand: 'ok',
+  });
+
+  karten.push({
+    id: 'ueber', titel: 'Überstunden Vorwoche',
+    wert: { zahl: String(k.ueberOffen), nach: tage(k.ueberOffen) },
+    kontext: k.ueberOffen > 0 ? 'mit Notiz, noch offen' : 'alles erledigt', zusatz: null,
+    ton: k.ueberOffen > 0 ? 'bernstein' : null,
+    aktion: k.ueberOffen > 0 ? 'Notiz lesen' : null,
+    zu: e.zu.ueber, zustand: 'ok',
+  });
+
+  if (e.regie) {
+    const r = e.regieKachel;
+    if (!r) {
+      karten.push({
+        id: 'regie', titel: 'Regie beim Kunden', wert: null,
+        kontext: e.regieFehler ? 'Konnte nicht laden' : '', zusatz: null,
+        ton: null, aktion: null, zu: e.zu.regie, zustand: e.regieFehler ? 'fehler' : 'laedt',
+      });
+    } else {
+      const b = franken(r.rappen);
+      const rap = r.anzahl === 0 ? 'keine Rapporte beim Kunden' : `${r.anzahl} ${r.anzahl === 1 ? 'Rapport' : 'Rapporte'}`;
+      const frist = r.fristAbgelaufen;
+      karten.push({
+        id: 'regie', titel: 'Regie beim Kunden',
+        wert: { vor: 'Fr.', zahl: b.franken, nach: `.${b.rappen}` },
+        kontext: frist > 0 || r.anzahl === 0 ? rap : r.anzahl === 1 ? '1 Rapport, in der Frist' : `${rap}, alle in der Frist`,
+        zusatz: frist > 0 ? { text: `${frist} ${frist === 1 ? 'Frist' : 'Fristen'} abgelaufen`, leise: false } : null,
+        ton: frist > 0 ? 'rot' : null,
+        aktion: frist > 0 ? 'Kunde nachfragen' : null,
+        zu: e.zu.regie, zustand: 'ok',
+      });
+    }
+  }
+  return karten;
+}
