@@ -32,6 +32,8 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'alles erledigt': 'all done', 'Konnte nicht laden': "Couldn't load", 'Erneut': 'Retry', 'Freigeben': 'Approve',
   'Notiz lesen': 'Read the note', 'Kunde nachfragen': 'Follow up with the client', 'keine Rapporte beim Kunden': 'no reports with the client',
   '1 Rapport, in der Frist': '1 report, within the deadline', 'heute Wochenende': 'weekend today',
+  // Status-Pillen der Kennzahl-Karten (T-33); «offen»/«erledigt» stehen schon oben bzw. unten
+  'in der Frist': 'within deadline', 'Frist!': 'Deadline!',
   // ── Leitstand: Wochentabelle (T-32) ──
   'Keine Tage ohne Hinweis': 'No days without a flag', 'alles frei': 'all approved', 'wartet auf Freigabe': 'waiting for approval',
   'meldet am Abend': 'reports in the evening', 'noch nicht': 'not yet', 'kein Einsatz': 'no assignment',

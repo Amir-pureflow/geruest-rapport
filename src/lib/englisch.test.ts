@@ -46,6 +46,9 @@ describe('Englische Oberfläche (nur Demo-Firma)', () => {
     expect(uebersetzen('Woche 49 · Stunden je Team')).toBe('Week 49 · hours per team');
     expect(uebersetzen('· Stunden je Team')).toBe('· hours per team');
   });
+  it('übersetzt die Status-Pillen der Kennzahl-Karten (T-33)', () => {
+    expect(['offen', 'erledigt', 'in der Frist', 'Frist!'].map(uebersetzen)).toEqual(['open', 'done', 'within deadline', 'Deadline!']);
+  });
   it('lässt Namen, Baustellen und Unbekanntes unverändert', () => {
     expect(uebersetzen('Neubau Wankdorffeld, Baufeld C')).toBeNull();
     expect(uebersetzen('Francesco Gallo')).toBeNull();
