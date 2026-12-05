@@ -246,12 +246,11 @@ export function WochenTeams({
               <p className="mt-1 text-[14px] text-ink3">{unter}</p>
             </div>
             {/* Kein «x freigeben»-Knopf mehr (Amir 16.11.2026) — freigegeben wird in der Wochenübersicht */}
-            <p className="text-right">
-              <span className="block font-display text-[22px] font-semibold leading-tight tabular-nums text-ink">{frei}/{gesamt}</span>
-              <span className="block text-[12px] text-ink3">freigegeben</span>
-            </p>
           </div>
-          <div className="mt-3"><FreiBalken frei={frei} gesamt={gesamt} dick /></div>
+          <div className="mt-3 flex items-center gap-3">
+            <span className="min-w-0 flex-1"><FreiBalken frei={frei} gesamt={gesamt} dick /></span>
+            <span className="shrink-0 text-[13px] text-ink3"><b className="font-semibold tabular-nums text-ink">{frei}/{gesamt}</b> freigegeben</span>
+          </div>
 
           {/* Je Tag eine Zeile: Kürzel, Balken, «frei/gesamt» — die ganze Zeile führt zum Tag in der Wochenübersicht */}
           <ul className="mt-4 divide-y divide-line border-t border-line">
