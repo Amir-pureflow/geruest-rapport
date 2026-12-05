@@ -147,12 +147,23 @@ export const WOERTER = new Map<string, string>(Object.entries({
   // Posteingang (24.10.2026) — die Zeilen der Einträge bleiben deutsch, nur der Rahmen
   'Posteingang': 'Inbox', 'Alle gelesen': 'Mark all read', 'Neu': 'New', 'Früher': 'Earlier', 'Nichts Neues': 'Nothing new',
   'Einträge der letzten 30 Tage.': 'Entries from the last 30 days.',
+  // Material / Lager (T-29): Kopf, Board, Tagesplan
+  'Lager': 'Warehouse', 'Material': 'Material', 'Materiallisten': 'Material lists', 'Keine offenen Listen': 'No open lists', 'offen ·': 'open ·', 'Positionen bereit': 'items ready', 'bereit': 'ready', 'Überfällig': 'Overdue', 'Alles bereit': 'All ready', 'Wieder öffnen': 'Reopen', 'Per Mail': 'By email', 'Per WhatsApp': 'Via WhatsApp', 'Teilen': 'Share', 'Andere App …': 'Other app …', 'wartet': 'waiting', 'Lädt …': 'Loading …', 'Stand': 'Status', 'Überfällig — dieser Tag ist vorbei.': 'Overdue — this day has passed.', 'Für heute ist nichts bestellt.': 'Nothing ordered for today.', 'An diesem Tag ist nichts bestellt.': 'Nothing ordered for this day.', 'Keine offenen Listen. Neue erscheinen hier, sobald ein Team bestellt.': 'No open lists. New ones appear here as soon as a team orders.', 'In den letzten zwei Wochen nichts erledigt.': 'Nothing done in the last two weeks.', 'Ohne Netz — gezeigt wird der letzte Stand.': 'No signal — showing the last known state.', 'Die Materialliste ist für eure Firma nicht eingeschaltet. Bitte im Büro melden.': 'The material list is not switched on for your company. Please contact the office.', 'Material bestellen': 'Order material', 'Was ihr vom Lager braucht — für heute oder den nächsten Arbeitstag.': 'What you need from the warehouse — for today or the next working day.', 'Noch keine Liste für heute oder morgen.': 'No list for today or tomorrow yet.', 'Ändern': 'Change', 'Zurückziehen': 'Withdraw', 'Abgehakte Listen lassen sich nicht mehr ändern — für Nachschub eine neue Liste.': 'Checked lists can no longer be changed — for more, make a new list.',
   // Sprachnotiz-Text im Video (die App übersetzt ins Deutsche; die Demo zeigt ihn auf Englisch)
   'Wir haben das Gerüst auf die Nordseite versetzt. Etwa eine Stunde mehr.': 'We moved the scaffold to the north side. About one hour more.',
 }));
 
 /** Muster für Texte mit Zahlen, Daten und Namen — der erste Treffer gilt. */
 export const MUSTER: [RegExp, string | ((...m: string[]) => string)][] = [
+  // Material / Lager (T-29)
+  [/^· (?:(Mo|Di|Mi|Do|Fr|Sa|So) )?(\d{1,2}:\d{2})$/, (_, t, z) => `· ${t ? `${TAGE[t]} ` : ''}${z}`],
+  [/^(\d+) Listen?$/, (_, n) => `${n} list${n === '1' ? '' : 's'}`],
+  [/^· (\d+) überfällig$/, '· $1 overdue'],
+  [/^Alles bereit · (.+)$/, 'All ready · $1'],
+  [/^Erledigt (?:(Mo|Di|Mi|Do|Fr|Sa|So) )?(\d{1,2}:\d{2})$/, (_, t, z) => `Done ${t ? `${TAGE[t]} ` : ''}${z}`],
+  [/^· bestellt (?:(Mo|Di|Mi|Do|Fr|Sa|So) )?(\d{1,2}:\d{2})$/, (_, t, z) => `· ordered ${t ? `${TAGE[t]} ` : ''}${z}`],
+  [/^(Mo|Di|Mi|Do|Fr|Sa|So) (\d{1,2}:\d{2})$/, (_, t, z) => `${TAGE[t]} ${z}`],
+  [/^für (Mo|Di|Mi|Do|Fr|Sa|So) (\d{1,2}\.\d{1,2}\.)$/, (_, t, d) => `for ${TAGE[t]} ${d}`],
   [/^(Mo|Di|Mi|Do|Fr|Sa|So) (\d{1,2}\.\d{1,2}\.(?:\d{4})?)$/, (_, t, d) => `${TAGE[t]} ${d}`],
   [/^(Mo|Di|Mi|Do|Fr|Sa|So) (\d{1,2})\. (Jan|Feb|Mär|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez)\.?$/, (_, t, d, m) => `${TAGE[t]} ${d} ${MONATE[m]}`],
   [/^(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag)(.*)$/, (_, t, r) => `${TAGE_LANG[t]}${r.replace(' (morgen)', ' (tomorrow)')}`],

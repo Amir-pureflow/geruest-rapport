@@ -102,6 +102,110 @@ export function tagWort(isoTag: string, heute: Date): string {
   return tagKurz(isoTag);
 }
 
+/**
+ * Überschrift eines Tages in zwei Teilen, ohne Doppel (T-29 — vorher stand «Mo 7.12. Mo 7.12.», weil `tagWort` für
+ * fremde Tage schon das Kurzdatum liefert): «Heute» + «Mo 7.12.», «Morgen» + «Di 8.12.», sonst «Mittwoch» + «9.12.».
+ */
+export function tagTitel(isoTag: string, heute: Date): { wort: string; datum: string } {
+  const w = tagWort(isoTag, heute);
+  if (w === 'Heute' || w === 'Morgen' || w === 'Gestern') return { wort: w, datum: tagKurz(isoTag) };
+  const d = ausIso(isoTag);
+  return { wort: WT_LANG[d.getDay()], datum: `${d.getDate()}.${d.getMonth() + 1}.` };
+}
+
+/** Bestellzeit einer Liste: heute bestellt «06:12», sonst mit Wochentag «Fr 15:31». Eine Abholzeit gibt es nicht. */
+export function bestellZeit(erstelltAm: string | null | undefined, heute: Date): string {
+  if (!erstelltAm) return '';
+  const d = new Date(erstelltAm);
+  if (Number.isNaN(d.getTime())) return '';
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return iso(d) === iso(heute) ? hm : `${WT[d.getDay()]} ${hm}`;
+}
+
+// ── Lager: Board (PC) und Tagesplan (Handy) ──────────────────────────────────────────────────
+
+/** Nach Bestellzeit, bei gleicher Zeit nach Konto-Nr. — so arbeitet das Lager von oben nach unten. */
+function nachEingang(a: Materialliste, b: Materialliste): number {
+  return (a.erstellt_am ?? '').localeCompare(b.erstellt_am ?? '')
+    || (a.baustelle?.konto_nr ?? '').localeCompare(b.baustelle?.konto_nr ?? '', 'de', { numeric: true });
+}
+
+function summe(listen: Materialliste[]): { erledigt: number; total: number } {
+  return listen.reduce((s, l) => { const f = fortschritt(l); return { erledigt: s.erledigt + f.erledigt, total: s.total + f.total }; }, { erledigt: 0, total: 0 });
+}
+
+export interface BoardSpalte {
+  /** «ueberfaellig» oder der ISO-Tag */
+  schluessel: string;
+  ueberfaellig: boolean;
+  /** Alle Tage der Spalte (die Überfällig-Spalte kann mehrere haben), aufsteigend */
+  tage: string[];
+  listen: Materialliste[];
+  erledigt: number;
+  total: number;
+}
+
+/**
+ * Spalten des Kommissionier-Boards (T-29, Konzept A). Offen: zuerst «Überfällig» (alle offenen Listen vor heute in
+ * einer Spalte, nur wenn es welche gibt), dann jeder Tag ab heute aufsteigend. Erledigt: je Tag, neuester zuerst, ohne
+ * Überfällig. In der Spalte nach Bestellzeit.
+ */
+export function boardSpalten(listen: Materialliste[], heute: Date, reiter: 'offen' | 'erledigt'): BoardSpalte[] {
+  const h = iso(heute);
+  const spalte = (schluessel: string, ueberfaellig: boolean, ls: Materialliste[]): BoardSpalte => {
+    const sortiert = [...ls].sort((a, b) => (ueberfaellig ? a.tag.localeCompare(b.tag) : 0) || nachEingang(a, b));
+    return { schluessel, ueberfaellig, tage: [...new Set(sortiert.map((l) => l.tag))].sort(), listen: sortiert, ...summe(sortiert) };
+  };
+  const tage = new Map<string, Materialliste[]>();
+  const alt: Materialliste[] = [];
+  for (const l of listen) {
+    if (reiter === 'offen' && l.tag < h) { alt.push(l); continue; }
+    tage.set(l.tag, [...(tage.get(l.tag) ?? []), l]);
+  }
+  const reihe = [...tage.keys()].sort((a, b) => (reiter === 'offen' ? a.localeCompare(b) : b.localeCompare(a)));
+  return [...(alt.length > 0 ? [spalte('ueberfaellig', true, alt)] : []), ...reihe.map((t) => spalte(t, false, tage.get(t)!))];
+}
+
+/** Kopf der Lagerseite: «6 Listen offen · 7 von 28 Positionen bereit · 1 überfällig». Zählt nur offene Listen. */
+export function zusammenfassung(listen: Materialliste[], heute: Date): { listen: number; erledigt: number; total: number; ueberfaellig: number } {
+  const offen = listen.filter((l) => !l.erledigt_am);
+  const h = iso(heute);
+  return { listen: offen.length, ...summe(offen), ueberfaellig: offen.filter((l) => l.tag < h).length };
+}
+
+export interface HandyTag { tag: string; anzahl: number; ueberfaellig: boolean }
+
+/**
+ * Tageskärtchen am Handy (T-29, Konzept C): jeder Tag mit Listen, immer zeitlich aufsteigend (die Blätter-Pfeile laufen
+ * so, wie man liest: ‹ früher, › später). Im Reiter «Offen» ist heute immer dabei (auch ohne Liste — dort steht dann
+ * «nichts bestellt»), offene Tage vor heute als überfällig.
+ */
+export function handyTage(listen: Materialliste[], heute: Date, reiter: 'offen' | 'erledigt'): HandyTag[] {
+  const h = iso(heute);
+  const n = new Map<string, number>();
+  for (const l of listen) n.set(l.tag, (n.get(l.tag) ?? 0) + 1);
+  if (reiter === 'offen' && !n.has(h)) n.set(h, 0);
+  return [...n.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([tag, anzahl]) => ({ tag, anzahl, ueberfaellig: reiter === 'offen' && tag < h }));
+}
+
+/**
+ * Starttag am Handy. «Offen»: heute, sonst der nächste Tag danach, sonst der erste. «Erledigt»: der neueste Tag.
+ */
+export function handyStartTag(tage: HandyTag[], heute: Date, reiter: 'offen' | 'erledigt' = 'offen'): string | null {
+  if (reiter === 'erledigt') return tage[tage.length - 1]?.tag ?? null;
+  const h = iso(heute);
+  return tage.find((t) => t.tag === h)?.tag ?? tage.find((t) => t.tag > h)?.tag ?? tage[0]?.tag ?? null;
+}
+
+/** Blättern: der Tag davor (−1) bzw. danach (+1) unter den Kärtchen; null = am Ende, der Pfeil ist gesperrt. */
+export function blaetternZiel(tage: HandyTag[], tag: string | null, richtung: -1 | 1): string | null {
+  const i = tage.findIndex((t) => t.tag === tag);
+  if (i < 0) return null;
+  return tage[i + richtung]?.tag ?? null;
+}
+
 // ── Positionen ───────────────────────────────────────────────────────────────────────────────
 
 /** Leerraum zusammenfassen, Länge begrenzen. */

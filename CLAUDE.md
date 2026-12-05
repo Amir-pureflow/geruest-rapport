@@ -359,6 +359,13 @@ Nur mit `funk_material` (0061); ohne Schalter ändert sich nichts. Demo-Firma: �
   sich selbst). Schalter aus → `material_erlaubt()` sperrt Anlegen, Abhaken, Favoriten und Lager-Konten (ausser Demo).
   `konto_anlegen`/`konto_rolle` kennen `lager`. Läuft 0063 nach 0064 ein, 0064 nochmals einspielen (Regel auf `nachtrag`).
 
+- **Darstellung (T-29, 05.12.2026, Amir):** Lager/Büro am PC (ab lg) «Kommissionier-Board» (Konzept A): Kopf mit
+  Zusammenfassung (`zusammenfassung`), je Tag eine Spalte (`boardSpalten`; «Überfällig» nur wenn nötig, bernstein),
+  mehr als drei Spalten waagrecht mit Pfeil. Handy/iPad «Tagesplan/Lieferschein» (Konzept C): Tag blättern + Kärtchen
+  (`handyTage`), je Baustelle ein Blatt, grosse Abhak-Zeilen, «Alles bereit · Team N» klebt unten. Beide und der
+  Chefmonteur zeigen jede Bestellung gleich (`Packliste`/`Zeilen`). Tagesüberschrift über `tagTitel` (nie doppelt),
+  Zeit = Bestellzeit (`bestellZeit`) — eine Abholzeit gibt es nicht. Shell-Prop `board` macht auch den Lageristen am PC breit.
+
 ## Kundenlink mit Unterschrift (T-8, 0062, 03.12.2026)
 
 Der Geschäftsführer einer neuen Gerüstbaufirma will eine echte Unterschrift im Regierapport statt eines Klicks.

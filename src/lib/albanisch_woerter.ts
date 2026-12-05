@@ -399,6 +399,8 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Die Materialliste ist für eure Firma nicht eingeschaltet.': 'Lista e materialit nuk është e aktivizuar për firmën tuaj.',
   'Keine Verbindung zum Server — die Liste bleibt auf dem Gerät und geht automatisch raus.': 'Nuk ka lidhje me serverin — lista mbetet në pajisje dhe dërgohet automatikisht.',
   'offen': 'të hapura',
+  // T-29: Kopf, Board und Tagesplan des Lagers
+  'Überfällig': 'Me vonesë', 'Keine offenen Listen': 'Nuk ka lista të hapura', 'offen ·': 'të hapura ·', 'Positionen bereit': 'pozicione gati', 'WhatsApp': 'WhatsApp', 'Überfällig — dieser Tag ist vorbei.': 'Me vonesë — kjo ditë ka kaluar.', 'Für heute ist nichts bestellt.': 'Për sot nuk është porositur asgjë.', 'An diesem Tag ist nichts bestellt.': 'Për këtë ditë nuk është porositur asgjë.',
 
   // ── Live-Standort auf dem Teamgerät (T-20, 0067) ──
   'Standort fürs Büro teilen?': 'Të ndahet vendndodhja me zyrën?',
@@ -483,6 +485,16 @@ export const MUSTER: Muster[] = [
   [/^Hochladen ging nicht: (.+)$/, 'Ngarkimi nuk funksionoi: $1'],
   [/^(\d+) ungelesen$/, (_m, n) => `${n} ${n === '1' ? 'e palexuar' : 'të palexuara'}`],
   [/^geschrieben (\d{1,2}:\d{2}) ·$/, 'shkruar $1 ·'],
+  // Lager (T-29): «6 Listen», «· 1 überfällig», «Alles bereit · Team 1», «· bestellt Fr 15:31», «Erledigt Fr 16:20», «für Fr 4.12.»
+  [/^(\d+) von (\d+)$/, '$1 nga $2'],
+  [/^· (?:(Mo|Di|Mi|Do|Fr|Sa|So) )?(\d{1,2}:\d{2})$/, (_m, t, z) => `· ${t ? `${TAG_KURZ[t]} ` : ''}${z}`],
+  [/^(\d+) Listen?$/, (_m, n) => `${n} ${n === '1' ? 'listë' : 'lista'}`],
+  [/^· (\d+) überfällig$/, '· $1 me vonesë'],
+  [/^Alles bereit · (.+)$/, 'Gjithçka gati · $1'],
+  [/^· bestellt (?:(Mo|Di|Mi|Do|Fr|Sa|So) )?(\d{1,2}:\d{2})$/, (_m, t, z) => `· porositur ${t ? `${TAG_KURZ[t]} ` : ''}${z}`],
+  [/^Erledigt (Mo|Di|Mi|Do|Fr|Sa|So) (\d{1,2}:\d{2})$/, (_m, t, z) => `U krye ${TAG_KURZ[t]} ${z}`],
+  [/^(Mo|Di|Mi|Do|Fr|Sa|So) (\d{1,2}:\d{2})$/, (_m, t, z) => `${TAG_KURZ[t]} ${z}`],
+  [/^für (Mo|Di|Mi|Do|Fr|Sa|So) (\d{1,2}\.\d{1,2}\.)$/, (_m, t, d) => `për ${TAG_KURZ[t]} ${d}`],
   // Materialliste (T-17): «3 offen», «2 bereit», «Erledigt 06:40», «Lager · Mo 7.12.», kurzer Tag einer Liste
   [/^(\d+) offen$/, '$1 të hapura'],
   [/^(\d+) bereit$/, '$1 gati'],
