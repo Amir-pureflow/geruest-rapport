@@ -231,7 +231,9 @@ machen, sonst gleich lassen wie jetzt.» Schalter `funk_hintergrund_alt` (`funkt
 `leitstand`: fehlt 0072, ist nur er aus). `lib/hintergrund.ts` setzt die Klasse `hintergrund-alt` an `<html>` (beim Start
 aus dem Zwischenspeicher, nach `einstellungenLaden()` frisch), index.css zeigt damit genau den Grund von vor T-34
 (roter + bernsteinfarbener Schleier, 44-px-Raster `body::before`). Alle Ansichten der Firma, auch Teamgerät/Handy; **nicht**
-auf den Kundenlinks /b/ und /n/ (die sieht der Kunde). Karten, Knöpfe, Menü bleiben Konzept A. 0072 schaltet beim
+auf den Kundenlinks /b/ und /n/ (die sieht der Kunde). Karten, Knöpfe, Menü bleiben Konzept A. In Verwaltung → Einstellungen steht die Zeile nur in der Demo-Firma
+(`NUR_IN_DEMO_SICHTBAR`, `sichtbareZusatzfunktionen`): bei echten Firmen zählt sie nicht mit, die Gerüst GmbH sieht
+weiterhin keine Karte «Zusatzfunktionen». 0072 schaltet beim
 ersten Lauf nur die Gerüst GmbH ein (Name + Mail-Domain `geruest.ch` + keine Demo). Rechte-Test:
 `tests/lokal/rechte_0072_hintergrund_alt.sql` (zurückgerollt, 23 Fälle) + `tests/rls/zusatzfunktionen.test.ts`.
 

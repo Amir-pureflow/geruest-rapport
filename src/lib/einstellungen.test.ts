@@ -338,3 +338,24 @@ describe('funktionSetzen', () => {
     expect(e.funktion('hintergrund')).toBe(true);
   });
 });
+
+describe('Karte «Zusatzfunktionen» in den Einstellungen (T-40)', () => {
+  const alleAus = { unterschrift: false, nachtrag: false, material: false, serien: false, chat: false, standort: false, leitstand: false, hintergrund: false };
+
+  it('echte Firma nur mit klassischem Hintergrund (Gerüst GmbH): keine Zeile, Karte bleibt versteckt', async () => {
+    const e = await laden();
+    expect(e.sichtbareZusatzfunktionen({ ...alleAus, hintergrund: true }, false)).toEqual([]);
+  });
+
+  it('echte Firma: der Hintergrund zählt nicht mit, andere eingeschaltete stehen da', async () => {
+    const e = await laden();
+    expect(e.sichtbareZusatzfunktionen({ ...alleAus, hintergrund: true, chat: true, leitstand: true }, false)).toEqual(['chat', 'leitstand']);
+    expect(e.sichtbareZusatzfunktionen(alleAus, false)).toEqual([]);
+  });
+
+  it('Demo-Firma: alle Zeilen, auch «Klassischer Hintergrund» zum Umschalten', async () => {
+    const e = await laden();
+    expect(e.sichtbareZusatzfunktionen(alleAus, true)).toEqual([...e.ZUSATZFUNKTIONEN]);
+    expect(e.sichtbareZusatzfunktionen(alleAus, true)).toContain('hintergrund');
+  });
+});

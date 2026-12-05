@@ -13,7 +13,7 @@ import {
   markierenAbMin, markierenAusDatenbank, znueni, znueniAusDatenbank, znueniSetzen, lieferwagenTagRp,
   arbeitstag, arbeitstagAusDatenbank, arbeitstagSetzen, funktion, standortFenster, feierabendAusDatenbank,
   notizPflichtAbMin, notizAusDatenbank,
-  funktionSetzen, funktionenAusDatenbank, ZUSATZFUNKTIONEN, NUR_MIT_REGIE,
+  funktionSetzen, funktionenAusDatenbank, sichtbareZusatzfunktionen, NUR_MIT_REGIE,
   type Briefkopf, type Einstellungen, type EinzelEinstellung, type Zusatzfunktion,
 } from '../../lib/einstellungen';
 import { stunden } from '../../lib/datum';
@@ -795,8 +795,9 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
   const [meldung, setMeldung] = useState<{ text: string; art: 'ok' | 'fehler' } | null>(null);
   const ausDatenbank = funktionenAusDatenbank();
   const mitRegie = werte.erfassung === 'regie';
-  const etwasAn = ZUSATZFUNKTIONEN.some((f) => stand[f]);
-  if (!waehlbar && !etwasAn) return null;
+  // Bei echten Firmen nur Eingeschaltetes, und der klassische Hintergrund (T-40) gar nicht — die Gerüst GmbH sieht die Karte nicht
+  const sichtbar = sichtbareZusatzfunktionen(stand, waehlbar);
+  if (sichtbar.length === 0) return null;
 
   async function umlegen(f: Zusatzfunktion, an: boolean) {
     if (speichert) return;
@@ -833,7 +834,7 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
         </p>
       ) : (
         <ul className="divide-y divide-line rounded-[12px] border border-line bg-white">
-          {ZUSATZFUNKTIONEN.filter((f) => waehlbar || stand[f]).map((f) => {
+          {sichtbar.map((f) => {
             const an = stand[f];
             const ohneRegie = an && NUR_MIT_REGIE.includes(f) && !mitRegie;
             return (

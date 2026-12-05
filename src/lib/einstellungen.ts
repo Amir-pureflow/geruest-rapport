@@ -71,6 +71,20 @@ export const ZUSATZFUNKTIONEN: readonly Zusatzfunktion[] = ['unterschrift', 'nac
  * Zusatzfunktionen aus.
  */
 const FUNKTIONEN_0061: readonly Zusatzfunktion[] = ['unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'standort'];
+/**
+ * Diese stehen in Verwaltung → Einstellungen nur in der Demo-Firma (zum Umschalten). Bei echten Firmen werden sie nicht
+ * gezeigt und zählen nicht dafür, ob die Karte «Zusatzfunktionen» erscheint — der klassische Hintergrund (T-40) ist
+ * nur Aussehen, die Gerüst GmbH soll keine neue Karte sehen (Amir: «sonst gleich lassen wie jetzt»).
+ */
+export const NUR_IN_DEMO_SICHTBAR: readonly Zusatzfunktion[] = ['hintergrund'];
+
+/**
+ * Welche Zusatzfunktionen die Karte in Verwaltung → Einstellungen zeigt: in der Demo-Firma (`waehlbar`) alle, bei echten
+ * Firmen nur die eingeschalteten ohne `NUR_IN_DEMO_SICHTBAR`. Leer = Karte versteckt.
+ */
+export function sichtbareZusatzfunktionen(stand: Record<Zusatzfunktion, boolean>, waehlbar: boolean): Zusatzfunktion[] {
+  return ZUSATZFUNKTIONEN.filter((f) => waehlbar || (stand[f] === true && !NUR_IN_DEMO_SICHTBAR.includes(f)));
+}
 /** Diese wirken nur, wenn die Firma mit Regie arbeitet (`erfassung === 'regie'`) — ohne Regie gibt es nichts zu unterschreiben. */
 export const NUR_MIT_REGIE: readonly Zusatzfunktion[] = ['unterschrift', 'nachtrag'];
 const FUNKTION_SPALTE: Record<Zusatzfunktion, string> = {
