@@ -475,7 +475,7 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
               <th scope="col" className={TH}>Baustelle</th>
               {xl && <th scope="col" className={TH + (mitNummer ? ' w-[17%]' : ' w-[21%]')}>Kunde</th>}
               {xl && <th scope="col" className={TH + ' w-[132px]'}>Erstellt · Versand</th>}
-              <th scope="col" className={TH + (xl ? ' w-[184px]' : ' w-[200px]')}>Frist</th>
+              <th scope="col" className={TH + (xl ? ' w-[192px]' : ' w-[200px]')}>Frist</th>
               {/* Betrag nie umbrechen (E-36): «Fr. 99'999.95» = 118 px Text + Polster (xl 12+16, sonst 16+16) */}
               <th scope="col" className={TH + (xl ? ' w-[148px]' : ' w-[152px]') + ' text-right'}>Betrag</th>
             </tr>
@@ -523,11 +523,14 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
                         {xl && <td className={TD + ' whitespace-nowrap text-[13px] tabular-nums text-ink3'}>{erstelltVersand(z)}</td>}
                         <td className={TD + ' text-[13px]'}>
                           {v.warn ? (
-                            <span className={'flex min-w-0 items-center gap-1.5 font-semibold ' + (v.warn === 'rot' ? 'text-accent-deep' : 'text-amber-deep')}>
+                            <span className={'flex min-w-0 items-center gap-[5px] font-semibold ' + (v.warn === 'rot' ? 'text-accent-deep' : 'text-amber-deep')}>
                               <span className={'h-1.5 w-1.5 shrink-0 rounded-full ' + (v.warn === 'rot' ? 'bg-accent' : 'bg-amber')} aria-hidden="true" />
                               {/* Wort darf gekürzt werden, das Datum nie (E-44: auf Englisch fehlte «22.11.») */}
-                              <span className="truncate" title={v.text}>{fristTeile(v.text).wort}</span>
-                              {fristTeile(v.text).datum && <span className="shrink-0 whitespace-nowrap tabular-nums">{`· ${fristTeile(v.text).datum}`}</span>}
+                              <span className="flex min-w-0" title={v.text}>
+                                <span className="truncate">{fristTeile(v.text).wort}</span>
+                                {/* geschütztes Leerzeichen vorne: bleibt am Zeilenanfang des Teils stehen, ohne Extra-Abstand */}
+                                {fristTeile(v.text).datum && <span className="shrink-0 whitespace-nowrap">{`${String.fromCharCode(0xa0)}· ${fristTeile(v.text).datum}`}</span>}
+                              </span>
                             </span>
                           ) : <span className="block truncate text-ink3" title={v.text}>{v.text}</span>}
                           {!xl && <span className="mt-0.5 block whitespace-nowrap text-[12px] tabular-nums text-ink3" title="Erstellt · Versand">{erstelltVersand(z)}</span>}

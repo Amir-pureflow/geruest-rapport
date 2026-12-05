@@ -644,7 +644,7 @@ nutzt die Kennzahl-Karten und den neuen Stil (Liste, feiner Balken) in allen Bre
   Frist, sonst «Rückfrage» bernstein / «bereit» grün; Klick = `?stand=`, «nur diese →» bzw. «alle zeigen ×»). Gruppen als
   leichte Überschrift mit kurzem farbigem Strich (keine grauen Bänder), Köpfe normal geschrieben, «Frist verstrichen» Hauch
   Rosa + roter Rand links + roter Punkt, «Frist heute»/Rückfrage nur Bernstein-Text mit Punkt. Das Datum der Fristspalte wird nie gekürzt
-  (`fristTeile()`, E-44; Englisch «Overdue · 22.11.»). Auswertung: vier Karten
+  (`fristTeile()`, E-44; Englisch «Overdue · 22.11.»); Spalte «Frist» ab 1280 px 192 px (vorher 184), damit «Frist verstrichen · 22.11.» ganz steht. Auswertung: vier Karten
   (Regie total blau, Entwurf bernstein «offen», Beim Kunden blau «Frist!» nur bei `frist_abgelaufen` im Monat, Bestätigt grün
   «bereit»; Links auf `/regie?stand=…`). «Frist!» nach derselben Regel wie die Liste (`fristVerstrichen()`: Status oder
   Frist-Datum vor heute, Monat wie `regie_auswertung` über `auswertungsMonat()`), Tabellenkopf ohne Fläche, Total weiss mit kräftigerer Linie, Balken fein und in Teilen.
