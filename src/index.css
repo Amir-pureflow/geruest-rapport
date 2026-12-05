@@ -783,6 +783,10 @@
   }
 }
 
+/* Reiter-Reihe (Verwaltung): nie umbrechen — der Eltern-Rahmen scrollt waagrecht, die Seite nicht */
+.schiene.schiene-wisch { flex-wrap: nowrap; max-width: none; }
+.schiene.schiene-wisch > button { flex: 0 0 auto; white-space: nowrap; }
+
 /* Am Handy über die ganze Breite, Teile gleich breit (Heute/Gestern/Vorgestern wie in S_A_handy) */
 @media (max-width: 639px) {
   .schiene-handy-voll > .schiene { display: flex; width: 100%; }

@@ -1029,7 +1029,7 @@ export function Cockpit() {
                               <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
                                 <span className="mr-1 text-[11.5px] text-ink3">Für alle im Team an diesem Tag:</span>
                                 {GRUENDE.slice(0, 2).map((g) => (
-                                  <button key={g} type="button" disabled={speichert} className="rounded-full border border-steel/30 px-2.5 py-0.5 text-[11.5px] link transition hover:border-steel/60 hover:bg-surface-3/60" onClick={() => void teamSetzen(tag.eintraege, korrektur.total, g)}>
+                                  <button key={g} type="button" disabled={speichert} className="pille text-[11.5px]" onClick={() => void teamSetzen(tag.eintraege, korrektur.total, g)}>
                                     alle auf {stunden(korrektur.total)} h · {g}
                                   </button>
                                 ))}
