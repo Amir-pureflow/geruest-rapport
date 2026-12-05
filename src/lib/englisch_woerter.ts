@@ -177,7 +177,7 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Ein eigenes Dokument (z. B. aus SORBA) hängst du im Entwurf an.': 'Attach your own document (e.g. from SORBA) in the draft.',
   'So wird der Rapport · SGUV 2026/27': 'This is the report · SGUV 2026/27', 'Noch keine Stunden.': 'No hours yet.', 'Rundung auf 5 Rappen': 'Rounding to 5 centimes',
   'Lieferwagen, Etappenzuschlag und Materialmiete kommen im Entwurf dazu.': 'Van, stage surcharge and material rental are added in the draft.',
-  'Speichert …': 'Saving …', 'Danach wie jeder Regierapport: prüfen, an den Kunden senden, PDF.': 'Then like any extra-work report: check, send to the client, PDF.',
+  'Danach wie jeder Regierapport: prüfen, an den Kunden senden, PDF.': 'Then like any extra-work report: check, send to the client, PDF.',
   'Mindestens eine Person mit Stunden.': 'At least one person with hours.',
   'Achtung: doppelt verrechnen?': 'Careful: billing twice?',
   'An diesem Tag gibt es auf dieser Baustelle schon einen Regierapport:': 'There is already an extra-work report for this site on this day:',
