@@ -19,19 +19,14 @@ import { zeitFreigeben, type FreigabeEintrag } from '../lib/freigabe';
 import { kennzahlKarten, leitstand as leitstandRechnen, sammelLeiste, wenigTeams, zeilenKnoepfe, zeilenMarke, zellStand, type KennzahlKarte, type LeitTeam, type LeitZelle, type ZellArt } from '../lib/leitstand';
 import type { TeamStand } from '../lib/kennzahlen';
 import { Kennzahl, LEISTE_KZ } from '../ui/Kennzahl';
+import { KARTE, LBL, LNK, TITEL } from '../ui/leitstil';
 import type { BrauchtDich, RegieKachel, ZusatzUebersicht } from '../lib/zusatzuebersicht';
 
 const WOCHENTAG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const MONAT = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const wt = (d: Date) => WOCHENTAG[d.getDay()].slice(0, 2);
 
-/** Karte der Vorlage: weiss, 18 px Radius, weicher Schatten — ohne den Innenabstand von `.card` */
-const KARTE = 'rounded-[18px] bg-white shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_30px_-12px_rgb(17_17_19/0.10)]';
-/** Kleine Überschrift links (Seitenkopf, Wochentabelle): normale Schreibung wie die Titel rechts (T-46, Konzept R_C) */
-const LBL = 'text-[13px] font-medium text-ink3';
-/** Titel der Karten rechts (R_C): 14.5 px, halbfett, normale Schreibung */
-const TITEL = 'flex min-w-0 items-center gap-2 text-[14.5px] font-semibold leading-[1.3] tracking-[-0.01em] text-ink';
-const LNK = 'text-[13px] font-semibold text-steel hover:underline';
+/** Karte, Überschrift, Titel, Link: gemeinsam mit dem Sekretariat (T-53) */
 
 export interface LeitDaten {
   eintraege: FreigabeEintrag[];
@@ -64,14 +59,17 @@ export function teamListe(namen: string[]): string {
   return teile.length === 1 ? teile[0] : `${teile.slice(0, -1).join(', ')} und ${teile[teile.length - 1]}`;
 }
 
-/** Kopf am PC: «Bauführer · Woche 49», «Freitag, 4. Dezember». Ohne «+ Zusatzarbeit»/«Planung» (Amir 15.11.2026). */
-export function LeitKopf({ heute, rechts }: { heute: Date; rechts?: ReactNode }) {
+/**
+ * Kopf am PC: «Bauführer · Woche 49», «Freitag, 4. Dezember». Ohne «+ Zusatzarbeit»/«Planung» (Amir 15.11.2026).
+ * Seit T-53 auch im Sekretariat: `rolle` und `titel` ersetzen «Bauführer» und das Datum; am Handy bricht `rechts` um.
+ */
+export function LeitKopf({ heute, rechts, rolle = 'Bauführer', titel }: { heute: Date; rechts?: ReactNode; rolle?: string; titel?: ReactNode }) {
   return (
-    <header className="flex items-center justify-between gap-4">
+    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
-        <p className={LBL}>Bauführer · Woche {kw(heute)}</p>
-        <h1 className="font-display text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink">
-          {WOCHENTAG[heute.getDay()]}, {heute.getDate()}. {MONAT[heute.getMonth()]}
+        <p className={LBL}>{rolle} · Woche {kw(heute)}</p>
+        <h1 className="font-display text-2xl font-semibold leading-tight tracking-[-0.02em] text-ink md:text-[28px]">
+          {titel ?? `${WOCHENTAG[heute.getDay()]}, ${heute.getDate()}. ${MONAT[heute.getMonth()]}`}
         </h1>
       </div>
       {rechts}
