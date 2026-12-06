@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ImagePlus, MessageSquareText, Minus, Plus } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { FotoGalerie } from '../ui/FotoGalerie';
@@ -12,7 +12,6 @@ import { funktionsFehlerText } from '../lib/funktionsfehler';
 import { zeitCh } from '../lib/unterschrift';
 import { terminText } from '../lib/termin';
 import { arbeitstagVon } from '../lib/regie_erstellen';
-import { regieFassung } from '../lib/regie_fassung';
 
 /**
  * Phase 4 — der einzelne Regierapport:
@@ -578,9 +577,7 @@ export function RegieDetail() {
       });
   }
 
-  // T-51: zwei Fassungen zur Wahl (lib/regie_fassung.ts), Hooks vor dem frühen Ausstieg
-  const ort = useLocation();
-  const fassung = regieFassung(ort.search);
+  // T-51: Seitenleiste mitlaufen lassen — Hook vor dem frühen Ausstieg
   const mitlaufen = useMitlaufen();
 
   if (!rapport || zustand !== 'bereit') {
@@ -599,7 +596,7 @@ export function RegieDetail() {
     );
   }
 
-  // ---- Zustand, für beide Fassungen gleich ------------------------------------------------------------------
+  // ---- Zustand -----------------------------------------------------------------------------------------------
   const heute = iso(new Date());
   const fristAbgelaufen = rapport.status === 'frist_abgelaufen' || (rapport.status === 'versendet' && !!rapport.frist_bis && rapport.frist_bis < heute);
   const fristTage = fristAbgelaufen && rapport.frist_bis ? Math.max(1, Math.round((Date.parse(heute) - Date.parse(rapport.frist_bis)) / 86400000)) : 0;
@@ -613,7 +610,7 @@ export function RegieDetail() {
   const rueckfrageOffen = !!rf && rapport.status !== 'bestaetigt' && !(letzteSendung && letzteSendung.zeitpunkt > rf.zeitpunkt);
   const hatUrsprung = !!(rapport.tagesmeldung || rapport.zusatzauftrag || herkunft.vomBuero);
 
-  /** Was die Status-Karte (A) bzw. -Leiste (B) oben sagt */
+  /** Was die Status-Karte oben rechts sagt */
   const stand: { punkt: string; titel: string; satz: string; frist: boolean } = entwurf
     ? { punkt: 'bg-ink3', titel: rapport.versendet_am ? 'Zurück auf Entwurf' : 'Entwurf · noch nicht versendet', satz: 'Prüfen, dann an die Bauleitung senden. Die Mail nimmt automatisch ein PDF des Rapports mit.', frist: false }
     : rapport.status === 'bestaetigt'
@@ -641,8 +638,8 @@ export function RegieDetail() {
     <button type="button" onClick={linkKopieren} className="tippflaeche text-sm link">{kopiert ? 'Kopiert ✓' : 'Kundenlink kopieren'}</button>
   );
   const whatsapp = nachfrageMoeglich && <a href={waLink} target="_blank" rel="noopener" className="tippflaeche text-sm link">Per WhatsApp</a>;
-  const nachfrageKnopf = (breite: string) => (
-    <button type="button" className={'cta cta-accent ' + breite} disabled={nachfrageLaeuft} onClick={() => void nachfragen()}>
+  const nachfrageKnopf = (
+    <button type="button" className="cta cta-accent" disabled={nachfrageLaeuft} onClick={() => void nachfragen()}>
       {nachfrageLaeuft ? 'Sendet …' : 'Nochmals nachfragen'}
     </button>
   );
@@ -650,10 +647,10 @@ export function RegieDetail() {
   const nachfrageMeldung = nachfrageInfo && <p className={'text-sm font-semibold ' + (nachfrageInfo.includes('✓') ? 'text-good-deep' : 'text-accent-deep')}>{nachfrageInfo}</p>;
 
   /** Unterschrift aus dem Kundenlink (0062) */
-  const unterschriftBild = (hoehe: string) => rapport.status === 'bestaetigt' && unterschrift && (
+  const unterschriftBild = rapport.status === 'bestaetigt' && unterschrift && (
     <div className="rounded-mittel border border-line bg-surface px-4 pb-3 pt-2" aria-label="Unterschrift der Bauleitung">
       {unterschrift.url
-        ? <img src={unterschrift.url} alt={`Unterschrift von ${unterschrift.von}`} className={'mx-auto block w-auto max-w-full object-contain ' + hoehe} />
+        ? <img src={unterschrift.url} alt={`Unterschrift von ${unterschrift.von}`} className="mx-auto block h-24 w-auto max-w-full object-contain" />
         : <p className="py-6 text-center text-xs text-ink3">Bild lädt nicht — PDF ansehen.</p>}
       <div className="mt-1 border-t border-line-strong pt-2">
         <p className="text-sm font-semibold">{unterschrift.von}</p>
@@ -692,8 +689,8 @@ export function RegieDetail() {
     </div>
   );
   const empfaengerHinweis = <p className="text-[11px] text-ink3">Erlaubt: die hinterlegte Bauleitung, weitere Adressen des Kunden (Verwaltung → Kunden) und Adressen derselben Firma.</p>;
-  const sendenKnopf = (breite = '') => (
-    <button type="button" onClick={() => void senden()} disabled={sendet} className={'cta cta-accent ' + breite}>
+  const sendenKnopf = (
+    <button type="button" onClick={() => void senden()} disabled={sendet} className="cta cta-accent">
       {sendet ? 'Sendet …' : 'Regierapport senden'}
     </button>
   );
@@ -728,7 +725,7 @@ export function RegieDetail() {
     </div>
   );
 
-  const kopf = (mitPille: boolean) => (
+  const kopf = (
     <header className="flex items-start justify-between gap-4">
       <div className="min-w-0">
         <p className="lbl mb-1">Regierapport{rapport.nummer ? ` ${rapport.nummer}` : ''}</p>
@@ -746,12 +743,10 @@ export function RegieDetail() {
           )}
         </p>
       </div>
-      {mitPille && (
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink2 shadow-[0_1px_1px_rgb(17_17_19/.03)]">
-          <span aria-hidden className={'h-1.5 w-1.5 rounded-full ' + (STATUS_PUNKT[rapport.status] ?? 'bg-ink3')} />
-          {STATUS_TEXT[rapport.status] ?? rapport.status}
-        </span>
-      )}
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink2 shadow-[0_1px_1px_rgb(17_17_19/.03)]">
+        <span aria-hidden className={'h-1.5 w-1.5 rounded-full ' + (STATUS_PUNKT[rapport.status] ?? 'bg-ink3')} />
+        {STATUS_TEXT[rapport.status] ?? rapport.status}
+      </span>
     </header>
   );
 
@@ -1048,97 +1043,12 @@ export function RegieDetail() {
     </p>
   );
 
-  // =========================================================================================================
-  // Fassung B «Kopf mit Status + zwei Spalten»
-  // =========================================================================================================
-  if (fassung === 'b') {
-    const statusLeiste = entwurf ? (
-      <section className="card space-y-4" aria-labelledby="stand-titel">
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)_auto] lg:items-end lg:gap-6">
-          <div className="lg:pb-1">{standTitel}</div>
-          {empfaengerFeld}
-          {sendenKnopf('lg:w-auto! lg:px-8')}
-        </div>
-        {fehlerZeile}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-3">
-          <span className="flex items-center gap-3">{pdfKnopf}{pdfFertig}</span>
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="text-sm text-ink3">Eigenes Dokument statt PDF</span>
-            <div className="min-w-[9rem]">{anhangFeld}</div>
-          </div>
-          <div className="lg:ml-auto">{verwerfenTeil}</div>
-        </div>
-        <div className="space-y-0.5">{empfaengerHinweis}{betreffHinweis}</div>
-      </section>
-    ) : (
-      <section className={'card relative space-y-3 overflow-hidden' + (stand.frist ? ' pl-6' : '')} aria-labelledby="stand-titel">
-        {fristStrich}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
-          <div className="min-w-0 flex-1">{standTitel}</div>
-          {unterschrift && rapport.status === 'bestaetigt' && (
-            <div className="lg:w-72">{unterschriftBild('h-14')}</div>
-          )}
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            {nachfrageMoeglich && nachfrageKnopf('lg:w-auto! lg:px-6')}
-            {unterschriftPdf}
-            {kundenlinkKnopf}
-            {whatsapp}
-          </div>
-        </div>
-        {nachfrageHinweis}
-        {nachfrageMeldung}
-        {pdfFertig && <p>{pdfFertig}</p>}
-        {fehlerZeile}
-      </section>
-    );
-
-    // Rechte Spalte: die letzte Karte wächst, damit beide Spalten gleich hoch enden
-    const rechts: { key: string; titel: string; zusatz?: string; rechts?: ReactNode; inhalt: ReactNode }[] = [
-      { key: 'bilder', titel: 'Bilder zum Rapport', rechts: bilderKnopf, inhalt: bilderInhalt },
-    ];
-    if (!entwurf) rechts.push({ key: 'verlauf', titel: 'Verlauf', inhalt: verlaufInhalt });
-    if (hatUrsprung) rechts.push({ key: 'ursprung', titel: 'Ursprung', zusatz: 'Meldung und Bestellung', inhalt: ursprungInhalt });
-
-    return (
-      <Shell zurueck breitAmPc krume={rapport.nummer ?? 'Regierapport'}>
-        {tarifHinweisZeile}
-        <div className="space-y-6">
-          {kopf(false)}
-          {rueckfrageKarte}
-          {statusLeiste}
-          <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
-            <div className="flex min-w-0 flex-col gap-6">
-              <section className="card">
-                {ueberschrift('Was gemacht wurde', 'Text für Rapport und Kunde', textRechts)}
-                {textInhalt}
-              </section>
-              <section className="card lg:flex-1">
-                {ueberschrift('Positionen', 'SGUV 2026/27')}
-                {positionenInhalt}
-              </section>
-            </div>
-            <div className="flex min-w-0 flex-col gap-6">
-              {rechts.map((k, i) => (
-                <section key={k.key} className={'card' + (i === rechts.length - 1 ? ' lg:flex-1' : '')}>
-                  {ueberschrift(k.titel, k.zusatz, k.rechts)}
-                  {k.inhalt}
-                </section>
-              ))}
-            </div>
-          </div>
-        </div>
-      </Shell>
-    );
-  }
-
-  // =========================================================================================================
-  // Fassung A «Dokument + Seitenleiste» (Standard)
-  // =========================================================================================================
+  // ---- Aufbau (T-51, Amir wählte Fassung A «Dokument + Seitenleiste») ------------------------------------------
   const statusKarte = entwurf ? (
     <section className="card space-y-4" aria-labelledby="stand-titel">
       {standTitel}
       <div className="space-y-1">{empfaengerFeld}{empfaengerHinweis}</div>
-      {sendenKnopf()}
+      {sendenKnopf}
       {fehlerZeile}
       {betreffHinweis}
       <div className="space-y-2 border-t border-line pt-3">
@@ -1157,8 +1067,8 @@ export function RegieDetail() {
     <section className={'card relative space-y-4 overflow-hidden' + (stand.frist ? ' pl-6' : '')} aria-labelledby="stand-titel">
       {fristStrich}
       {standTitel}
-      {unterschriftBild('h-24')}
-      {nachfrageMoeglich && nachfrageKnopf('')}
+      {unterschriftBild}
+      {nachfrageMoeglich && nachfrageKnopf}
       {unterschriftPdf}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
         {kundenlinkKnopf}
@@ -1176,7 +1086,7 @@ export function RegieDetail() {
     <Shell zurueck lesebreiteAmPc krume={rapport.nummer ?? 'Regierapport'}>
       {tarifHinweisZeile}
       <div className="space-y-6">
-        {kopf(true)}
+        {kopf}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_400px]">
           {/* Links der Rapport, wie er gelesen wird: was gemacht wurde, was es kostet, die Bilder */}
           <div className="min-w-0 space-y-6">

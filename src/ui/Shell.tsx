@@ -373,7 +373,7 @@ export function Shell({
   /** Handy und iPad wie Standard, am PC (ab lg) die ganze Breite neben der Seitenleiste, ab 2xl höchstens 1760 px (T-49). */
   breitAmPc?: boolean;
   /** Handy und iPad wie Standard, am PC (ab lg) breit, aber höchstens 1320 px Inhalt, mittig (T-51, Regierapport-Detail
-   *  Fassung A «Dokument + Seitenleiste»: Lesebreite statt Streckung, Pfad und Inhalt bleiben bündig). */
+   *  «Dokument + Seitenleiste»: Lesebreite statt Streckung, Pfad und Inhalt bleiben bündig). */
   lesebreiteAmPc?: boolean;
   /**
    * Kommissionier-Board (Material, T-29): am PC (ab lg) die ganze Breite — auch für den Lageristen, der sonst die

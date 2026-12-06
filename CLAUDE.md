@@ -705,24 +705,25 @@ Regierapporte-Liste und Zusatzaufträge. Bei 1440 px ändert sich die Breite kau
 sortiert Tailwind v4 vor sm…2xl, dann gewinnt `xl:`) der Inhalt um:
 - **Leitstand**: «Braucht dich» und «Regie und Zusatz»/«Einsatz» als zwei Spalten neben der Tabelle (bei wenig Teams wie T-48).
 - **Tagesübersicht**: Team-Spalte 240 px, Baustelle und Leute gleich breit (Namen in einer Reihe), Fortschrittsbalken ab 2xl bis zu den Zahlen rechts, Notiztext höchstens 90 Zeichen breit.
-- **Regierapport-Detail**: Positionen | Text + Bilder | Senden/Ursprung (8/4 statt 7/5, links zweispaltig).
+- **Regierapport-Detail**: seit T-51 «Dokument + Seitenleiste» mit `lesebreiteAmPc` (siehe unten).
 - **Auswertung**: «Pro Kunde» und «ohne Regie» in einer 440-px-Spalte rechts der Tabelle.
 - **Verwaltung**: Einstellungen in drei CSS-Spalten (von oben nach unten, keine Lücken), Teams vier Karten je Reihe,
   Abwesenheiten Formular 600 px + Liste, Material-Favoriten ab xl in Spalten (2, ab 3xl 3). Demo bleibt eine Lesespalte (`max-w-3xl`).
 - RegieVorschau (`/regie/neu`) bleibt `schmal`: kurze Vorschau, mit bestehendem Rapport leitet sie ins Detail weiter.
 
-## Regierapport-Detail: zwei Fassungen zur Wahl (T-51, Amir 06.12.2026, offen)
+## Regierapport-Detail «Dokument + Seitenleiste» (T-51, Amir 06.12.2026)
 
-Amir: Detailseite am PC «irgendwie komisch, nicht so clean, unübersichtlich». Umschaltstelle **`REGIE_FASSUNG_STANDARD`**
-in `src/lib/regie_fassung.ts` (Standard `a`); zum Vergleichen `?fassung=a|b` an der Adresse. Nach Amirs Wahl die andere
-Fassung, die Datei und den Adress-Schalter wieder entfernen. Bilder: `Render-Cache/Rapporto Pruefung/T-51/`.
-- **A «Dokument + Seitenleiste»** (Shell `lesebreiteAmPc`: ab lg höchstens 1320 px Inhalt, mittig): links ein Dokument
-  (Was gemacht wurde → Positionen mit Total → Bilder), rechts 340/380/400 px mitlaufend (`useMitlaufen`: klebt oben, ist
-  die Spalte länger als der Bildschirm, mit dem unteren Rand) — Stand + Hauptknopf, Verlauf als Zeitleiste, Ursprung.
-- **B «Kopf mit Status + zwei Spalten»** (`breitAmPc`): Stand und Hauptaktion als Leiste unter dem Titel, darunter
-  links Text + Positionen, rechts Bilder, Verlauf, Ursprung; die letzte Karte je Spalte wächst (gleich hoch).
-- Beide: ein «Kundenlink kopieren» (Text-Link in der Stand-Karte/-Leiste, vorher doppelt), «Text kopieren» als leiser
-  Text-Knopf, Fehler stehen in der Stand-Karte. Rückfrage-Karte bleibt zuoberst im Inhalt.
+Amir: Detailseite am PC «irgendwie komisch, nicht so clean, unübersichtlich». Aus zwei Fassungen gewählt: **A «Dokument +
+Seitenleiste»** (B «Kopf mit Status + zwei Spalten» verworfen, Bilder in `Render-Cache/Rapporto Pruefung/T-51/`).
+- Shell **`lesebreiteAmPc`**: Handy/iPad wie Standard, ab lg höchstens 1320 px Inhalt, mittig (Pfad und Inhalt bündig).
+  Ersetzt für diese Seite `breitAmPc` aus T-49 (die drei gleich gewichteten Spalten ab 3xl sind weg).
+- Links ein Dokument (eine Karte): Was gemacht wurde → Positionen mit Total → Bilder. Eine offene Rückfrage steht darüber.
+- Rechts 340/380/400 px (lg/xl/2xl), mitlaufend (`useMitlaufen`: klebt oben; ist die Spalte länger als der Bildschirm,
+  klebt sie mit dem unteren Rand, damit nichts unerreichbar wird): Stand-Karte mit Hauptknopf (`.cta-accent`, rot) und
+  **einem** Textlink «Kundenlink kopieren» (vorher doppelt), darunter Verlauf als Zeitleiste, darunter Ursprung.
+  Am Handy folgt die Seitenleiste unter dem Dokument.
+- «Text kopieren» ist ein leiser Text-Knopf; «PDF mit Unterschrift» und «Korrigieren — zurück auf Entwurf» bleiben graue
+  Zweitknöpfe. Fehler stehen in der Stand-Karte.
 
 ## Regie-Mails: Postfach statt Spam (20.10.2026)
 
