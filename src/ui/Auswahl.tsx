@@ -70,7 +70,8 @@ export function Auswahl({
   const knopf = art === 'zeile'
     ? 'flex w-full items-center gap-2.5 bg-transparent py-0 text-left text-[15px] font-semibold text-ink outline-none'
     : art === 'pille'
-    ? 'tipp44 inline-flex max-w-full items-center gap-2 rounded-klein border bg-white py-2 pl-3 pr-2.5 text-xs font-semibold text-ink shadow-[0_1px_2px_rgb(20_20_19/0.04)] transition ' + (offen ? 'border-accent shadow-[0_0_0_3px_rgb(224_48_30/0.14)]' : 'border-line-strong hover:border-[#c9c5be]')
+    // T-47: im Stil des Zweitknopfs (Z_A/Z_B), offen wie beim Darüberfahren — kein roter Ring
+    ? 'btn-ghost tipp44 max-w-full justify-start gap-2 pl-3 pr-2.5 ' + (offen ? 'btn-ghost-offen' : '')
     : 'field flex items-center gap-2.5 text-left ' + (gewaehlt?.vorne ? 'py-[0.55rem] ' : '') + (offen ? 'field-offen' : '');
 
   return (
@@ -80,7 +81,7 @@ export function Auswahl({
         setRechtsbuendig(!!r && r.left + Math.min(300, window.innerWidth * 0.85) > window.innerWidth - 12);
         setOffen((o) => !o);
       }} aria-haspopup="listbox" aria-expanded={offen} aria-controls={listeId} aria-label={label} className={knopf}>
-        {art === 'pille' && icon && <span className="shrink-0 text-ink3">{icon}</span>}
+        {art === 'pille' && icon && <span className="shrink-0 text-ink2">{icon}</span>}
         {gewaehlt ? (
           <>
             {art === 'feld' && gewaehlt.vorne}
@@ -90,7 +91,7 @@ export function Auswahl({
         ) : (
           <span className="min-w-0 flex-1 truncate text-ink3">{platzhalter}</span>
         )}
-        <ChevronDown size={art === 'pille' ? 14 : 16} className={'shrink-0 text-ink3 transition ' + (offen ? 'rotate-180' : '')} aria-hidden="true" />
+        <ChevronDown size={art === 'pille' ? 14 : 16} className={'shrink-0 transition ' + (art === 'pille' ? 'text-ink2 ' : 'text-ink3 ') + (offen ? 'rotate-180' : '')} aria-hidden="true" />
       </button>
 
       {offen && (

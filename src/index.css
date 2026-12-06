@@ -45,6 +45,40 @@
   --color-lila-soft: #f0ebfa;
 }
 
+/*
+ * Umschalter und Zweitknopf (T-47, Amir 06.12.2026: Umschalter «U_A», Zweitknopf «Z_A»).
+ * Spur: neutrales Grau als Hauch Schwarz — auf dem Grund #e6e6e6, auf weissen Karten #eeeef0 (wie U_A vermessen).
+ * Gewählter Teil: weiss mit weichem Schatten, ohne Rand.
+ *
+ * ── Zweitknopf-Variante: DIE EINE STELLE ──────────────────────────────────────────────────────────────────────────
+ * Aktiv ist Z_A (sanft grau gefüllt, ohne Rand). Auf Z_B (weiss mit weichem Schatten) umstellen: im Block darunter
+ * «.zweitknopf-z-b» durch «:root» ersetzen. (Zum Vergleich ohne Umbau: Klasse `zweitknopf-z-b` an <html> setzen.)
+ */
+:root {
+  --spur: rgb(15 15 30 / 0.066);
+  --gewaehlt-schatten: 0 0 0 0.5px rgb(20 20 19 / 0.07), 0 1px 2px rgb(20 20 19 / 0.1), 0 3px 8px -2px rgb(20 20 19 / 0.14);
+
+  /* Z_A */
+  --zk-grund: rgb(15 15 30 / 0.066);
+  --zk-grund-hover: rgb(15 15 30 / 0.1);
+  --zk-grund-druck: rgb(15 15 30 / 0.13);
+  --zk-schatten: none;
+  --zk-schatten-hover: none;
+  /* gewählte Pille hebt sich ab: weiss wie der gewählte Teil im Umschalter */
+  --zk-an-grund: #ffffff;
+  --zk-an-schatten: var(--gewaehlt-schatten);
+}
+.zweitknopf-z-b {
+  /* Z_B */
+  --zk-grund: #ffffff;
+  --zk-grund-hover: #ffffff;
+  --zk-grund-druck: #fafaf9;
+  --zk-schatten: 0 0 0 0.5px rgb(20 20 19 / 0.08), 0 1px 2px rgb(20 20 19 / 0.08), 0 2px 6px -2px rgb(20 20 19 / 0.12);
+  --zk-schatten-hover: 0 0 0 0.5px rgb(20 20 19 / 0.1), 0 2px 4px rgb(20 20 19 / 0.08), 0 8px 18px -6px rgb(20 20 19 / 0.2);
+  --zk-an-grund: rgb(15 15 30 / 0.066);
+  --zk-an-schatten: inset 0 1px 2px rgb(20 20 19 / 0.06);
+}
+
 @layer base {
   :root {
     color-scheme: light;
@@ -285,30 +319,37 @@
       inset 0 -1px 0 rgb(0 0 0 / 0.15);
   }
 
-  /* Zweitknopf (Konzept A): weiss, feine Linie, 8 px Radius, kein Schweben — beim Darüberfahren leise grau */
+  /* Zweitknopf (T-47, Amir: «das sieht nicht gut aus»): ohne grauen Rand — Variante Z_A grau gefüllt, Z_B weiss mit
+     weichem Schatten (umschalten oben bei «Zweitknopf-Variante»). Einheitlich: 36 px hoch, 8 px Radius, 13 px
+     halbfett, Symbole in ink2. Gilt für `.btn-ghost`, die Pille und die Auswahl-Pille (Dropdown). Kein Rot. */
   .btn-ghost {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.375rem;
     min-height: 2.25rem;
-    border: 1px solid var(--color-line-strong);
+    border: 1px solid transparent;
     border-radius: var(--radius-klein);
     padding: 0.4375rem 0.875rem;
     font-size: 0.8125rem;
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: -0.005em;
     color: var(--color-ink);
-    background: #ffffff;
-    box-shadow: 0 1px 2px rgb(20 20 19 / 0.04);
-    transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+    background: var(--zk-grund);
+    box-shadow: var(--zk-schatten);
+    transition: background 150ms ease, box-shadow 150ms ease, color 150ms ease;
   }
-  .btn-ghost:hover {
-    background: #f7f6f4;
-    border-color: #c9c5be;
+  .btn-ghost svg {
+    color: var(--color-ink2);
+    flex: none;
+  }
+  .btn-ghost:hover,
+  .btn-ghost-offen {
+    background: var(--zk-grund-hover);
+    box-shadow: var(--zk-schatten-hover);
   }
   .btn-ghost:active {
-    background: var(--color-surface-3);
+    background: var(--zk-grund-druck);
   }
   .btn-ghost:disabled {
     opacity: 0.6;
@@ -351,57 +392,52 @@
     color: var(--color-ink2);
   }
 
-  /* Kleine Aktions-Pille: «+ Team», «+ Einsatz planen», Schnellwahl. Konzept A: flach, weiss mit feiner Linie,
-     das Plus im grauen Kreis; gewählt = dunkler Rand. Für Auswahl aus wenigen Werten lieber `Segment`. */
+  /* Kleine Aktions-Pille: «+ Team», «+ Einsatz planen», Schnellwahl. T-47: wie der Zweitknopf (Z_A/Z_B), nur
+     kompakter für dichte Listen; das Plus steht frei in ink2. Gewählt (`pille-an`) wie der gewählte Teil im Umschalter. */
   .pille {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    border: 1px solid var(--color-line-strong);
+    gap: 0.375rem;
+    min-height: 2rem;
+    border: 1px solid transparent;
     border-radius: var(--radius-klein);
-    padding: 0.375rem 0.75rem;
+    padding: 0.3125rem 0.75rem;
     font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.2;
     color: var(--color-ink);
     white-space: nowrap;
-    background: #ffffff;
-    box-shadow: 0 1px 2px rgb(20 20 19 / 0.04);
-    transition: background 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+    background: var(--zk-grund);
+    box-shadow: var(--zk-schatten);
+    transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+  }
+  .pille svg {
+    color: var(--color-ink2);
+    flex: none;
   }
   .pille-plus {
-    padding-left: 0.3rem;
+    padding-left: 0.5625rem;
   }
   .pille-icon {
     display: grid;
     place-items: center;
-    width: 1.25rem;
-    height: 1.25rem;
-    border-radius: 6px;
-    background: var(--color-surface-3);
     color: var(--color-ink2);
-    transition: background 150ms ease, color 150ms ease;
   }
   .pille:hover {
-    background: #f7f6f4;
-    border-color: #c9c5be;
-  }
-  .pille:hover .pille-icon {
-    background: #e7e6e1;
-    color: var(--color-ink);
+    background: var(--zk-grund-hover);
+    box-shadow: var(--zk-schatten-hover);
   }
   .pille:active {
-    background: var(--color-surface-3);
+    background: var(--zk-grund-druck);
   }
   .pille:disabled {
     opacity: 0.5;
   }
   .pille-an,
   .pille-an:hover {
-    border-color: #bdb8ae;
     color: var(--color-ink);
-    background: var(--color-surface-3);
-    box-shadow: inset 0 1px 2px rgb(20 20 19 / 0.06);
+    background: var(--zk-an-grund);
+    box-shadow: var(--zk-an-schatten);
   }
 
   .field {
@@ -725,8 +761,9 @@
 .rp-blase .maplibregl-popup-close-button:hover { background: var(--color-surface-2); color: var(--color-ink); }
 
 /*
- * Umschalter «grauer Schalter» (Konzept A, T-34, 05.12.2026 — vorher Reiter mit rotem Strich, T-28): graue Spur, die
- * Wahl als weisses Feld mit Hauch Schatten. Gilt für `Segment` und alle Stellen mit `schiene`, für alle Firmen.
+ * Umschalter «grauer Schalter» (Konzept A, T-34, 05.12.2026 — vorher Reiter mit rotem Strich, T-28; seit T-47 «U_A»):
+ * neutral graue Spur (`--spur`), die Wahl weiss mit weichem Schatten ohne Rand, dunkel und halbfett, der Rest grau.
+ * Kein Rot. Gilt für `Segment` und alle Stellen mit `schiene`, für alle Firmen.
  * Bewusst ausserhalb der Layer: schlägt die `rounded-full`/`h-8`/`px-*`-Utilities alter Markup-Stellen.
  * Varianten: `schiene-klein` (niedriger, in Dialogzeilen) · `schiene-flach` (früher ohne Grundlinie; heute gleich) ·
  * `schiene-weiss` (über der Karte: weisse Kapsel — auf dem Luftbild wäre die graue Spur weg).
@@ -738,10 +775,10 @@
   max-width: 100%;
   min-width: 0;
   gap: 2px;
-  padding: 3px;
+  padding: 2px;
   border: 0;
   border-radius: var(--radius-mittel);
-  background: var(--color-surface-3);
+  background: var(--spur);
   box-shadow: none;
   scrollbar-width: none;
 }
@@ -755,8 +792,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 11px;
+  height: 30px;
+  padding: 0 12px;
   border-radius: var(--radius-klein);
   background: none;
   box-shadow: none;
@@ -772,9 +809,9 @@
 .schiene > button.schiene-an:hover {
   background: #ffffff;
   color: var(--color-ink);
-  /* Halbfett ohne Sprung: gleiche Schriftstärke, nur ein Hauch Kontur — die Breite bleibt (Lead) */
-  -webkit-text-stroke: 0.35px currentColor;
-  box-shadow: 0 1px 2px rgb(20 20 19 / 0.1), 0 0 0 0.5px rgb(20 20 19 / 0.08);
+  /* Halbfett ohne Sprung: gleiche Schriftstärke, Kontur statt 600 — die Breite bleibt (Lead), wirkt halbfett (U_A) */
+  -webkit-text-stroke: 0.45px currentColor;
+  box-shadow: var(--gewaehlt-schatten);
 }
 /* Fokus in voller Akzentfarbe wie der App-Standard (3:1, WCAG 1.4.11) — nach innen versetzt, sonst schnitte der
    waagrecht scrollbare Rand den Ring ab (E-30) */
@@ -800,11 +837,11 @@
   opacity: 1;
 }
 .schiene > button.schiene-an .zahl {
-  background: var(--color-surface-3);
+  background: var(--spur);
   color: var(--color-ink);
 }
 .schiene.schiene-klein > button {
-  height: 28px;
+  height: 26px;
   padding: 0 9px;
   border-radius: 6px;
 }

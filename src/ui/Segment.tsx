@@ -50,7 +50,7 @@ export function Segment<T extends string | number>({
 /** Zahl in einer Segment-Option («Lohnstunden 70») — leise grau, gewählt etwas dunkler (Konzept A: kein Rot). */
 export function SegmentZahl({ n, an }: { n: number; an: boolean }) {
   return (
-    <span className={'rounded-full px-[7px] py-px text-[11px] font-semibold tabular-nums ' + (an ? 'bg-surface-3 text-ink' : 'bg-ink/[0.06] text-ink2')}>{n}</span>
+    <span className={'rounded-full px-[7px] py-px text-[11px] font-semibold tabular-nums ' + (an ? 'bg-[rgb(15_15_30/0.066)] text-ink' : 'bg-ink/[0.06] text-ink2')}>{n}</span>
   );
 }
 
