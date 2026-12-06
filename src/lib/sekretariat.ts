@@ -67,3 +67,59 @@ export function tabellenSatz(frei: number, total: number): string {
   if (total === 0) return 'Noch keine Stunden in diesem Zeitraum';
   return `${stunden(frei)} von ${stunden(total)} h freigegeben`;
 }
+
+/* ── Seiten der Tabelle (T-53, Amir: «mit 70 Leuten zu viel auf einmal») ── */
+
+/** Zeilen je Seite */
+export const PRO_SEITE = 20;
+
+/** Anzahl Seiten (mindestens 1) */
+export function seitenAnzahl(anzahl: number, pro = PRO_SEITE): number {
+  return Math.max(1, Math.ceil(anzahl / pro));
+}
+
+/** Seite auf den gültigen Bereich begrenzen (wird die Liste kürzer, z. B. beim Suchen) */
+export function seiteBegrenzen(nr: number, anzahl: number, pro = PRO_SEITE): number {
+  return Math.min(Math.max(1, Math.floor(nr) || 1), seitenAnzahl(anzahl, pro));
+}
+
+/** Die Zeilen einer Seite (1-basiert) */
+export function seitenAusschnitt<T>(liste: T[], nr: number, pro = PRO_SEITE): T[] {
+  const s = seiteBegrenzen(nr, liste.length, pro);
+  return liste.slice((s - 1) * pro, s * pro);
+}
+
+/** «1–20 von 70»; leer «0 von 0» */
+export function seitenText(nr: number, anzahl: number, pro = PRO_SEITE): string {
+  if (anzahl === 0) return '0 von 0';
+  const s = seiteBegrenzen(nr, anzahl, pro);
+  const von = (s - 1) * pro + 1;
+  const bis = Math.min(s * pro, anzahl);
+  return `${von}–${bis} von ${anzahl}`;
+}
+
+/**
+ * Seitennummern für die Leiste: bis 7 Seiten alle, sonst erste, letzte und die Nachbarn der aktuellen, Lücken als «…».
+ * 1 2 3 4 · 1 … 4 5 6 … 12
+ */
+export function seitenNummern(nr: number, seiten: number): (number | '…')[] {
+  if (seiten <= 7) return Array.from({ length: seiten }, (_, i) => i + 1);
+  const s = Math.min(Math.max(1, nr), seiten);
+  const mitte = new Set([1, seiten, s - 1, s, s + 1].filter((x) => x >= 1 && x <= seiten));
+  if (s <= 3) [2, 3, 4].forEach((x) => mitte.add(x));
+  if (s >= seiten - 2) [seiten - 3, seiten - 2, seiten - 1].forEach((x) => mitte.add(x));
+  const sortiert = [...mitte].sort((a, b) => a - b);
+  const aus: (number | '…')[] = [];
+  sortiert.forEach((x, i) => {
+    if (i > 0 && x - sortiert[i - 1] > 1) aus.push('…');
+    aus.push(x);
+  });
+  return aus;
+}
+
+/** «Name suchen»: Teile des Suchtexts müssen alle im Namen vorkommen, ohne Gross/Klein und ohne Akzente */
+export function nameTrifft(name: string, suche: string): boolean {
+  const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('de-CH');
+  const n = norm(name);
+  return norm(suche).split(/\s+/).filter(Boolean).every((w) => n.includes(w));
+}

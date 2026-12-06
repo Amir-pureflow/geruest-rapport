@@ -15,13 +15,13 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlarmClock, Check, CheckCircle2, Clock, Hourglass, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, Hourglass, Search, type LucideIcon } from 'lucide-react';
 import { Shell, navFuer } from '../ui/Shell';
 import { NavKarte } from '../ui/Karten';
 import { Kennzahl, LEISTE_KZ } from '../ui/Kennzahl';
 import { KARTE, LBL, LNK, TITEL } from '../ui/leitstil';
 import { LeitKopf } from './StartLeitstand';
-import { sekretariatKarten, standPille, tabellenSatz, type SekKarteId } from '../lib/sekretariat';
+import { nameTrifft, seiteBegrenzen, seitenAnzahl, seitenAusschnitt, seitenNummern, seitenText, sekretariatKarten, standPille, tabellenSatz, type SekKarteId } from '../lib/sekretariat';
 import { Segment } from '../ui/Segment';
 import { OHNE_BUERO } from '../lib/lohn';
 import { Fristen, RegieMonate } from '../ui/Diagramm';
@@ -87,6 +87,10 @@ export function StartSekretariat() {
   const [beimKunden, setBeimKunden] = useState<FristEintrag[] | null>(null);
   const [monate, setMonate] = useState<RegieMonat[] | null>(null);
   const anfrage = useNeuesteAnfrage();
+  /** Seite der Tabelle (20 Zeilen) und «Name suchen» — beim Wechsel Woche/Monat zurück auf Seite 1 (T-53) */
+  const [seite, setSeite] = useState(1);
+  const [suche, setSuche] = useState('');
+  useEffect(() => { setSeite(1); }, [zeitraum]);
 
   // Nicht bei jedem Zeitraumwechsel — die Regie hängt nicht an der gewählten Woche. Stolpert sie, bleibt der Rest stehen.
   const regieLaden = useCallback(async () => {
@@ -193,6 +197,12 @@ export function StartSekretariat() {
     { key: 'monat', label: 'Monat' },
   ];
 
+  // Seiten: die Total-Zeile rechnet weiter über alle, gezeigt werden 20 Zeilen der (gesuchten) Liste
+  const gefunden = suche.trim() ? personen.filter((p) => nameTrifft(p.name, suche)) : personen;
+  const seiten = seitenAnzahl(gefunden.length);
+  const aktSeite = seiteBegrenzen(seite, gefunden.length);
+  const sichtbar = seitenAusschnitt(gefunden, aktSeite);
+
   const karten = sekretariatKarten({ total, ueber, frei, offen, personen: personen.length, aktive, monat: zeitraum === 'monat' });
   const regieDa = mitRegie && (beimKunden || monate);
 
@@ -224,7 +234,17 @@ export function StartSekretariat() {
           <p className={LBL}>Stunden je Mitarbeiter · {personen.length}</p>
           <p className="mt-1 text-[15px] font-semibold text-ink">{tabellenSatz(frei, total)}</p>
         </div>
-        <Link to={exportLink} className={LNK + ' shrink-0'}>Lohn-Excel herunterladen ›</Link>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {personen.length > 0 && (
+            <label className="relative block w-full sm:w-[220px]">
+              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink3" aria-hidden="true" />
+              <input type="search" value={suche} onChange={(e) => { setSuche(e.target.value); setSeite(1); }}
+                placeholder="Name suchen" aria-label="Name suchen"
+                className="h-9 w-full rounded-mittel border border-transparent bg-surface-2 pl-[34px] pr-3 text-[13px] text-ink outline-none transition placeholder:text-ink3 focus:border-line-strong focus:bg-surface" />
+            </label>
+          )}
+          <Link to={exportLink} className={LNK + ' shrink-0'}>Lohn-Excel herunterladen ›</Link>
+        </div>
       </div>
       {personen.length === 0 ? (
         <p className="px-5 pb-5 pt-4 text-[13px] text-ink3 lg:px-6">Noch keine Stunden in diesem Zeitraum.</p>
@@ -243,7 +263,10 @@ export function StartSekretariat() {
               </tr>
             </thead>
             <tbody>
-              {personen.map((p) => {
+              {sichtbar.length === 0 && (
+                <tr><td colSpan={7} className={TD + ' py-5 text-[13px] text-ink3'}>Niemand mit «{suche.trim()}» in diesem Zeitraum.</td></tr>
+              )}
+              {sichtbar.map((p) => {
                 const st = standPille(p);
                 return (
                   <tr key={p.id} className="border-b border-[#f1efea] last:border-0">
@@ -280,6 +303,26 @@ export function StartSekretariat() {
               </tr>
             </tfoot>
           </table>
+        </div>
+      )}
+      {/* Seitenleiste (T-53): ruhig, Pfeile als Zweitknopf (Z_B), Seitenzahlen wie der Umschalter — kein Rot */}
+      {gefunden.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line px-5 py-3 lg:px-6">
+          <span className="text-[12.5px] tabular-nums text-ink3" aria-live="polite">{seitenText(aktSeite, gefunden.length)}</span>
+          {seiten > 1 && (
+            <nav className="flex items-center gap-2" aria-label="Seiten der Tabelle">
+              <button type="button" className="btn-ghost min-h-0 h-8 w-8 px-0" aria-label="Vorherige Seite" disabled={aktSeite <= 1} onClick={() => setSeite(aktSeite - 1)}>
+                <ChevronLeft size={15} strokeWidth={2} aria-hidden="true" />
+              </button>
+              <Segment label="Seite" klein wert={aktSeite} aendern={setSeite}
+                optionen={seitenNummern(aktSeite, seiten).map((n, i) => n === '…'
+                  ? { wert: -(i + 1), text: '…', gesperrt: true }
+                  : { wert: n, text: <span className="tabular-nums" aria-label={`Seite ${n}`}>{n}</span> })} />
+              <button type="button" className="btn-ghost min-h-0 h-8 w-8 px-0" aria-label="Nächste Seite" disabled={aktSeite >= seiten} onClick={() => setSeite(aktSeite + 1)}>
+                <ChevronRight size={15} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </nav>
+          )}
         </div>
       )}
     </section>

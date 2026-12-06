@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sekretariatKarten, standPille, tabellenSatz } from './sekretariat';
+import { nameTrifft, PRO_SEITE, seiteBegrenzen, seitenAnzahl, seitenAusschnitt, seitenNummern, seitenText, sekretariatKarten, standPille, tabellenSatz } from './sekretariat';
 
 const basis = { total: 600, ueber: 60, frei: 360, offen: 240, personen: 3, aktive: 5, monat: false };
 const karte = (z: Partial<typeof basis>, id: string) => sekretariatKarten({ ...basis, ...z }).find((k) => k.id === id)!;
@@ -50,5 +50,41 @@ describe('tabellenSatz', () => {
   it('wie im Leitstand «N von M freigegeben»', () => {
     expect(tabellenSatz(360, 600)).toBe('6.0 von 10.0 h freigegeben');
     expect(tabellenSatz(0, 0)).toBe('Noch keine Stunden in diesem Zeitraum');
+  });
+});
+
+describe('Seiten der Tabelle', () => {
+  const liste = Array.from({ length: 70 }, (_, i) => i + 1);
+  it('20 Zeilen je Seite, 70 Leute = 4 Seiten', () => {
+    expect(PRO_SEITE).toBe(20);
+    expect(seitenAnzahl(70)).toBe(4);
+    expect(seitenAnzahl(0)).toBe(1);
+    expect(seitenAnzahl(20)).toBe(1);
+    expect(seitenAusschnitt(liste, 1)).toEqual(liste.slice(0, 20));
+    expect(seitenAusschnitt(liste, 4)).toEqual(liste.slice(60, 70));
+  });
+  it('Seite wird begrenzt (Liste kürzer)', () => {
+    expect(seiteBegrenzen(4, 15)).toBe(1);
+    expect(seiteBegrenzen(0, 70)).toBe(1);
+    expect(seitenAusschnitt(liste, 9)).toEqual(liste.slice(60, 70));
+  });
+  it('«1–20 von 70»', () => {
+    expect(seitenText(1, 70)).toBe('1–20 von 70');
+    expect(seitenText(4, 70)).toBe('61–70 von 70');
+    expect(seitenText(1, 7)).toBe('1–7 von 7');
+    expect(seitenText(1, 0)).toBe('0 von 0');
+  });
+  it('Seitennummern mit Lücken erst ab 8 Seiten', () => {
+    expect(seitenNummern(1, 4)).toEqual([1, 2, 3, 4]);
+    expect(seitenNummern(1, 12)).toEqual([1, 2, 3, 4, '…', 12]);
+    expect(seitenNummern(6, 12)).toEqual([1, '…', 5, 6, 7, '…', 12]);
+    expect(seitenNummern(12, 12)).toEqual([1, '…', 9, 10, 11, 12]);
+  });
+  it('Name suchen: ohne Gross/Klein und Akzente, alle Wörter', () => {
+    expect(nameTrifft('João Gonçalves', 'joao')).toBe(true);
+    expect(nameTrifft('Łukasz Kamiński', 'kaminski')).toBe(true);
+    expect(nameTrifft('Adrian Roth', 'roth adr')).toBe(true);
+    expect(nameTrifft('Adrian Roth', 'rothx')).toBe(false);
+    expect(nameTrifft('Adrian Roth', '  ')).toBe(true);
   });
 });

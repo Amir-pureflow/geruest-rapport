@@ -734,6 +734,11 @@ Amir: «bitte fürs Sekretariat auch komplette Breite und im Stil vom Bauführer
   Zahlen rechts in Mono, Total weiss mit kräftiger Linie), Satz «X von Y h freigegeben» (`tabellenSatz`), «Lohn-Excel
   herunterladen ›» als Link wie «Wochenübersicht ›». Stand als ruhige Pille (`standPille`): grün «freigegeben», grau «offen»,
   bernstein «X h offen». Ab lg feste Spalten, am Handy wie bisher quer scrollbar.
+- **Seiten** (Amir: «mit 70 Leuten zu viel auf einmal»): 20 Zeilen je Seite (`PRO_SEITE`), unten in der Karte eine ruhige
+  Leiste «1–20 von 70» mit ‹ 1 2 3 4 › — Pfeile als Zweitknopf (Z_B, `.btn-ghost`), Seitenzahlen als Umschalter
+  (`Segment klein`, gewählte Seite weiss), ab 8 Seiten mit «…» (`seitenNummern`). Die Total-Zeile rechnet weiter über alle.
+  Wechsel Woche/Monat und Suchen springen auf Seite 1. Rechts oben «Name suchen» (ohne Gross/Klein und Akzente, alle
+  Wörter, `nameTrifft`). Rechnerei in `lib/sekretariat.ts` (+ Tests).
 - Ab **2xl** (1536 px) rechts eine Spalte (340 px, ab 3xl 400 px): «Noch nicht freigegeben» (der bisherige Hinweis),
   Temporärbüros, mit Regie «Beim Kunden» und «Regie je Monat». Darunter (1440) stehen diese Karten unter der Tabelle,
   ab lg zwei nebeneinander, der Hinweis bleibt über der Tabelle — bei 1440 hätten die Namen neben der Spalte keinen Platz.
