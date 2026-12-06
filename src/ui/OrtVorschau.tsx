@@ -50,7 +50,7 @@ export function OrtVorschau({ lat, lon, titel }: { lat: number; lon: number; tit
 
   if (ohneWebgl) return <p className="text-[12px] text-ink3">Die Karte braucht WebGL — auf diesem Gerät ausgeschaltet.</p>;
   return (
-    <div className="ort-vorschau relative h-[110px] overflow-hidden rounded-mittel bg-[#e9efe6]" title={titel}>
+    <div className="ort-vorschau relative h-[110px] overflow-hidden rounded-[12px] bg-[#e9efe6]" title={titel}>
       {!bereit && <p className="absolute inset-0 flex items-center justify-center text-[12px] text-ink3" aria-live="polite">Karte lädt …</p>}
       <div ref={box} className={'h-full w-full transition-opacity duration-300 ' + (bereit ? 'opacity-100' : 'opacity-0')} role="img" aria-label="Ort der Baustelle auf der Karte" />
     </div>

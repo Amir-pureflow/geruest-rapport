@@ -12,9 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlarmClock, CheckCircle2, Clock, Hourglass } from 'lucide-react';
 import { Shell, navFuer } from '../ui/Shell';
-import { NavKarte } from '../ui/Karten';
-import { Kennzahl, LEISTE_KZ, type KennzahlDaten } from '../ui/Kennzahl';
-import { Hinweis } from '../ui/Hinweis';
+import { Kachel, NavKarte } from '../ui/Karten';
 import { Segment } from '../ui/Segment';
 import { OHNE_BUERO } from '../lib/lohn';
 import { DiagrammKarte, Fristen, RegieMonate } from '../ui/Diagramm';
@@ -195,7 +193,7 @@ export function StartSekretariat() {
         </header>
 
         {fehler && (
-          <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">
+          <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">
             {geladen ? 'Konnte nicht neu laden — die Zahlen unten sind vom letzten Mal' : 'Stunden konnten nicht geladen werden'}: {fehler}{' '}
             <button type="button" className="ml-1 font-semibold underline" onClick={() => void laden()}>Nochmals</button>
           </p>
@@ -204,25 +202,23 @@ export function StartSekretariat() {
           <div className="card text-sm text-ink3">Lädt …</div>
         ) : !geladen ? null : (
           <>
-            {/* Kennzahl-Karten wie im Leitstand (T-37, gemeinsamer Baustein ui/Kennzahl.tsx) statt der Kacheln mit Verlauf */}
-            <div className={LEISTE_KZ + ' grid-cols-2 md:grid-cols-4'}>
-              <Kennzahl zu={exportLink} symbol={Clock} karte={sekKarte('Stunden', total, `${zeitraum === 'monat' ? 'im Monat' : 'in der Woche'} · ${personen.length} von ${aktive} Mitarbeitenden`, 'blau', null)} />
-              <Kennzahl zu={exportLink} symbol={AlarmClock} karte={sekKarte('Überstunden', ueber, zeitraum === 'monat' ? 'im Monat' : 'in der Woche', ueber > 0 ? 'bernstein' : null, null)} />
-              <Kennzahl zu={exportLink} symbol={CheckCircle2} karte={sekKarte('Freigegeben', frei, 'vom Bauführer — bereit für den Lohn', frei > 0 ? 'gruen' : null, null)} />
-              <Kennzahl zu={exportLink} symbol={Hourglass} karte={sekKarte('Offen', offen, offen > 0 ? 'der Bauführer prüft noch' : total === 0 ? 'noch keine Stunden gemeldet' : 'alles freigegeben',
-                offen > 0 ? 'bernstein' : total > 0 ? 'gruen' : null, offen > 0 ? 'offen' : total > 0 ? 'erledigt' : null)} />
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Kachel zu={exportLink} icon={Clock} titel="Stunden" wert={`${stunden(total)} h`} label={`${zeitraum === 'monat' ? 'im Monat' : 'in der Woche'} · ${personen.length} von ${aktive} Mitarbeitenden`} farbe="blau" />
+              <Kachel zu={exportLink} icon={AlarmClock} titel="Überstunden" wert={`${stunden(ueber)} h`} label={zeitraum === 'monat' ? 'im Monat' : 'in der Woche'} farbe="gelb" />
+              <Kachel zu={exportLink} icon={CheckCircle2} titel="Freigegeben" wert={`${stunden(frei)} h`} label="vom Bauführer — bereit für den Lohn" farbe="gruen" />
+              <Kachel zu={exportLink} icon={Hourglass} titel="Offen" wert={`${stunden(offen)} h`} label={offen > 0 ? 'der Bauführer prüft noch' : total === 0 ? 'noch keine Stunden gemeldet' : 'alles freigegeben'} farbe="neutral" />
             </div>
 
             {offen > 0 && (
-              <Hinweis art="achtung">
+              <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-2.5 text-sm text-amber-deep">
                 {stunden(offen)} h sind noch nicht freigegeben. Sie stehen im Lohn-Excel als «offen» — erst nach der Freigabe des Bauführers sind sie definitiv.
-              </Hinweis>
+              </p>
             )}
 
             <section className="card p-0">
               <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4 pb-2">
                 <h2 className="lbl mb-0">Stunden je Mitarbeiter · {personen.length}</h2>
-                <Link to={exportLink} className="text-xs link">Lohn-Excel herunterladen ›</Link>
+                <Link to={exportLink} className="text-xs font-semibold text-steel">Lohn-Excel herunterladen ›</Link>
               </div>
               {personen.length === 0 ? (
                 <p className="px-4 pb-4 text-sm text-ink3">Noch keine Stunden in diesem Zeitraum.</p>
@@ -283,7 +279,7 @@ export function StartSekretariat() {
                   {bueros.map(([b, e]) => (
                     <div key={b} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
                       {b === OHNE_BUERO
-                        ? <span className="text-amber-deep">Temporär, Büro fehlt <span className="text-xs">· {e.leute} {e.leute === 1 ? 'Person' : 'Personen'} · </span><Link to="/verwaltung" className="text-xs link">eintragen ›</Link></span>
+                        ? <span className="text-amber-deep">Temporär, Büro fehlt <span className="text-xs">· {e.leute} {e.leute === 1 ? 'Person' : 'Personen'} · </span><Link to="/verwaltung" className="text-xs font-semibold text-steel">eintragen ›</Link></span>
                         : <span>{b} <span className="text-xs text-ink3">· {e.leute} {e.leute === 1 ? 'Person' : 'Personen'}</span></span>}
                       <span className="font-mono tabular-nums">{stunden(e.min)} h</span>
                     </div>
@@ -291,7 +287,7 @@ export function StartSekretariat() {
                 </div>
                 <p className="mt-2 text-[11px] text-ink3">
                   Im Export gibt es je Temporärbüro ein eigenes Excel — nur deren Leute, Person × Tag × Konto-Nr., zum Weiterschicken.{' '}
-                  <Link to={exportLink} className="link">Zum Export ›</Link>
+                  <Link to={exportLink} className="font-semibold text-steel">Zum Export ›</Link>
                 </p>
               </section>
             )}
@@ -304,7 +300,7 @@ export function StartSekretariat() {
               <DiagrammKarte
                 titel="Beim Kunden"
                 unter="Ältestes zuerst — das ist die Nachfassliste"
-                aktion={<Link to="/regie" className="shrink-0 text-xs link">Regierapporte ›</Link>}
+                aktion={<Link to="/regie" className="shrink-0 text-xs font-semibold text-steel">Regierapporte ›</Link>}
               >
                 <Fristen eintraege={beimKunden} />
               </DiagrammKarte>
@@ -313,7 +309,7 @@ export function StartSekretariat() {
               <DiagrammKarte
                 titel="Regie je Monat"
                 unter="Verschickt, davon bestätigt — nach Versanddatum"
-                aktion={<Link to="/auswertung" className="shrink-0 text-xs link">Auswertung ›</Link>}
+                aktion={<Link to="/auswertung" className="shrink-0 text-xs font-semibold text-steel">Auswertung ›</Link>}
               >
                 <RegieMonate monate={monate} />
               </DiagrammKarte>
@@ -330,9 +326,4 @@ export function StartSekretariat() {
       </div>
     </Shell>
   );
-}
-
-/** Kennzahl-Karte des Sekretariats (T-37): Stunden mit kleinem «h», eine Zeile Kontext, keine Handlung. */
-function sekKarte(titel: string, minuten: number, kontext: string, ton: KennzahlDaten['ton'], pille: string | null): KennzahlDaten {
-  return { titel, wert: { zahl: stunden(minuten), nach: 'h' }, kontext, zusatz: null, ton, pille, aktion: null, aktionFarbe: 'grau', zustand: 'ok' };
 }

@@ -423,8 +423,6 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Kein Netz — das Büro sieht den letzten Ort noch höchstens 15 Minuten.': 'Pa internet — zyra e sheh vendin e fundit edhe më së shumti 15 minuta.',
   'Ausserhalb der Arbeitszeit — es wird nichts geteilt.': 'Jashtë orarit të punës — nuk ndahet asgjë.',
   'Live-Standort ist für diese Firma nicht eingeschaltet.': 'Vendndodhja live nuk është aktivizuar për këtë firmë.',
-  // T-37 «Farbe raus»: Rückmeldung ohne ✓-Zeichen (das grüne Symbol steht davor)
-  'Gespeichert und gesendet': 'U ruajt dhe u dërgua',
 }));
 
 /**
@@ -478,15 +476,6 @@ const LEITSTAND_PILLEN: Record<string, string> = {
   'Frist!': 'Afati!',
 };
 for (const [de, sq] of Object.entries(LEITSTAND_PILLEN)) if (!WOERTER.has(de)) WOERTER.set(de, sq);
-
-/** Kennzahl-Karten in Regierapporte und Auswertung (T-35): Pillen und Handlung. Nur ergänzt, was fehlt. */
-const KENNZAHL_REGIE: Record<string, string> = {
-  'bereit': 'gati',
-  'Rückfrage': 'Pyetje',
-  'nur diese': 'vetëm këto',
-  'alle zeigen': 'shfaq të gjitha',
-};
-for (const [de, sq] of Object.entries(KENNZAHL_REGIE)) if (!WOERTER.has(de)) WOERTER.set(de, sq);
 
 export const MUSTER: Muster[] = [
   // Baustellen-Chat (T-19): Posteingang, Karte, Liste — Baustelle und Text bleiben, wie sie dastehen

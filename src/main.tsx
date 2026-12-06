@@ -97,7 +97,6 @@ import { seitenFuer, useAnsicht, type Ansicht as AnsichtKey } from './lib/ansich
 import { einstellungen, einstellungenLaden } from './lib/einstellungen';
 import { englischAnwenden } from './lib/englisch';
 import { albanischAnwenden } from './lib/albanisch';
-import { meldungsBereicheAnlegen } from './ui/Meldung';
 import { abmelden, angemeldet, geraetAufraeumen, personLaden, ungesendet, zugangAusSitzung, zugangPruefen } from './lib/konto';
 import { eingabeOffen, formularBeruehrt, formularVerlassen, jetztEinspielen, letzteEingabe, type Anlass } from './lib/aktualisierung';
 
@@ -197,7 +196,7 @@ function FremdeSeite({ ansicht }: { ansicht: AnsichtKey }) {
         ) : (
           <p className="text-sm text-ink2">Diese Adresse gibt es nicht.</p>
         )}
-        <Link to="/" className="tippflaeche block text-sm link">‹ Zur Übersicht</Link>
+        <Link to="/" className="block text-sm font-semibold text-steel">‹ Zur Übersicht</Link>
       </div>
     </Shell>
   );
@@ -237,7 +236,7 @@ function OhneFirma({ stand }: { stand: 'inaktiv' | 'ohne_firma' }) {
           </>
         )}
         {offen !== null && (
-          <p className="rounded-mittel bg-amber-soft px-3 py-2 text-sm text-amber-deep">
+          <p className="rounded-[10px] bg-amber-soft px-3 py-2 text-sm text-amber-deep">
             Noch {offen} Meldung{offen === 1 ? '' : 'en'} nicht gesendet — trotzdem abmelden? Sie bleiben auf diesem Gerät und gehen raus, sobald die Firma hier wieder angemeldet ist.
           </p>
         )}
@@ -351,7 +350,6 @@ function App() {
   );
 }
 
-meldungsBereicheAnlegen();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

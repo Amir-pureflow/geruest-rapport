@@ -60,9 +60,9 @@ export function useLoeschFrage<T extends { id: string }>(
 
 const RAND = {
   /** unten in einer Karte, wie beim Zusatzauftrag */
-  karte: 'border-t border-accent/30 rounded-b-gross',
+  karte: 'border-t border-accent/30 rounded-b-[18px]',
   /** für sich, z. B. im Fenster */
-  fenster: 'rounded-gross border border-accent/30',
+  fenster: 'rounded-[14px] border border-accent/30',
   /** als eigene Tabellenzeile — die Linie zieht die Tabelle */
   tabelle: '',
 } as const;

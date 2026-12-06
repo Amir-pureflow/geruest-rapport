@@ -9,7 +9,6 @@
  * gelesen und führt direkt dorthin, wo man handelt.
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Segment } from '../ui/Segment';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, Check, CheckCircle2, ClipboardPen, Clock, FileText, Inbox, MessageSquare, TriangleAlert, UserRound, X, type LucideIcon } from 'lucide-react';
 import { Shell } from '../ui/Shell';
@@ -36,7 +35,7 @@ const ZEICHEN: Record<Zeichen, { icon: LucideIcon; ton: string }> = {
 function ZeichenFeld({ e }: { e: Eintrag }) {
   const z = ZEICHEN[zeichenVon(e)];
   return (
-    <span className={'grid h-[34px] w-[34px] shrink-0 place-items-center rounded-mittel ' + z.ton} aria-hidden="true">
+    <span className={'grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] ' + z.ton} aria-hidden="true">
       <z.icon size={17} strokeWidth={1.8} />
     </span>
   );
@@ -65,7 +64,7 @@ function Zeile({ e, an, zweiSpalten, heuteIso, jetzt, onWahl }: { e: Eintrag; an
         onClick={() => onWahl(e)}
         aria-current={an || undefined}
         className={'flex w-full items-start gap-3 px-4 py-3 text-left transition-colors '
-          + (an ? 'bg-surface-3' : 'hover:bg-ground')}
+          + (an ? 'bg-[#fbf3f1] shadow-[inset_3px_0_0_var(--color-accent)]' : 'hover:bg-ground')}
       >
         <ZeichenFeld e={e} />
         <span className="min-w-0 flex-1">
@@ -113,7 +112,7 @@ function Vorschau({ e, heuteIso, jetzt, onZiel, erledigenGeht }: { e: Eintrag | 
           <h2 className="text-[19px] font-semibold leading-[normal] tracking-[-0.01em] text-ink">{t.titel}</h2>
         </div>
       </div>
-      <div className="rounded-gross border border-line bg-white px-[22px] py-5">
+      <div className="rounded-[16px] bg-white px-[22px] py-5 shadow-[0_1px_2px_rgb(17_17_19/0.04),0_14px_32px_-18px_rgb(17_17_19/0.22)]">
         {v.kopf && <p className="mb-1.5 text-[12px] text-ink3">{v.kopf}</p>}
         {v.zeilen.length > 0
           ? <div className="space-y-1 text-[15px] leading-[1.55] text-ink" {...bleibt}>{v.zeilen.map((z, i) => <p key={i}>{z}</p>)}</div>
@@ -126,13 +125,13 @@ function Vorschau({ e, heuteIso, jetzt, onZiel, erledigenGeht }: { e: Eintrag | 
       </div>
       <div className={'flex flex-wrap items-center ' + (erledigenGeht ? 'gap-2' : 'gap-4')}>
         <button type="button" onClick={() => onZiel(t.ziel)}
-          className="cta inline-block w-auto shrink-0 whitespace-nowrap px-[18px] py-[10px] text-[13.5px]">
+          className="cta !inline-block !w-auto shrink-0 whitespace-nowrap !rounded-[12px] !px-[18px] !py-[10px] !text-[13.5px] !tracking-normal ![background:var(--color-accent)] !shadow-none hover:!shadow-[0_10px_22px_-10px_rgb(224_48_30/0.6)]">
           {naechsterSchritt(e)}
         </button>
         {erledigenGeht && kannErledigen(e) ? (
           // Konzept A: weisser Knopf mit feinem Rand neben dem roten (T-24, 0068)
           <button type="button" onClick={() => alsErledigt([e.id])}
-            className="shrink-0 whitespace-nowrap rounded-mittel border border-line bg-white px-[14px] py-[10px] text-[13.5px] leading-[normal] text-ink2 transition-colors hover:border-line-strong hover:text-ink">
+            className="shrink-0 whitespace-nowrap rounded-[12px] border border-line bg-white px-[14px] py-[10px] text-[13.5px] leading-[normal] text-ink2 transition-colors hover:border-line-strong hover:text-ink">
             Als erledigt markieren
           </button>
         ) : (
@@ -205,23 +204,26 @@ export function Posteingang() {
             <p className="mt-0.5 text-[12.5px] text-ink3">{neu.length === 0 ? 'Nichts Neues' : neu.length === 1 ? '1 neu' : `${neu.length} neu`}</p>
           </div>
           {neu.length > 0 && (
-            <button type="button" className="tipp44 shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-medium text-ink2 transition-colors hover:bg-surface-2 hover:text-ink" onClick={() => void alsGelesen(neu.map((e) => e.id))}>
+            <button type="button" className="shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-medium text-ink2 transition-colors hover:bg-surface-2 hover:text-ink" onClick={() => void alsGelesen(neu.map((e) => e.id))}>
               Alle gelesen
             </button>
           )}
         </div>
         {/* Filter erst ab zwei Arten (Monteur mit nur «Team»-Einträgen braucht keinen Filter) */}
         {filterListe.length >= 2 && (
-          /* Grauer Schalter mit weissem gewähltem Teil (T-36/E-45) — vorher «Alle» als schwarze Pille */
-          <div className="mt-2.5">
-            <Segment label="Filter" klein wert={aktiv ?? 'alle'} aendern={(w) => setFilter(w === 'alle' ? null : w)}
-              optionen={[{ wert: 'alle' as PostFilter | 'alle', text: 'Alle' }, ...filterListe.map((f) => ({ wert: f as PostFilter | 'alle', text: FILTER_TEXT[f] }))]} />
+          <div className="mt-2.5 flex flex-wrap gap-1" role="group" aria-label="Filter">
+            {([null, ...filterListe] as (PostFilter | null)[]).map((f) => (
+              <button key={f ?? 'alle'} type="button" aria-pressed={aktiv === f} onClick={() => setFilter(f)}
+                className={'rounded-full px-2.5 py-[5px] text-[12px] transition-colors ' + (aktiv === f ? 'bg-ink text-white' : 'text-ink2 hover:bg-surface-2')}>
+                {f ? FILTER_TEXT[f] : 'Alle'}
+              </button>
+            ))}
           </div>
         )}
       </div>
 
       {p.fehler && (
-        <p className="mx-[18px] my-2 rounded-mittel border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="status">
+        <p className="mx-[18px] my-2 rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="status">
           {navigator.onLine ? 'Posteingang konnte gerade nicht geladen werden.' : 'Ohne Netz — gezeigt wird der letzte Stand.'}
         </p>
       )}
@@ -245,7 +247,7 @@ export function Posteingang() {
     </>
   );
 
-  const flaeche = 'overflow-hidden rounded-gross border border-line leading-[normal]';
+  const flaeche = 'overflow-hidden rounded-[14px] leading-[normal] shadow-[0_30px_60px_-30px_rgb(17_17_19/0.35)]';
   return (
     <Shell schmal={!zweiSpalten} breit={zweiSpalten}>
       {zweiSpalten ? (

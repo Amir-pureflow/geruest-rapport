@@ -53,20 +53,3 @@ export function fristSpalte(z: RapportStand, gruppe: Gruppe, heuteIso: string, r
   if (rueckfrageAm) return { text: `Rückfrage · ${kurz(rueckfrageAm)}`, warn: 'gelb' };
   return zeile2(z, gruppe, heuteIso);
 }
-
-/** Frist verstrichen? Dieselbe Regel wie die Regierapporte-Liste (rot in `zeile2`): Status oder Frist-Datum vor heute. */
-export function fristVerstrichen(z: RapportStand, heuteIso: string): boolean {
-  return GRUPPE_VON[z.status] === 'kunde' && zeile2(z, 'kunde', heuteIso).warn === 'rot';
-}
-
-/** Monat eines Rapports wie in der Sicht `regie_auswertung` (0009): Monatsanfang von Versand, sonst Erstellung, Ortszeit. */
-export function auswertungsMonat(z: Pick<RapportStand, 'erstellt_am' | 'versendet_am'>): string {
-  const d = new Date(z.versendet_am ?? z.erstellt_am);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-}
-
-/** Text der Frist-Spalte geteilt in Wort und Datum («Frist verstrichen», «22.11.») — das Datum wird nie gekürzt (E-44). */
-export function fristTeile(text: string): { wort: string; datum: string | null } {
-  const i = text.lastIndexOf(' · ');
-  return i > 0 && /\d/.test(text.slice(i + 3)) ? { wort: text.slice(0, i), datum: text.slice(i + 3) } : { wort: text, datum: null };
-}

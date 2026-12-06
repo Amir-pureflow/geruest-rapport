@@ -193,7 +193,7 @@ export function RegieDetail() {
   const pdfFertig = pdfLink && (
     <span className="inline-flex items-center gap-3 text-sm">
       {pdfInfo && <span className="text-ink3">{pdfInfo}</span>}
-      <a href={pdfLink} target="_blank" rel="noopener" className="link">PDF öffnen ›</a>
+      <a href={pdfLink} target="_blank" rel="noopener" className="font-semibold text-steel hover:underline">PDF öffnen ›</a>
     </span>
   );
   const [beschriebInfo, setBeschriebInfo] = useState('');
@@ -633,6 +633,7 @@ export function RegieDetail() {
           if (!offen) return null;
           return (
             <section className="card relative overflow-hidden !p-0">
+              <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-amber" />
               <div className="flex gap-3.5 px-5 py-4">
                 <span aria-hidden className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-amber-soft text-amber-deep">
                   <MessageSquareText size={17} strokeWidth={2} />
@@ -691,11 +692,11 @@ export function RegieDetail() {
                             onBlur={() => void betragSetzen(p, betragEdit.text)}
                             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setBetragEdit(null); }}
                             aria-label={`Betrag ${p.bezeichnung} in Franken`}
-                            className="h-8 w-28 rounded-mittel border border-steel/50 bg-surface px-2 text-right font-mono text-sm tabular-nums outline-none ring-2 ring-steel/15"
+                            className="h-8 w-28 rounded-[10px] border border-steel/50 bg-surface px-2 text-right font-mono text-sm tabular-nums outline-none ring-2 ring-steel/15"
                           />
                         ) : (
                           <button type="button" disabled={arbeitet} onClick={() => setBetragEdit({ id: p.id, text: (p.betrag_rappen / 100).toFixed(2) })}
-                            title="Betrag ändern" className="group flex w-28 flex-col items-end rounded-mittel px-2 py-0.5 text-right transition hover:bg-surface-2">
+                            title="Betrag ändern" className="group flex w-28 flex-col items-end rounded-[10px] px-2 py-0.5 text-right transition hover:bg-surface-2">
                             <span className="font-mono tabular-nums underline decoration-line-strong decoration-dotted underline-offset-4 group-hover:decoration-ink3">{formatChf(p.betrag_rappen)}</span>
                             {!FIXE_POSITIONEN.has(p.tarif_code) && p.betrag_rappen !== positionBetrag({ code: p.tarif_code, bezeichnung: p.bezeichnung, mengeHundertstel: p.menge_hundertstel, ansatzRappen: p.ansatz_rappen })
                               && <span className="text-[10.5px] text-ink3">angepasst</span>}
@@ -790,7 +791,7 @@ export function RegieDetail() {
               <section className="card space-y-4">
                 <p className="text-[15px] font-semibold">An die Bauleitung senden</p>
                 <div>
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-mittel border border-line px-3.5 py-3">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-ground px-3.5 py-3">
                     <span className="text-sm text-ink2">Die Mail nimmt automatisch ein PDF des Rapports mit.</span>
                     <span className="flex shrink-0 items-center gap-3">{pdfFertig}<button type="button" className="btn-ghost shrink-0" disabled={pdfLaeuft} onClick={() => void pdfAnsehen()}>{pdfLaeuft ? 'Erstellt …' : 'PDF ansehen'}</button></span>
                   </div>
@@ -798,13 +799,13 @@ export function RegieDetail() {
                   {rapport.anhang_pfad ? (
                     <p className="text-sm">
                       📎 {rapport.anhang_pfad.split('/').pop()}{' '}
-                      <label className="link ml-1 cursor-pointer text-xs">
+                      <label className="ml-1 cursor-pointer text-xs text-steel underline">
                         ersetzen
                         <input type="file" className="hidden" onChange={(e) => void anhangWaehlen(e)} />
                       </label>
                     </p>
                   ) : (
-                    <label className="block cursor-pointer rounded-mittel border border-dashed border-line-strong px-3.5 py-3 text-center text-sm text-ink3 hover:border-ink3">
+                    <label className="block cursor-pointer rounded-[10px] border border-dashed border-line-strong px-3.5 py-3 text-center text-sm text-ink3 hover:border-ink3">
                       Datei wählen
                       <input type="file" className="hidden" onChange={(e) => void anhangWaehlen(e)} />
                     </label>
@@ -838,7 +839,7 @@ export function RegieDetail() {
                     Entwurf verwerfen
                   </button>
                 ) : (
-                  <div className="rounded-mittel border border-accent/40 bg-accent-soft p-3 text-sm">
+                  <div className="rounded-[10px] border border-accent/40 bg-accent-soft p-3 text-sm">
                     <p>Diesen Entwurf löschen? Die Meldung des Teams bleibt bestehen, du kannst später wieder einen Rapport daraus machen.</p>
                     <div className="mt-2 grid grid-cols-2 gap-2">
                       <button type="button" className="btn-ghost" onClick={() => setVerwerfenFrage(false)}>Behalten</button>
@@ -853,7 +854,7 @@ export function RegieDetail() {
               {rapport.status === 'bestaetigt' && unterschrift && (
                 <section className="card space-y-3" aria-labelledby="unterschrift-titel">
                   <p id="unterschrift-titel" className="lbl mb-0">Unterschrift der Bauleitung</p>
-                  <div className="rounded-mittel border border-line bg-surface px-4 pb-3 pt-2">
+                  <div className="rounded-[12px] border border-line bg-surface px-4 pb-3 pt-2">
                     {unterschrift.url
                       ? <img src={unterschrift.url} alt={`Unterschrift von ${unterschrift.von}`} className="mx-auto block h-24 w-auto max-w-full object-contain" />
                       : <p className="py-6 text-center text-xs text-ink3">Bild lädt nicht — PDF ansehen.</p>}
@@ -878,7 +879,8 @@ export function RegieDetail() {
                 const wa = `https://wa.me/?text=${encodeURIComponent(`Guten Tag, der ${rapport.nummer ? `Regierapport ${rapport.nummer}` : 'Regierapport'} für ${rapport.baustelle?.bezeichnung ?? 'die Baustelle'} ist noch offen. Hier können Sie ihn ansehen und gegenzeichnen: ${link}`)}`;
                 return (
                   // Nur bei abgelaufener Frist: nachfassen statt vergessen (Bestätigen bleibt Sache des Kunden)
-                  <section className="card relative space-y-3 overflow-hidden" aria-labelledby="nachfrage-titel">
+                  <section className="card relative space-y-3 overflow-hidden pl-6" aria-labelledby="nachfrage-titel">
+                    <span className="absolute left-0 top-5 bottom-5 w-[3px] rounded-r-full bg-accent" aria-hidden="true" />
                     <div>
                       <p id="nachfrage-titel" className="text-[15px] font-semibold">Frist {tage > 0 ? `seit ${tage} ${tage === 1 ? 'Tag' : 'Tagen'} ` : ''}abgelaufen</p>
                       <p className="mt-0.5 text-sm text-ink3">Der Kunde hat weder bestätigt noch zurückgefragt.</p>
@@ -887,8 +889,8 @@ export function RegieDetail() {
                       <button type="button" className="cta cta-accent w-auto! px-5" disabled={nachfrageLaeuft} onClick={() => void nachfragen()}>
                         {nachfrageLaeuft ? 'Sendet …' : 'Nochmals nachfragen'}
                       </button>
-                      <a href={wa} target="_blank" rel="noopener" className="text-sm link">Per WhatsApp</a>
-                      <button type="button" onClick={linkKopieren} className="text-sm link">{kopiert ? 'Kopiert ✓' : 'Link kopieren'}</button>
+                      <a href={wa} target="_blank" rel="noopener" className="text-sm font-semibold text-steel hover:underline">Per WhatsApp</a>
+                      <button type="button" onClick={linkKopieren} className="text-sm font-semibold text-steel hover:underline">{kopiert ? 'Kopiert ✓' : 'Link kopieren'}</button>
                     </div>
                     <p className="text-xs text-ink3">Mail an {rapport.empfaenger_email} mit neuer Frist. Bestätigen kann weiterhin nur der Kunde.</p>
                     {nachfrageInfo && <p className={'text-sm font-semibold ' + (nachfrageInfo.includes('✓') ? 'text-good-deep' : 'text-accent-deep')}>{nachfrageInfo}</p>}
@@ -974,7 +976,7 @@ export function RegieDetail() {
                         </div>
                       )}
                       {m.transkript && (
-                        <div className="rounded-mittel bg-ground px-3 py-2 text-ink2">
+                        <div className="rounded-[10px] bg-ground px-3 py-2 text-ink2">
                           <p className="italic">«{m.transkript}»</p>
                           {m.transkript_quelle && (
                             <details className="mt-1 text-xs text-ink3">
@@ -1001,7 +1003,7 @@ export function RegieDetail() {
                         </div>
                       )}
                       {m.team && (
-                        <Link to={`/cockpit?woche=${m.datum}&tag=${m.datum}&team=${m.team.id}&meldung=${m.id}&rapport=${rapport.id}`} className="inline-block link">
+                        <Link to={`/cockpit?woche=${m.datum}&tag=${m.datum}&team=${m.team.id}&meldung=${m.id}&rapport=${rapport.id}`} className="inline-block font-semibold text-steel">
                           Diese Woche in der Wochenübersicht anschauen ›
                         </Link>
                       )}
@@ -1019,7 +1021,7 @@ export function RegieDetail() {
                       {rapport.zusatzauftrag.geplant_fuer && <> · geplant für {terminText(rapport.zusatzauftrag.geplant_fuer, rapport.zusatzauftrag.geplant_bis)}</>}
                       {rapport.zusatzauftrag.notiz && <> · {rapport.zusatzauftrag.notiz}</>}
                     </p>
-                    <Link to="/zusatzauftrag" className="tippflaeche mt-1 inline-block text-xs link">Zu den Zusatzaufträgen ›</Link>
+                    <Link to="/zusatzauftrag" className="mt-1 inline-block text-xs font-semibold text-steel">Zu den Zusatzaufträgen ›</Link>
                   </div>
                 )}
                 {!rapport.tagesmeldung && !herkunft.vomBuero && (

@@ -197,10 +197,10 @@ export function Karte() {
           <h1 className="font-display text-2xl font-semibold">Karte</h1>
           <p className="mt-1 text-sm text-ink3">Wo die Teams an einem Tag sind — je Team eine Karte, auf der Landkarte ein Punkt je Baustelle.{mitStandort ? ' Mit Live-Standort der Teamgeräte (Arbeitszeit).' : ''}</p>
         </header>
-        {fehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">{fehler}</p>}
+        {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">{fehler}</p>}
 
         {/* Konzept C (T-23, 04.12.2026): eine Fläche — links die Teamkarten (420 px), rechts die Landkarte; am Handy Karte oben */}
-        <div className="flex flex-col overflow-hidden rounded-gross border border-line bg-ground leading-[normal] lg:h-[calc(100vh-200px)] lg:min-h-[560px] lg:flex-row">
+        <div className="flex flex-col overflow-hidden rounded-[14px] bg-ground leading-[normal] shadow-[0_30px_60px_-30px_rgb(17_17_19/0.35)] lg:h-[calc(100vh-200px)] lg:min-h-[560px] lg:flex-row">
           <section className="order-2 flex min-h-0 flex-col bg-white lg:order-1 lg:w-[420px] lg:shrink-0 lg:border-r lg:border-line" aria-label="Teams">
             <div className="px-[18px] pt-[18px] pb-[10px]">
               <div className="flex items-start justify-between gap-2">
@@ -216,7 +216,7 @@ export function Karte() {
                   <button type="button" aria-label="Tag vor" onClick={() => setTag(iso(addTage(d, 1)))} className="grid h-8 w-8 place-items-center rounded-full text-ink2 hover:bg-surface-2"><ChevronRight size={17} /></button>
                 </span>
               </div>
-              <label className="mt-3 flex h-[38px] items-center gap-2 rounded-mittel bg-surface-2 px-3">
+              <label className="mt-3 flex h-[38px] items-center gap-2 rounded-[10px] bg-surface-2 px-3">
                 <Search size={14} className="shrink-0 text-ink3" aria-hidden="true" />
                 <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Team, Chefmonteur, Baustelle …" aria-label="Suchen" className="w-full bg-transparent text-[13px] text-ink outline-none placeholder:text-ink3" />
               </label>
@@ -238,12 +238,12 @@ export function Karte() {
                   onWahl={() => setAuswahl(auswahl === k.punkt.baustelle.id ? null : k.punkt.baustelle.id)} />
               ))}
               {ohneOrt.length > 0 && (
-                <div className="mx-[14px] my-1.5 space-y-1.5 rounded-gross border border-dashed border-amber/50 bg-amber-soft/40 p-3">
+                <div className="mx-[14px] my-1.5 space-y-1.5 rounded-[14px] border border-dashed border-amber/50 bg-amber-soft/40 p-3">
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-deep"><MapPinOff size={13} aria-hidden="true" /> Ohne geprüften Ort · {ohneOrt.length} — nicht auf der Karte</p>
                   {ohneOrt.map((p) => (
                     <p key={p.baustelle.id} className="truncate text-xs text-ink2"><span className="font-semibold">{p.teams.map((t) => t.team).join(', ')}</span> · {p.baustelle.bezeichnung || p.baustelle.konto_nr}</p>
                   ))}
-                  <Link to="/verwaltung#baustellen" className="inline-block pt-0.5 text-xs link">Orte prüfen →</Link>
+                  <Link to="/verwaltung#baustellen" className="inline-block pt-0.5 text-xs font-semibold text-steel hover:underline">Orte prüfen →</Link>
                 </div>
               )}
             </div>
@@ -258,7 +258,7 @@ export function Karte() {
             </Suspense>
             {/* Teams auf mehreren Baustellen: der Tag in einer Zeile (21.11.2026) — die Linie auf der Karte zeigt den Weg */}
             {wege.length > 0 && (
-              <div className="pointer-events-none absolute bottom-3 left-3 right-14 z-[500] space-y-0.5 rounded-gross bg-white/95 px-3.5 py-2 text-[12.5px] leading-snug text-ink2 shadow-[0_6px_16px_-8px_rgb(17_17_19/0.35)]">
+              <div className="pointer-events-none absolute bottom-3 left-3 right-14 z-[500] space-y-0.5 rounded-[14px] bg-white/95 px-3.5 py-2 text-[12.5px] leading-snug text-ink2 shadow-[0_6px_16px_-8px_rgb(17_17_19/0.35)]">
                 {wege.slice(0, 3).map((w) => (
                   <p key={w.teamId} className="truncate">
                     <b className="font-semibold text-ink">{w.team}:</b>{' '}
@@ -296,9 +296,9 @@ function TeamKarteZeile({ k, an, status, firmaBeginn, onWahl }: { k: TeamKarte; 
   const b = k.punkt.baustelle;
   return (
     <button type="button" onClick={onWahl} aria-pressed={an}
-      className={'mx-[14px] my-1.5 flex w-[calc(100%-28px)] gap-3 rounded-gross border p-3 text-left transition-colors '
-        + (an ? 'border-line-strong bg-surface-3' : 'border-line bg-white hover:border-line-strong')}>
-      <span className="relative grid h-[34px] w-[34px] shrink-0 place-items-center rounded-mittel text-[12px] font-bold text-white" style={{ background: teamTon(t.team) }} aria-hidden="true">
+      className={'mx-[14px] my-1.5 flex w-[calc(100%-28px)] gap-3 rounded-[14px] border bg-white p-3 text-left transition-colors '
+        + (an ? 'border-[#f3c6bf] shadow-[inset_3px_0_0_var(--color-accent)]' : 'border-line hover:border-line-strong')}>
+      <span className="relative grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] text-[12px] font-bold text-white" style={{ background: teamTon(t.team) }} aria-hidden="true">
         {teamKurz(t.team)}
         {status && status.art !== 'aus' && <b className={'absolute -right-[3px] -bottom-[3px] h-[11px] w-[11px] rounded-full border-2 border-white ' + (status.art === 'live' ? 'bg-good' : 'bg-amber')} />}
       </span>
@@ -359,7 +359,7 @@ function TeamBlase({ punkt, tag }: { punkt: KartenPunkt; tag: string }) {
                   {t.treffpunkt && <span className="inline-flex items-center gap-1"><Flag size={12} className="text-ink3" aria-hidden="true" />{t.treffpunkt === 'werkhof' ? 'Werkhof' : 'Baustelle'}</span>}
                 </p>
               )}
-              {t.hinweis && <p className="flex items-start gap-1.5 rounded-klein bg-steel-soft px-2 py-1 text-[12px] text-ink"><MessageSquareText size={12} className="mt-0.5 shrink-0 text-steel" aria-hidden="true" />{t.hinweis}</p>}
+              {t.hinweis && <p className="flex items-start gap-1.5 rounded-[8px] bg-steel-soft px-2 py-1 text-[12px] text-ink"><MessageSquareText size={12} className="mt-0.5 shrink-0 text-steel" aria-hidden="true" />{t.hinweis}</p>}
               {(t.personen ?? []).length > 0 ? (
                 <ul className="space-y-1">
                   {(t.personen ?? []).map((p) => {
@@ -380,7 +380,7 @@ function TeamBlase({ punkt, tag }: { punkt: KartenPunkt; tag: string }) {
         })}
       </div>
       {/* Planung mit diesem Tag, den Teams und dem Einsatz markiert — wie der Sprung in die Wochenübersicht */}
-      <Link to={`/planung?woche=${iso(montag(ausIso(tag)))}&tag=${tag}&team=${punkt.teams.map((t) => t.teamId).join(',')}&baustelle=${punkt.baustelle.id}`} className="mt-2 inline-block text-[12px] link">In der Planung öffnen →</Link>
+      <Link to={`/planung?woche=${iso(montag(ausIso(tag)))}&tag=${tag}&team=${punkt.teams.map((t) => t.teamId).join(',')}&baustelle=${punkt.baustelle.id}`} className="mt-2 inline-block text-[12px] font-semibold text-steel hover:underline">In der Planung öffnen →</Link>
     </div>
   );
 }

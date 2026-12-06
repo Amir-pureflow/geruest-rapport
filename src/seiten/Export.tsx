@@ -6,10 +6,8 @@ import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
 import { addTage, ausIso, iso, kw, stunden, WOCHENTAGE } from '../lib/datum';
 import { useAnsicht } from '../lib/ansicht';
-import { MONATE } from '../ui/Karten';
-import { Kennzahl, LEISTE_KZ, type KennzahlDaten } from '../ui/Kennzahl';
-import { Blaettern, Segment, SegmentZahl } from '../ui/Segment';
-import { Schalter } from '../ui/Schalter';
+import { MONATE, ZahlKarte } from '../ui/Karten';
+import { Blaettern, Schalter, Segment, SegmentZahl } from '../ui/Segment';
 import { bueroExcel, rapportExcel } from '../lib/excel';
 import { lieferwagenTage, type LieferZeile } from '../lib/lieferwagen';
 import { ARTEN, artText, amTagImTeam, type Einteilung, type Mitgliedschaft } from '../lib/abwesenheit';
@@ -454,7 +452,7 @@ export function Export() {
             <Auswahl art="pille" label="Team" icon={<Users size={15} aria-hidden="true" />} wert={teamId} aendern={setTeamId}
               optionen={[{ wert: ALLE, text: 'alle Teams', trenner: true }, ...teams.map((t) => ({ wert: t.id, text: t.bezeichnung }))]} />
           )}
-          <Schalter an={nurFrei} aendern={setNurFrei} text="nur Freigegebenes" klein />
+          <Schalter an={nurFrei} aendern={setNurFrei} text="nur Freigegebenes" />
           <button type="button" onClick={() => void excel()} disabled={excelGesperrt}
             className="cta inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm disabled:opacity-50 sm:ml-auto sm:w-auto">
             <Download size={16} strokeWidth={2.4} aria-hidden="true" />
@@ -462,17 +460,16 @@ export function Export() {
           </button>
         </div>
 
-        {fehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">{fehler}</p>}
+        {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">{fehler}</p>}
 
         {/* Auf einen Blick — nur Sekretariat */}
         {lohnSichtbar && (
-          // Kennzahl-Karten wie im Leitstand (T-37, gemeinsamer Baustein ui/Kennzahl.tsx); beim allerersten Laden die
-          // Lade-Fläche statt 0 h — eine Null hiesse «nichts gearbeitet»
-          <div className={LEISTE_KZ + ' grid-cols-2 lg:grid-cols-4 ' + blende}>
-            <Kennzahl symbol={Clock} karte={exportKarte('Stunden', !!anzeige, stunden(summeLohn), 'h', `${lohn.length} Personen`, 'blau')} />
-            <Kennzahl symbol={AlarmClock} karte={exportKarte('Überstunden', !!anzeige, stunden(summeUeber), 'h', `${ueber.filter((u) => u.zeitraum_min > 0).length} Personen`, summeUeber > 0 ? 'bernstein' : null)} />
-            <Kennzahl symbol={Building2} karte={exportKarte('Temporärbüros', !!anzeige, stunden(summeBueros), 'h', `${bueros.length} Büros · ${tempPersonen} Personen`, null)} />
-            <Kennzahl symbol={HardHat} karte={exportKarte('Baustellen', !!anzeige, String(raster.vorgaenge.length), undefined, 'Konten im Stundenraster', null)} />
+          <div className={'grid grid-cols-2 gap-3 lg:grid-cols-4 ' + blende}>
+            {/* Nur beim allerersten Laden «…» statt 0 h — eine Null hiesse «nichts gearbeitet» */}
+            <ZahlKarte titel="Stunden" wert={anzeige ? `${stunden(summeLohn)} h` : '…'} label={`${lohn.length} Personen`} farbe="blau" icon={Clock} />
+            <ZahlKarte titel="Überstunden" wert={anzeige ? `${stunden(summeUeber)} h` : '…'} label={`${ueber.filter((u) => u.zeitraum_min > 0).length} Personen`} farbe="gelb" icon={AlarmClock} />
+            <ZahlKarte titel="Temporärbüros" wert={anzeige ? `${stunden(summeBueros)} h` : '…'} label={`${bueros.length} Büros · ${tempPersonen} Personen`} farbe="neutral" icon={Building2} />
+            <ZahlKarte titel="Baustellen" wert={anzeige ? String(raster.vorgaenge.length) : '…'} label="Konten im Stundenraster" farbe="gruen" icon={HardHat} />
           </div>
         )}
 
@@ -692,19 +689,19 @@ function GruppenKarten({ blaetter, ohne, icon: Icon, gesperrt, excel, ohneTitel,
   return (
     <div className="grid gap-3 p-4 sm:grid-cols-2">
       {ohne && (
-        <div className="rounded-gross border border-amber/40 bg-amber-soft/60 p-4 sm:col-span-2">
+        <div className="rounded-[16px] border border-amber/40 bg-amber-soft/60 p-4 sm:col-span-2">
           <p className="text-sm font-semibold text-amber-deep">{ohneTitel}</p>
           <p className="mt-0.5 text-xs text-ink2">
             {ohne.personen.map((p) => `${p.name} ${stunden(p.total_min)} h`).join(' · ')} — die Stunden stehen im Lohn-Blatt. {ohneText}{' '}
-            <Link to="/verwaltung" className="link">Zur Verwaltung ›</Link>
+            <Link to="/verwaltung" className="font-semibold text-steel">Zur Verwaltung ›</Link>
           </p>
         </div>
       )}
       {blaetter.map((b) => (
-        <div key={b.buero} className="flex flex-col rounded-gross border border-line bg-surface p-4">
+        <div key={b.buero} className="flex flex-col rounded-[16px] border border-line bg-gradient-to-br from-white to-[#f6f4ef] p-4">
           <div className="flex items-start justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2.5">
-              <span className="grid h-9 w-9 flex-none place-items-center rounded-mittel bg-surface-3 text-ink" aria-hidden="true"><Icon size={17} strokeWidth={2.2} /></span>
+              <span className="grid h-9 w-9 flex-none place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(17_17_19/0.35)]" aria-hidden="true"><Icon size={17} strokeWidth={2.2} /></span>
               <span className="min-w-0">
                 <span className="block truncate text-[15px] font-semibold text-ink">{b.buero}</span>
                 <span className="block text-xs text-ink3">{b.personen.length} {b.personen.length === 1 ? 'Person' : 'Personen'}</span>
@@ -724,9 +721,4 @@ function GruppenKarten({ blaetter, ohne, icon: Icon, gesperrt, excel, ohneTitel,
       ))}
     </div>
   );
-}
-
-/** Kennzahl-Karte im Export (T-37): Zahl mit kleiner Einheit, eine Zeile Kontext, keine Handlung, keine Pille. */
-function exportKarte(titel: string, da: boolean, zahl: string, nach: string | undefined, kontext: string, ton: KennzahlDaten['ton']): KennzahlDaten {
-  return { titel, wert: { zahl, nach }, kontext, zusatz: null, ton, pille: null, aktion: null, aktionFarbe: 'grau', zustand: da ? 'ok' : 'laedt' };
 }

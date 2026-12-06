@@ -18,27 +18,25 @@
  * geschrieben (`data-bleibt-deutsch`).
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Segment, SegmentZahl } from '../ui/Segment';
-import { Wisch } from '../ui/Wisch';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowUp, Camera, Clock, Eye, EyeOff, FileText, Image as BildIcon, Info, MapPin, MessagesSquare, Paperclip,
   Search, Undo2, Upload, X,
 } from 'lucide-react';
 import { Shell } from '../ui/Shell';
+import { Segment } from '../ui/Segment';
 import { supabase } from '../lib/supabase';
 import { useAnsicht, type Ansicht } from '../lib/ansicht';
 import { zugang } from '../lib/zugang';
 import { fotoVerkleinern } from '../lib/foto';
 import { addTage, iso } from '../lib/datum';
-import { teamKurz, teamTon } from '../lib/teamStil';
 import { chatDateiLesen, chatNochmals, enqueueChat, flushNachSupabase, wartendeChat, warteschlangeBeobachten, type ChatPayload } from '../lib/db';
 import { posteingangLaden } from '../lib/posteingang';
 import { vorratLesen, vorratSchreiben } from '../lib/vorrat';
 import {
   absenderText, bildLinks, chatPfad, dateiPruefen, eingeplantLaden, eingeplantText, endung, filterZahlen, fotosAus, gekuerzt,
   gelesenSetzen, groesseText, heuteChip, tagText, istBild, istEigene, kuerzelVon, listeGruppieren, listenZeit, nachTagen,
-  nachrichtenLaden, SCHNELL_ANTWORTEN, SCHNELL_ANTWORTEN_BUERO, spaeterGesendet, titelAusName, uebersichtLaden,
+  nachrichtenLaden, SCHNELL_ANTWORTEN, SCHNELL_ANTWORTEN_BUERO, spaeterGesendet, titelAusName, tonVon, uebersichtLaden,
   uhr, unterlageAblegen, unterlageAusblenden, unterlagenLaden, useChatLive, vorschauText, zurueckziehbar, zurueckziehen,
   zusammenfuehren, MAX_BYTES, type ChatNachricht, type ChatZeile, type Eingeplant, type Ich, type ListenFilter, type Unterlage,
 } from '../lib/chat';
@@ -77,7 +75,7 @@ function useBreite(px: number): boolean {
 
 function Hinweis({ ton = 'amber', children }: { ton?: 'amber' | 'grau'; children: ReactNode }) {
   return (
-    <p className={'rounded-mittel px-4 py-2.5 text-[13px] leading-snug ' + (ton === 'amber' ? 'border border-amber/40 bg-amber-soft text-amber-deep' : 'bg-surface-2 text-ink2')} role="status">
+    <p className={'rounded-[12px] px-4 py-2.5 text-[13px] leading-snug ' + (ton === 'amber' ? 'border border-amber/40 bg-amber-soft text-amber-deep' : 'bg-surface-2 text-ink2')} role="status">
       {children}
     </p>
   );
@@ -100,16 +98,14 @@ function Titelchen({ children, className = '' }: { children: ReactNode; classNam
   return <h2 className={'text-[11px] font-semibold uppercase leading-[1.5] tracking-[0.06em] text-ink3 ' + className}>{children}</h2>;
 }
 
-/**
- * Kürzel vor Baustelle oder Team. Baustellen neutral grau (T-37, Stil A: Baustellenfarben gibt es nur in der Planung);
- * ein Team trägt seine Farbe aus derselben Quelle wie die Karte (`teamTon`/`teamKurz`, lib/teamStil.ts) — «T3» ist im
- * Chat und auf der Karte gleich.
- */
-function Kuerzel({ text, leise = false, klein = false, ton }: { text: string; leise?: boolean; klein?: boolean; ton?: string }) {
+// Farben wie im Konzept B (Amir 04.12.2026: «genau gleich wie das Konzept») — dieselbe Baustelle sieht immer gleich aus
+const TOENE = ['#2b6cb0', '#1f9d55', '#d9930f', '#7c5cc4', '#e0301e', '#0e8a8a'];
+
+function Kuerzel({ text, schluessel, leise = false, klein = false }: { text: string; schluessel: string; leise?: boolean; klein?: boolean }) {
   return (
     <span
-      className={'grid shrink-0 place-items-center rounded-mittel font-bold ' + (ton ? 'text-white ' : leise ? 'bg-surface-2 text-ink3 ' : 'bg-surface-3 text-ink ') + (klein ? 'h-[30px] w-[30px] text-[11px]' : 'h-9 w-9 text-[12px]')}
-      style={ton ? { background: ton } : undefined}
+      className={'grid shrink-0 place-items-center rounded-[10px] font-bold text-white ' + (klein ? 'h-[30px] w-[30px] text-[11px]' : 'h-9 w-9 text-[12px]')}
+      style={{ background: leise ? '#cfcac1' : TOENE[tonVon(schluessel) % TOENE.length] }}
       aria-hidden="true"
     >
       {text}
@@ -179,9 +175,10 @@ function ZeileAktiv({ z, jetzt, an, ersetzen }: { z: ChatZeile; jetzt: Date; an:
         to={`/chat/${z.baustelle_id}`}
         replace={ersetzen}
         aria-current={an ? 'page' : undefined}
-        className={'relative flex items-start gap-[11px] px-[18px] py-[11px] transition-colors ' + (an ? 'bg-surface-3' : 'hover:bg-[#faf9f6]')}
+        className={'relative flex items-start gap-[11px] px-[18px] py-[11px] transition-colors ' + (an ? 'bg-[#fbf3f1]' : 'hover:bg-[#faf9f6]')}
       >
-        <Kuerzel text={kuerzelVon(z.bezeichnung, z.konto_nr)} />
+        {an && <span className="absolute bottom-[10px] left-0 top-[10px] w-[3px] rounded-r-[3px] bg-accent" aria-hidden="true" />}
+        <Kuerzel text={kuerzelVon(z.bezeichnung, z.konto_nr)} schluessel={z.baustelle_id} />
         <span className="min-w-0 flex-1 leading-[1.5]">
           <span className="flex items-baseline gap-1.5">
             <span className="min-w-0 truncate text-[13.5px] font-semibold text-ink" data-bleibt-deutsch>{z.bezeichnung ?? z.adresse ?? 'Baustelle'}</span>
@@ -210,10 +207,11 @@ function ZeileLeise({ z, an, ersetzen }: { z: ChatZeile; an: boolean; ersetzen: 
         to={`/chat/${z.baustelle_id}`}
         replace={ersetzen}
         aria-current={an ? 'page' : undefined}
-        className={'relative flex items-start gap-[11px] px-[18px] py-[11px] transition-colors ' + (an ? 'bg-surface-3' : 'hover:bg-[#faf9f6]')}
+        className={'relative flex items-start gap-[11px] px-[18px] py-[11px] transition-colors ' + (an ? 'bg-[#fbf3f1]' : 'hover:bg-[#faf9f6]')}
         title={z.eingeplant ? 'Heute eingeplant' : undefined}
       >
-        <Kuerzel text={kuerzelVon(z.bezeichnung, z.konto_nr)} leise />
+        {an && <span className="absolute bottom-[10px] left-0 top-[10px] w-[3px] rounded-r-[3px] bg-accent" aria-hidden="true" />}
+        <Kuerzel text={kuerzelVon(z.bezeichnung, z.konto_nr)} schluessel={z.baustelle_id} leise />
         <span className="min-w-0 flex-1 leading-[1.5]" data-bleibt-deutsch>
           <span className="block truncate text-[13.5px] font-medium text-ink2">{z.bezeichnung ?? z.adresse ?? 'Baustelle'}</span>
           <span className="mt-[3px] block text-[12.5px]"><span className="knr text-[12px]">{z.konto_nr}</span></span>
@@ -230,10 +228,24 @@ function FilterPillen({ wert, aendern, liste }: { wert: ListenFilter; aendern: (
     { f: 'ungelesen', text: 'Ungelesen', n: zahl.ungelesen },
     { f: 'heute', text: 'Heute eingeplant', n: zahl.heute },
   ];
-  // Grauer Schalter mit weissem gewähltem Teil (T-36) — vorher «Alle» als schwarze Pille
   return (
-    <Segment label="Filter" klein wert={wert} aendern={aendern}
-      optionen={pillen.map((p) => ({ wert: p.f, text: p.n ? <span className="inline-flex items-center gap-1.5">{p.text}<SegmentZahl n={p.n} an={wert === p.f} /></span> : p.text }))} />
+    <div className="flex flex-wrap gap-1" role="group" aria-label="Filter">
+      {pillen.map((p) => {
+        const an = wert === p.f;
+        return (
+          <button
+            key={p.f}
+            type="button"
+            aria-pressed={an}
+            onClick={() => aendern(p.f)}
+            className={'inline-flex items-center gap-1 rounded-full px-[10px] py-[5px] text-[12px] leading-[1.5] transition-colors ' + (an ? 'bg-ink text-white' : 'text-ink2 hover:bg-surface-2')}
+          >
+            <span>{p.text}</span>
+            {!!p.n && <span>{p.n}</span>}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -283,7 +295,7 @@ function ListenInhalt({ l, ich, filter, aktivId, pc }: { l: ListeStand; ich: Ich
         'Noch kein Gespräch',
         kurz.zeigen.map((z) => <ZeileLeise key={z.baustelle_id} z={z} an={z.baustelle_id === aktivId} ersetzen={pc} />),
         (kurz.weitere > 0 || (offen && !l.q && ohne.length > max + 1)) && (
-          <button type="button" onClick={() => setOffen((o) => !o)} className={'tippflaeche block text-left text-[12px] leading-[1.5] text-ink3 hover:text-ink ' + (pc ? 'px-[18px] pb-[14px] pt-1' : 'mt-1.5 px-1 py-1')}>
+          <button type="button" onClick={() => setOffen((o) => !o)} className={'block text-left text-[12px] leading-[1.5] text-ink3 hover:text-ink ' + (pc ? 'px-[18px] pb-[14px] pt-1' : 'mt-1.5 px-1 py-1')}>
             {kurz.weitere > 0 ? `+ ${kurz.weitere} weitere Baustellen` : 'Weniger zeigen'}
           </button>
         ),
@@ -293,7 +305,7 @@ function ListenInhalt({ l, ich, filter, aktivId, pc }: { l: ListeStand; ich: Ich
         l.zusaetzlich.map((b) => (
           <li key={b.id}>
             <Link to={`/chat/${b.id}`} replace={pc} className="flex items-start gap-[11px] px-[18px] py-[11px] transition-colors hover:bg-[#faf9f6]">
-              <Kuerzel text={kuerzelVon(b.bezeichnung, b.konto_nr)} leise />
+              <Kuerzel text={kuerzelVon(b.bezeichnung, b.konto_nr)} schluessel={b.id} leise />
               <span className="min-w-0 flex-1 leading-[1.5]" data-bleibt-deutsch>
                 <span className="block truncate text-[13.5px] font-medium text-ink2">{b.bezeichnung ?? ''}</span>
                 <span className="mt-[3px] block text-[12.5px]"><span className="knr text-[12px]">{b.konto_nr}</span></span>
@@ -312,7 +324,7 @@ function SuchFeld({ l, pc }: { l: ListeStand; pc: boolean }) {
       <Search size={pc ? 14 : 15} className={'pointer-events-none absolute top-1/2 -translate-y-1/2 text-ink3 ' + (pc ? 'left-3' : 'left-3.5')} aria-hidden="true" />
       <input
         className={pc
-          ? 'h-[38px] w-full rounded-mittel border border-transparent bg-surface-2 pl-[34px] pr-3 text-[13px] text-ink outline-none transition placeholder:text-ink3 focus:border-line-strong focus:bg-surface'
+          ? 'h-[38px] w-full rounded-[10px] border border-transparent bg-surface-2 pl-[34px] pr-3 text-[13px] text-ink outline-none transition placeholder:text-ink3 focus:border-line-strong focus:bg-surface'
           : 'field pl-10'}
         type="search"
         value={l.suche}
@@ -532,7 +544,7 @@ function Gross({ src, onZu }: { src: string; onZu: () => void }) {
   }, [onZu]);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/80 p-4 sm:p-10" role="dialog" aria-label="Foto" onClick={onZu}>
-      <img src={src} alt="Foto im Chat" className="max-h-full max-w-full rounded-mittel object-contain shadow-[0_30px_80px_-20px_rgb(0_0_0/0.6)]" onClick={(e) => e.stopPropagation()} />
+      <img src={src} alt="Foto im Chat" className="max-h-full max-w-full rounded-[12px] object-contain shadow-[0_30px_80px_-20px_rgb(0_0_0/0.6)]" onClick={(e) => e.stopPropagation()} />
       <button type="button" onClick={onZu} className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/90 text-ink hover:bg-white" aria-label="Schliessen">
         <X size={18} aria-hidden="true" />
       </button>
@@ -590,14 +602,14 @@ function Blase({ n, eigen, ich, konto, jetzt, bild, mitKopf, onZurueck, onNochma
       )}
 
       {n.art === 'foto' && (bild
-        ? <button type="button" onClick={() => onGross(bild)} className="block h-[150px] w-[240px] max-w-full overflow-hidden rounded-gross bg-surface-2" title={zeit}>
+        ? <button type="button" onClick={() => onGross(bild)} className="block h-[150px] w-[240px] max-w-full overflow-hidden rounded-[14px] bg-surface-2" title={zeit}>
             <img src={bild} alt="Foto im Chat" className={'h-full w-full object-cover ' + (weg ? 'opacity-60 grayscale' : '')} loading="lazy" />
           </button>
-        : <span className="grid h-[150px] w-[240px] place-items-center rounded-gross bg-surface-2 text-ink3"><BildIcon size={22} aria-hidden="true" /></span>)}
+        : <span className="grid h-[150px] w-[240px] place-items-center rounded-[14px] bg-surface-2 text-ink3"><BildIcon size={22} aria-hidden="true" /></span>)}
 
       {n.art === 'datei' && (
         <a href={bild ?? undefined} target="_blank" rel="noreferrer" title={zeit}
-          className={'flex w-[280px] max-w-full items-center gap-2.5 rounded-gross border border-line bg-surface px-3 py-2.5 transition-colors hover:border-line-strong ' + (bild ? '' : 'pointer-events-none ') + (weg ? 'opacity-60' : '')}>
+          className={'flex w-[280px] max-w-full items-center gap-2.5 rounded-[14px] border border-line bg-surface px-3 py-2.5 transition-colors hover:border-line-strong ' + (bild ? '' : 'pointer-events-none ') + (weg ? 'opacity-60' : '')}>
           <DateiMarke name={n.datei_name} typ={n.datei_typ} />
           <span className="min-w-0 leading-[1.5]">
             <span className={'block truncate text-[13px] font-semibold text-ink ' + (weg ? 'line-through' : '')} data-bleibt-deutsch>{titelAusName(n.datei_name ?? 'Datei')}</span>
@@ -730,23 +742,20 @@ function Eingabe({ g, schnell, platzhalter, gross, pc = false }: { g: Gespraech;
   return (
     <div>
       {schnell.length > 0 && (
-        /* Wischbar mit weichem Rand und Pfeil (T-36: die letzte Antwort war ohne Hinweis abgeschnitten) */
-        <Wisch className={'pb-[10px] ' + (pc ? 'px-7' : '')}>
-          <div className="flex w-max gap-1.5">
+        <div className={'flex gap-1.5 overflow-x-auto pb-[10px] [scrollbar-width:none] ' + (pc ? 'px-7' : '')}>
           {schnell.map((s) => (
-            <button key={s} type="button" className="shrink-0 rounded-full border border-line bg-surface px-[11px] py-1.5 text-[12px] leading-[1.5] text-ink2 transition-colors hover:border-line-strong hover:text-ink max-sm:min-h-11 max-sm:px-3.5 max-sm:text-[13px]" onClick={() => schicken(s)}>{s}</button>
+            <button key={s} type="button" className="shrink-0 rounded-full border border-line bg-surface px-[11px] py-1.5 text-[12px] leading-[1.5] text-ink2 transition-colors hover:border-line-strong hover:text-ink" onClick={() => schicken(s)}>{s}</button>
           ))}
-          </div>
-        </Wisch>
+        </div>
       )}
       {g.sendFehler && <p className={'mb-2 text-[12.5px] text-accent-deep ' + (pc ? 'px-7' : '')} role="alert">{g.sendFehler}</p>}
-      <div className={'flex items-center gap-2 rounded-gross ' + (pc ? 'mx-6 mb-5 ' : '') + ' border border-line bg-surface py-2 pl-3.5 pr-2 shadow-[0_8px_24px_-16px_rgb(17_17_19/0.25)] focus-within:border-line-strong'}>
+      <div className={'flex items-center gap-2 rounded-[16px] ' + (pc ? 'mx-6 mb-5 ' : '') + ' border border-line bg-surface py-2 pl-3.5 pr-2 shadow-[0_8px_24px_-16px_rgb(17_17_19/0.25)] focus-within:border-line-strong'}>
         <input ref={kamera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void g.dateiSenden(e.target.files?.[0] ?? null); e.target.value = ''; }} />
         <input ref={anhang} type="file" accept="image/*,application/pdf,.dwg,.dxf,.doc,.docx,.xls,.xlsx,.txt" className="hidden" onChange={(e) => { void g.dateiSenden(e.target.files?.[0] ?? null); e.target.value = ''; }} />
-        <button type="button" onClick={() => kamera.current?.click()} className={'grid shrink-0 place-items-center self-end rounded-mittel text-ink3 transition-colors hover:bg-surface-2 hover:text-ink ' + ik} aria-label="Foto aufnehmen" title="Foto">
+        <button type="button" onClick={() => kamera.current?.click()} className={'grid shrink-0 place-items-center self-end rounded-[10px] text-ink3 transition-colors hover:bg-surface-2 hover:text-ink ' + ik} aria-label="Foto aufnehmen" title="Foto">
           <Camera size={18} strokeWidth={1.7} aria-hidden="true" />
         </button>
-        <button type="button" onClick={() => anhang.current?.click()} className={'grid shrink-0 place-items-center self-end rounded-mittel text-ink3 transition-colors hover:bg-surface-2 hover:text-ink ' + ik} aria-label="Datei anhängen" title="Datei oder Plan (bis 20 MB)">
+        <button type="button" onClick={() => anhang.current?.click()} className={'grid shrink-0 place-items-center self-end rounded-[10px] text-ink3 transition-colors hover:bg-surface-2 hover:text-ink ' + ik} aria-label="Datei anhängen" title="Datei oder Plan (bis 20 MB)">
           <Paperclip size={18} strokeWidth={1.7} aria-hidden="true" />
         </button>
         <textarea
@@ -760,7 +769,7 @@ function Eingabe({ g, schnell, platzhalter, gross, pc = false }: { g: Gespraech;
           aria-label="Nachricht schreiben"
           className={'min-w-0 flex-1 resize-none bg-transparent py-1.5 text-ink outline-none placeholder:text-ink3 ' + (gross ? 'text-[15px] leading-snug' : 'text-[13.5px] leading-[1.5]')}
         />
-        <button type="button" onClick={() => schicken(text)} disabled={!text.trim()} className={'grid shrink-0 place-items-center self-end rounded-mittel bg-accent text-white transition disabled:cursor-default ' + senden} aria-label="Senden">
+        <button type="button" onClick={() => schicken(text)} disabled={!text.trim()} className={'grid shrink-0 place-items-center self-end rounded-[11px] bg-accent text-white transition disabled:cursor-default ' + senden} aria-label="Senden">
           <ArrowUp size={18} strokeWidth={2.4} aria-hidden="true" />
         </button>
       </div>
@@ -817,7 +826,7 @@ function AusblendenKnopf({ u, onKlick, klein = false }: { u: Unterlage; onKlick:
     <button
       type="button"
       onClick={onKlick}
-      className={'grid shrink-0 place-items-center rounded-mittel text-ink3 transition-colors hover:bg-surface-2 hover:text-ink ' + (klein ? 'h-8 w-8' : 'h-9 w-9 bg-surface-2 text-ink2')}
+      className={'grid shrink-0 place-items-center rounded-[10px] text-ink3 transition-colors hover:bg-surface-2 hover:text-ink ' + (klein ? 'h-8 w-8' : 'h-9 w-9 bg-surface-2 text-ink2')}
       aria-label={u.ausgeblendet_am ? 'Wieder einblenden' : 'Ausblenden'}
       title={u.ausgeblendet_am ? 'Wieder einblenden' : 'Ausblenden — das Team sieht sie nicht mehr, gelöscht wird nichts'}
     >
@@ -847,7 +856,7 @@ function Unterlagen({ baustelle, buero, liste, links, offline, onNeu }: {
         </a>
         {buero
           ? <AusblendenKnopf u={u} onKlick={() => void a.umschalten(u)} />
-          : link && <span className="link shrink-0 text-[12px]">Öffnen</span>}
+          : link && <span className="shrink-0 text-[12px] font-semibold text-steel">Öffnen</span>}
       </li>
     );
   };
@@ -918,7 +927,7 @@ function InfoInhalt({ id, g, eingeplant }: { id: string; g: Gespraech; eingeplan
   const zeigeFotos = alleFotos ? fotos : fotos.slice(0, 6);
   const k = g.kopf;
   const adresse = adresseVon(k);
-  const karte = 'flex items-center gap-2.5 rounded-mittel border border-line bg-surface px-3 py-2.5';
+  const karte = 'flex items-center gap-2.5 rounded-[12px] border border-line bg-surface px-3 py-2.5';
   const leer = 'text-[12px] leading-[1.5] text-ink3';
 
   const karteU = (u: Unterlage) => {
@@ -947,7 +956,7 @@ function InfoInhalt({ id, g, eingeplant }: { id: string; g: Gespraech; eingeplan
             <ul className="flex flex-col gap-1.5">
               {eingeplant.map((e) => (
                 <li key={e.team_id} className={karte}>
-                  <Kuerzel text={teamKurz(e.team)} ton={teamTon(e.team)} klein />
+                  <Kuerzel text={kuerzelVon(e.team)} schluessel={e.team_id} klein />
                   <span className="min-w-0 leading-[1.5]">
                     <span className="block truncate text-[13px] font-semibold text-ink">{e.team}</span>
                     <span className="block truncate text-[11.5px] text-ink3">{eingeplantText(e)}</span>
@@ -969,16 +978,16 @@ function InfoInhalt({ id, g, eingeplant }: { id: string; g: Gespraech; eingeplan
           <input ref={a.eingabe} type="file" className="hidden" accept={DATEI_ARTEN} onChange={(e) => a.waehlen(e.target.files?.[0] ?? null)} aria-label="Datei wählen" />
         </div>
         {a.datei && (
-          <div className="mb-1.5 space-y-2 rounded-mittel border border-line bg-ground p-2.5">
+          <div className="mb-1.5 space-y-2 rounded-[12px] border border-line bg-ground p-2.5">
             <label className="block">
               <span className="mb-1 block text-[11.5px] text-ink3">Titel — das Team sieht ihn am Handy</span>
               <input className="field py-2 text-[13px]" value={a.titel} maxLength={120} onChange={(e) => a.setTitel(e.target.value)} autoFocus />
             </label>
             <div className="flex gap-1.5">
-              <button type="button" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-mittel bg-ink px-3 py-2 text-[12.5px] font-semibold text-white disabled:opacity-50" disabled={a.laeuft || !a.titel.trim()} onClick={() => void a.ablegen()}>
+              <button type="button" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-ink px-3 py-2 text-[12.5px] font-semibold text-white disabled:opacity-50" disabled={a.laeuft || !a.titel.trim()} onClick={() => void a.ablegen()}>
                 <Upload size={14} aria-hidden="true" /> {a.laeuft ? 'Wird abgelegt …' : `Ablegen (${groesseText(a.datei.size)})`}
               </button>
-              <button type="button" className="rounded-mittel px-3 py-2 text-[12.5px] font-medium text-ink2 hover:bg-surface-2" onClick={a.abbrechen}>Abbrechen</button>
+              <button type="button" className="rounded-[10px] px-3 py-2 text-[12.5px] font-medium text-ink2 hover:bg-surface-2" onClick={a.abbrechen}>Abbrechen</button>
             </div>
           </div>
         )}
@@ -1004,10 +1013,10 @@ function InfoInhalt({ id, g, eingeplant }: { id: string; g: Gespraech; eingeplan
               {zeigeFotos.map((f) => {
                 const src = g.bildVon(f);
                 return src
-                  ? <button key={f.id} type="button" onClick={() => setGross(src)} className="aspect-square overflow-hidden rounded-klein bg-surface-2 transition hover:opacity-90" title={`${absenderText(f)} · ${listenZeit(f.erstellt_am, jetzt)}`}>
+                  ? <button key={f.id} type="button" onClick={() => setGross(src)} className="aspect-square overflow-hidden rounded-[8px] bg-surface-2 transition hover:opacity-90" title={`${absenderText(f)} · ${listenZeit(f.erstellt_am, jetzt)}`}>
                       <img src={src} alt="Foto im Chat" className="h-full w-full object-cover" loading="lazy" />
                     </button>
-                  : <span key={f.id} className="grid aspect-square place-items-center rounded-klein bg-surface-2 text-ink3"><BildIcon size={16} aria-hidden="true" /></span>;
+                  : <span key={f.id} className="grid aspect-square place-items-center rounded-[8px] bg-surface-2 text-ink3"><BildIcon size={16} aria-hidden="true" /></span>;
               })}
             </div>
             {fotos.length > 6 && (
@@ -1022,7 +1031,7 @@ function InfoInhalt({ id, g, eingeplant }: { id: string; g: Gespraech; eingeplan
       <section>
         <Titelchen className="mb-2">Ort</Titelchen>
         {k?.lat != null && k?.lon != null ? (
-          <Suspense fallback={<div className="h-[110px] rounded-mittel bg-surface-2" />}>
+          <Suspense fallback={<div className="h-[110px] rounded-[12px] bg-surface-2" />}>
             <OrtVorschau lat={k.lat} lon={k.lon} titel={adresse} />
           </Suspense>
         ) : (

@@ -50,7 +50,7 @@ export function ChatKarte({ team }: { team: string }) {
           ))}
         </ul>
       )}
-      {liste.length > 3 && <Link to="/chat" className="block px-5 pb-3.5 pt-1 text-xs link">Alle {liste.length} Baustellen ›</Link>}
+      {liste.length > 3 && <Link to="/chat" className="block px-5 pb-3.5 pt-1 text-xs font-semibold text-steel">Alle {liste.length} Baustellen ›</Link>}
       {liste.length > 0 && liste.length <= 3 && <div className="pb-1.5" />}
     </section>
   );

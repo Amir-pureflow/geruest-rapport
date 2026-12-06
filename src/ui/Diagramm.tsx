@@ -163,23 +163,20 @@ function Balken({
 }
 
 type TagStand = 'frei' | 'offen' | 'hinweis';
+const FARBE = { frei: 'var(--color-good)', hinweis: 'var(--color-amber)', offen: '#9cc0e8', leer: 'rgb(17 17 19 / 0.08)' };
 
-/**
- * Feiner Balken «frei von gesamt» (T-37, ersetzt die Ringe): grüne Füllung in grauer Spur, keine weiteren Farben —
- * Überstunden-Hinweise stehen im Text, nicht als dritte Farbe.
- */
-function FreiBalken({ frei, gesamt, dick = false }: { frei: number; gesamt: number; dick?: boolean }) {
-  const anteil = gesamt > 0 ? frei / gesamt : 0;
-  return (
-    <span className={'block w-full overflow-hidden rounded-full bg-surface-3 ' + (dick ? 'h-2' : 'h-1.5')} aria-hidden="true">
-      <span className="block h-full rounded-full bg-good" style={{ width: `${Math.max(anteil * 100, frei > 0 ? 4 : 0)}%` }} />
-    </span>
-  );
+/** Ring aus Anteilen (grün frei · orange Hinweis · blau offen), der Rest grau. */
+function ringVerlauf(frei: number, hinweis: number, offen: number, gesamt: number): string {
+  if (gesamt <= 0) return `conic-gradient(${FARBE.leer} 0 360deg)`;
+  const a = (frei / gesamt) * 360;
+  const b = a + (hinweis / gesamt) * 360;
+  const c = b + (offen / gesamt) * 360;
+  return `conic-gradient(${FARBE.frei} 0 ${a}deg, ${FARBE.hinweis} ${a}deg ${b}deg, ${FARBE.offen} ${b}deg ${c}deg, ${FARBE.leer} ${c}deg 360deg)`;
 }
 
 /**
- * Freigabe der Woche (Konzept A, Amir 15.11.2026; seit T-37 ohne Ringe): oben «11/20 freigegeben» mit feinem Balken und
- * dem Satz, darunter je Tag eine Zeile mit Balken. Vorher grosser Ring und kleine Ringe je Tag («Mini-Donuts»). Mit nur einem Team zählt er Tage,
+ * Freigabe der Woche als Ring (Konzept A, Amir 15.11.2026 — vorher fünf grosse grüne Kästen):
+ * grosser Ring «11/20 freigegeben», daneben der Satz, die Tage als kleine Ringe. Mit nur einem Team zählt er Tage,
  * sonst Meldungen (eine Meldung = ein Team an einem Tag). Ist bei mehreren Teams etwas offen, steht darunter je Team
  * eine Reihe Punkte — man sieht, wo es fehlt. Der Knopf öffnet die Wochenübersicht (dort «ohne Hinweis freigeben»).
  */
@@ -230,30 +227,36 @@ export function WochenTeams({
 
   return (
     <div className="@container">
-      <div className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:gap-6">
+      <div className="flex min-w-0 flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
+        {/* Grosser Ring */}
+        <div className="grid h-[132px] w-[132px] shrink-0 place-items-center rounded-full" style={{ background: ringVerlauf(frei, hinweis, offen - hinweis, gesamt) }}>
+          <div className="grid h-[104px] w-[104px] place-items-center rounded-full bg-white text-center">
+            <div>
+              <p className="font-display text-[28px] font-bold leading-none tabular-nums text-ink">{frei}/{gesamt}</p>
+              <p className="mt-1 text-[11.5px] text-ink3">freigegeben</p>
+            </div>
+          </div>
+        </div>
+
         <div className="w-full min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-            <div className="min-w-0">
-              {offen > 0 ? (
-                <p className="font-display text-[22px] font-semibold leading-tight text-ink">
-                  <span className="tabular-nums">{offen}</span> {einheit(offen)} {offen === 1 ? 'wartet' : 'warten'}
-                </p>
-              ) : (
-                <p className="flex items-center gap-2 font-display text-[22px] font-semibold leading-tight text-ink">
-                  <Check size={20} strokeWidth={2.6} className="text-good" aria-hidden="true" /> Alles freigegeben
-                </p>
-              )}
-              <p className="mt-1 text-[14px] text-ink3">{unter}</p>
-            </div>
-            {/* Kein «x freigeben»-Knopf mehr (Amir 16.11.2026) — freigegeben wird in der Wochenübersicht */}
+          <div className="min-w-0">
+          {offen > 0 ? (
+            <p className="font-display text-[22px] font-semibold leading-tight text-ink">
+              <span className="tabular-nums">{offen}</span> {einheit(offen)} {offen === 1 ? 'wartet' : 'warten'}
+            </p>
+          ) : (
+            <p className="flex items-center gap-2 font-display text-[22px] font-semibold leading-tight text-good-deep">
+              <Check size={22} strokeWidth={3} aria-hidden="true" /> Alles freigegeben
+            </p>
+          )}
+          <p className="mt-1 text-[14px] text-ink3">{unter}</p>
           </div>
-          <div className="mt-3 flex items-center gap-3">
-            <span className="min-w-0 flex-1"><FreiBalken frei={frei} gesamt={gesamt} dick /></span>
-            <span className="shrink-0 text-[13px] text-ink3"><b className="font-semibold tabular-nums text-ink">{frei}/{gesamt}</b> freigegeben</span>
+          {/* Kein «x freigeben»-Knopf mehr (Amir 16.11.2026) — freigegeben wird in der Wochenübersicht */}
           </div>
 
-          {/* Je Tag eine Zeile: Kürzel, Balken, «frei/gesamt» — die ganze Zeile führt zum Tag in der Wochenübersicht */}
-          <ul className="mt-4 divide-y divide-line border-t border-line">
+          {/* Tage als kleine Ringe */}
+          <ul className="mt-3.5 flex gap-1 sm:gap-2.5">
             {sichtbar.map((t) => {
               const leer = t.offen + t.freigegeben === 0;
               const fertig = !leer && t.offen === 0;
@@ -262,13 +265,13 @@ export function WochenTeams({
               const titel = `${t.label} ${t.datum} · ` + (leer ? 'keine Meldung' : fertig ? `alle ${t.freigegeben} freigegeben` : `${t.offen} offen${h > 0 ? ` (${h} mit Überstunden)` : ''}${t.freigegeben > 0 ? ` · ${t.freigegeben} freigegeben` : ''}`);
               return (
                 <li key={t.label}>
-                  <Link to={t.zu} title={titel} aria-label={titel} className="tippflaeche grid grid-cols-[2rem_minmax(0,1fr)_4.5rem] items-center gap-3 py-2 transition-colors hover:bg-ground/70">
-                    <span className="text-[13px] font-semibold text-ink2">{t.label}</span>
-                    {leer ? <span className="block h-1.5 w-full rounded-full bg-surface-2" aria-hidden="true" /> : <FreiBalken frei={t.freigegeben} gesamt={n} />}
-                    <span className={'flex items-center justify-end gap-1 text-right text-[12.5px] tabular-nums ' + (leer ? 'text-ink3/60' : 'text-ink2')}>
-                      {leer ? '–' : fertig ? <><Check size={13} strokeWidth={2.6} className="text-good" aria-hidden="true" />{n}</> : `${t.freigegeben}/${n}`}
-                      {h > 0 && <span className="font-semibold text-amber-deep" title={`${h} mit Überstunden`}>!</span>}
+                  <Link to={t.zu} title={titel} aria-label={titel} className="flex w-[46px] flex-col items-center gap-1 transition hover:-translate-y-px">
+                    <span className="grid h-[40px] w-[40px] place-items-center rounded-full" style={{ background: leer ? FARBE.leer : ringVerlauf(t.freigegeben, h, t.offen - h, n) }}>
+                      <span className={'grid h-[32px] w-[32px] place-items-center rounded-full text-[11.5px] font-bold tabular-nums ' + (fertig ? 'bg-good text-white' : 'bg-white ' + (leer ? 'text-ink3/60' : h > 0 ? 'text-amber-deep' : 'text-steel'))}>
+                        {leer ? '–' : fertig ? <Check size={15} strokeWidth={3} aria-hidden="true" /> : einTeam ? (h > 0 ? '!' : '·') : `${t.freigegeben}/${n}`}
+                      </span>
                     </span>
+                    <span className="text-[12px] font-semibold text-ink3">{t.label}</span>
                   </Link>
                 </li>
               );
@@ -310,7 +313,7 @@ export function WochenTeams({
                 <li key={id} className="grid items-center gap-x-2.5 py-1.5 text-[13px]" style={{ gridTemplateColumns: spalten }}>
                   <span className="truncate font-semibold text-ink">{namen(id)}</span>
                   {staende.map((x, i) => (
-                    <span key={i} className={'mx-auto grid h-[22px] w-[22px] place-items-center rounded-full text-[10px] font-bold ' + (x === 'frei' ? 'bg-good text-white' : x === 'hinweis' ? 'bg-surface-3 text-amber-deep' : x === 'offen' ? 'bg-surface-3 text-ink3' : 'text-ink3/50')}>
+                    <span key={i} className={'mx-auto grid h-[22px] w-[22px] place-items-center rounded-full text-[10px] font-bold ' + (x === 'frei' ? 'bg-good text-white' : x === 'hinweis' ? 'bg-amber-soft text-amber-deep ring-1 ring-inset ring-amber/40' : x === 'offen' ? 'bg-steel-soft text-steel ring-1 ring-inset ring-steel/30' : 'bg-surface-2 text-ink3/60')}>
                       {x === 'frei' ? <Check size={11} strokeWidth={3} aria-hidden="true" /> : x === 'hinweis' ? '!' : x === 'offen' ? '·' : '–'}
                     </span>
                   ))}
@@ -357,15 +360,12 @@ export function RegieMonate({
   );
 }
 
-/**
- * Die drei Stufen der Karte «Zusatzaufträge» (seit T-37 ohne Pastellflächen): Zahl schwarz, Beschriftung grau, eine feine
- * Linie; beim Darüberfahren wird nur die Linie dunkler. Die Bedeutung trägt das Wort, nicht die Fläche.
- */
-const ZUSATZ_STUFEN: { key: StufeKey; titel: string; zu: string }[] = [
+/** Die drei Stufen der Karte «Zusatzaufträge»: Farbe aus index.css — Bernstein wartet aufs Büro, Stahlblau beim Kunden, Grün bestätigt. */
+const ZUSATZ_STUFEN: { key: StufeKey; titel: string; zu: string; flaeche: string; zahl: string }[] = [
   // «Offen» führt zu den Zusatzaufträgen; sind es nur Entwürfe, zur Regie-Liste
-  { key: 'offen', titel: 'Offen', zu: '/zusatzauftrag' },
-  { key: 'beim_kunden', titel: 'Beim Kunden', zu: '/regie' },
-  { key: 'bestaetigt', titel: 'Bestätigt', zu: '/regie' },
+  { key: 'offen', titel: 'Offen', zu: '/zusatzauftrag', flaeche: 'bg-amber-soft hover:shadow-[inset_0_0_0_1.5px_var(--color-amber)]', zahl: 'text-amber-deep' },
+  { key: 'beim_kunden', titel: 'Beim Kunden', zu: '/regie', flaeche: 'bg-steel-soft hover:shadow-[inset_0_0_0_1.5px_var(--color-steel)]', zahl: 'text-steel' },
+  { key: 'bestaetigt', titel: 'Bestätigt', zu: '/regie', flaeche: 'bg-good-soft hover:shadow-[inset_0_0_0_1.5px_var(--color-good)]', zahl: 'text-good-deep' },
 ];
 
 /**
@@ -379,9 +379,9 @@ export function ZusatzStufen({ stufen, schritte }: { stufen: Stufen; schritte: N
   // Nachtrag (0063): wartet auf die Unterschrift des Kunden — ein Hinweis, keine Aufgabe (kein Rot, kein Punkt)
   const wartet = stufen.wartetUnterschrift ?? 0;
   const wartetZeile = wartet > 0 && (
-    <Link to="/zusatzauftrag" className="mt-3 flex items-center justify-between gap-3 rounded-mittel border border-line px-3 py-2 text-[12.5px] text-ink2 transition-colors hover:border-line-strong">
+    <Link to="/zusatzauftrag" className="mt-3 flex items-center justify-between gap-3 rounded-[12px] bg-surface-2 px-3 py-2 text-[12.5px] text-ink2 transition-colors hover:bg-ground">
       <span>{wartet === 1 ? '1 Nachtrag wartet' : `${wartet} Nachträge warten`} auf die Unterschrift des Kunden</span>
-      <span className="link shrink-0">Ansehen ›</span>
+      <span className="shrink-0 font-semibold text-steel">Ansehen ›</span>
     </Link>
   );
   if (gesamt === 0 && schritte.length === 0) {
@@ -393,9 +393,9 @@ export function ZusatzStufen({ stufen, schritte }: { stufen: Stufen; schritte: N
         {ZUSATZ_STUFEN.map((s, i) => (
           <Fragment key={s.key}>
             {i > 0 && <ArrowRight size={14} strokeWidth={2} className="self-center text-ink3" aria-hidden="true" />}
-            <Link to={s.key === 'offen' && stufen.offenAuftraege === 0 && stufen.offen > 0 ? '/regie' : s.zu} className="min-w-0 rounded-gross border border-line px-2.5 py-3 transition-colors hover:border-line-strong sm:px-3.5 sm:py-3.5">
-              <span className="block text-[26px] font-semibold leading-none tabular-nums tracking-tight text-ink sm:text-[30px]">{stufen[s.key]}</span>
-              <span className="mt-1.5 block text-[12.5px] font-medium leading-tight text-ink3 sm:text-[13px]">{s.titel}</span>
+            <Link to={s.key === 'offen' && stufen.offenAuftraege === 0 && stufen.offen > 0 ? '/regie' : s.zu} className={'min-w-0 rounded-[14px] px-2.5 py-3 transition-shadow sm:px-3.5 sm:py-3.5 ' + s.flaeche}>
+              <span className={'block text-[26px] font-bold leading-none tabular-nums tracking-tight sm:text-[30px] ' + s.zahl}>{stufen[s.key]}</span>
+              <span className="mt-1.5 block text-[12.5px] font-semibold leading-tight text-ink2 sm:text-[13px]">{s.titel}</span>
             </Link>
           </Fragment>
         ))}
@@ -410,12 +410,12 @@ export function ZusatzStufen({ stufen, schritte }: { stufen: Stufen; schritte: N
           {schritte.map((n) => (
             <li key={n.id}>
               <Link to={n.zu} className="group flex items-center gap-3 py-3 transition-colors hover:bg-ground/70">
-                <span className={'h-2 w-2 flex-none rounded-full ' + (n.dringend ? 'bg-amber' : 'bg-line-strong')} aria-hidden="true" />
+                <span className={'h-2 w-2 flex-none rounded-full ' + (n.dringend ? 'bg-amber' : 'bg-ink3/70')} aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block break-words text-[14px] font-semibold leading-snug text-ink">{n.titel}</span>
                   <span className={'block text-[12.5px] leading-snug ' + (n.dringend ? 'text-amber-deep' : 'text-ink3')}>{n.text}</span>
                 </span>
-                <span className="shrink-0 whitespace-nowrap text-[13px] link">Öffnen ›</span>
+                <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-steel">Öffnen ›</span>
               </Link>
             </li>
           ))}

@@ -99,9 +99,9 @@ export function MaterialFavoriten() {
                   <button type="button" onClick={() => setBearbeitet({ id: f.id, text: f.bezeichnung })} className="min-w-0 flex-1 truncate py-1.5 text-left text-[15px]" title="Umbenennen">{f.bezeichnung}</button>
                 )}
                 <span className="flex shrink-0 items-center">
-                  <button type="button" disabled={laeuft || i === 0} onClick={() => void nummerieren(verschieben(liste, f.id, -1))} className="grid h-8 w-8 place-items-center rounded-klein text-ink3 hover:bg-surface-2 hover:text-ink disabled:opacity-30" aria-label={`${f.bezeichnung} nach oben`}><ArrowUp size={15} aria-hidden="true" /></button>
-                  <button type="button" disabled={laeuft || i === liste.length - 1} onClick={() => void nummerieren(verschieben(liste, f.id, 1))} className="grid h-8 w-8 place-items-center rounded-klein text-ink3 hover:bg-surface-2 hover:text-ink disabled:opacity-30" aria-label={`${f.bezeichnung} nach unten`}><ArrowDown size={15} aria-hidden="true" /></button>
-                  <button type="button" disabled={laeuft} onClick={() => void entfernen(f.id)} className="grid h-8 w-8 place-items-center rounded-klein text-ink3 hover:bg-surface-2 hover:text-accent-deep" aria-label={`${f.bezeichnung} entfernen`}><X size={15} aria-hidden="true" /></button>
+                  <button type="button" disabled={laeuft || i === 0} onClick={() => void nummerieren(verschieben(liste, f.id, -1))} className="grid h-8 w-8 place-items-center rounded-[8px] text-ink3 hover:bg-surface-2 hover:text-ink disabled:opacity-30" aria-label={`${f.bezeichnung} nach oben`}><ArrowUp size={15} aria-hidden="true" /></button>
+                  <button type="button" disabled={laeuft || i === liste.length - 1} onClick={() => void nummerieren(verschieben(liste, f.id, 1))} className="grid h-8 w-8 place-items-center rounded-[8px] text-ink3 hover:bg-surface-2 hover:text-ink disabled:opacity-30" aria-label={`${f.bezeichnung} nach unten`}><ArrowDown size={15} aria-hidden="true" /></button>
+                  <button type="button" disabled={laeuft} onClick={() => void entfernen(f.id)} className="grid h-8 w-8 place-items-center rounded-[8px] text-ink3 hover:bg-surface-2 hover:text-accent-deep" aria-label={`${f.bezeichnung} entfernen`}><X size={15} aria-hidden="true" /></button>
                 </span>
               </li>
             ))}

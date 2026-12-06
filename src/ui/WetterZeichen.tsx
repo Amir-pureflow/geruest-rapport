@@ -43,7 +43,7 @@ export function WetterZeile({ w, gebiet }: { w: WetterTag; gebiet: boolean }) {
   const warn = warnungen(w);
   const Icon = warn[0] ? WARN[warn[0].art] : ART[wetterArt(w)];
   return (
-    <span className={'mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-mittel px-2.5 py-1.5 text-[12px] ' + (warn[0]?.stark ? 'bg-accent-soft/70 text-accent-deep' : warn[0] ? 'bg-amber-soft text-amber-deep' : 'bg-surface-2 text-ink2')}>
+    <span className={'mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-[10px] px-2.5 py-1.5 text-[12px] ' + (warn[0]?.stark ? 'bg-accent-soft/70 text-accent-deep' : warn[0] ? 'bg-amber-soft text-amber-deep' : 'bg-surface-2 text-ink2')}>
       <Icon size={13} className="shrink-0" aria-hidden="true" />
       {/* Mit Warnung: die Warnungen fett, dahinter nur noch die Temperatur — Regen und Böen stehen schon vorne */}
       {warn.length > 0 && <b className="font-semibold">{warn.map((x) => x.text).join(' · ')}</b>}

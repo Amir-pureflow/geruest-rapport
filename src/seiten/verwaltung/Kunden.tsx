@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Segment } from '../../ui/Segment';
 import { Plus } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { gemerkt, merken } from '../../lib/merker';
@@ -110,8 +109,10 @@ export function Kunden() {
             <>
               <div>
                 <label className="lbl">Regierapporte</label>
-                <Segment label="Regierapporte" wert={bearbeitet.praeferenz} aendern={(w) => f({ praeferenz: w })}
-                  optionen={[{ wert: 'einzel', text: 'einzeln, sofort' }, { wert: 'sammel', text: 'gesammelt, Monatsende' }]} />
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => f({ praeferenz: 'einzel' })} className={'chip px-3 ' + (bearbeitet.praeferenz === 'einzel' ? 'chip-on' : '')}>einzeln, sofort</button>
+                  <button type="button" onClick={() => f({ praeferenz: 'sammel' })} className={'chip px-3 ' + (bearbeitet.praeferenz === 'sammel' ? 'chip-on' : '')}>gesammelt, Monatsende</button>
+                </div>
               </div>
               {/* Regeln aus dem Werkvertrag — pro Kunde anders, darum hier und nicht im Code */}
               <div className="grid gap-3 sm:grid-cols-2">

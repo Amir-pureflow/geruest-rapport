@@ -342,14 +342,14 @@ function StartBauf() {
         )}
 
         {wartend && (
-          <div className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">
+          <div className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">
             <strong>{wartend.anzahl} Meldung{wartend.anzahl === 1 ? '' : 'en'} auf diesem Gerät noch nicht gesendet.</strong>
             {wartend.grund ? ` ${wartend.grund}` : ' Wird gesendet, sobald Netz da ist.'}
           </div>
         )}
 
         {fehler && (
-          <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">
+          <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">
             Kennzahlen konnten nicht geladen werden: {fehler} <button type="button" className="ml-2 font-semibold underline" onClick={() => void laden()}>Nochmals</button>
           </p>
         )}
@@ -362,7 +362,7 @@ function StartBauf() {
           </div>
         )}
         {leitstandAn && !k && !fehler && supabase && (
-          <div className="hidden h-[140px] animate-pulse rounded-gross bg-surface-2 lg:block" aria-busy="true" />
+          <div className="hidden h-[140px] animate-pulse rounded-[18px] bg-surface-2 lg:block" aria-busy="true" />
         )}
 
         {mobil(<>
@@ -439,9 +439,9 @@ function StartBauf() {
               )}
             </div>
 
-            {/* Handy: derselbe Weg wie oben am PC — als Zweitknopf (T-37: nur eine rote Hauptaktion, «+ Zusatzarbeit») */}
+            {/* Handy: derselbe Knopf wie oben am PC — dort ist er in der Kopfzeile */}
             {k.aelterOffen > 0 && (
-              <Link to={`/cockpit?woche=${iso(freigabeMo)}`} className="btn-ghost w-full py-3 text-sm md:hidden">
+              <Link to={`/cockpit?woche=${iso(freigabeMo)}`} className="cta md:hidden">
                 Vorwoche prüfen
               </Link>
             )}
@@ -454,7 +454,7 @@ function StartBauf() {
             <DiagrammKarte
               titel={iso(freigabeMo) === iso(montag(heute)) ? 'Freigabe diese Woche' : iso(freigabeMo) === vorwoche ? 'Freigabe Vorwoche' : `Freigabe Woche ${kw(freigabeMo)}`}
               unter={`${kurz(freigabeMo)} bis ${kurz(addTage(freigabeMo, 6))}`}
-              aktion={<Link to={`/cockpit?woche=${iso(freigabeMo)}`} className="tippflaeche shrink-0 text-xs link">Woche öffnen ›</Link>}
+              aktion={<Link to={`/cockpit?woche=${iso(freigabeMo)}`} className="shrink-0 text-xs font-semibold text-steel">Woche öffnen ›</Link>}
             >
               <WochenTeams tage={woche} woche={iso(freigabeMo)} teamNamen={new Map((stand ?? []).map((t) => [t.id, t.bezeichnung]))} />
             </DiagrammKarte>
@@ -463,12 +463,12 @@ function StartBauf() {
             <DiagrammKarte
               titel="Regie und Zusatzaufträge"
               unter="Von der Bestellung bis zur Bestätigung"
-              aktion={<Link to="/regie" className="tippflaeche shrink-0 text-xs link">Alle ansehen ›</Link>}
+              aktion={<Link to="/regie" className="shrink-0 text-xs font-semibold text-steel">Alle ansehen ›</Link>}
             >
               {regieZustand(!!rz, regieFehler) === 'veraltet' && (
-                <p className="mb-3 rounded-mittel border border-line px-3 py-2 text-xs text-ink2">
+                <p className="mb-3 rounded-[10px] bg-surface-2 px-3 py-2 text-xs text-ink2">
                   Stand von vorhin — konnte nicht neu laden.{' '}
-                  <button type="button" className="link" onClick={() => void laden()}>Erneut versuchen</button>
+                  <button type="button" className="font-semibold text-steel underline" onClick={() => void laden()}>Erneut versuchen</button>
                 </p>
               )}
               {rz ? (
@@ -476,7 +476,7 @@ function StartBauf() {
               ) : (
                 <div className="py-6 text-center text-sm text-ink3">
                   <p>Konnte nicht laden: {regieFehler}</p>
-                  <button type="button" className="mt-2 link" onClick={() => void laden()}>Erneut versuchen</button>
+                  <button type="button" className="mt-2 font-semibold text-steel underline" onClick={() => void laden()}>Erneut versuchen</button>
                 </div>
               )}
             </DiagrammKarte>
@@ -516,20 +516,20 @@ const wt = (d: Date) => WOCHENTAG[d.getDay()].slice(0, 2);
  */
 function FreierTagKarte({ frei }: { frei: FreierTag }) {
   const avatar = (id: string, chef: string | null, team: string, klein = false) => (
-    <span className={'grid shrink-0 place-items-center rounded-full font-bold ' + (klein ? 'h-[30px] w-[30px] text-[10px] ring-[2.5px] ring-white' : 'h-[30px] w-[30px] text-[11px]') + ' ' + teamFarbe(id)}>{initialen(chef) ?? teamKuerzel(team)}</span>
+    <span className={'grid shrink-0 place-items-center rounded-full font-bold ' + (klein ? 'h-[30px] w-[30px] text-[10px] ring-[2.5px] ring-good-soft' : 'h-[30px] w-[30px] text-[11px]') + ' ' + teamFarbe(id)}>{initialen(chef) ?? teamKuerzel(team)}</span>
   );
   const kurzOrt = (b: string | null) => (b ?? 'Baustelle').replace(/^(Wohnüberbauung|Neubau|Fassade|Dachsanierung|Sanierung|Umbau)\s+/i, '');
   const gruss = frei.grund === 'Wochenende'
-    ? <>Schönes<br /><em className="not-italic text-ink3">Wochenende.</em></>
-    : <>Heute frei:<br /><em className="not-italic text-ink3">{frei.grund}.</em></>;
+    ? <>Schönes<br /><em className="not-italic text-amber-deep">Wochenende.</em></>
+    : <>Heute frei:<br /><em className="not-italic text-amber-deep">{frei.grund}.</em></>;
   return (
     <section className="card">
       <div className="flex items-start justify-between gap-4">
         <p className="lbl mb-0">Teams heute</p>
-        <Link to="/planung" className="shrink-0 text-xs link">Planung ›</Link>
+        <Link to="/planung" className="shrink-0 text-xs font-semibold text-steel">Planung ›</Link>
       </div>
-      <div className="mt-3 grid overflow-hidden rounded-gross border border-line md:grid-cols-[0.8fr_1.5fr]">
-        <div className="bg-white p-5">
+      <div className="mt-3 grid overflow-hidden rounded-[18px] shadow-[0_0_0_1px_var(--color-line)] md:grid-cols-[0.8fr_1.5fr]">
+        <div className="bg-[radial-gradient(120%_120%_at_0%_0%,#fff4dc_0,#fff_60%)] p-5">
           <p className="font-display text-[26px] font-bold leading-[1.1] tracking-tight text-ink md:text-[28px]">{gruss}</p>
           <p className="mt-2 text-[13.5px] leading-relaxed text-ink2">Heute ist kein Team eingeplant — niemand muss melden. So geht es weiter:</p>
         </div>
@@ -546,11 +546,11 @@ function FreierTagKarte({ frei }: { frei: FreierTag }) {
                   <p className="font-display text-[20px] font-bold leading-none tracking-tight text-ink">{tag.datum.getDate()}</p>
                 </div>
                 {teams.length === 0 ? (
-                  <Link to="/planung" className="rounded-gross border border-dashed border-line-strong px-3 py-2.5 text-[13px] text-ink3">
-                    noch nichts geplant · <span className="link">planen ›</span>
+                  <Link to="/planung" className="rounded-[14px] px-3 py-2.5 text-[13px] text-ink3 shadow-[inset_0_0_0_1.5px_var(--color-line)]">
+                    noch nichts geplant · <span className="font-bold text-steel">planen ›</span>
                   </Link>
                 ) : teams.length === 1 && freie.length === 0 ? (
-                  <div className="flex min-w-0 items-center gap-2.5 rounded-gross border border-line px-3 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5 rounded-[14px] bg-good-soft px-3 py-2.5">
                     {avatar(teams[0].teamId, teams[0].chef, teams[0].team)}
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-ink">{teams[0].team}</p>
@@ -558,7 +558,7 @@ function FreierTagKarte({ frei }: { frei: FreierTag }) {
                     </div>
                   </div>
                 ) : (
-                  <div className="min-w-0 rounded-gross border border-line px-3 py-2.5">
+                  <div className="min-w-0 rounded-[14px] bg-good-soft px-3 py-2.5">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                       <span className="flex">
                         {teams.slice(0, 5).map((e, i) => <span key={e.teamId} className={i > 0 ? '-ml-1' : ''}>{avatar(e.teamId, e.chef, e.team, true)}</span>)}

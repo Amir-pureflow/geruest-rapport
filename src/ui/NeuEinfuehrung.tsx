@@ -220,7 +220,7 @@ export function NeuEinfuehrung() {
               <h2 id="neu-titel" className="mt-1.5 text-[22px] font-semibold leading-[1.18] tracking-[-0.02em] text-ink sm:text-[24px]">{karte.titel}</h2>
               <p id="neu-text" className="mt-2.5 text-[15px] leading-[1.55] text-ink2">{karte.text}</p>
               {ziel && (
-                <Link to={ziel} onClick={schliessen} className="mt-3 inline-flex items-center gap-0.5 rounded-md text-[14px] link">
+                <Link to={ziel} onClick={schliessen} className="mt-3 inline-flex items-center gap-0.5 rounded-md text-[14px] font-semibold text-steel hover:underline">
                   Ansehen<ChevronRight size={15} strokeWidth={2.2} aria-hidden="true" />
                 </Link>
               )}

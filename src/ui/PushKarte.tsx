@@ -35,27 +35,27 @@ export function PushKarte({ teamId }: { teamId: string }) {
   }
 
   if (eben) {
-    return <p className="rounded-gross bg-good-soft px-4 py-2.5 text-sm font-medium text-good-deep" role="status">✓ Benachrichtigungen an — ab heute 16:00 kommt der Plan für morgen.</p>;
+    return <p className="rounded-[14px] bg-good-soft px-4 py-2.5 text-sm font-medium text-good-deep" role="status">✓ Benachrichtigungen an — ab heute 16:00 kommt der Plan für morgen.</p>;
   }
   if (!stand || stand === 'an' || stand === 'nicht-moeglich' || aus) return null;
 
   return (
     <section className="card space-y-2.5" aria-label="Benachrichtigungen">
       <div className="flex items-start gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-3 text-ink"><BellRing size={17} aria-hidden="true" /></span>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-steel-soft text-steel"><BellRing size={17} aria-hidden="true" /></span>
         <div className="min-w-0">
           <p className="text-[15px] font-semibold text-ink">Plan für morgen aufs Handy</p>
           <p className="text-sm text-ink2">Jeden Arbeitstag um 16:00 — und sofort, wenn das Büro etwas ändert.</p>
         </div>
       </div>
       {stand === 'iphone-installieren' && (
-        <p className="rounded-mittel border border-line px-3.5 py-2.5 text-sm text-ink2">
+        <p className="rounded-[12px] bg-ground px-3.5 py-2.5 text-sm text-ink2">
           Auf dem iPhone geht das nur mit Rapporto auf dem Home-Bildschirm: unten auf <Share size={14} className="-mt-0.5 inline" aria-label="Teilen" /> tippen,
           «Zum Home-Bildschirm», dann Rapporto von dort öffnen und hier einschalten.
         </p>
       )}
       {stand === 'blockiert' && (
-        <p className="rounded-mittel bg-amber-soft px-3.5 py-2.5 text-sm text-amber-deep">
+        <p className="rounded-[12px] bg-amber-soft px-3.5 py-2.5 text-sm text-amber-deep">
           Benachrichtigungen sind für Rapporto blockiert. In den Einstellungen des Browsers (Schloss neben der Adresse) erlauben, dann neu laden.
         </p>
       )}

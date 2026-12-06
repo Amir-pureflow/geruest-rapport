@@ -175,7 +175,7 @@ export function TranskriptLive({ clientUuid, stand }: { clientUuid: string; stan
 
       {zustand === 'wartet' && (
         <div className="space-y-2">
-          <p className="flex items-center gap-2 text-sm text-ink2">
+          <p className="flex items-center gap-2 text-sm text-steel">
             <span className="ki-punkt" /><span className="ki-punkt" style={{ animationDelay: '0.2s' }} /><span className="ki-punkt" style={{ animationDelay: '0.4s' }} />
             <span className="ml-1">Aufnahme wird zu Text …</span>
           </p>
@@ -189,7 +189,7 @@ export function TranskriptLive({ clientUuid, stand }: { clientUuid: string; stan
 
       {zustand === 'fertig' && (
         <div className="space-y-2">
-          <p className="rounded-mittel bg-ground px-3 py-2 text-[15px] leading-relaxed text-ink">
+          <p className="rounded-[10px] bg-ground px-3 py-2 text-[15px] leading-relaxed text-ink">
             «{text.slice(0, sichtbar)}{sichtbar < text.length && <span className="ki-cursor" />}»
           </p>
           {quelle && sichtbar >= text.length && (
