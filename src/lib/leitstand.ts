@@ -198,13 +198,13 @@ export function kennzahlKarten(e: KartenEingabe): KennzahlKarte[] {
   const karten: KennzahlKarte[] = [];
 
   if (e.frei) {
-    const n = e.frei.teams;
+    // Amir 06.12.2026: erste Karte zeigt immer, wie viele Teams heute gemeldet haben — der nächste Einsatz steht rechts
     karten.push({
-      id: 'teams', titel: 'Nächster Einsatz',
-      wert: n > 0 ? { zahl: String(n), nach: n === 1 ? 'Team' : 'Teams' } : null,
-      kontext: n > 0 ? `${e.frei.tag} geplant` : `${e.frei.tag} noch nichts geplant`,
+      id: 'teams', titel: 'Teams heute',
+      wert: { zahl: '0', nach: `von ${k.teams}` },
+      kontext: 'gemeldet',
       zusatz: { text: `heute ${e.frei.grund}`, leise: true },
-      ton: 'blau', pille: null, aktion: null, aktionFarbe: 'grau', zu: e.zu.planung, zustand: 'ok',
+      ton: 'blau', pille: null, aktion: null, aktionFarbe: 'grau', zu: e.zu.teams, zustand: 'ok',
     });
   } else {
     const g = k.teamsGemeldet, n = k.teams;

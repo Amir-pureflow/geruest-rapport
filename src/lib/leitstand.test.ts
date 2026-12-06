@@ -220,18 +220,17 @@ describe('Kennzahl-Karten (T-32, Konzept B)', () => {
     expect(t).toMatchObject({ pille: null });
   });
 
-  it('ruhig (Wochenende): «Nächster Einsatz» blau ohne Pille, sonst grün «erledigt»/«in der Frist», keine Handlung', () => {
+  it('ruhig (Wochenende): «Teams heute 0 von N» blau ohne Pille, sonst grün «erledigt»/«in der Frist», keine Handlung', () => {
     const k = kennzahlKarten(ruhig);
-    expect(k[0]).toMatchObject({ titel: 'Nächster Einsatz', wert: { zahl: '3', nach: 'Teams' }, kontext: 'Montag geplant', zusatz: { text: 'heute Wochenende', leise: true }, ton: 'blau', pille: null, zu: '/planung' });
+    expect(k[0]).toMatchObject({ titel: 'Teams heute', wert: { zahl: '0', nach: 'von 5' }, kontext: 'gemeldet', zusatz: { text: 'heute Wochenende', leise: true }, ton: 'blau', pille: null, zu: '/heute' });
     expect(k.slice(1).map((c) => c.ton)).toEqual(['gruen', 'gruen', 'gruen']);
     expect(k.slice(1).map((c) => c.pille)).toEqual(['erledigt', 'erledigt', 'in der Frist']);
     expect(k.map((c) => c.aktion)).toEqual([null, null, null, null]);
-    expect(k.map((c) => c.kontext)).toEqual(['Montag geplant', 'alles freigegeben', 'alles erledigt', '2 Rapporte, alle in der Frist']);
+    expect(k.map((c) => c.kontext)).toEqual(['gemeldet', 'alles freigegeben', 'alles erledigt', '2 Rapporte, alle in der Frist']);
   });
 
-  it('freier Tag ohne Planung: «–» und «noch nichts geplant»; ein Team in der Einzahl', () => {
-    expect(kennzahlKarten({ ...ruhig, frei: { grund: 'Wochenende', tag: 'Montag', teams: 0 } })[0]).toMatchObject({ wert: null, kontext: 'Montag noch nichts geplant' });
-    expect(kennzahlKarten({ ...ruhig, frei: { grund: 'Weihnachten', tag: 'Montag', teams: 1 } })[0]).toMatchObject({ wert: { zahl: '1', nach: 'Team' }, zusatz: { text: 'heute Weihnachten' } });
+  it('freier Tag: Grund im Zusatz, Anzahl Teams der Firma', () => {
+    expect(kennzahlKarten({ ...ruhig, frei: { grund: 'Weihnachten', tag: 'Montag', teams: 1 } })[0]).toMatchObject({ titel: 'Teams heute', wert: { zahl: '0', nach: 'von 5' }, zusatz: { text: 'heute Weihnachten' } });
   });
 
   it('Teams heute: alle, keiner, mehrere fehlen', () => {
