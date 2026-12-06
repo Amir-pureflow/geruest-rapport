@@ -6,9 +6,16 @@
  *
  * Alles hier ist Schmuck: `aria-hidden`, nicht bedienbar. Baustellen und Namen bleiben deutsch (`data-bleibt-deutsch`),
  * Knopfwörter laufen durch die albanische Oberfläche wie auf der echten Seite.
+ *
+ * Zweite Fassung (T-44, Inhalt aus T-41): Bilder für Leitstand, Regierapport erstellen, Material-Board, mehrere Tage,
+ * Posteingang, «Vom Kunden bestellt», Korrekturen und Lieferschein — gezeichnet im heutigen Stil dieser Bilder (weisse
+ * Blätter mit Schatten, Rot/Grün/Blau wie auf den Seiten), nicht im ruhigen Stil aus T-34 bis T-37.
  */
 import type { ReactNode } from 'react';
-import { Check, Download, FileText, Mail, MessageCircle, Minus, Pause, Plus, Repeat, Send } from 'lucide-react';
+import {
+  CalendarDays, Check, CheckCircle2, Clock, Download, FileText, Inbox, Mail, MessageCircle, Minus,
+  Pause, PencilLine, Plus, Repeat, Send, SquareCheckBig, Users, type LucideIcon,
+} from 'lucide-react';
 import type { NeuBild } from '../lib/neu';
 
 function Blatt({ children, className = '' }: { children: ReactNode; className?: string }) {
@@ -39,7 +46,255 @@ const SIGNATUR_KELLER =
   'M12 40 C 18 16, 26 20, 22 34 C 18 46, 34 30, 40 36 C 46 42, 52 22, 58 28 C 64 34, 58 46, 70 42 C 84 36, 86 20, 92 26 ' +
   'C 98 32, 94 44, 106 40 C 120 34, 124 24, 132 30 C 140 36, 136 46, 150 40 C 168 32, 186 30, 214 28';
 
-// ── Büro ────────────────────────────────────────────────────────────────────
+/** Schatten der weissen Karten auf den Büroseiten (Leitstand, Posteingang) — leiser als das Blatt */
+const KARTE_SCHATTEN = 'shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_26px_-16px_rgb(17_17_19/0.22)]';
+
+/** Abschnitt mit Nummer wie `Schritt` in RegieErstellen.tsx: schwarzer Kreis mit weisser Zahl */
+function SchrittKopf({ nr, titel }: { nr: number; titel: string }) {
+  return (
+    <p className="flex items-center gap-1.5 text-[11.5px] font-semibold text-ink">
+      <span className="grid h-4 w-4 place-items-center rounded-full bg-ink text-[9.5px] font-bold text-white">{nr}</span>
+      {titel}
+    </p>
+  );
+}
+
+/** Umschalter wie `.schiene` auf den Seiten (rot unterstrichen, was gewählt ist) */
+function Schiene({ teile, an, className = '' }: { teile: string[]; an: number; className?: string }) {
+  return (
+    <span className={'flex schiene gap-2.5! text-[10.5px] ' + className}>
+      {teile.map((t, i) => <button key={t} type="button" tabIndex={-1} className={'h-6! ' + (i === an ? 'schiene-an' : '')}>{t}</button>)}
+    </span>
+  );
+}
+
+// ── Büro: neu (T-24 bis T-31) ───────────────────────────────────────────────
+
+/** Kennzahl-Karte im Kleinen wie im Leitstand (T-32/T-33): getöntes Symbol-Quadrat, Titel, grosse Zahl, Pille */
+function MiniKennzahl({ ton, symbol: Symbol, titel, zahl, pille, v }: {
+  ton: 'blau' | 'bernstein' | 'gruen'; symbol: LucideIcon; titel: string; zahl: string; pille?: string; v: number;
+}) {
+  const flaeche = { blau: 'bg-steel-soft text-steel', bernstein: 'bg-amber-soft text-amber-deep', gruen: 'bg-good-soft text-good-deep' }[ton];
+  return (
+    <div className={'neu-auf neu-v' + v + ' min-w-0 rounded-[12px] bg-white px-2.5 pb-2 pt-2.5 ' + KARTE_SCHATTEN}>
+      <p className="flex items-center gap-1.5 text-[9.5px] font-medium leading-tight text-ink3">
+        <span className={'grid h-4 w-4 shrink-0 place-items-center rounded-[5px] ' + flaeche}><Symbol size={10} strokeWidth={2.2} /></span>
+        <span className="min-w-0">{titel}</span>
+      </p>
+      <p className="mt-2 flex items-center justify-between gap-1">
+        <span className="text-[20px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">{zahl}</span>
+        {pille && <span className={'whitespace-nowrap rounded-full px-1.5 py-px text-[8.5px] font-semibold ' + flaeche}>{pille}</span>}
+      </p>
+    </div>
+  );
+}
+
+/** Leitstand (T-27/T-32/T-33): Kennzahl-Karten und die Freigabe-Woche als Tabelle mit «Alle 5 freigeben» */
+function BildLeitstand() {
+  type Art = 'frei' | 'wartet' | 'notiz' | 'leer';
+  const reihen: { team: string; z: [string, Art][] }[] = [
+    { team: 'Team 1', z: [['8.4', 'frei'], ['8.4', 'frei'], ['8.4', 'frei'], ['8.0', 'wartet'], ['–', 'leer']] },
+    { team: 'Team 2', z: [['8.4', 'frei'], ['9.5', 'wartet'], ['8.4', 'wartet'], ['8.4', 'wartet'], ['–', 'leer']] },
+    { team: 'Team 3', z: [['8.0', 'frei'], ['8.4', 'frei'], ['10.2', 'notiz'], ['8.4', 'wartet'], ['–', 'leer']] },
+  ];
+  // Farben der Zellen wie ZELLE in StartLeitstand.tsx
+  const zelle: Record<Art, string> = {
+    frei: 'bg-[#eef8f2] text-good-deep', wartet: 'bg-[#f2f6fc] text-steel',
+    notiz: 'bg-amber-soft text-amber-deep', leer: 'font-medium text-[#c5c0b6]',
+  };
+  return (
+    <div className="w-[320px] space-y-2">
+      <div className="grid grid-cols-3 gap-1.5">
+        <MiniKennzahl ton="blau" symbol={Users} titel="Teams heute" zahl="4" v={1} />
+        <MiniKennzahl ton="bernstein" symbol={SquareCheckBig} titel="Zur Freigabe" zahl="5" pille="offen" v={2} />
+        <MiniKennzahl ton="gruen" symbol={Clock} titel="Überstunden Vorwoche" zahl="0" pille="erledigt" v={3} />
+      </div>
+      <Blatt className="overflow-hidden">
+        <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
+          <span className="text-[10px] leading-tight text-ink2"><b className="font-semibold text-ink">5 Tage ohne Hinweis</b> warten auf dich</span>
+          <span className="cta cta-good neu-auf neu-v6 w-auto! shrink-0 px-2.5! py-1.5! text-[10px]!">Alle 5 freigeben</span>
+        </div>
+        <div className="grid grid-cols-[46px_repeat(5,minmax(0,1fr))] gap-x-1 px-3 pb-0.5 pt-1.5 text-[9px] font-medium text-ink3">
+          <span />
+          {['Mo', 'Di', 'Mi', 'Do', 'Fr'].map((t) => <span key={t} className="text-center">{t}</span>)}
+        </div>
+        <div className="space-y-1 px-3 pb-3">
+          {reihen.map((r, ri) => (
+            <div key={r.team} className={'neu-auf neu-v' + (2 + ri * 2) + ' grid grid-cols-[46px_repeat(5,minmax(0,1fr))] items-center gap-x-1'}>
+              <span className="text-[10px] font-semibold text-ink2">{r.team}</span>
+              {r.z.map(([h, art], i) => (
+                <span key={i} className={'relative grid h-7 place-items-center rounded-[7px] text-[10.5px] font-semibold tabular-nums ' + zelle[art]}>
+                  {h}{art === 'notiz' && <span className="absolute right-1 top-1 h-[5px] w-[5px] rounded-full bg-amber" />}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </Blatt>
+    </div>
+  );
+}
+
+/** Regierapport erstellen ohne Regie-Meldung (T-31): Baustelle und Tag, Leute und Stunden, als Entwurf speichern */
+function BildRegieErstellen() {
+  const leute = [
+    { name: 'Luan Berisha', fkt: 'Chefmonteur', h: '3.5' },
+    { name: 'Arben Krasniqi', fkt: 'Gerüstbauer', h: '3.5' },
+  ];
+  return (
+    <div className="w-[300px] space-y-2">
+      <Blatt className="space-y-2 p-3.5">
+        <SchrittKopf nr={1} titel="Baustelle und Tag" />
+        <div className="flex items-center justify-between gap-2 rounded-[12px] border border-line-strong bg-white px-2.5 py-1.5">
+          <span className="min-w-0">
+            <span className="block truncate text-[12px] font-semibold text-ink" data-bleibt-deutsch>Eigerplatz 5, Bern</span>
+            <Knr n="903512" />
+          </span>
+          <span className="flex shrink-0 items-center gap-1 rounded-[9px] bg-surface-2 px-2 py-1 text-[10.5px] text-ink2"><CalendarDays size={11} className="text-ink3" />Fr 4.12.2026</span>
+        </div>
+      </Blatt>
+      <Blatt className="neu-auf neu-v2 space-y-1.5 p-3.5">
+        <SchrittKopf nr={2} titel="Wer war dort?" />
+        {leute.map((p, i) => (
+          <div key={p.name} className={'neu-auf neu-v' + (3 + i * 2) + ' flex items-center justify-between gap-2 rounded-[11px] bg-surface-2/70 px-2.5 py-1.5'}>
+            <span className="min-w-0">
+              <span className="block truncate text-[11.5px] font-semibold text-ink" data-bleibt-deutsch>{p.name}</span>
+              <span className="block text-[9.5px] text-ink3">{p.fkt}</span>
+            </span>
+            <span className="flex h-7 w-[58px] items-center justify-end rounded-[9px] border border-line-strong bg-white px-2 font-mono text-[11px] tabular-nums text-ink">{p.h} h</span>
+          </div>
+        ))}
+      </Blatt>
+      <span className="cta neu-auf neu-v7 py-2! text-[12px]!">Als Entwurf speichern</span>
+    </div>
+  );
+}
+
+/** Eine Bestellung im Board (Material.tsx, Konzept A): Team, Baustelle, Balken, Abhak-Zeilen */
+function MiniPackliste({ team, farbe, bau, knr, zeilen, erledigt, v }: {
+  team: string; farbe: string; bau: string; knr: string; zeilen: string[]; erledigt: number; v: number;
+}) {
+  const fertig = erledigt === zeilen.length;
+  return (
+    <div className={'neu-auf neu-v' + v + ' rounded-[12px] bg-white p-2 shadow-[0_1px_2px_rgb(17_17_19/0.05),0_8px_18px_-12px_rgb(17_17_19/0.25)]'}>
+      <p className="flex items-center gap-1 text-[9px]">
+        <span className={'h-2 w-2 shrink-0 rounded-full ' + farbe} />
+        <b className="font-semibold text-ink">{team}</b><span className="ml-auto tabular-nums text-ink3">6:40</span>
+      </p>
+      <p className="mt-1 truncate text-[10px] font-semibold leading-tight text-ink" data-bleibt-deutsch>{bau}</p>
+      <Knr n={knr} />
+      <span className="mt-1 block h-1 overflow-hidden rounded-full bg-surface-2">
+        <span className={'block h-full rounded-full ' + (fertig ? 'bg-good' : 'bg-steel')} style={{ width: `${(erledigt / zeilen.length) * 100}%` }} />
+      </span>
+      <div className="mt-1.5 space-y-1">
+        {zeilen.map((z, i) => (
+          <p key={z} className="flex items-center gap-1.5 text-[9px]">
+            {i < erledigt
+              ? <span className="grid h-3 w-3 shrink-0 place-items-center rounded-[4px] bg-good text-white"><Check size={8} strokeWidth={3.2} /></span>
+              : <span className="h-3 w-3 shrink-0 rounded-[4px] border border-line-strong" />}
+            <span className={'truncate ' + (i < erledigt ? 'text-ink3 line-through decoration-ink3/50' : 'text-ink')} data-bleibt-deutsch>{z}</span>
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Material am PC als Board (T-29): je Tag eine Spalte, jede Bestellung als Packliste */
+function BildMaterialBoard() {
+  const spalten = [
+    { wort: 'Heute', datum: 'Do 3.12.', karte: { team: 'Team 2', farbe: 'bg-steel', bau: 'Viktoriastrasse 12', knr: '903673', zeilen: ['12 Rahmen 2.0 m', '20 Beläge 3.07 m', '8 Konsolen'], erledigt: 3 } },
+    { wort: 'Morgen', datum: 'Fr 4.12.', karte: { team: 'Team 1', farbe: 'bg-good', bau: 'Eigerplatz 5', knr: '903512', zeilen: ['Netz 50 m', '6 Anker', 'Bordbretter'], erledigt: 1 } },
+    { wort: 'Mo', datum: '7.12.', karte: { team: 'Team 4', farbe: 'bg-lila', bau: 'Kramgasse 41', knr: '903590', zeilen: ['10 Rahmen 2.0 m', '4 Leitern'], erledigt: 0 } },
+  ];
+  return (
+    <div className="neu-blatt w-[320px] rounded-[16px] bg-ground p-2.5 shadow-[0_1px_2px_rgb(17_17_19/0.05),0_22px_44px_-22px_rgb(17_17_19/0.32)]">
+      <p className="flex items-baseline justify-between gap-2 px-0.5 pb-2 text-[10.5px]">
+        <b className="font-display text-[12.5px] font-semibold text-ink">Materiallisten</b>
+        <span className="text-ink3"><b className="font-semibold text-ink">3 Listen</b> offen</span>
+      </p>
+      <div className="grid grid-cols-3 gap-1.5">
+        {spalten.map((s, si) => (
+          <div key={s.wort} className="min-w-0 space-y-1.5">
+            <p className="flex items-baseline gap-1 px-0.5 text-[10px]">
+              <b className={'font-semibold ' + (si === 0 ? 'text-accent-deep' : 'text-ink')}>{s.wort}</b><span className="text-[9px] text-ink3">{s.datum}</span>
+            </p>
+            <MiniPackliste {...s.karte} v={2 + si * 2} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Zusatzauftrag über mehrere Tage (T-25) und die Tabelle am PC (T-26) */
+function BildMehrereTage() {
+  return (
+    <div className="flex w-[304px] flex-col">
+      <Blatt className="w-[272px] p-3.5">
+        <p className="text-[12px] font-semibold text-ink">Wann?</p>
+        <Schiene teile={['Ein Tag', 'Mehrere Tage']} an={1} className="mt-1" />
+        <div className="mt-2.5 grid grid-cols-2 gap-2">
+          {[['Erster Tag', 'Mo 7.12.2026'], ['Letzter Tag', 'Fr 11.12.2026']].map(([l, d], i) => (
+            <div key={l} className={'neu-auf neu-v' + (2 + i * 2)}>
+              <Klein>{l}</Klein>
+              <span className="mt-0.5 flex h-8 items-center gap-1.5 rounded-[10px] border border-line-strong bg-white px-2 text-[11px] text-ink"><CalendarDays size={12} className="text-ink3" />{d}</span>
+            </div>
+          ))}
+        </div>
+      </Blatt>
+      <Blatt className="neu-auf neu-v6 relative z-10 -mt-3 ml-auto w-[244px] overflow-hidden">
+        <div className="grid grid-cols-[minmax(0,1fr)_108px] gap-x-2 bg-surface-2/70 px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[.05em] text-ink3"><span>Baustelle</span><span>Termin</span></div>
+        {[['Eigerplatz 5', 'Mo 7.12. – Fr 11.12.'], ['Kramgasse 41', 'Mi 9.12.']].map(([b, t], i) => (
+          <div key={b} className="grid grid-cols-[minmax(0,1fr)_108px] items-center gap-x-2 border-t border-line px-3 py-2 text-[10.5px]">
+            <span className="truncate font-semibold text-ink" data-bleibt-deutsch>{b}</span>
+            <span className={'whitespace-nowrap tabular-nums ' + (i === 0 ? 'font-semibold text-steel' : 'text-ink2')}>{t}</span>
+          </div>
+        ))}
+      </Blatt>
+    </div>
+  );
+}
+
+/** Posteingang am PC (T-23/T-24): Liste und Vorschau, «Als erledigt markieren» */
+function BildPosteingang() {
+  const liste = [
+    { t: 'Rückfrage vom Kunden', s: 'Eigerplatz 5', an: true },
+    { t: '3 neue Nachrichten', s: 'Kramgasse 41' },
+    { t: 'Plan geändert', s: 'Team 2 · morgen' },
+  ];
+  return (
+    <Blatt className="grid w-[320px] grid-cols-[122px_minmax(0,1fr)] overflow-hidden">
+      <div className="border-r border-line py-2">
+        <p className="px-3 pb-1 text-[9px] font-medium text-ink3">Heute</p>
+        {liste.map((e) => (
+          <div key={e.t} className={'relative px-3 py-1.5 ' + (e.an ? 'bg-accent-soft/50' : '')}>
+            {e.an && <span className="absolute inset-y-1 left-0 w-[3px] rounded-r-full bg-accent" />}
+            <p className="truncate text-[10px] font-semibold text-ink">{e.t}</p>
+            <p className="truncate text-[9px] text-ink3" data-bleibt-deutsch>{e.s}</p>
+          </div>
+        ))}
+      </div>
+      <div className="flex min-w-0 flex-col bg-ground/60 p-2.5">
+        <p className="flex items-center gap-1 text-[9px] text-ink3"><Inbox size={10} />Regierapport 1042</p>
+        <p className="mt-0.5 text-[12px] font-semibold leading-tight text-ink">Rückfrage vom Kunden</p>
+        <p className={'mt-1.5 rounded-[10px] bg-white px-2 py-1.5 text-[10px] leading-snug text-ink ' + KARTE_SCHATTEN} data-bleibt-deutsch>«Waren es wirklich drei Leute am Mittwoch?»</p>
+        <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-2.5">
+          <span className="whitespace-nowrap rounded-[9px] bg-accent px-2 py-1 text-[10px] font-semibold text-white">Zum Rapport</span>
+          <span className="relative inline-grid">
+            <span className="neu-weg neu-v4 col-start-1 row-start-1 whitespace-nowrap rounded-[9px] border border-line bg-white px-2 py-1 text-[10px] text-ink2">Als erledigt markieren</span>
+            <span className="neu-dazu neu-v4 col-start-1 row-start-1 flex items-center gap-1.5 self-center whitespace-nowrap text-[10px]">
+              <span className="inline-flex items-center gap-1 font-semibold text-good-deep"><Check size={11} strokeWidth={2.6} />Erledigt</span>
+              <span className="text-ink3 underline decoration-line-strong underline-offset-2">Rückgängig</span>
+            </span>
+          </span>
+        </div>
+      </div>
+    </Blatt>
+  );
+}
+
+// ── Büro: Erstfassung ───────────────────────────────────────────────────────
 
 function BildUnterschrift() {
   return (
@@ -408,43 +663,64 @@ function Position({ text, betrag, pille = false }: { text: string; betrag: strin
   );
 }
 
-function BildAufgeraeumt() {
-  const zellen: { h: string; s: 'frei' | 'gruen' | 'gelb' | 'leer' }[][] = [
-    [{ h: '8.4', s: 'frei' }, { h: '8.4', s: 'frei' }, { h: '9.5', s: 'gelb' }, { h: '8.4', s: 'gruen' }, { h: '', s: 'leer' }],
-    [{ h: '8.4', s: 'frei' }, { h: '8.0', s: 'frei' }, { h: '8.4', s: 'gruen' }, { h: '8.4', s: 'gruen' }, { h: '', s: 'leer' }],
+// ── Chefmonteur ─────────────────────────────────────────────────────────────
+
+/** Startseite Chefmonteur «Vom Kunden bestellt» mit Zeitraum (T-25), wie die Karten in StartChef.tsx */
+function BildAuftragChef() {
+  const auftraege = [
+    { was: 'Zusätzliche Lage', wer: 'Sandra Keller', wann: 'für 7.12.–11.12.', bau: 'Eigerplatz 5, Bern', knr: '903512', neu: true },
+    { was: 'Netz montieren', wer: 'Peter Graf', wann: 'für 9.12.', bau: 'Kramgasse 41, Bern', knr: '903590' },
   ];
-  const strich = { frei: 'bg-good', gruen: 'bg-steel', gelb: 'bg-amber', leer: '' };
   return (
-    <Blatt className="w-[304px] p-3.5">
-      <div className="grid grid-cols-[52px_repeat(5,minmax(0,1fr))] gap-1.5 text-[9.5px] font-medium text-ink3">
-        <span />
-        {['Mo', 'Di', 'Mi', 'Do', 'Fr'].map((t) => <span key={t} className="text-center">{t}</span>)}
-        {zellen.map((reihe, r) => (
-          <Zeile2 key={r} team={`Team ${r + 1}`}>
-            {reihe.map((z, i) => z.s === 'leer'
-              ? <span key={i} className="h-10 rounded-[9px] border border-dashed border-line-strong/70" />
-              : (
-                <span key={i} className={'neu-auf relative flex h-10 flex-col justify-center rounded-[9px] border pl-2.5 text-left shadow-[0_1px_2px_rgb(17_17_19/0.04)] ' + (z.s === 'gelb' ? 'border-amber/30 bg-[#fffbf0]' : 'border-line bg-white')} style={{ animationDelay: `${0.15 + (r * 5 + i) * 0.05}s` }}>
-                  <span className={'absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full ' + strich[z.s]} />
-                  <span className="font-mono text-[11.5px] font-bold tabular-nums text-ink">{z.h}</span>
-                  <span className={'text-[8.5px] leading-none ' + (z.s === 'frei' ? 'text-good-deep' : z.s === 'gelb' ? 'text-amber-deep' : 'text-ink3')}>{z.s === 'frei' ? '✓ frei' : z.s === 'gelb' ? '>9.0 h' : 'offen'}</span>
-                </span>
+    <div className="w-[296px] space-y-2">
+      <p className="lbl mb-0! px-0.5 text-[11px]!">Vom Kunden bestellt</p>
+      {auftraege.map((a, i) => (
+        <Blatt key={a.was} className={'neu-auf neu-v' + (1 + i * 2) + ' px-3.5 py-3'}>
+          <p className="flex items-baseline justify-between gap-2">
+            <span className="min-w-0 truncate text-[12px]"><b className="font-semibold text-ink">{a.was}</b><span className="text-ink3" data-bleibt-deutsch> · {a.wer}</span></span>
+            <span className={'shrink-0 whitespace-nowrap text-[10.5px] ' + (a.neu ? 'neu-auf neu-v5 rounded-full bg-steel-soft px-2 py-0.5 font-semibold text-steel' : 'text-ink3')}>{a.wann}</span>
+          </p>
+          <p className="mt-0.5 flex items-baseline gap-1.5 truncate text-[10.5px] text-ink3" data-bleibt-deutsch><Knr n={a.knr} />{a.bau}</p>
+        </Blatt>
+      ))}
+    </div>
+  );
+}
+
+/** Startseite Chefmonteur: Korrekturen des Bauführers als kleine Tabelle unter dem Tag (wie StartChef.tsx) */
+function BildKorrekturChef() {
+  const korr = [
+    { name: 'Luan', alt: '9.5', neu: '9.0', grund: 'Pause abgezogen' },
+    { name: 'Arben', alt: '9.5', neu: '9.0', grund: 'Pause abgezogen' },
+  ];
+  const tage = [['Di 1.12.', 'Eigerplatz 5', '8.4'], ['Mi 2.12.', 'Viktoriastrasse 12', '9.0'], ['Do 3.12.', 'Kramgasse 41', '8.4']];
+  return (
+    <Blatt className="w-[300px] divide-y divide-line overflow-hidden">
+      {tage.map(([tag, bau, h], i) => (
+        <div key={tag} className="px-3 py-2">
+          <div className="flex items-center gap-2 text-[11px]">
+            <span className="w-[52px] shrink-0 text-[10px] text-ink3">{tag}</span>
+            <span className="min-w-0 flex-1 truncate text-ink" data-bleibt-deutsch>{bau}</span>
+            <span className="font-mono text-[10px] tabular-nums text-ink2">{h} h</span>
+            <CheckCircle2 size={14} className="shrink-0 text-good" />
+          </div>
+          {i === 1 && (
+            <div className="neu-auf neu-v3 ml-[60px] mt-1.5 rounded-[10px] bg-surface-2/70 px-2 py-1.5 text-[10px]">
+              <p className="mb-0.5 flex items-center gap-1 text-[8.5px] font-semibold uppercase tracking-[.06em] text-ink3"><PencilLine size={9} /><span>Vom Bauführer korrigiert</span></p>
+              {korr.map((k) => (
+                <div key={k.name} className="flex items-baseline gap-1.5 py-px">
+                  <span className="w-9 shrink-0 truncate font-medium text-ink2" data-bleibt-deutsch>{k.name}</span>
+                  <span className="shrink-0 whitespace-nowrap font-mono tabular-nums text-ink3">{k.alt} → <b className="font-semibold text-amber-deep">{k.neu}</b> h</span>
+                  <span className="min-w-0 truncate text-ink3">{k.grund}</span>
+                </div>
               ))}
-          </Zeile2>
-        ))}
-      </div>
-      <div className="mt-3 flex items-baseline justify-between rounded-[10px] bg-surface-2/70 px-2.5 py-1.5" data-bleibt-deutsch>
-        <span className="text-[11.5px] font-semibold text-ink">Viktoriastrasse 12, Bern</span>
-        <Knr n="903673" />
-      </div>
+            </div>
+          )}
+        </div>
+      ))}
     </Blatt>
   );
 }
-function Zeile2({ team, children }: { team: string; children: ReactNode }) {
-  return (<><span className="self-center text-[10px] font-semibold text-ink2">{team}</span>{children}</>);
-}
-
-// ── Chefmonteur ─────────────────────────────────────────────────────────────
 
 function BildMaterialChef() {
   return (
@@ -475,9 +751,13 @@ function BildMaterialChef() {
 /** Das Bild zur Karte. */
 export function NeuBildAnzeige({ bild }: { bild: NeuBild }) {
   switch (bild) {
+    case 'leitstand': return <BildLeitstand />;
+    case 'regie-erstellen': return <BildRegieErstellen />;
+    case 'material-board': return <BildMaterialBoard />;
+    case 'mehrere-tage': return <BildMehrereTage />;
+    case 'posteingang': return <BildPosteingang />;
     case 'unterschrift': return <BildUnterschrift />;
     case 'nachtrag': return <BildNachtrag />;
-    case 'material-buero': return <MaterialListe />;
     case 'material-lager': return <MaterialListe teilen />;
     case 'serien': return <BildSerien />;
     case 'chat-buero': return <BildChatBuero />;
@@ -486,7 +766,8 @@ export function NeuBildAnzeige({ bild }: { bild: NeuBild }) {
     case 'standort-chef': return <BildStandortChef />;
     case 'nachfrage': return <BildNachfrage />;
     case 'betrag': return <BildBetrag />;
-    case 'aufgeraeumt': return <BildAufgeraeumt />;
+    case 'auftrag-chef': return <BildAuftragChef />;
+    case 'korrektur-chef': return <BildKorrekturChef />;
     case 'material-chef': return <BildMaterialChef />;
   }
 }

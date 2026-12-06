@@ -8,6 +8,7 @@
  * Baustelle und niemand tippt dort jeden Abend ein Passwort.
  */
 import { useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { Marke, Wortmarke } from '../ui/Shell';
 import { anmelden, personLaden } from '../lib/konto';
 import { festeAnsicht } from '../lib/ansicht';
@@ -71,22 +72,25 @@ export function Anmelden() {
 
           <div>
             <label className="lbl" htmlFor="firma-passwort">Passwort</label>
-            <div className="flex gap-2">
+            {/* T-39 (übernommen in T-44): Auge im Feld statt Knopf «zeigen» daneben */}
+            <div className="relative">
               <input
                 id="firma-passwort"
                 type={zeigePasswort ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={passwort}
                 onChange={(e) => setPasswort(e.target.value)}
-                className="field flex-1"
+                className="field pr-12"
               />
               <button
                 type="button"
                 onClick={() => setZeigePasswort((z) => !z)}
-                className="btn-ghost shrink-0 px-3"
+                className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-[12px] text-ink3 transition-colors hover:text-ink"
                 aria-pressed={zeigePasswort}
+                aria-label={zeigePasswort ? 'Passwort verbergen' : 'Passwort zeigen'}
+                title={zeigePasswort ? 'Passwort verbergen' : 'Passwort zeigen'}
               >
-                {zeigePasswort ? 'verbergen' : 'zeigen'}
+                {zeigePasswort ? <EyeOff size={18} strokeWidth={1.8} aria-hidden="true" /> : <Eye size={18} strokeWidth={1.8} aria-hidden="true" />}
               </button>
             </div>
           </div>

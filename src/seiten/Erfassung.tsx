@@ -23,6 +23,7 @@ import { Avatar } from '../ui/Dialog';
 import { ArtPille } from '../ui/ArtPille';
 import { ZeitFeld } from '../ui/ZeitFeld';
 import { planHinweise, type VerlaufZeile } from '../lib/planung';
+import { useOnline } from '../lib/online';
 
 /**
  * Phase 2 — das Teamgerät. Ein Chefmonteur meldet für sein Team.
@@ -681,6 +682,8 @@ export function Erfassung() {
   const [andere, setAndere] = useState<BisherZeile[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
   const [wartend, setWartend] = useState(0);
+  // N9 (T-39, übernommen in T-44): Anzeige online/offline hört auf die Ereignisse — vorher erst beim nächsten zufälligen Neuzeichnen
+  const online = useOnline();
   const recorder = useRef<MediaRecorder | null>(null);
   const [mikroStream, setMikroStream] = useState<MediaStream | null>(null);
   const ticker = useRef<number | null>(null);
@@ -1862,8 +1865,8 @@ export function Erfassung() {
             </p>
           </div>
           <span className="flex shrink-0 items-center gap-1.5 text-xs text-ink3">
-            <span className={'inline-block h-2 w-2 rounded-full ' + (navigator.onLine ? 'bg-good' : 'bg-amber')} aria-hidden="true" />
-            {navigator.onLine ? 'online' : 'offline'}
+            <span className={'inline-block h-2 w-2 rounded-full ' + (online ? 'bg-good' : 'bg-amber')} aria-hidden="true" />
+            {online ? 'online' : 'offline'}
             {wartend > 0 && <span className="ml-1 rounded-md bg-accent-soft px-1.5 py-0.5 font-semibold text-accent-deep">{wartend} wartet</span>}
           </span>
         </header>
