@@ -697,7 +697,7 @@ nutzt die Kennzahl-Karten und den neuen Stil (Liste, feiner Balken) in allen Bre
   (Regie total blau, Entwurf bernstein «offen», Beim Kunden blau «Frist!» nur bei `frist_abgelaufen` im Monat, Bestätigt grün
   «bereit»; Links auf `/regie?stand=…`). «Frist!» nach derselben Regel wie die Liste (`fristVerstrichen()`: Status oder
   Frist-Datum vor heute, Monat wie `regie_auswertung` über `auswertungsMonat()`), Tabellenkopf ohne Fläche, Total weiss mit kräftigerer Linie, Balken fein und in Teilen.
-  `Kachel` (ui/Karten.tsx) bleibt für Export, Start, Sekretariat, Zusatzauftrag, Team-Board.
+  `Kachel` (ui/Karten.tsx) bleibt für Export, Start, Zusatzauftrag, Team-Board (Sekretariat seit T-53 mit `Kennzahl`).
 - **Beträge brechen nie um** (E-36): `whitespace-nowrap tabular-nums`, Geldspalten für «Fr. 99'999.95» bemessen (Regie
   Betrag 148/152 px bei 14 px, Auswertung 136/140 px bei 13 px). Neue Spalten dürfen diese Breiten nicht wegnehmen.
 - **Verwaltung**: Mitarbeitende mit Team (aus `team_mitglied`), Telefon (ab 1400 px) und «zuletzt …» (`letzte_anmeldung`
@@ -720,6 +720,28 @@ sortiert Tailwind v4 vor sm…2xl, dann gewinnt `xl:`) der Inhalt um:
 - **Verwaltung**: Einstellungen in drei CSS-Spalten (von oben nach unten, keine Lücken), Teams vier Karten je Reihe,
   Abwesenheiten Formular 600 px + Liste, Material-Favoriten ab xl in Spalten (2, ab 3xl 3). Demo bleibt eine Lesespalte (`max-w-3xl`).
 - RegieVorschau (`/regie/neu`) bleibt `schmal`: kurze Vorschau, mit bestehendem Rapport leitet sie ins Detail weiter.
+
+## Startseite Sekretariat im Stil des Leitstands (T-53, Amir 06.12.2026)
+
+Amir: «bitte fürs Sekretariat auch komplette Breite und im Stil vom Bauführer, was Cards usw. angeht».
+- `Shell breitAmPc` (T-49): am PC so breit wie die Übersicht des Bauführers, ab 2xl höchstens 1760 px; Handy/iPad wie bisher.
+- Kopf `LeitKopf` mit `rolle="Sekretariat"` und `titel` («Sekretariat · Woche 49» / «Stunden KW 49 · 30.11. – 6.12.»),
+  rechts der Umschalter (U_A-Segment). Karte/Überschrift/Titel/Link gemeinsam in `ui/leitstil.ts` (`KARTE`, `LBL`, `TITEL`, `LNK`).
+- Vier Kennzahl-Karten mit dem Baustein `Kennzahl` (Texte in `lib/sekretariat.ts`, `sekretariatKarten`): Stunden blau ohne
+  Pille, Überstunden bernstein (nur wenn > 0), Freigegeben grün mit «Zum Lohn-Excel →» (nur wenn > 0), Offen bernstein
+  «offen» / grün «erledigt» / ohne Stunden ohne Farbe. Alle Karten führen wie vorher in den Export. Kein Rot.
+- Tabelle «Stunden je Mitarbeiter» in `KARTE` mit den Tabellenregeln der Regierapporte/Auswertung (Kopf normal geschrieben,
+  Zahlen rechts in Mono, Total weiss mit kräftiger Linie), Satz «X von Y h freigegeben» (`tabellenSatz`), «Lohn-Excel
+  herunterladen ›» als Link wie «Wochenübersicht ›». Stand als ruhige Pille (`standPille`): grün «freigegeben», grau «offen»,
+  bernstein «X h offen». Ab lg feste Spalten, am Handy wie bisher quer scrollbar.
+- **Seiten** (Amir: «mit 70 Leuten zu viel auf einmal»): 20 Zeilen je Seite (`PRO_SEITE`), unten in der Karte eine ruhige
+  Leiste «1–20 von 70» mit ‹ 1 2 3 4 › — Pfeile als Zweitknopf (Z_B, `.btn-ghost`), Seitenzahlen als Umschalter
+  (`Segment klein`, gewählte Seite weiss), ab 8 Seiten mit «…» (`seitenNummern`). Die Total-Zeile rechnet weiter über alle.
+  Wechsel Woche/Monat und Suchen springen auf Seite 1. Rechts oben «Name suchen» (ohne Gross/Klein und Akzente, alle
+  Wörter, `nameTrifft`). Rechnerei in `lib/sekretariat.ts` (+ Tests).
+- Ab **2xl** (1536 px) rechts eine Spalte (340 px, ab 3xl 400 px): «Noch nicht freigegeben» (der bisherige Hinweis),
+  Temporärbüros, mit Regie «Beim Kunden» und «Regie je Monat». Darunter (1440) stehen diese Karten unter der Tabelle,
+  ab lg zwei nebeneinander, der Hinweis bleibt über der Tabelle — bei 1440 hätten die Namen neben der Spalte keinen Platz.
 
 ## Regierapport-Detail «Kopf mit Status + zwei Spalten» (T-51, Amir 06.12.2026)
 
@@ -1125,7 +1147,7 @@ src/seiten/Ansicht.tsx            Erste Seite: Welche Ansicht? (vier Knöpfe, ke
 src/seiten/Start.tsx              Verteiler je Ansicht; Bauführer-Dashboard: Kacheln Teams heute, Freigabe, Überstunden (+ im Regie-Modus «Regie»: Betrag beim Kunden, Hinweis bei abgelaufener Frist — Konzept A 03.12.2026), «Freigabe diese Woche», im Regie-Modus Karte «Regie und Zusatzaufträge» (Offen = Aufträge ohne Rapport, 60 Tage, + Entwürfe · Beim Kunden = alle Rapporte beim Kunden, gleiche Zahl wie Kachel und /regie · Bestätigt = letzte 60 Tage; höchstens 3 nächste Schritte, auch Rapporte ohne Auftrag; Ladefehler sichtbar), Team-Board
 src/seiten/StartChef.tsx          Chefmonteur: Team, heute, laufende Woche
 src/seiten/StartMonteur.tsx       Monteur: «Meine Woche» — eigene Stunden (mit Zeiten), nur lesen
-src/seiten/StartSekretariat.tsx   Sekretariat: Stunden je Mitarbeiter, Temporärbüros, Export, Verwaltung
+src/seiten/StartSekretariat.tsx   Sekretariat: Stunden je Mitarbeiter, Temporärbüros, Export, Verwaltung (Stil des Leitstands, T-53; Texte lib/sekretariat.ts)
 src/seiten/Material.tsx           Materialliste (funk_material): Chefmonteur meldet (ListeEditor), Lager/Büro haken ab (LagerListen), StartLager, Teilen
 src/lib/material.ts               Materialliste: Tage, Bereinigen, Fortschritt, Teilen-Text/Links, Laden, Abhaken (+ Tests)
 src/lib/demo_material.ts          Demo-Favoriten und -Listen in allen Stadien (nur mit funk_material)

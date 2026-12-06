@@ -5,10 +5,10 @@
  * Titelzeile (E-39); unter xl (1280 px) gibt es keine Pille, das Quadrat trägt die Farbe. Nie abgeschnitten.
  *
  * Farben: Blau = Info / beim Kunden, Bernstein = offen / Entwurf, Grün = erledigt / bestätigt, Rot nur bei abgelaufener
- * Frist. Genutzt im Leitstand (StartLeitstand.tsx), in den Regierapporten und in der Auswertung. Die Karten stehen in
+ * Frist. Genutzt im Leitstand (StartLeitstand.tsx), in den Regierapporten, in der Auswertung und im Sekretariat (T-53). Die Karten stehen in
  * einem Raster mit `LEISTE_KZ` — die vier Zeilen jeder Karte liegen dort im subgrid, so stehen die Zahlen auf einer Linie.
  *
- * Nicht zu verwechseln mit `Kachel` (ui/Karten.tsx): die bleibt für Export, Start, Sekretariat, Zusatzauftrag, Team-Board.
+ * Nicht zu verwechseln mit `Kachel` (ui/Karten.tsx): die bleibt für Export, Start, Zusatzauftrag, Team-Board.
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
