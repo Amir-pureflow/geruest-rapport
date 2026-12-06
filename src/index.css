@@ -23,7 +23,7 @@
   --color-surface-3: #eeede9;   /* Schalter-Spur (Segment, Chip), gewählter Menüeintrag (Konzept A) */
   --color-line: #e9e6e0;
   --color-line-strong: #d3cfc7;
-  --color-ink: #1a1917;
+  --color-ink: #2b2926; /* 06.12.2026 Amir: «dieses Schwarz ist nicht clean» — Anthrazit statt Fast-Schwarz, überall */
   --color-ink2: #4d4a45;
   --color-ink3: #8a867e;
   --color-accent: #e0301e;      /* Firmenrot geruestgmbh.ch, leicht wärmer — Knöpfe und Auswahl */

@@ -68,7 +68,7 @@ export function Auswahl({
   }
 
   const knopf = art === 'zeile'
-    ? 'flex w-full items-center gap-2.5 bg-transparent py-0 text-left text-[15px] font-semibold text-ink outline-none'
+    ? 'flex w-full items-center gap-2.5 bg-transparent py-0 text-left text-[15px] font-medium text-ink outline-none'
     : art === 'pille'
     // T-47: im Stil des Zweitknopfs (Z_A/Z_B), offen wie beim Darüberfahren — kein roter Ring
     ? 'btn-ghost tipp44 max-w-full justify-start gap-2 pl-3 pr-2.5 ' + (offen ? 'btn-ghost-offen' : '')
@@ -111,7 +111,7 @@ export function Auswahl({
                   className={'flex w-full items-center gap-2.5 px-3 py-2 text-left transition hover:bg-surface-3 ' + (wert === o.wert ? 'bg-ground' : '')}>
                   {o.vorne}
                   <span className="min-w-0 flex-1">
-                    <span className={'block truncate text-sm text-ink ' + (o.unter ? 'font-semibold' : '')}>{o.text}</span>
+                    <span className={'block truncate text-sm text-ink ' + (o.unter ? 'font-medium' : '')}>{o.text}</span>
                     {o.unter && <span className="block truncate text-[11px] text-ink3">{o.unter}</span>}
                   </span>
                   <Marken marken={o.marken} />
