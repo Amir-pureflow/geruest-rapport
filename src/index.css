@@ -10,6 +10,9 @@
  */
 
 @theme {
+  /* T-49: Büroseiten am PC breit — ab 1760 px Bildschirm eine Spalte mehr. Als eigener Breakpoint, weil `min-[1760px]:`
+     in Tailwind v4 vor sm…2xl einsortiert wird und von `xl:` überschrieben würde. */
+  --breakpoint-3xl: 110rem;
   --font-display: 'Inter', 'Segoe UI', system-ui, sans-serif;
   --font-sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Inter', 'Segoe UI', system-ui, sans-serif;

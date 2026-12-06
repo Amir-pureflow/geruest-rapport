@@ -314,7 +314,7 @@ function StartBauf() {
   );
 
   return (
-    <Shell breitAbPc={leitstandAn}>
+    <Shell breitAmPc={leitstandAn}>
       <div className="space-y-5">
         {leitstandAn && (
           <div className="hidden lg:block">

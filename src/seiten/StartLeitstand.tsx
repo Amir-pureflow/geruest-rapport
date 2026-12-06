@@ -501,9 +501,11 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
           <div className="min-w-0 self-start">{brauchtKarte}</div>
         </div>
       ) : (
-        <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
+        // Ab 1760 px (T-49, Seite am PC breit): «Braucht dich» und «Regie und Zusatz»/«Einsatz» als zwei eigene Spalten
+        // neben der Tabelle — untereinander hingen sie weit unter die Tabelle, links blieb die Fläche leer.
+        <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_330px] 3xl:grid-cols-[minmax(0,1fr)_330px_330px] 3xl:items-start">
           {tabelle}
-          <div className="grid min-w-0 grid-cols-1 content-start items-start gap-5 lg:max-xl:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 content-start items-start gap-5 lg:max-xl:grid-cols-2 3xl:contents">
             {brauchtKarte}
             {regieEinsatzKarte}
           </div>

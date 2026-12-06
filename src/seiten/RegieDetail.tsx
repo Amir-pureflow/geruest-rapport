@@ -594,7 +594,7 @@ export function RegieDetail() {
   }
 
   return (
-    <Shell zurueck breitAbPc krume={rapport.nummer ?? 'Regierapport'}>
+    <Shell zurueck breitAmPc krume={rapport.nummer ?? 'Regierapport'}>
       {entwurf && tarifWarnung && (
         <p className={'mb-4 rounded-xl px-4 py-3 text-sm ' + (tarifWarnung.art === 'abgelaufen' ? 'bg-accent-soft text-accent-deep' : 'bg-amber-soft text-ink')} role="status">
           {tarifWarnung.text}
@@ -665,8 +665,9 @@ export function RegieDetail() {
         })()}
 
         <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-          {/* Links: was der Bauführer bearbeitet */}
-          <div className="space-y-6 lg:col-span-7">
+          {/* Links: was der Bauführer bearbeitet. Ab 1760 px (T-49, volle Breite) in zwei Spalten: Positionen links,
+              Text und Bilder daneben — sonst lief die Positionsliste über 900 px zwischen Name und Betrag. */}
+          <div className="space-y-6 lg:col-span-7 3xl:col-span-8 3xl:grid 3xl:grid-cols-2 3xl:items-start 3xl:gap-6 3xl:space-y-0">
             <section className="card">
               <p className="lbl">Positionen · SGUV 2026/27</p>
               <div className="divide-y divide-line">
@@ -740,6 +741,8 @@ export function RegieDetail() {
               </p>
             </section>
 
+            {/* Text und Bilder zusammen: ab 3xl die zweite Spalte neben den Positionen */}
+            <div className="space-y-6">
             {/* Leistungsbeschrieb: der Text, den der Bauführer in SORBA tippt — vorgeschlagen, nie ungeprüft */}
             <section className="card space-y-2">
               <div className="flex items-baseline justify-between gap-3">
@@ -783,10 +786,11 @@ export function RegieDetail() {
                 ? <FotoGalerie pfade={rapport.foto.map((f) => f.pfad)} />
                 : <p className="text-xs text-ink3">{rapport.tagesmeldung?.foto?.length ? 'Die Bilder des Teams stehen oben beim Ursprung.' : 'Noch keine Bilder — der Kunde will sehen, was gemacht wurde.'}</p>}
             </section>
+            </div>
 
           </div>
           {/* Rechts, mitlaufend: senden bzw. Verlauf, darunter woher die Zahlen kommen */}
-          <div className="space-y-6 lg:sticky lg:top-6 lg:col-span-5">
+          <div className="space-y-6 lg:sticky lg:top-6 lg:col-span-5 3xl:col-span-4">
             {entwurf ? (
               <section className="card space-y-4">
                 <p className="text-[15px] font-semibold">An die Bauleitung senden</p>

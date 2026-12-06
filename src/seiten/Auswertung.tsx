@@ -149,7 +149,7 @@ export function Auswertung() {
   }
 
   return (
-    <Shell zurueck breitAbPc>
+    <Shell zurueck breitAmPc>
       <div className="space-y-5">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -180,6 +180,9 @@ export function Auswertung() {
                 summe((z) => z.bestaetigt) > 0 ? ['bereit', 'gruen'] : null, 'vom Kunden bestätigt')} />
             </div>
 
+            {/* Ab 1760 px (T-49, volle Breite): «Pro Kunde» und «ohne Regie» rechts neben der Tabelle statt darunter —
+                die Tabelle behält etwa die Breite, die sie bei 1440 px hat, rechts ist sonst nur leere Fläche. */}
+            <div className="space-y-5 3xl:grid 3xl:grid-cols-[minmax(0,1fr)_440px] 3xl:items-start 3xl:gap-5 3xl:space-y-0">
             <section className="card p-0">
               <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4">
                 <p className="lbl mb-0">Pro Baustelle · {proBaustelle.length}</p>
@@ -232,7 +235,7 @@ export function Auswertung() {
             </section>
 
             {/* Nebeneinander erst ab 1280 px — bei 1024 wurden die Kundennamen sonst gekürzt */}
-            <div className="grid gap-4 xl:grid-cols-2">
+            <div className="grid gap-4 xl:grid-cols-2 3xl:grid-cols-1">
               <section className="card">
                 <p className="lbl">Pro Kunde</p>
                 {proKunde.length === 0 ? <p className="text-sm text-ink3">—</p> : (
@@ -260,6 +263,7 @@ export function Auswertung() {
                 )}
                 <p className="mt-2 text-[11px] text-ink3">Aus der Seite <Link to="/zusatzauftrag" className="link">Zusatzauftrag</Link>, Knopf «erledigt ohne Regie».</p>
               </section>
+            </div>
             </div>
           </>
         )}

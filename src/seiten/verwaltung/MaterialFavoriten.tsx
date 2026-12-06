@@ -78,16 +78,17 @@ export function MaterialFavoriten() {
       {liste === null ? (
         <p className="text-sm text-ink3">Lädt …</p>
       ) : liste.length === 0 ? (
-        <p className="card text-sm text-ink3">Noch keine Favoriten. Die Teams können trotzdem alles frei eintippen.</p>
+        <p className="card text-sm text-ink3 sm:max-w-xl">Noch keine Favoriten. Die Teams können trotzdem alles frei eintippen.</p>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-2 sm:max-w-xl">
+          <div className="flex items-center justify-between gap-2 sm:max-w-xl xl:max-w-none">
             <p className="text-xs text-ink3">{liste.length} Favorit{liste.length === 1 ? '' : 'en'}</p>
             <button type="button" disabled={laeuft} onClick={() => void nummerieren(alphabetisch(liste))} className="btn-ghost text-xs">Alphabetisch ordnen</button>
           </div>
-          <ul className="card divide-y divide-line/70 p-0 sm:max-w-xl">
+          {/* Ab 1280 px (T-49) in Spalten, von oben nach unten nummeriert — eine 600-px-Liste liess die Seite leer */}
+          <ul className="card divide-y divide-line/70 p-0 sm:max-w-xl xl:max-w-none xl:columns-2 xl:gap-0 xl:divide-y-0 3xl:columns-3">
             {liste.map((f, i) => (
-              <li key={f.id} className="flex items-center gap-2 px-3 py-1.5">
+              <li key={f.id} className="flex items-center gap-2 px-3 py-1.5 xl:break-inside-avoid xl:border-b xl:border-line/70">
                 <span className="w-6 shrink-0 text-right font-mono text-xs tabular-nums text-ink3">{i + 1}</span>
                 {bearbeitet?.id === f.id ? (
                   <form className="flex min-w-0 flex-1 items-center gap-2" onSubmit={(e) => { e.preventDefault(); void umbenennen(f.id, bearbeitet.text); }}>

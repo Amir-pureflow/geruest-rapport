@@ -179,14 +179,14 @@ export function Teams() {
       {!team && fehler && <p className="card text-sm font-semibold text-accent-deep">{fehler}</p>}
       <Meldung text={hinweis} art="info" weg={() => setHinweis('')} />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
         {aktive.map(karte)}
       </div>
       {/* Ruhende (Nebensaison) und entfernte Teams: zugeklappt, öffnen → Haken «aktiv» setzt sie zurück */}
       {inaktive.length > 0 && (
         <details>
           <summary className="cursor-pointer select-none text-sm font-semibold text-ink3 hover:text-ink">Inaktive Teams <span className="opacity-60">{inaktive.length}</span></summary>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
             {inaktive.map(karte)}
           </div>
         </details>

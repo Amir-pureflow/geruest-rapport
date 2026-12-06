@@ -233,7 +233,8 @@ export function Abwesenheiten() {
 
   return (
     // Am PC (T-30): Eintragen links, die Liste des Monats rechts — das Formular wird nicht 1200 px breit
-    <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:space-y-0">
+    // Ab 1760 px (T-49): das Formular bleibt bei 600 px, die Liste des Monats bekommt den Rest
+    <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:space-y-0 3xl:grid-cols-[minmax(0,600px)_minmax(0,1fr)]">
       <section className="card space-y-4">
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
