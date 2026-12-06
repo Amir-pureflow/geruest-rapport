@@ -126,7 +126,7 @@ function Vorschau({ e, heuteIso, jetzt, onZiel, erledigenGeht }: { e: Eintrag | 
       </div>
       <div className={'flex flex-wrap items-center ' + (erledigenGeht ? 'gap-2' : 'gap-4')}>
         <button type="button" onClick={() => onZiel(t.ziel)}
-          className="cta !inline-block !w-auto shrink-0 whitespace-nowrap !rounded-mittel !px-[18px] !py-[10px] !text-[13.5px] !tracking-normal ![background:var(--color-accent)] !shadow-none hover:!shadow-[0_10px_22px_-10px_rgb(224_48_30/0.6)]">
+          className="cta !inline-block !w-auto shrink-0 whitespace-nowrap !rounded-mittel !px-[18px] !py-[10px] !text-[13.5px] !tracking-normal">
           {naechsterSchritt(e)}
         </button>
         {erledigenGeht && kannErledigen(e) ? (
