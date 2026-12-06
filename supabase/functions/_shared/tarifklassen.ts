@@ -3,7 +3,11 @@
 // Das Total rechnet sich aus den Zeilen und wird auf 5 Rappen gerundet — wie in der App (src/lib/tarif.ts rund5)
 // und in der Datenbank (regie_rund5, Migration 0056).
 //
+// Seit T-54 (0075) nach dem Land der Firma: DE rundet nicht (rundTotal in land.ts).
+//
 // Beim Deploy über die CLI (`--use-api`) wird diese Datei mitgebündelt; über den MCP neben index.ts als `./tarifklassen.ts`.
+
+import { rundTotal, type Land } from './land.ts';
 
 /** Tarifcodes → Kundenbezeichnung, Einheit, Gruppe (Quelle: fixtures/tarife_sguv_2026.json). */
 export const TARIF: Record<string, { text: string; me: string; gruppe: 'personal' | 'fahrzeuge' | 'zuschlag' }> = {
@@ -80,8 +84,9 @@ export function gruppieren(positionen: Position[]): { personal: Klassenzeile[]; 
  * so behalten Rapporte, die VOR der 5-Rappen-Regel versendet wurden, ihren Betrag aus der Mail (3'699.19).
  * Weicht er mehr ab, ist er veraltet (Prüfung 28.11.2026: Kopf 3'393.75 unter Zeilen 3'699.19) → die Zeilen gelten.
  */
-export function totalAusZeilen(positionen: Position[], kopf?: number | null): { summe: number; rundung: number; total: number } {
+export function totalAusZeilen(positionen: Position[], kopf?: number | null, land: Land = 'CH'): { summe: number; rundung: number; total: number } {
   const summe = positionen.reduce((s, p) => s + p.betrag_rappen, 0);
-  const total = kopf != null && Math.abs(kopf - summe) <= 2 ? kopf : rund5(summe);
+  // Land (T-54, 0075): CH auf 5 Rappen, DE auf den Cent (keine Rundungszeile)
+  const total = kopf != null && Math.abs(kopf - summe) <= 2 ? kopf : rundTotal(summe, land);
   return { summe, rundung: total - summe, total };
 }

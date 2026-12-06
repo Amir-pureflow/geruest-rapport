@@ -20,6 +20,7 @@ import { regieZustand, type BrauchtDich, type RegieKachel, type ZusatzUebersicht
 import { useAnsicht } from '../lib/ansicht';
 import { einstellungen, funktion, gelbePersonen } from '../lib/einstellungen';
 import { formatChf } from '../lib/tarif';
+import { b } from '../lib/land';
 import { StartChef } from './StartChef';
 import { StartMonteur } from './StartMonteur';
 import { StartSekretariat } from './StartSekretariat';
@@ -426,7 +427,7 @@ function StartBauf() {
                     <Kachel
                       zu="/regie"
                       icon={Mail}
-                      titel="Regie"
+                      titel={b().regieKurz}
                       wert={rz ? formatChf(rz.kachel.rappen) : '–'}
                       label={rz ? `${rz.kachel.anzahl} ${rz.kachel.anzahl === 1 ? 'Rapport' : 'Rapporte'} beim Kunden` : 'Konnte nicht laden'}
                       hinweis={rz && rz.kachel.fristAbgelaufen > 0 ? `${rz.kachel.fristAbgelaufen} ${rz.kachel.fristAbgelaufen === 1 ? 'Frist' : 'Fristen'} abgelaufen` : undefined}

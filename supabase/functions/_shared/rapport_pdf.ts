@@ -11,6 +11,7 @@ import { pfadPasst } from './zugang.ts';
 import { chf, gruppieren, totalAusZeilen, type Klassenzeile, type Position } from './tarifklassen.ts';
 import { zeitCh } from './unterschrift.ts';
 import { arbeitstagLaden, arbeitstagWaehlen } from './arbeitstag.ts';
+import { begriffe, betragZahl, landDerFirma, landText, type Land } from './land.ts';
 
 export { chf };
 function menge(hundertstel: number): string {
@@ -43,6 +44,8 @@ export interface RapportDaten {
    * Ohne → Unterschriftszeile zum Ausfüllen wie bisher.
    */
   unterschrift?: { name: string; zeit: string; png: Uint8Array | null } | null;
+  /** Land der Firma (0075, T-54): DE = «Stundenlohnzettel», «1.234,50», keine Rundung. Fehlt es: CH wie bisher. */
+  land?: Land;
 }
 
 /** Höchstens so viele Fotos ins PDF — es hängt an der Kundenmail. Die Fotos werden beim Hochladen auf 1600 px verkleinert (~300 KB). */
@@ -81,7 +84,10 @@ function sicher(s: string): string {
 
 export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`Regierapport ${d.nummer ?? ''}`.trim());
+  const land: Land = d.land ?? 'CH';
+  // Beträge ohne Währung wie im SORBA-Ausdruck: CH «1'234.50», DE «1.234,50»
+  const chf = (rappen: number) => betragZahl(rappen, land);
+  doc.setTitle(landText(`Regierapport ${d.nummer ?? ''}`.trim(), land));
   doc.setAuthor(d.firma.FIRMA_NAME ?? 'Rapporto');
   const A4: [number, number] = [595.28, 841.89];
   // let: Fotos können auf weitere Seiten fliessen — t() und die Linien zeichnen immer auf die aktuelle Seite
@@ -96,7 +102,8 @@ export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
 
   const t = (text: string, x: number, yy: number, o: { f?: PDFFont; g?: number; farbe?: ReturnType<typeof rgb>; rechts?: boolean } = {}) => {
     const f = o.f ?? normal, g = o.g ?? 10;
-    const s = sicher(text);
+    // Deutschland-Fassung (T-54): jeder Text durch die Begriffe des Landes — bei CH unverändert
+    const s = sicher(landText(text, land));
     const xx = o.rechts ? x - f.widthOfTextAtSize(s, g) : x;
     seite.drawText(s, { x: xx, y: yy, size: g, font: f, color: o.farbe ?? tinte });
   };
@@ -132,7 +139,7 @@ export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
   y -= 4;
   t('Objekt Nr:', L, y, { g: 10 }); t(d.baustelle?.konto_nr ?? '', L + 130, y, { g: 10 }); y -= 16;
   t('Sachbearbeiter:', L, y, { g: 10 }); t(d.sachbearbeiter ?? firma, L + 130, y, { g: 10 });
-  const ort = (d.firma.FIRMA_ADRESSE ?? '').split('•').pop()?.trim().replace(/^\d{4}\s*/, '') || 'Bern';
+  const ort = (d.firma.FIRMA_ADRESSE ?? '').split('•').pop()?.trim().replace(/^\d{4,5}\s*/, '') || 'Bern';
   t(`${ort}, ${datumCh(d.erstellt_am)}`, R, y, { g: 10, rechts: true });
   y -= 34;
 
@@ -152,7 +159,7 @@ export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
   t('Text', cText, y, { f: fett, g: 10 }); t('Me', cMe, y, { f: fett, g: 10 });
   t('Menge', cMenge, y, { f: fett, g: 10, rechts: true }); t('Preis', cPreis, y, { f: fett, g: 10, rechts: true }); t('Summe', cSumme, y, { f: fett, g: 10, rechts: true });
   y -= 18;
-  t('Regie Tarif 2026/27', cText, y, { f: fett, g: 10 }); y -= 18;
+  t(begriffe(land).tarifTitel, cText, y, { f: fett, g: 10 }); y -= 18;
   const { personal, rest } = gruppieren(d.positionen);
   const zeile = (z: Klassenzeile) => {
     t(z.text, cText, y, { g: 10 }); t(z.me, cMe, y, { g: 10 });
@@ -164,7 +171,7 @@ export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
   y -= 8;
   // Total immer aus den Zeilen (nicht aus dem Kopf-Betrag), auf 5 Rappen gerundet — Prüfung 28.11.2026: der Kopf
   // konnte veralten, dann stand unter den Zeilen eine andere Summe. Die Rundung steht als eigene Zeile da.
-  const { rundung, total } = totalAusZeilen(d.positionen, d.betrag_rappen);
+  const { rundung, total } = totalAusZeilen(d.positionen, d.betrag_rappen, land);
   if (rundung !== 0) { t('Rundung', cText, y, { g: 10 }); t(chf(rundung), cSumme, y, { g: 10, rechts: true }); y -= 14; }
   t('Summe:', cText, y, { f: fett, g: 10 });
   t(chf(total), cSumme, y, { f: fett, g: 10, rechts: true });
@@ -299,7 +306,7 @@ export function pdfZiel(rapportId: string, stand: { status: string | null; verse
 export async function rapportPdfErzeugen(supa: SupabaseClient, regierapportId: string, opts: { basisUrl?: string; sachbearbeiter?: string | null; pfad?: string } = {}) {
   const { data: rRoh, error } = await supa
     .from('regierapport')
-    .select('id, status, versendet_am, nummer, betrag_rappen, beschrieb, erstellt_am, link_token, tagesmeldung_id, firma:firma_id(name, briefkopf_name, briefkopf_slogan, briefkopf_adresse, briefkopf_tel, briefkopf_fax, briefkopf_mail, briefkopf_web, briefkopf_bank, briefkopf_mwst), baustelle:baustelle_id(bezeichnung, konto_nr, strasse, plz, ort, kunde:kunde_id(name, adresse, ansprechperson, frist_tage)), tagesmeldung:tagesmeldung_id(datum, client_uuid)')
+    .select('id, firma_id, status, versendet_am, nummer, betrag_rappen, beschrieb, erstellt_am, link_token, tagesmeldung_id, firma:firma_id(name, briefkopf_name, briefkopf_slogan, briefkopf_adresse, briefkopf_tel, briefkopf_fax, briefkopf_mail, briefkopf_web, briefkopf_bank, briefkopf_mwst), baustelle:baustelle_id(bezeichnung, konto_nr, strasse, plz, ort, kunde:kunde_id(name, adresse, ansprechperson, frist_tage)), tagesmeldung:tagesmeldung_id(datum, client_uuid)')
     .eq('id', regierapportId)
     .single();
   if (error || !rRoh) throw new Error('Regierapport nicht gefunden');
@@ -363,7 +370,10 @@ export async function rapportPdfErzeugen(supa: SupabaseClient, regierapportId: s
     setze('FIRMA_MWST', bk.briefkopf_mwst);
   }
   const basis = (opts.basisUrl ?? firma.APP_URL ?? '').replace(/\/$/, '');
+  // Land der Firma (0075, T-54) — eigene Abfrage, ohne Spalte gilt CH
+  const land = await landDerFirma(supa as never, (r as unknown as { firma_id?: string | null }).firma_id ?? null);
   const bytes = await pdfBauen({
+    land,
     nummer: r.nummer,
     betrag_rappen: r.betrag_rappen,
     beschrieb: r.beschrieb,
@@ -394,6 +404,6 @@ export async function rapportPdfErzeugen(supa: SupabaseClient, regierapportId: s
   if (up) throw new Error('PDF konnte nicht gespeichert werden: ' + up.message);
   const { error: zeiger } = await supa.from('regierapport').update({ pdf_pfad: pfad }).eq('id', r.id);
   if (zeiger) throw new Error('pdf_pfad konnte nicht nachgeführt werden: ' + zeiger.message);
-  const dateiname = `${(r.nummer ?? 'Regierapport').replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`;
+  const dateiname = `${(r.nummer ?? begriffe(land).regierapport).replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`;
   return { bytes, pfad, dateiname };
 }

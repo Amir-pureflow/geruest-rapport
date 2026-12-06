@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { Marke, Wortmarke } from '../ui/Shell';
 import { supabaseUrl } from '../lib/supabase';
 import { formatChf } from '../lib/tarif';
+import { landAnzeigeAnwenden, landSetzen } from '../lib/land';
 import { ausIso, lang } from '../lib/datum';
 import { kundenAntwort } from '../lib/kundenlink';
 import { Unterschrift } from '../ui/Unterschrift';
@@ -36,6 +37,8 @@ interface Daten {
   /** Nach der Bestätigung: Name in Druckschrift, Zeitpunkt */
   unterschrieben_von?: string | null;
   bestaetigt_am?: string | null;
+  /** Land der Firma des Rapports (0075, T-54): DE = Stundenlohnzettel, Euro. Fehlt es (alte Function), gilt CH. */
+  land?: string;
 }
 
 type Zustand = 'laedt' | 'fehler' | 'offen' | 'bestaetigen_frage' | 'rueckfrage_text' | 'fertig';
@@ -67,6 +70,9 @@ export function Bestaetigung() {
     void fetch(`${basis}?token=${encodeURIComponent(token)}`)
       .then(async (r) => {
         const j = (await r.json()) as Daten & { fehler?: string };
+        // Begriffe und Beträge nach dem Land der Firma des Rapports — nicht nach dem Gerät (T-54)
+        landSetzen(j.land);
+        landAnzeigeAnwenden();
         if (!r.ok) {
           setZustand('fehler');
           setMeldung(j.fehler ?? 'Dieser Link ist ungültig.');

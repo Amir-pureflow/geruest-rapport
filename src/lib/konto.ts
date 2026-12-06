@@ -22,6 +22,7 @@ import { vorratLeeren } from './vorrat';
 import { ansichtSetzen, FESTE_ANSICHT_KEY, type Ansicht } from './ansicht';
 import { eigeneFirma } from './einstellungen';
 import { hintergrundEntfernen } from './hintergrund';
+import { landAnzeigeAnwenden, landSetzen } from './land';
 import { offeneAnzahl, warteschlangeZuordnen } from './db';
 import { firmaVon, zugang, zugangMerken, zugangVergessen } from './zugang';
 
@@ -71,6 +72,8 @@ export function geraetAufraeumen(): void {
   zugangVergessen();
   ansichtSetzen(null);
   hintergrundEntfernen(); // klassischer Hintergrund (T-40) gehört zur alten Firma
+  landSetzen('CH'); // Land (T-54) gehört zur alten Firma
+  landAnzeigeAnwenden();
 }
 
 /**

@@ -24,6 +24,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { rapportPdfErzeugen } from '../_shared/rapport_pdf.ts';
 import { chf } from '../_shared/tarifklassen.ts';
+import { landDerFirma, landText } from '../_shared/land.ts';
 import { aufrufer, html as h, istServer, pfadPasst, zuerichDatum } from '../_shared/zugang.ts';
 
 const cors = {
@@ -153,6 +154,10 @@ Deno.serve(async (req) => {
     const basis = String(k.APP_URL ?? '').replace(/\/$/, '');
     if (!basis) return antwort(500, { fehler: 'APP_URL fehlt in konfiguration' });
 
+    // Land der Firma (0075, T-54): bei DE «Stundenlohnzettel», «1.234,50 €», «innerhalb von» — Betreff, HTML und Text
+    // laufen vor dem Versand durch landText (bei CH unverändert)
+    const land = await landDerFirma(supa as never, r.firma_id);
+    const L = (s: string) => landText(s, land);
     const bez = r.baustelle?.bezeichnung ?? 'Baustelle';
     const knr = r.baustelle?.konto_nr ?? '';
     // Frist aus dem Werkvertrag des Kunden (Verwaltung → Kunden), Standard 3 Tage
@@ -236,7 +241,7 @@ Deno.serve(async (req) => {
         fuss,
       ].join('\n');
 
-      const mail: Record<string, unknown> = { from: von, to: [r.empfaenger_email], subject: betreff, html, text };
+      const mail: Record<string, unknown> = { from: von, to: [r.empfaenger_email], subject: L(betreff), html: L(html), text: L(text) };
       if (antwortAn) mail.reply_to = antwortAn;
       const erg = await resend(mail);
       if (!erg.ok) return antwort(502, { fehler: erg.fehler });
@@ -338,7 +343,7 @@ Deno.serve(async (req) => {
       fuss,
     ].join('\n');
 
-    const mail: Record<string, unknown> = { from: von, to: [empfaenger_email], subject: betreff, html, text };
+    const mail: Record<string, unknown> = { from: von, to: [empfaenger_email], subject: L(betreff), html: L(html), text: L(text) };
     if (antwortAn) mail.reply_to = antwortAn;
 
     // Anhang: das SORBA-Dokument, falls hochgeladen — sonst das automatisch erzeugte PDF (wie der SORBA-Ausdruck).

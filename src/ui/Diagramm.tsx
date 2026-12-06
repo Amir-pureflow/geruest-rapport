@@ -29,6 +29,7 @@ import { ArrowRight, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { addTage, ausIso, iso, stunden } from '../lib/datum';
 import { formatChf } from '../lib/tarif';
+import { geldKnappJetzt, zahlKnappJetzt } from '../lib/land';
 import type { NaechsterSchritt, StufeKey, Stufen } from '../lib/zusatzuebersicht';
 
 export const DATENFARBE = {
@@ -38,10 +39,9 @@ export const DATENFARBE = {
   bestaetigt: '#178a4c',
 } as const;
 
-/** Fr. 1'711 — ohne Rappen, für knappe Beschriftungen im Diagramm. */
+/** Fr. 1'711 — ohne Rappen, für knappe Beschriftungen im Diagramm. Bei DE (T-54) «1.711 €». */
 export function chfKnapp(rappen: number): string {
-  const franken = Math.round(rappen / 100);
-  return "Fr. " + franken.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'");
+  return geldKnappJetzt(rappen);
 }
 
 /** Rahmen für ein Diagramm: Titel, Untertitel, optionaler Link. */
@@ -355,7 +355,7 @@ export function RegieMonate({
         { farbe: DATENFARBE.bestaetigt, text: 'bestätigt' },
         { farbe: DATENFARBE.offen, text: 'noch beim Kunden' },
       ]}
-      wertText={(rappen) => chfKnapp(rappen).replace('Fr. ', '')}
+      wertText={(rappen) => zahlKnappJetzt(rappen)}
     />
   );
 }

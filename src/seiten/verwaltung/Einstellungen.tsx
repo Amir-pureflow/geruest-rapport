@@ -4,7 +4,7 @@
  * für alle Geräte dieser Firma. Nach dem Umschalten lädt die App neu, damit Menü und Erfassung passen.
  */
 import { useEffect, useState } from 'react';
-import { Check, Clock3, Coffee, Highlighter, MapPin, Mic, Minus, Plus, Puzzle, Sunrise, Truck, Warehouse } from 'lucide-react';
+import { Check, Clock3, Coffee, Globe2, Highlighter, MapPin, Mic, Minus, Plus, Puzzle, Sunrise, Truck, Warehouse } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AdressSuche } from '../../ui/AdressSuche';
 import {
@@ -12,7 +12,7 @@ import {
   briefkopf, briefkopfSetzen, normaltagMin, normaltagAusDatenbank, NORMALTAG_BEREICH,
   markierenAbMin, markierenAusDatenbank, znueni, znueniAusDatenbank, znueniSetzen, lieferwagenTagRp,
   arbeitstag, arbeitstagAusDatenbank, arbeitstagSetzen, funktion, standortFenster, feierabendAusDatenbank,
-  notizPflichtAbMin, notizAusDatenbank,
+  notizPflichtAbMin, notizAusDatenbank, firmenLand, landAusDatenbank, landSetzenDb,
   funktionSetzen, funktionenAusDatenbank, sichtbareZusatzfunktionen, NUR_MIT_REGIE,
   type Briefkopf, type Einstellungen, type EinzelEinstellung, type Zusatzfunktion,
 } from '../../lib/einstellungen';
@@ -25,6 +25,7 @@ import { Meldung } from '../../ui/Meldung';
 import { Auswahl } from '../../ui/Auswahl';
 import { istDemoFirma } from '../../lib/demo';
 import { englischGewaehlt, englischSetzen } from '../../lib/englisch';
+import { b, begriffe, mwstSatzText, type Land } from '../../lib/land';
 
 /** Häufige Normaltage im Bau: 8.0 · 8.2 · 8.4 (42-h-Woche) · 8.5 · 9.0 h. */
 const NORMALTAG_VORSCHLAEGE = [480, 492, 504, 510, 540];
@@ -705,6 +706,13 @@ const BRIEFKOPF_FELDER: { feld: keyof Briefkopf; label: string; platzhalter: str
   { feld: 'mwst', label: 'MwSt-Nummer', platzhalter: 'CHE-123.456.789 MWST', breit: true },
 ];
 
+/** MwSt-Nummer und Bank nach dem Land der Firma (T-54): DE «USt-IdNr.», IBAN DE … — bei CH wie bisher. */
+function briefkopfFeldLand(f: (typeof BRIEFKOPF_FELDER)[number]): (typeof BRIEFKOPF_FELDER)[number] {
+  if (f.feld === 'mwst') return { ...f, label: b().mwstNummer, platzhalter: b().mwstPlatzhalter };
+  if (f.feld === 'bank') return { ...f, platzhalter: b().bankPlatzhalter };
+  return f;
+}
+
 /**
  * Briefkopf für den Regierapport als PDF. Nur sichtbar, wenn die Firma mit Regie arbeitet —
  * ohne Regie entsteht nie ein PDF, dann wäre das Formular nur im Weg.
@@ -728,7 +736,7 @@ function BriefkopfKarte() {
         <p className="mt-0.5 text-xs text-ink3">Steht oben auf dem PDF, das der Kunde bekommt. Leere Felder werden weggelassen.</p>
       </div>
       <div className="grid gap-2.5 sm:grid-cols-2">
-        {BRIEFKOPF_FELDER.map((f) => (
+        {BRIEFKOPF_FELDER.map((f) => briefkopfFeldLand(f)).map((f) => (
           <div key={f.feld} className={f.breit ? 'sm:col-span-2' : ''}>
             <label className="lbl" htmlFor={'bk-' + f.feld}>{f.label}</label>
             <input
@@ -871,6 +879,70 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
   );
 }
 
+/**
+ * Land der Firma (T-54, Migration 0075): Schweiz oder Deutschland — Begriffe («Regierapport» / «Stundenlohnzettel»),
+ * Währung, Rundung und MwSt-Satz. Gleiche Regel wie die Zusatzfunktionen: bei echten Firmen stellt es PureFlow ein
+ * (`firma_schutz`), nur die Demo-Firma schaltet hier selbst um. Echte Schweizer Firmen sehen die Karte nicht (keine
+ * Änderung für bestehende Firmen); eine deutsche Firma sieht ihr Land zum Ansehen.
+ */
+function LandKarte({ waehlbar }: { waehlbar: boolean }) {
+  const [land, setLand] = useState<Land>(firmenLand);
+  const [speichert, setSpeichert] = useState(false);
+  const [meldung, setMeldung] = useState<{ text: string; art: 'ok' | 'fehler' } | null>(null);
+  const ausDatenbank = landAusDatenbank();
+  if (!waehlbar && land !== 'DE') return null;
+
+  async function waehlen(neu: Land) {
+    if (speichert || neu === land) return;
+    setSpeichert(true);
+    setMeldung(null);
+    const fehler = await landSetzenDb(neu);
+    setSpeichert(false);
+    if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
+    setLand(neu);
+    setMeldung({ text: 'Land gespeichert ✓ — die App lädt neu.', art: 'ok' });
+    // Begriffe, Beträge und Menü hängen daran — neu laden ist ehrlicher als halb umgestellt
+    setTimeout(() => location.reload(), 400);
+  }
+
+  const zeile = (l: Land) => `${begriffe(l).regierapport} · ${l === 'DE' ? '1.234,50 €' : "Fr. 1'234.50"} · MwSt ${mwstSatzText(l)}`;
+  return (
+    <section className="@container card space-y-4" data-bleibt-deutsch>
+      <div className="flex items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-ink2 text-white shadow-[0_4px_10px_-4px_rgb(20_20_19/0.45)]">
+          <Globe2 size={19} strokeWidth={2.2} aria-hidden="true" />
+        </span>
+        <div>
+          <h2 className="font-display text-[15px] font-semibold">Land{waehlbar ? ' (Demo)' : ''}</h2>
+          <p className="mt-0.5 text-xs text-ink3">
+            {waehlbar
+              ? 'Begriffe, Währung und Rundung wie in diesem Land. Bei Kunden stellt PureFlow das Land ein.'
+              : 'Begriffe, Währung und Rundung wie in diesem Land. Umstellen lässt es sich bei PureFlow.'}
+          </p>
+        </div>
+      </div>
+      {waehlbar ? (
+        <Segment<Land>
+          label="Land"
+          wert={land}
+          aendern={(neu) => void waehlen(neu)}
+          optionen={(['CH', 'DE'] as Land[]).map((l) => ({ wert: l, text: begriffe(l).landName, gesperrt: speichert }))}
+        />
+      ) : (
+        <p className="text-sm font-semibold text-ink">{begriffe(land).landName}</p>
+      )}
+      <p className="text-xs leading-snug text-ink2">{zeile(land)}</p>
+      {waehlbar && ausDatenbank === false && (
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+          Die Datenbank kennt das Land noch nicht (Migration 0075 fehlt) — bis dahin gilt Schweiz.
+        </p>
+      )}
+      {meldung?.art === 'fehler' && <p className="text-sm font-semibold text-accent-deep">{meldung.text}</p>}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
+    </section>
+  );
+}
+
 /** Nur Demo-Firma: Oberfläche auf Englisch (für Vorführungen und das englische Launch-Video, 14.10.2026). */
 function SpracheKarte() {
   const en = englischGewaehlt();
@@ -951,6 +1023,7 @@ export function Einstellungen() {
       <LieferwagenKarte />
       <WerkhofKarte />
       {modusWaehlbar && <SpracheKarte />}
+      <LandKarte waehlbar={modusWaehlbar} />
 
       {modusWaehlbar && WAHLEN.map((w) => (
         <section key={w.feld} className="card space-y-2.5">

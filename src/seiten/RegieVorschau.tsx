@@ -8,7 +8,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Shell } from '../ui/Shell';
 import { FotoGalerie } from '../ui/FotoGalerie';
 import { supabase } from '../lib/supabase';
-import { formatChf, rund5, tarifHinweis } from '../lib/tarif';
+import { formatChf, rundTotal, tarifHinweis } from '../lib/tarif';
 import { ausIso, iso, lang } from '../lib/datum';
 import { positionenAusEintraegen, regierapportAnlegen, summe, vorhandenerRapport, type RegiePosition } from '../lib/regie';
 
@@ -125,15 +125,15 @@ export function RegieVorschau() {
               </div>
               {/* Total auf 5 Rappen wie im Entwurf, im PDF und in der Datenbank (rund5 / regie_rund5, 0056) — vorher stand hier
                   die ungerundete Summe und der gespeicherte Entwurf zeigte danach einen anderen Betrag */}
-              {rund5(summe(positionen)) !== summe(positionen) && (
+              {rundTotal(summe(positionen)) !== summe(positionen) && (
                 <div className="mt-2 flex items-center justify-between text-sm text-ink3">
                   <span>Rundung auf 5 Rappen</span>
-                  <span className="font-mono tabular-nums">{formatChf(rund5(summe(positionen)) - summe(positionen))}</span>
+                  <span className="font-mono tabular-nums">{formatChf(rundTotal(summe(positionen)) - summe(positionen))}</span>
                 </div>
               )}
               <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
                 <span className="font-display font-semibold">Total</span>
-                <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums tracking-[-0.01em] text-ink">{formatChf(rund5(summe(positionen)))}</span>
+                <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums tracking-[-0.01em] text-ink">{formatChf(rundTotal(summe(positionen)))}</span>
               </div>
               <p className="mt-1 text-[11px] text-ink3">
                 Lieferwagen, Etappenzuschlag und Materialmiete kommen im Entwurf dazu, Stunden lassen sich dort anpassen.

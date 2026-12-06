@@ -9,10 +9,11 @@ import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
 import { alleOderFehler } from '../lib/abfrage';
 import { formatChf } from '../lib/tarif';
+import { aktuellesLand, b } from '../lib/land';
 import { Banknote, CircleCheck, Download, PencilLine, Send } from 'lucide-react';
 import { MONATE } from '../ui/Karten';
 import { Kennzahl, LEISTE_KZ, type KennzahlDaten, type KennzahlTon } from '../ui/Kennzahl';
-import { franken } from '../lib/leitstand';
+import { geldTeileJetzt } from '../lib/land';
 import { auswertungsMonat, fristVerstrichen, type RapportStand } from '../lib/regie_liste';
 import { iso } from '../lib/datum';
 import { Segment } from '../ui/Segment';
@@ -113,9 +114,8 @@ export function Auswertung() {
   /** Eine Kennzahl-Karte: «Fr.» klein davor, Rappen klein danach; unten der Weg zu den Regierapporten */
   function karte(titel: string, rappen: number, ton: KennzahlTon, pille: [string, KennzahlTon] | null, kontext: string,
     zusatz: KennzahlDaten['zusatz'] = null): KennzahlDaten {
-    const b = franken(rappen);
     return {
-      titel, wert: { vor: 'Fr.', zahl: (rappen < 0 ? '-' : '') + b.franken, nach: `.${b.rappen}` }, kontext, zusatz, ton,
+      titel, wert: geldTeileJetzt(rappen), kontext, zusatz, ton,
       pille: pille?.[0] ?? null, pilleTon: pille?.[1] ?? null, aktion: 'Regierapporte', aktionFarbe: 'grau', zustand: 'ok',
     };
   }
@@ -137,13 +137,16 @@ export function Auswertung() {
   const gruendeMonat = gruende.filter((g) => g.monat === monat);
 
   function csv() {
-    const kopf = ['Konto-Nr', 'Baustelle', 'Kunde', 'Rapporte', 'Entwurf CHF', 'Beim Kunden CHF', 'Bestätigt CHF', 'Total CHF'];
-    const zeilenCsv = proBaustelle.map((z) => [z.konto_nr, z.bezeichnung, z.kunde, z.anzahl, z.entwurf / 100, z.kunde_r / 100, z.bestaetigt / 100, (z.entwurf + z.kunde_r + z.bestaetigt) / 100]);
+    // Land der Firma (T-54): Währung im Kopf (CHF/EUR), bei DE Dezimalkomma — sonst liest ein deutsches Excel 1234.5 falsch
+    const w = b().waehrungCode;
+    const zahl = (rappen: number) => (aktuellesLand() === 'DE' ? (rappen / 100).toFixed(2).replace('.', ',') : rappen / 100);
+    const kopf = ['Konto-Nr', 'Baustelle', 'Kunde', 'Rapporte', `Entwurf ${w}`, `Beim Kunden ${w}`, `Bestätigt ${w}`, `Total ${w}`];
+    const zeilenCsv = proBaustelle.map((z) => [z.konto_nr, z.bezeichnung, z.kunde, z.anzahl, zahl(z.entwurf), zahl(z.kunde_r), zahl(z.bestaetigt), zahl(z.entwurf + z.kunde_r + z.bestaetigt)]);
     const text = [kopf, ...zeilenCsv].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
     const url = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `regie-${monat.slice(0, 7)}.csv`;
+    a.download = `${aktuellesLand() === 'DE' ? 'stundenlohn' : 'regie'}-${monat.slice(0, 7)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }

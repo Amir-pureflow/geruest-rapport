@@ -25,7 +25,7 @@ import { Schritt } from '../ui/Schritt';
 import { supabase } from '../lib/supabase';
 import { alle } from '../lib/abfrage';
 import { addTage, ausIso, iso, lang, stunden } from '../lib/datum';
-import { formatChf, rund5, tarifHinweis } from '../lib/tarif';
+import { formatChf, rundTotal, tarifHinweis } from '../lib/tarif';
 import { fotoVerkleinern } from '../lib/foto';
 import { baustellenSuchen } from '../lib/suche';
 import { regierapportAnlegen, summe } from '../lib/regie';
@@ -432,15 +432,15 @@ export function RegieErstellen() {
                     ))}
                   </div>
                 )}
-                {rund5(total) !== total && (
+                {rundTotal(total) !== total && (
                   <div className="mt-2 flex items-center justify-between text-sm text-ink3">
                     <span>Rundung auf 5 Rappen</span>
-                    <span className="font-mono tabular-nums">{formatChf(rund5(total) - total)}</span>
+                    <span className="font-mono tabular-nums">{formatChf(rundTotal(total) - total)}</span>
                   </div>
                 )}
                 <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
                   <span className="font-display font-semibold">Total</span>
-                  <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums tracking-[-0.01em] text-ink">{formatChf(rund5(total))}</span>
+                  <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums tracking-[-0.01em] text-ink">{formatChf(rundTotal(total))}</span>
                 </div>
                 <p className="mt-1 text-[11px] text-ink3">Lieferwagen, Etappenzuschlag und Materialmiete kommen im Entwurf dazu.</p>
               </section>

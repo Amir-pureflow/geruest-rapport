@@ -5,7 +5,8 @@ import { Shell } from '../ui/Shell';
 import { FotoGalerie } from '../ui/FotoGalerie';
 import { fotoVerkleinern } from '../lib/foto';
 import { supabase } from '../lib/supabase';
-import { formatChf, materialmiete, tarifNachCode, positionBetrag, rund5, totalAnzeige, tarifHinweis, ETAPPE_MIN_RAPPEN } from '../lib/tarif';
+import { formatChf, materialmiete, tarifNachCode, positionBetrag, rundTotal, totalAnzeige, tarifHinweis, ETAPPE_MIN_RAPPEN } from '../lib/tarif';
+import { t } from '../lib/land';
 import { ausIso, iso, lang, stunden } from '../lib/datum';
 import { taetigkeitText } from '../lib/zusatzauftrag';
 import { funktionsFehlerText } from '../lib/funktionsfehler';
@@ -163,7 +164,7 @@ export function RegieDetail() {
       const objUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = objUrl;
-      a.download = (data.dateiname as string | undefined) ?? `Regierapport ${rapport.nummer ?? ''}.pdf`.replace(/\s+\.pdf$/, '.pdf');
+      a.download = (data.dateiname as string | undefined) ?? t(`Regierapport ${rapport.nummer ?? ''}.pdf`.replace(/\s+\.pdf$/, '.pdf'));
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -345,7 +346,7 @@ export function RegieDetail() {
   const fahrzeugZeile = positionen.find((p) => p.tarif_code === 'lieferwagen_35');
   const entwurf = rapport?.status === 'entwurf';
   const summeZeilen = basis + (mieteZeile?.betrag_rappen ?? 0);
-  const total = entwurf ? rund5(summeZeilen) : totalAnzeige(summeZeilen, rapport?.betrag_rappen);
+  const total = entwurf ? rundTotal(summeZeilen) : totalAnzeige(summeZeilen, rapport?.betrag_rappen);
   const rundung = total - summeZeilen;
 
   /**
@@ -392,7 +393,7 @@ export function RegieDetail() {
         if (error) setFehler('Materialmiete nicht nachgeführt: ' + error.message);
       }
     }
-    const { error } = await supabase.from('regierapport').update({ betrag_rappen: rund5(totalNeu) }).eq('id', id);
+    const { error } = await supabase.from('regierapport').update({ betrag_rappen: rundTotal(totalNeu) }).eq('id', id);
     if (error) setFehler('Total nicht nachgeführt: ' + error.message);
   }
 
@@ -584,7 +585,8 @@ export function RegieDetail() {
   // Nur bei abgelaufener Frist: nachfassen statt vergessen (Bestätigen bleibt Sache des Kunden)
   const nachfrageMoeglich = fristAbgelaufen && !!rapport.empfaenger_email;
   const kundenlink = `${window.location.origin}/b/${rapport.link_token}`;
-  const waLink = `https://wa.me/?text=${encodeURIComponent(`Guten Tag, der ${rapport.nummer ? `Regierapport ${rapport.nummer}` : 'Regierapport'} für ${rapport.baustelle?.bezeichnung ?? 'die Baustelle'} ist noch offen. Hier können Sie ihn ansehen und gegenzeichnen: ${kundenlink}`)}`;
+  // Teilen-Text nach dem Land der Firma (T-54) — landet nicht im DOM, darum über t()
+  const waLink = `https://wa.me/?text=${encodeURIComponent(t(`Guten Tag, der ${rapport.nummer ? `Regierapport ${rapport.nummer}` : 'Regierapport'} für ${rapport.baustelle?.bezeichnung ?? 'die Baustelle'} ist noch offen. Hier können Sie ihn ansehen und gegenzeichnen: ${kundenlink}`))}`;
   // Offen ist eine Rückfrage, solange nach ihr nicht nochmals gesendet wurde — auch wenn der Rapport wieder Entwurf ist
   const rf = [...logs].reverse().find((l) => l.ereignis === 'rueckfrage');
   const letzteSendung = [...logs].reverse().find((l) => l.ereignis === 'gesendet');

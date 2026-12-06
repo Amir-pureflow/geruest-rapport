@@ -105,7 +105,7 @@ export function Kennzahl({ karte: c, symbol: Symbol, zu, beiKlick, gedrueckt, ge
                 <>
                   {c.wert.vor && <small className="mr-1 text-[15px] font-medium tracking-normal text-ink3">{c.wert.vor}</small>}
                   {c.wert.zahl}
-                  {c.wert.nach && <small className={(c.wert.nach.startsWith('.') ? '' : 'ml-1 ') + 'text-[15px] font-medium tracking-normal text-ink3'}>{c.wert.nach}</small>}
+                  {c.wert.nach && <small className={(/^[.,]/.test(c.wert.nach) ? '' : 'ml-1 ') + 'text-[15px] font-medium tracking-normal text-ink3'}>{c.wert.nach}</small>}
                 </>
               )}
         </span>

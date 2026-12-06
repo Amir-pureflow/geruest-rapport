@@ -14,7 +14,7 @@ import { formatChf, tarifHinweis } from '../lib/tarif';
 import { baustellenSuchen } from '../lib/suche';
 import { GRUPPE_VON, erstelltVersand, fristSpalte, fristTeile, kurz, zeile2, type Gruppe } from '../lib/regie_liste';
 import { PC, SEHR_BREIT, XL, useBreite } from '../lib/breite';
-import { franken } from '../lib/leitstand';
+import { geldTeileJetzt } from '../lib/land';
 import { Kennzahl, LEISTE_KZ, type KennzahlDaten, type KennzahlTon } from '../ui/Kennzahl';
 
 interface Zeile {
@@ -425,14 +425,14 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
   const STRICH: Record<Gruppe, string> = { entwurf: 'bg-amber', kunde: 'bg-steel', bestaetigt: 'bg-good' };
   /** Kennzahl-Karte je Stand: Quadrat in der Farbe des Standes, Pille nur mit Aussage — «Frist!» rot nur bei verstrichener Frist */
   function standKarte(g: Gruppe, liste: Zeile[], an: boolean): KennzahlDaten {
-    const b = franken(summe(liste));
+
     const n = liste.length;
     const pille: [string, KennzahlTon] | null = g === 'entwurf' ? (n > 0 ? ['offen', 'bernstein'] : null)
       : g === 'kunde' ? (ueberfaellig > 0 ? ['Frist!', 'rot'] : rueckfragen > 0 ? ['Rückfrage', 'bernstein'] : null)
         : n > 0 ? ['bereit', 'gruen'] : null;
     return {
       titel: GRUPPEN.find((x) => x.key === g)?.titel ?? '',
-      wert: { vor: 'Fr.', zahl: b.franken, nach: `.${b.rappen}` },
+      wert: geldTeileJetzt(summe(liste)),
       kontext: unterKarte(g),
       zusatz: null,
       ton: g === 'entwurf' ? 'bernstein' : g === 'kunde' ? 'blau' : 'gruen',

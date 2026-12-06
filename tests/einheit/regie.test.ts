@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { positionenAusEintraegen, summe, type RegiePosition } from '../../src/lib/regie';
 import { formatChf, materialmiete, modellfallVersetzen, positionBetrag, rund5, tarifNachCode, totalAnzeige, ETAPPE_MIN_RAPPEN } from '../../src/lib/tarif';
 import { pdfBauen, type RapportDaten } from '../../supabase/functions/_shared/rapport_pdf';
-import { zeileMit } from '../ersatz/pdf-lib';
+import { protokoll, zeileMit } from '../ersatz/pdf-lib';
+import { totalAusZeilen } from '../../supabase/functions/_shared/tarifklassen';
 
 const person = (name: string, funktion: string, min: number) => ({ normal_min: Math.min(min, 504), ueber_min: Math.max(0, min - 504), mitarbeiter: { name, funktion } });
 
@@ -164,6 +165,39 @@ describe('Regierapport-PDF (echter Baustein)', () => {
     await pdfBauen(rapport([{ tarif_code: 'buero', bezeichnung: 'X · 1.0 h', menge_hundertstel: 100, ansatz_rappen: 9500, betrag_rappen: 9500 }], 9500));
     expect(zeileMit('buero')).toEqual([]);
     expect(zeileMit('Weitere Leistung')).toEqual(['Weitere Leistung', 'h', '1.000', '95.00', '95.00']);
+  });
+});
+
+describe('Stundenlohnzettel-PDF bei land = DE (T-54)', () => {
+  it('Total für PDF und Kundenlink: DE auf den Cent, CH (auch ohne Angabe) auf 5 Rappen', () => {
+    const pos = [{ tarif_code: 'monteur', bezeichnung: 'x', menge_hundertstel: 100, ansatz_rappen: 95593, betrag_rappen: 95593 }];
+    expect(totalAusZeilen(pos, null, 'DE')).toEqual({ summe: 95593, rundung: 0, total: 95593 });
+    expect(totalAusZeilen(pos, null, 'CH')).toEqual({ summe: 95593, rundung: 2, total: 95595 });
+    expect(totalAusZeilen(pos, null)).toEqual({ summe: 95593, rundung: 2, total: 95595 });
+  });
+
+  it('Begriffe, deutsches Zahlenformat, keine 5-Rappen-Rundung', async () => {
+    const pos = teamPositionen();
+    await pdfBauen({ ...rapport(pos, summe(pos)), land: 'DE' });
+    expect(zeileMit('Summe:')).toEqual(['Summe:', '3.699,19']);
+    expect(zeileMit('Rundung')).toEqual([]);
+    expect(zeileMit('Gerüstmonteur/in')).toEqual(['Gerüstmonteur/in', 'h', '17.500', '108,00', '1.890,00']);
+    expect(zeileMit('Stundenlohnsätze 2026/27').length).toBe(1);
+    expect(zeileMit('Stundenlohnzettel R-0001').length).toBe(1);
+    expect(protokoll.filter((p) => /Regie|Fr\.|innert|retournieren/.test(p.text))).toEqual([]);
+  });
+
+  it('veralteter Kopf: DE nimmt die Zeilen auf den Cent', async () => {
+    const pos = teamPositionen();
+    await pdfBauen({ ...rapport(pos, 339375), land: 'DE' });
+    expect(zeileMit('Summe:')).toEqual(['Summe:', '3.699,19']);
+  });
+
+  it('ohne Land (alte Aufrufer) wie bisher CH', async () => {
+    const pos = teamPositionen();
+    await pdfBauen(rapport(pos, rund5(summe(pos))));
+    expect(zeileMit('Regie Tarif 2026/27').length).toBe(1);
+    expect(zeileMit('Summe:')).toEqual(['Summe:', "3'699.20"]);
   });
 });
 
