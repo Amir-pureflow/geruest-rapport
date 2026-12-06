@@ -27,8 +27,10 @@ const wt = (d: Date) => WOCHENTAG[d.getDay()].slice(0, 2);
 
 /** Karte der Vorlage: weiss, 18 px Radius, weicher Schatten — ohne den Innenabstand von `.card` */
 const KARTE = 'rounded-[18px] bg-white shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_30px_-12px_rgb(17_17_19/0.10)]';
-/** Kleine Überschrift der Vorlage (.lbl): 11 px, Versalien, gesperrt */
-const LBL = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-ink3';
+/** Kleine Überschrift links (Seitenkopf, Wochentabelle): normale Schreibung wie die Titel rechts (T-46, Konzept R_C) */
+const LBL = 'text-[13px] font-medium text-ink3';
+/** Titel der Karten rechts (R_C): 14.5 px, halbfett, normale Schreibung */
+const TITEL = 'flex min-w-0 items-center gap-2 text-[14.5px] font-semibold leading-[1.3] tracking-[-0.01em] text-ink';
 const LNK = 'text-[13px] font-semibold text-steel hover:underline';
 
 export interface LeitDaten {
@@ -48,7 +50,18 @@ export interface LeitKennzahlen {
 export interface LeitFreierTag {
   grund: string;
   naechster: Date;
-  einsaetze: { teamId: string; team: string; baustelle: string | null }[];
+  /** `chef` und `bis` (ISO) liefert Start.tsx mit — fehlt ein Wert, wird er weggelassen (T-46) */
+  einsaetze: { teamId: string; team: string; chef?: string | null; baustelle: string | null; bis?: string | null }[];
+  /** Aktive Teams ohne Einsatz am nächsten Arbeitstag (Fusszeile «Team 1 und 5 ohne Einsatz») */
+  freieTeams?: { teamId: string; team: string }[];
+}
+
+/** «Team 1 und 5», «Team 1, 4 und 5»; andere Namen ausgeschrieben («Team 1 und Gerüst Süd») */
+export function teamListe(namen: string[]): string {
+  if (namen.length === 0) return '';
+  const nr = namen.map((n) => /^Team (\S+)$/.exec(n)?.[1] ?? null);
+  const teile = nr.every((x) => x !== null) ? nr.map((x, i) => (i === 0 ? `Team ${x}` : x as string)) : namen;
+  return teile.length === 1 ? teile[0] : `${teile.slice(0, -1).join(', ')} und ${teile[teile.length - 1]}`;
 }
 
 /** Kopf am PC: «Bauführer · Woche 49», «Freitag, 4. Dezember». Ohne «+ Zusatzarbeit»/«Planung» (Amir 15.11.2026). */
@@ -311,13 +324,19 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
   const MAX = 5;
   const brauchtKarte = (
     <section className={KARTE + ' min-w-0 px-5 py-[18px]'}>
-      <p className={LBL + ' mb-1.5'}>Braucht dich{braucht.length > 0 && <span className={braucht.some((b) => b.dringend) ? 'text-accent' : 'text-amber-deep'}> · {braucht.length}</span>}</p>
+      <h2 className={TITEL + ' min-h-6'}>
+        Braucht dich
+        {braucht.length > 0 && (
+          <span className={'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11.5px] font-semibold tabular-nums ' +
+            (braucht.some((b) => b.dringend) ? 'bg-accent-soft text-accent-deep' : 'bg-amber-soft text-amber-deep')}>{braucht.length}</span>
+        )}
+      </h2>
       {braucht.length === 0 ? (
-        <p className="py-3 text-[13px] text-ink3">Nichts offen.</p>
+        <p className="pt-3 text-[13px] text-ink3">Nichts offen.</p>
       ) : (
-        <ul>
+        <ul className="mt-2">
           {braucht.slice(0, MAX).map((b, i) => (
-            <li key={b.id} className={'flex gap-3 py-3 ' + (i > 0 ? 'border-t border-line' : '')}>
+            <li key={b.id} className={'flex gap-3 py-3 last:pb-0 ' + (i > 0 ? 'border-t border-line' : '')}>
               <Punkt farbe={b.dringend ? 'bg-accent' : 'bg-amber'} />
               <div className="min-w-0 flex-1">
                 <b className="block [overflow-wrap:anywhere] text-[13.5px] font-semibold text-ink">{b.titel}</b>
@@ -336,65 +355,129 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
     </section>
   );
 
+  /* ── Gemeinsame Karte «Regie und Zusatz» + Einsatz (T-46, Konzept R_C) ── */
   const stufen = rz?.zusatz.stufen;
-  const regieKarte = regie && (
-    <section className={KARTE + ' min-w-0 px-5 py-[18px]'}>
-      <div className="flex items-center justify-between">
-        <p className={LBL}>Regie und Zusatz</p>
-        <Link to="/regie" className={LNK}>Alle ›</Link>
+  const STUFE = [
+    { key: 'offen' as const, text: 'offen', balken: 'bg-amber', zu: stufen && stufen.offenAuftraege === 0 && stufen.offen > 0 ? '/regie?stand=entwurf' : '/zusatzauftrag', breite: 'minmax(0,.8fr)' },
+    { key: 'beim_kunden' as const, text: 'beim Kunden', balken: 'bg-steel', zu: '/regie?stand=kunde', breite: 'minmax(0,1.3fr)' },
+    { key: 'bestaetigt' as const, text: 'bestätigt', balken: 'bg-good', zu: '/regie?stand=bestaetigt', breite: 'minmax(0,1fr)' },
+  ];
+  const summe = stufen ? stufen.offen + stufen.beim_kunden + stufen.bestaetigt : 0;
+  const nachtraege = stufen?.wartetUnterschrift ?? 0;
+  const regieAbschnitt = regie && (
+    <div className="px-5 py-[18px]">
+      <div className="flex min-h-6 items-center justify-between gap-3">
+        <h2 className={TITEL}>Regie und Zusatz</h2>
+        <Link to="/regie" className={LNK + ' whitespace-nowrap'}>Alle ›</Link>
       </div>
       {stufen ? (
         <>
           {regieFehler && <p className="mt-2 text-[12px] text-ink3">Stand von vorhin — konnte nicht neu laden. <button type="button" className="font-semibold text-steel underline" onClick={() => void neuLaden()}>Erneut</button></p>}
-          <div className="mt-3.5 grid grid-cols-3 gap-2">
-            <Link to={stufen.offenAuftraege === 0 && stufen.offen > 0 ? '/regie' : '/zusatzauftrag'} className="rounded-[12px] bg-amber-soft p-3 text-amber-deep transition hover:shadow-[inset_0_0_0_1.5px_var(--color-amber)]">
-              <b className="block text-[24px] font-semibold tabular-nums">{stufen.offen}</b><small className="text-[12px]">offen</small>
-            </Link>
-            <Link to="/regie" className="rounded-[12px] bg-steel-soft p-3 text-steel transition hover:shadow-[inset_0_0_0_1.5px_var(--color-steel)]">
-              <b className="block text-[24px] font-semibold tabular-nums">{stufen.beim_kunden}</b><small className="text-[12px]">beim Kunden</small>
-            </Link>
-            <Link to="/regie" className="rounded-[12px] bg-good-soft p-3 text-good-deep transition hover:shadow-[inset_0_0_0_1.5px_var(--color-good)]">
-              <b className="block text-[24px] font-semibold tabular-nums">{stufen.bestaetigt}</b><small className="text-[12px]">bestätigt</small>
-            </Link>
+          {/* Dreiteiliger Balken im Verhältnis der Anzahlen; leere Teile fallen weg, ganz leer bleibt eine graue Linie */}
+          <div className="mt-4 flex h-1.5 gap-[3px]" aria-hidden="true">
+            {summe === 0 ? <i className="block h-full flex-1 rounded-[3px] bg-surface-2" />
+              : STUFE.filter((x) => stufen[x.key] > 0).map((x) => <i key={x.key} className={'block h-full rounded-[3px] ' + x.balken} style={{ flex: stufen[x.key] }} />)}
           </div>
-          {(stufen.wartetUnterschrift ?? 0) > 0 && (
-            <Link to="/zusatzauftrag" className="mt-3 block text-[12.5px] text-ink3 hover:text-ink2">
-              {stufen.wartetUnterschrift === 1 ? '1 Nachtrag wartet' : `${stufen.wartetUnterschrift} Nachträge warten`} auf die Unterschrift ›
+          <div className="mt-1.5 grid" style={{ gridTemplateColumns: STUFE.map((x) => x.breite).join(' ') }}>
+            {STUFE.map((x, i) => (
+              <Link key={x.key} to={x.zu}
+                className={'group/stufe block min-h-11 min-w-0 py-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-steel ' + (i === 0 ? 'pr-2' : 'border-l border-line pl-3.5 pr-1')}>
+                <b className="block text-[24px] font-semibold leading-[1.2] tracking-[-0.03em] tabular-nums text-ink group-hover/stufe:text-steel">{stufen[x.key]}</b>
+                <span className="mt-0.5 flex items-baseline gap-1.5 text-[12.5px] leading-[1.35] text-ink3">
+                  <i className={'inline-block h-1.5 w-1.5 flex-none -translate-y-px rounded-full ' + x.balken} aria-hidden="true" />
+                  <span className="min-w-0">{x.text}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+          {nachtraege > 0 && (
+            <Link to="/zusatzauftrag" className="group/nt -mb-2.5 mt-0.5 flex min-h-11 items-center gap-2 text-[12.5px] text-ink2">
+              <i className="inline-block h-1.5 w-1.5 flex-none rounded-full bg-amber" aria-hidden="true" />
+              <span className="min-w-0 flex-1">{nachtraege === 1 ? '1 Nachtrag ohne Unterschrift' : `${nachtraege} Nachträge ohne Unterschrift`}</span>
+              <span className={LNK + ' flex-none whitespace-nowrap group-hover/nt:underline'}>Öffnen ›</span>
             </Link>
           )}
         </>
       ) : regieFehler ? (
         <p className="mt-3 text-[13px] text-ink3">Konnte nicht laden: {regieFehler} <button type="button" className="font-semibold text-steel underline" onClick={() => void neuLaden()}>Erneut</button></p>
       ) : (
-        <div className="mt-3.5 h-[74px] animate-pulse rounded-[12px] bg-surface-2" aria-busy="true" />
+        <div className="mt-4 h-[74px] animate-pulse rounded-[12px] bg-surface-2" aria-busy="true" />
       )}
-    </section>
+    </div>
   );
 
-  // Heute im Einsatz: gemeldete Baustelle, sonst die geplante. Freier Tag: der nächste Arbeitstag.
-  const einsatzZeilen: { id: string; team: string; ort: string | null }[] = frei
-    ? [...new Map(frei.einsaetze.map((e) => [e.teamId, e])).values()].map((e) => ({
-      id: e.teamId, team: e.team, ort: frei.einsaetze.filter((x) => x.teamId === e.teamId).map((x) => x.baustelle ?? 'Baustelle').join(' · '),
-    }))
+  // Einsatz: gemeldete Baustelle, sonst die geplante. Freier Tag: der nächste Arbeitstag (Zahlen und Abfragen wie bisher).
+  type EinsatzZeile = { id: string; team: string; chef: string | null; ort: string | null; rechts: ReactNode };
+  const einsatzZeilen: EinsatzZeile[] = frei
+    ? [...new Map(frei.einsaetze.map((e) => [e.teamId, e])).values()].map((e) => {
+      const alle = frei.einsaetze.filter((x) => x.teamId === e.teamId);
+      // «bis» nur, wenn es eindeutig ist (mehrere Einsätze mit verschiedenem Ende: weglassen statt raten)
+      const bis = new Set(alle.map((x) => x.bis ?? null));
+      const ende = bis.size === 1 ? [...bis][0] : null;
+      return {
+        id: e.teamId, team: e.team, chef: e.chef ?? null,
+        ort: alle.map((x) => x.baustelle ?? 'Baustelle').join(' · '),
+        rechts: ende ? <span className="whitespace-nowrap text-[12.5px] tabular-nums text-ink3">{`bis ${kurz(ausIso(ende))}`}</span> : null,
+      };
+    })
     : (stand ?? []).map((t) => ({
       id: t.id,
       team: t.bezeichnung,
+      chef: t.chefmonteur,
       ort: t.gemeldetUm && t.baustelle ? (t.anzahlBaustellen > 1 ? `${t.anzahlBaustellen} Baustellen` : t.baustelle) : (einsatz?.[t.id]?.join(' · ') ?? null),
+      rechts: t.gemeldetUm
+        ? <span className="inline-flex items-center gap-[5px] whitespace-nowrap text-[12.5px] tabular-nums text-ink2"><Check size={14} strokeWidth={2.2} className="text-good" aria-hidden="true" /><span className="sr-only">gemeldet um </span>{t.gemeldetUm}</span>
+        : null,
     }));
-  const einsatzKarte = (
-    <section className={KARTE + ' min-w-0 px-5 py-[18px]'}>
-      <p className={LBL + ' mb-1.5'}>{frei ? `Nächster Einsatz · ${wt(frei.naechster)} ${kurz(frei.naechster)}` : 'Heute im Einsatz'}</p>
+  // Werktag: wer fehlt. Hat noch kein Team gemeldet (morgens), bleibt es ruhig — die Teams melden am Abend.
+  const gemeldet = stand ? stand.filter((t) => t.gemeldetUm).length : 0;
+  const fehlend = stand && gemeldet > 0 ? stand.filter((t) => !t.gemeldetUm).map((t) => t.bezeichnung) : [];
+  const fehltPille = <span className="whitespace-nowrap rounded-full bg-amber-soft px-2 py-px text-[11.5px] font-semibold leading-[1.6] text-amber-deep">fehlt</span>;
+  const freieTeams = frei && frei.einsaetze.length > 0 ? (frei.freieTeams ?? []).map((t) => t.team) : [];
+  const fuss: { text: string; link: string; zu: string } | null = frei
+    ? (freieTeams.length > 0 ? { text: `${teamListe(freieTeams)} ohne Einsatz`, link: 'Planung ›', zu: '/planung' } : null)
+    : fehlend.length > 0 ? { text: `${teamListe(fehlend)} ${fehlend.length === 1 ? 'fehlt' : 'fehlen'} noch`, link: 'Tagesübersicht ›', zu: '/heute' } : null;
+  const einsatzTeams = frei ? new Set(frei.einsaetze.map((e) => e.teamId)).size : 0;
+  const einsatzMeta = frei
+    ? `${wt(frei.naechster)} ${kurz(frei.naechster)}` + (einsatzTeams > 0 ? ` · ${einsatzTeams} ${einsatzTeams === 1 ? 'Team' : 'Teams'}` : '')
+    : stand && stand.length > 0 ? (gemeldet === 0 ? 'melden am Abend' : `${gemeldet} von ${stand.length} gemeldet`) : '';
+
+  const einsatzAbschnitt = (
+    <div className={'px-5 py-[18px] ' + (regie ? 'border-t border-line' : '')}>
+      <div className="flex min-h-6 items-center justify-between gap-3">
+        <h2 className={TITEL}>{frei ? 'Nächster Einsatz' : 'Heute im Einsatz'}</h2>
+        {einsatzMeta && <span className="whitespace-nowrap text-[12.5px] font-medium tabular-nums text-ink3">{einsatzMeta}</span>}
+      </div>
       {einsatzZeilen.length === 0 ? (
-        <p className="py-3 text-[13px] text-ink3">{frei ? 'Noch nichts geplant.' : stand ? 'Keine aktiven Teams.' : ' '}</p>
+        <p className="pt-3 text-[13px] text-ink3">{frei ? 'Noch nichts geplant.' : stand ? 'Keine aktiven Teams.' : ' '}</p>
       ) : (
-        <ul>
-          {einsatzZeilen.map((e, i) => (
-            <li key={e.id} className={'flex items-baseline gap-3 py-3 ' + (i > 0 ? 'border-t border-line' : '')}>
-              <b className="min-w-[56px] shrink-0 whitespace-nowrap text-[13.5px] font-semibold text-ink">{e.team}</b>
-              <small className={'min-w-0 truncate text-[12.5px] ' + (e.ort ? 'text-ink3' : 'text-ink3/60')} title={e.ort ?? undefined}>{e.ort ?? 'nicht eingeplant'}</small>
-            </li>
-          ))}
+        <ul className="mt-2">
+          {einsatzZeilen.map((e, i) => {
+            const rechts = e.rechts ?? (!frei && gemeldet > 0 ? fehltPille : null);
+            return (
+              <li key={e.id} className={'py-2.5 last:pb-0 ' + (i > 0 ? 'border-t border-line' : 'pt-1.5')}>
+                <b className={'block text-[13.5px] font-semibold leading-[1.4] [overflow-wrap:anywhere] ' + (e.ort ? 'text-ink' : 'font-medium text-ink3')}>{e.ort ?? 'nicht eingeplant'}</b>
+                <span className="mt-px flex items-center justify-between gap-3 text-[12.5px] text-ink3">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{e.chef ? `${e.team} · ${e.chef}` : e.team}</span>
+                  {rechts}
+                </span>
+              </li>
+            );
+          })}
         </ul>
+      )}
+    </div>
+  );
+
+  const regieEinsatzKarte = (
+    <section className={KARTE + ' min-w-0 overflow-hidden'}>
+      {regieAbschnitt}
+      {einsatzAbschnitt}
+      {fuss && (
+        <div className="flex items-center justify-between gap-3 border-t border-line bg-[#faf9f7] px-5 py-3 text-[12.5px] text-ink3">
+          <span className="min-w-0 [overflow-wrap:anywhere]">{fuss.text}</span>
+          <Link to={fuss.zu} className={LNK + ' flex-none whitespace-nowrap'}>{fuss.link}</Link>
+        </div>
       )}
     </section>
   );
@@ -406,8 +489,7 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
         {tabelle}
         <div className="grid min-w-0 grid-cols-1 content-start items-start gap-5 lg:max-xl:grid-cols-2">
           {brauchtKarte}
-          {regieKarte}
-          {einsatzKarte}
+          {regieEinsatzKarte}
         </div>
       </div>
     </div>
