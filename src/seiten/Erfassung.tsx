@@ -2109,12 +2109,13 @@ export function Erfassung() {
                 const t = aufteilen(spannenMinuten(teamSpannen), normaltagMin());
                 const fehlt = spannenOffen(teamSpannen) === 'fehlt' || !teamSpannen.some(spanneVollstaendig);
                 return (
-                  <div className={'flex items-center justify-between gap-3 rounded-gross border px-4 py-3 ' + (fehlt ? 'border-amber/40 bg-amber-soft' : 'border-good/25 bg-good-soft')}>
-                    <span className={'text-sm font-semibold ' + (fehlt ? 'text-amber-deep' : 'text-good-deep')}>
+                  <div className={'flex items-center justify-between gap-3 rounded-gross px-4 py-3 ' + (fehlt ? 'bg-surface shadow-[0_0_0_1px_rgb(20_20_19/0.06),0_1px_2px_rgb(20_20_19/0.05)]' : 'bg-good-soft')}>
+                    <span className={'text-sm font-medium ' + (fehlt ? 'text-ink2' : 'text-good-deep')}>
+                      {fehlt && <i className="mr-2 inline-block h-1.5 w-1.5 -translate-y-px rounded-full bg-amber align-middle" aria-hidden="true" />}
                       {fehlt ? '«bis» fehlt noch' : 'Total pro Person'}
                       {!fehlt && t.ueber_min > 0 && <span className="block text-xs font-semibold text-amber-deep">davon {stunden(t.ueber_min)} h Überstunden</span>}
                     </span>
-                    <span className={'text-[19px] font-bold tabular-nums ' + (fehlt ? 'text-amber-deep' : 'text-good-deep')}>{stunden(t.normal_min + t.ueber_min)} h</span>
+                    <span className={'text-[18px] font-semibold tabular-nums ' + (fehlt ? 'text-ink3' : 'text-good-deep')}>{stunden(t.normal_min + t.ueber_min)} h</span>
                   </div>
                 );
               })()}

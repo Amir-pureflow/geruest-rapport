@@ -41,16 +41,16 @@ export function Ansicht() {
                   key={a.key}
                   type="button"
                   onClick={() => waehlen(a.key)}
-                  className={'card flex w-full items-center justify-between gap-3 text-left transition active:bg-ground lg:min-h-[6.5rem] ' + (aktuell === a.key ? 'border-line-strong' : '')}
+                  className={'card group flex min-h-[5.75rem] w-full items-center justify-between gap-3 text-left transition hover:-translate-y-px hover:shadow-[0_10px_24px_-14px_rgb(20_20_19/0.25)] active:bg-ground lg:h-[7rem] ' + (aktuell === a.key ? 'ring-1 ring-accent/50' : '')}
                 >
                   <span className="flex min-w-0 items-center gap-3.5">
-                    {(() => { const I = ICON[a.key]; return <span className="grid h-11 w-11 shrink-0 place-items-center rounded-mittel bg-surface-3 text-ink"><I size={22} strokeWidth={1.8} aria-hidden="true" /></span>; })()}
+                    {(() => { const I = ICON[a.key]; return <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-accent-soft text-accent-deep"><I size={22} strokeWidth={1.8} aria-hidden="true" /></span>; })()}
                     <span className="min-w-0">
-                      <span className="flex items-baseline gap-2 font-display text-[17px] font-semibold">{a.titel}{aktuell === a.key ? <span className="font-body text-xs font-normal text-ink3">zuletzt</span> : null}</span>
-                      <span className="block text-sm text-ink3">{a.text}</span>
+                      <span className="flex items-baseline gap-2 font-display text-[17px] font-semibold">{a.titel}{aktuell === a.key ? <span className="rounded-full bg-accent-soft px-2 py-px font-body text-[11px] font-medium text-accent-deep">zuletzt</span> : null}</span>
+                      <span className="mt-0.5 block text-sm leading-snug text-ink3 line-clamp-2">{a.text}</span>
                     </span>
                   </span>
-                  <ChevronRight size={18} className="shrink-0 text-ink3" aria-hidden="true" />
+                  <ChevronRight size={18} className="shrink-0 text-ink3/60 transition group-hover:translate-x-0.5 group-hover:text-accent" aria-hidden="true" />
                 </button>
               ))}
             </section>
