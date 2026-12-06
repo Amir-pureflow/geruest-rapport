@@ -1170,7 +1170,7 @@ function ZuLoesen({ liste, heuteIso, naechster, teamName, name, baustelle, artAm
               <span className="flex shrink-0 flex-wrap gap-1.5">
                 {z.knoepfe.map((b) => (
                   <button key={b.text} type="button" onClick={b.aktion} title={b.titel}
-                    className={'rounded-full px-3 py-1.5 text-xs font-semibold transition ' + (b.haupt ? 'bg-accent text-white shadow-[0_6px_14px_-8px_rgb(224_48_30/0.7)] hover:-translate-y-px' : 'border border-ink/10 bg-white text-ink2 hover:text-ink')}>
+                    className={'rounded-full px-3 py-1.5 text-xs font-semibold transition ' + (b.haupt ? 'bg-gradient-to-br from-[#ff6d4c] via-accent to-[#9c1409] text-white shadow-[0_6px_14px_-8px_rgb(224_48_30/0.7)] hover:-translate-y-px' : 'border border-ink/10 bg-white text-ink2 hover:text-ink')}>
                     {b.text}
                   </button>
                 ))}

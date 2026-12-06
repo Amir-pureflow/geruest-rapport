@@ -763,7 +763,7 @@ function Eingabe({ g, schnell, platzhalter, gross, pc = false }: { g: Gespraech;
           aria-label="Nachricht schreiben"
           className={'min-w-0 flex-1 resize-none bg-transparent py-1.5 text-ink outline-none placeholder:text-ink3 ' + (gross ? 'text-[15px] leading-snug' : 'text-[13.5px] leading-[1.5]')}
         />
-        <button type="button" onClick={() => schicken(text)} disabled={!text.trim()} className={'grid shrink-0 place-items-center self-end rounded-mittel bg-accent text-white transition disabled:cursor-default ' + senden} aria-label="Senden">
+        <button type="button" onClick={() => schicken(text)} disabled={!text.trim()} className={'grid shrink-0 place-items-center self-end rounded-mittel bg-gradient-to-br from-[#ff6d4c] via-accent to-[#9c1409] text-white shadow-[0_10px_22px_-10px_rgb(224_48_30/0.7)] transition hover:brightness-105 disabled:cursor-default ' + senden} aria-label="Senden">
           <ArrowUp size={18} strokeWidth={2.4} aria-hidden="true" />
         </button>
       </div>
