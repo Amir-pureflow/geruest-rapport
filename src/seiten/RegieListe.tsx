@@ -5,7 +5,7 @@
  */
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, ChevronDown, FileText, Send, CheckCircle2, X, Check, Search, MessageCircleQuestion } from 'lucide-react';
+import { ArrowRight, ChevronDown, FileText, Send, CheckCircle2, X, Check, Search, MessageCircleQuestion, MapPin, Plus } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
 import { alle, stuecke } from '../lib/abfrage';
@@ -59,8 +59,12 @@ const GRUPPEN: { key: Gruppe; titel: string; text: string; icon: typeof FileText
   { key: 'bestaetigt', titel: 'Bestätigt', text: 'bereit zum Verrechnen', icon: CheckCircle2, kopf: 'bg-good', leer: 'Noch nichts bestätigt.' },
 ];
 
-/** Baustellen-Filter als eigenes Auswahlfenster (kein Browser-Select): Suche, Anzahl je Baustelle, Haken bei der gewählten. */
-function BaustellenWahl({ baustellen, wert, setzen }: { baustellen: { konto_nr: string; bezeichnung: string; n: number }[]; wert: string; setzen: (knr: string) => void }) {
+/**
+ * Baustellen-Filter als eigenes Auswahlfenster (kein Browser-Select): Suche, Anzahl je Baustelle, Haken bei der gewählten.
+ * T-47 (Konzept K_C): ruhiger Chip im Zweitknopf-Stil mit Symbol und Chevron — am PC in der Leiste der Tabellenkarte,
+ * das Fenster klappt dort nach links auf (`links`).
+ */
+function BaustellenWahl({ baustellen, wert, setzen, links = false }: { baustellen: { konto_nr: string; bezeichnung: string; n: number }[]; wert: string; setzen: (knr: string) => void; links?: boolean }) {
   const [offen, setOffen] = useState(false);
   const [suche, setSuche] = useState('');
   const box = useRef<HTMLDivElement>(null);
@@ -81,16 +85,18 @@ function BaustellenWahl({ baustellen, wert, setzen }: { baustellen: { konto_nr: 
   return (
     <div ref={box} className="relative">
       <span className="flex items-center gap-1">
-        <button type="button" onClick={() => setOffen((o) => !o)} aria-expanded={offen} className={'chip flex max-w-[280px] items-center gap-1.5 px-3.5 py-1.5 text-xs ' + (wert ? 'chip-on' : '')}>
+        <button type="button" onClick={() => setOffen((o) => !o)} aria-expanded={offen} aria-haspopup="listbox"
+          className={'btn-ghost max-w-[300px] justify-start pl-3 pr-2.5 ' + (offen ? 'btn-ghost-offen' : '')}>
+          <MapPin size={15} aria-hidden="true" />
           <span className="truncate">{gewaehlt ? <><span className="font-mono">{gewaehlt.konto_nr}</span> {gewaehlt.bezeichnung}</> : 'Alle Baustellen'}</span>
-          <ChevronDown size={14} className={'shrink-0 transition-transform ' + (offen ? 'rotate-180' : '')} aria-hidden="true" />
+          <ChevronDown size={14} className={'transition-transform ' + (offen ? 'rotate-180' : '')} aria-hidden="true" />
         </button>
         {wert && (
           <button type="button" onClick={() => setzen('')} aria-label="Baustellen-Filter aufheben" className="grid h-8 w-8 place-items-center rounded-full text-ink3 hover:bg-surface-2 hover:text-ink"><X size={15} /></button>
         )}
       </span>
       {offen && (
-        <div className="absolute right-0 z-30 mt-2 w-[320px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[14px] border border-line bg-surface shadow-[0_1px_2px_rgb(17_17_19/0.05),0_16px_40px_-8px_rgb(17_17_19/0.18)]">
+        <div className={'absolute z-30 mt-2 w-[320px]  max-w-[calc(100vw-2rem)] overflow-hidden rounded-[14px] border border-line bg-surface shadow-[0_1px_2px_rgb(17_17_19/0.05),0_16px_40px_-8px_rgb(17_17_19/0.18)] ' + (links ? 'left-0' : 'right-0')}>
           <div className="flex items-center gap-2 border-b border-line px-3 py-2">
             <Search size={15} className="shrink-0 text-ink3" aria-hidden="true" />
             <input ref={feld} value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Baustelle oder Nummer …" className="w-full bg-transparent text-sm outline-none placeholder:text-ink3" />
@@ -203,6 +209,16 @@ export function RegieListe() {
     return m;
   }, [gefiltert]);
   const summe = (l: Zeile[]) => l.reduce((s, z) => s + (z.betrag_rappen ?? 0), 0);
+  /** Leiste über der Tabelle (T-47, K_C): Baustellen-Filter als ruhiger Chip, daneben die Anzahl */
+  const leiste = (
+    <div className="flex min-h-[57px] flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-2.5">
+      {baustellen.length > 1 && <BaustellenWahl baustellen={baustellen} wert={baustelleFilter} setzen={baustelleSetzen} links />}
+      <span className="text-[13px] text-ink3">
+        {gefiltert.length} {gefiltert.length === 1 ? 'Rapport' : 'Rapporte'}
+        {baustelleFilter && <> · {formatChf(summe(gefiltert))}</>}
+      </span>
+    </div>
+  );
   const dringend = proGruppe.kunde.filter((z) => z.status === 'frist_abgelaufen' || z.status === 'rueckfrage').length;
 
   const ueberfaellig = proGruppe.kunde.filter((z) => zeile2(z, 'kunde', heuteIso).warn === 'rot').length;
@@ -253,28 +269,22 @@ export function RegieListe() {
               )}
             </p>
           </div>
-          {/* T-31: «Regierapport erstellen» — auch ohne Regie-Meldung des Teams, Baustelle und Tag wählen */}
-          {pc ? (
-            <span className="flex items-center gap-2.5">
-              {baustellen.length > 1 && <BaustellenWahl baustellen={baustellen} wert={baustelleFilter} setzen={baustelleSetzen} />}
-              <Link to="/cockpit" className="btn-ghost">Wochenübersicht ›</Link>
-              <Link to="/regie/erstellen" className="btn-ghost">+ Regierapport erstellen</Link>
-            </span>
-          ) : (
-            <span className="flex flex-wrap gap-2">
-              <Link to="/regie/erstellen" className="btn-ghost">+ Regierapport erstellen</Link>
-              <Link to="/cockpit" className="btn-ghost">Wochenübersicht ›</Link>
-            </span>
-          )}
+          {/* T-31: «Regierapport erstellen» — auch ohne Regie-Meldung des Teams, Baustelle und Tag wählen.
+              T-47 (K_C, Amir): im Kopf nur noch dieser eine Hauptknopf; die Wochenübersicht ist über die Seitenleiste da,
+              der Baustellen-Filter steht in der Leiste der Tabelle (Handy: über den Karten). */}
+          <Link to="/regie/erstellen" className="cta inline-flex w-auto items-center gap-1.5 px-4 py-2 text-sm">
+            <Plus size={16} strokeWidth={2.4} aria-hidden="true" /> Regierapport erstellen
+          </Link>
         </header>
 
         {!pc && baustellen.length > 1 && (
-          <div className="flex justify-end">
-            <BaustellenWahl baustellen={baustellen} wert={baustelleFilter} setzen={baustelleSetzen} />
+          <div className="flex items-center gap-3">
+            <BaustellenWahl baustellen={baustellen} wert={baustelleFilter} setzen={baustelleSetzen} links />
+            <span className="text-[13px] text-ink3">{gefiltert.length} {gefiltert.length === 1 ? 'Rapport' : 'Rapporte'}</span>
           </div>
         )}
-        {baustelleFilter && (
-          <p className={(pc ? '-mt-2' : '-mt-3') + ' text-xs text-ink3'}>
+        {!pc && baustelleFilter && (
+          <p className="-mt-3 text-xs text-ink3">
             Nur <span className="knr">{baustelleFilter}</span> {baustellen.find((b) => b.konto_nr === baustelleFilter)?.bezeichnung} · {gefiltert.length} {gefiltert.length === 1 ? 'Rapport' : 'Rapporte'} · {formatChf(summe(gefiltert))}
           </p>
         )}
@@ -283,7 +293,12 @@ export function RegieListe() {
           <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">Regierapporte konnten nicht geladen werden: {fehler}</p>
         )}
         {!laedt && zeilen.length > 0 && gefiltert.length === 0 && (
-          <div className="card text-sm text-ink3">Keine Regierapporte für diese Baustelle.</div>
+          pc ? (
+            <section className="card p-0">
+              {leiste}
+              <p className="px-4 py-4 text-sm text-ink3">Keine Regierapporte für diese Baustelle.</p>
+            </section>
+          ) : <div className="card text-sm text-ink3">Keine Regierapporte für diese Baustelle.</div>
         )}
         {!laedt && !fehler && zeilen.length === 0 && (
           <div className="card text-sm text-ink3">
@@ -295,7 +310,7 @@ export function RegieListe() {
         {pc && !laedt && gefiltert.length > 0 && (
           <RegieTabelle proGruppe={proGruppe} rueckfragenOffen={rueckfragenOffen} zeilen={zeilen} heuteIso={heuteIso} gekuerzt={gekuerzt}
             standFilter={standFilter} setStandFilter={(g) => paramSetzen('stand', g ?? '')} unter={unter}
-            unterKarte={unterKarte} ueberfaellig={ueberfaellig} rueckfragen={rueckfragen} />
+            unterKarte={unterKarte} ueberfaellig={ueberfaellig} rueckfragen={rueckfragen} leiste={leiste} />
         )}
 
         {!pc && !laedt && rueckfragenOffen.size > 0 && (
@@ -376,7 +391,7 @@ export function RegieListe() {
  * nie breiter als 1124 px (Shell), und mit ihr wurden bei 1440 px die Baustellen abgeschnitten — der Stand steht schon in
  * der Gruppenzeile, Frist und Rückfrage in der Spalte «Frist».
  */
-function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt, standFilter, setStandFilter, unter, unterKarte, ueberfaellig, rueckfragen }: {
+function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt, standFilter, setStandFilter, unter, unterKarte, ueberfaellig, rueckfragen, leiste }: {
   proGruppe: Record<Gruppe, Zeile[]>;
   rueckfragenOffen: Map<string, OffeneRueckfrage>;
   zeilen: Zeile[];
@@ -388,6 +403,8 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
   unterKarte: (g: Gruppe) => ReactNode;
   ueberfaellig: number;
   rueckfragen: number;
+  /** Leiste über der Tabelle (T-47): Baustellen-Filter und Anzahl */
+  leiste: ReactNode;
 }) {
   const navigate = useNavigate();
   const xl = useBreite(XL);
@@ -467,7 +484,11 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
         </section>
       )}
 
-      <section className="card overflow-hidden p-0" aria-label="Regierapporte nach Stand">
+      {/* Ohne overflow-hidden an der Karte: das Fenster des Baustellen-Filters in der Leiste ragt über die Karte hinaus.
+          Die Tabelle schneidet ihre Ecken selbst (rosa Zeilen unten). */}
+      <section className="card p-0" aria-label="Regierapporte nach Stand">
+        {leiste}
+        <div className="overflow-hidden rounded-b-[15px]">
         <table className="w-full table-fixed border-collapse text-[14px]">
           <thead>
             <tr className="border-b border-line">
@@ -544,6 +565,7 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
             })}
           </tbody>
         </table>
+        </div>
       </section>
       {gekuerzt && (!standFilter || standFilter === 'bestaetigt') && (
         <p className="-mt-2 text-xs text-ink3">Bestätigt: die letzten {proGruppe.bestaetigt.length} Rapporte.</p>

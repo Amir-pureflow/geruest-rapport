@@ -873,13 +873,13 @@ export function Zusatzauftrag() {
                 </button>
               )}
               <input id="besteller" value={besteller} onChange={(e) => setBesteller(e.target.value)} placeholder="z. B. M. Huber, Bauleitung" className="field" />
-              <div className="mt-2 grid grid-cols-3 gap-0.5 rounded-mittel bg-surface-3 p-[3px]" role="group" aria-label="Wie bestellt">
+              <div className="mt-2 grid grid-cols-3 schiene" role="group" aria-label="Wie bestellt">
                 {KANAELE.map(([wert, label]) => {
                   const Icon = KANAL_ICON[wert];
                   const an = kanal === wert;
                   return (
                     <button key={wert} type="button" onClick={() => setKanal(wert)} aria-pressed={an}
-                      className={'flex h-11 items-center justify-center gap-1.5 rounded-klein text-xs font-medium transition sm:h-[34px] ' + (an ? 'fett-ohne-sprung bg-white text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1),0_0_0_0.5px_rgb(20_20_19/0.08)]' : 'text-ink2 hover:text-ink')}>
+                      className={'text-xs ' + (an ? 'schiene-an' : '')}>
                       <Icon size={14} aria-hidden="true" />{label}
                     </button>
                   );
@@ -915,12 +915,12 @@ export function Zusatzauftrag() {
             {/* Nachtrag (0063): der Kunde unterschreibt, bevor gearbeitet wird — kein Preis */}
             {mitNachtrag && (
               <Schritt nr={5} titel="Unterschrift vom Kunden">
-                <div className="grid grid-cols-2 gap-0.5 rounded-mittel bg-surface-3 p-[3px]" role="group" aria-label="Unterschrift vom Kunden">
+                <div className="grid grid-cols-2 schiene" role="group" aria-label="Unterschrift vom Kunden">
                   {([[true, 'Ja, vor der Arbeit'], [false, 'Nein, nur erfassen']] as const).map(([wert, label]) => {
                     const an = alsNachtrag === wert;
                     return (
                       <button key={label} type="button" onClick={() => { setAlsNachtrag(wert); setFehler(''); }} aria-pressed={an}
-                        className={'h-11 rounded-klein text-xs font-medium transition sm:h-[34px] ' + (an ? 'fett-ohne-sprung bg-white text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1),0_0_0_0.5px_rgb(20_20_19/0.08)]' : 'text-ink2 hover:text-ink')}>
+                        className={'text-xs ' + (an ? 'schiene-an' : '')}>
                         {label}
                       </button>
                     );

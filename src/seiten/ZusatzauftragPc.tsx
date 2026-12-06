@@ -86,7 +86,7 @@ function abonnierenXl(cb: () => void) {
 }
 const istXl = () => typeof window !== 'undefined' && !!window.matchMedia?.(XL).matches;
 
-/** Umschalter wie überall (T-28, Konzept C): Reiter mit rotem Strich, Klasse `schiene` in index.css. */
+/** Umschalter wie überall (seit T-47 Stil U_A: graue Spur, gewählt weiss), Klasse `schiene` in index.css. */
 function Segment<T extends string | boolean>({ werte, wert, aendern, label }: {
   werte: readonly (readonly [T, ReactNode])[]; wert: T; aendern: (w: T) => void; label: string;
 }) {

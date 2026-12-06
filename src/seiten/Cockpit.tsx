@@ -755,7 +755,7 @@ export function Cockpit() {
         )}
 
         {!laedt && zaehler.anschauen > 0 && (
-          <div className="flex gap-6 border-b border-line" role="tablist">
+          <div className="inline-flex schiene" role="tablist" aria-label="Filter">
             {chips.map((c) => (
               <button
                 key={c.key}
@@ -763,9 +763,9 @@ export function Cockpit() {
                 role="tab"
                 aria-selected={filter === c.key}
                 onClick={() => setFilter(c.key)}
-                className={'-mb-px border-b-2 pb-2.5 text-sm transition-colors duration-150 ' + (filter === c.key ? 'border-ink font-medium text-ink' : 'border-transparent text-ink3 hover:text-ink')}
+                className={'text-sm ' + (filter === c.key ? 'schiene-an' : '')}
               >
-                {c.label} <span className={'ml-1 tabular-nums ' + (filter === c.key ? 'text-ink2' : 'text-ink3')}>{c.n}</span>
+                {c.label} <span className="zahl">{c.n}</span>
               </button>
             ))}
           </div>

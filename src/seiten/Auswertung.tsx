@@ -9,7 +9,7 @@ import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
 import { alleOderFehler } from '../lib/abfrage';
 import { formatChf } from '../lib/tarif';
-import { Banknote, CircleCheck, PencilLine, Send } from 'lucide-react';
+import { Banknote, CircleCheck, Download, PencilLine, Send } from 'lucide-react';
 import { MONATE } from '../ui/Karten';
 import { Kennzahl, LEISTE_KZ, type KennzahlDaten, type KennzahlTon } from '../ui/Kennzahl';
 import { franken } from '../lib/leitstand';
@@ -156,7 +156,7 @@ export function Auswertung() {
             <p className="lbl mb-0.5">Regie</p>
             <h1 className="font-display text-2xl font-semibold">Auswertung</h1>
           </div>
-          {proBaustelle.length > 0 && <button type="button" className="btn-ghost" onClick={csv}>CSV herunterladen</button>}
+          {proBaustelle.length > 0 && <button type="button" className="btn-ghost" onClick={csv}><Download size={15} aria-hidden="true" />CSV herunterladen</button>}
         </header>
 
         <Segment label="Monat" wert={monat} aendern={setMonat} optionen={monate.map((m) => ({ wert: m, text: monatsName(m) }))} />
