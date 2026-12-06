@@ -477,6 +477,15 @@ const LEITSTAND_PILLEN: Record<string, string> = {
 };
 for (const [de, sq] of Object.entries(LEITSTAND_PILLEN)) if (!WOERTER.has(de)) WOERTER.set(de, sq);
 
+/** Kennzahl-Karten in Regierapporte und Auswertung (T-35): Pillen und Handlung. Nur ergänzt, was fehlt. */
+const KENNZAHL_REGIE: Record<string, string> = {
+  'bereit': 'gati',
+  'Rückfrage': 'Pyetje',
+  'nur diese': 'vetëm këto',
+  'alle zeigen': 'shfaq të gjitha',
+};
+for (const [de, sq] of Object.entries(KENNZAHL_REGIE)) if (!WOERTER.has(de)) WOERTER.set(de, sq);
+
 export const MUSTER: Muster[] = [
   // Baustellen-Chat (T-19): Posteingang, Karte, Liste — Baustelle und Text bleiben, wie sie dastehen
   [/^Neue Nachricht · (.+)$/, 'Mesazh i ri · $1'],

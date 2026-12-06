@@ -633,6 +633,11 @@ Handy und iPad (unter lg) unverändert, ab lg bis 1204 px. Breite per JS: `useBr
 - **Auswertung**: «Pro Baustelle» als Tabelle mit den Spalten der CSV und Totalzeile **erst ab 1280 px** — darunter (auch
   1024) die bisherige Liste, dort bricht der Name um statt gekürzt zu werden (E-37). Ab 1400 px Kunde als Spalte und Balken
   unter dem Namen. Kacheln unter 1280 px zwei je Reihe, «Pro Kunde» erst ab 1280 px daneben.
+- **Tabellen seit T-43** (T-35 im roten Look, nach dem Revert f334eee): über beiden Tabellen Kennzahl-Karten wie im
+  Leitstand (`ui/Kennzahl.tsx` + `LEISTE_KZ`, Kopie der Leitstand-Karte; StartLeitstand.tsx bleibt unverändert). Gruppen als
+  Überschrift mit kurzem Farbstrich (keine grauen Bänder), Spaltenköpfe normal geschrieben, «Frist verstrichen» Hauch Rosa +
+  roter Rand links, Datum der Frist nie gekürzt (`fristTeile()`). Auswertung: «Frist!» nach `fristVerstrichen()`/`auswertungsMonat()`.
+  Nichts aus T-34/T-37 (kein grauer Stil, Links rot/blau wie überall).
 - **Beträge brechen nie um** (E-36): `whitespace-nowrap tabular-nums`, Geldspalten für «Fr. 99'999.95» bemessen (Regie
   Betrag 148/152 px bei 14 px, Auswertung 136/140 px bei 13 px). Neue Spalten dürfen diese Breiten nicht wegnehmen.
 - **Verwaltung**: Mitarbeitende mit Team (aus `team_mitglied`), Telefon (ab 1400 px) und «zuletzt …» (`letzte_anmeldung`
@@ -1041,6 +1046,7 @@ src/seiten/verwaltung/Konto.tsx   Im Mitarbeiter-Dialog: Benutzerkonto anlegen, 
 src/lib/benutzername.ts           vorname.nachname, Adresse mit Firmen-Domain, Passwortvorschlag (+ Tests)
 src/seiten/verwaltung/Einstellungen.tsx  Die Schalter umlegen (lädt die App danach neu), Zusatzfunktionen (Demo umschaltbar, sonst nur Anzeige)
 src/ui/Karten.tsx                 NavKarte, Kachel (optional `hinweis` = Bernstein-Pille), MONATE — gemeinsam für alle Startseiten
+src/ui/Kennzahl.tsx               Kennzahl-Karte wie im Leitstand + LEISTE_KZ — Regierapporte, Auswertung (T-43)
 src/seiten/Tag.tsx                Tagesübersicht: welche Teams haben gemeldet, welche nicht
 src/seiten/Erfassung.tsx          Teamgerät: Kacheln, Anwesenheit (+ Gäste), Stundenzahl oder Zeiten von–bis, Sprachnotiz als Bemerkung zum Tag, Fotos
 src/seiten/Cockpit.tsx            Wochenübersicht: Raster Team × Tag (Farbe = Stand), Tag öffnen = Personen mit Stunden/Zeiten, Korrektur, Überstunden-Karte, Bemerkung, Freigabe
