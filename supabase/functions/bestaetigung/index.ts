@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
       }
       // 60 Tage nach Versand bzw. 30 Tage nach Bestätigung (Entscheid Amir 28.11.2026) — dann nichts mehr zeigen
       if (linkAbgelaufen(r as { status: string; versendet_am: string | null; bestaetigt_am?: string | null }, Date.now())) {
-        return antwort(410, { fehler: ABGELAUFEN_TEXT });
+        return antwort(410, { fehler: ABGELAUFEN_TEXT, land }); // E-49: auch der Fehler in den Begriffen der Firma
       }
       await supa.from('zustellung_log').insert({
         regierapport_id: r.id,
@@ -184,11 +184,13 @@ Deno.serve(async (req) => {
         .select('id, firma_id, status, empfaenger_email, versendet_am, bestaetigt_am')
         .eq('link_token', token)
         .single();
-      if (!r) return antwort(404, { fehler: 'Dieser Link ist ungültig.' });
-      if (linkAbgelaufen(r, Date.now())) return antwort(410, { fehler: ABGELAUFEN_TEXT });
-      if (r.status === 'bestaetigt') return antwort(200, { status: 'bestaetigt' }); // idempotent
+      if (!r) return antwort(404, { fehler: 'Dieser Link ist ungültig.' }); // Firma unbekannt — kein Land
+      // Land der Firma auch bei Fehlern mitgeben (E-49): die Seite stellt nur um, wenn `land` in der Antwort steht
+      const land = await landDerFirma(supa as never, (r as { firma_id?: string | null }).firma_id ?? null);
+      if (linkAbgelaufen(r, Date.now())) return antwort(410, { fehler: ABGELAUFEN_TEXT, land });
+      if (r.status === 'bestaetigt') return antwort(200, { status: 'bestaetigt', land }); // idempotent
       if (!BEIM_KUNDEN.includes(r.status)) {
-        return antwort(409, { fehler: 'Dieser Rapport wird gerade überarbeitet. Sie erhalten ihn neu per Mail.' });
+        return antwort(409, { fehler: 'Dieser Rapport wird gerade überarbeitet. Sie erhalten ihn neu per Mail.', land });
       }
       const notiz = typeof kommentar === 'string' ? kommentar.trim().slice(0, 2000) : '';
 
@@ -225,8 +227,8 @@ Deno.serve(async (req) => {
         .select('id, status, betrag_rappen, bestaetigt_betrag_rappen');
       if (fehlerUpdate || !geaendert || geaendert.length === 0) {
         const { data: jetzt } = await supa.from('regierapport').select('status').eq('id', r.id).single();
-        if (jetzt?.status === 'bestaetigt') return antwort(200, { status: 'bestaetigt' });
-        return antwort(409, { fehler: 'Dieser Rapport wird gerade überarbeitet. Sie erhalten ihn neu per Mail.' });
+        if (jetzt?.status === 'bestaetigt') return antwort(200, { status: 'bestaetigt', land });
+        return antwort(409, { fehler: 'Dieser Rapport wird gerade überarbeitet. Sie erhalten ihn neu per Mail.', land });
       }
       // Nach der Unterschrift ist das gespeicherte PDF die unterschriebene Fassung (Entscheid Lead T-8): neue Datei,
       // das versandte PDF bleibt liegen (Regel #8), pdf_pfad zeigt auf die neue. Scheitert das, bleibt die Bestätigung
@@ -255,7 +257,7 @@ Deno.serve(async (req) => {
           ...(pdfFehler ? { pdf_fehler: pdfFehler } : {}),
         },
       });
-      return antwort(200, { status: update.status, ...(unterschriebenVon ? { unterschrieben_von: unterschriebenVon } : {}) });
+      return antwort(200, { status: update.status, land, ...(unterschriebenVon ? { unterschrieben_von: unterschriebenVon } : {}) });
     }
 
     return antwort(405, { fehler: 'Methode nicht erlaubt' });

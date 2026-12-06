@@ -283,9 +283,19 @@ im DOM ist bei CH nie eingeschaltet.
   `bestaetigung`), `t()` für Texte ausserhalb des DOM (Teilen, CSV, Dateinamen) und `landAnzeigeAnwenden()`: bei DE
   schreibt ein Übersetzer (uebersetzer.ts, wie Albanisch) alle sichtbaren Texte um. Neue Texte brauchen darum nichts
   Besonderes — nur keine eigenen `if (land === 'DE')`. Geld nur über `formatChf()` (folgt dem Land) bzw. `geldTeileJetzt()`.
+- **Daten werden nie umgeschrieben (Skeptiker E-47):** «Bauhof Franken GmbH», «Regiebau AG», «Treffpunkt Fr. 7 Uhr»,
+  «Fr. 4.12.2026» bleiben. Darum: nur ganze Wörter und eine feste Liste bekannter Zusammensetzungen
+  (`REGIE_ZUSAMMEN`/`REGIE_BINDESTRICH` in land.ts — neue Zusammensetzung in der Oberfläche → dort eintragen);
+  «Fr.» nur vor einem Betrag mit Hochkomma, Rappen oder «.–» und ohne weitere Zahl danach; «Franken»/«Rappen» nur in
+  «in Franken»/«auf 5 Rappen». Im Browser überspringt der Übersetzer `translate="no"`, `data-daten` und
+  `data-bleibt-deutsch` (`DATEN_SELEKTOR`) — **Namen von Kunden, Baustellen, Personen, Beschriebe, Kommentare,
+  Transkripte in neuen Seiten mit `translate="no"` auszeichnen.** PDF: `t()` schreibt Text unverändert, Begriffe aus
+  `begriffe(land)`, nur Vorlagensätze über `v()`. Mail: `landVorlage(land)` — Daten als `D(x)` bzw. im HTML `D(h(x))`,
+  `L()` schreibt nur den Rest um. Teilen-Text (WhatsApp) mit `b().regierapport`, nicht über `t()`.
 - **Ersetzt bei DE:** Regierapport(e/s/en) → Stundenlohnzettel(s/n) · Regiearbeit(en) → Stundenlohnarbeit(en) ·
   Regie → Stundenlohnarbeiten («War das Regie?» → «Waren das Stundenlohnarbeiten?») · Regie-X/RegieX → Stundenlohn-X
-  (nie «Regierung») · «Fr. 1'234.50» → «1.234,50 €» · CHF → EUR · Franken → Euro · Rappen → Cent · MWST → MwSt. ·
+  (nur bekannte, nie «Regierung»/«Regiebau») · «Fr. 1'234.50» → «1.234,50 €» · CHF → EUR · «in Franken» → «in Euro» ·
+  «auf 5 Rappen» → «auf den Cent» · MWST → MwSt. ·
   Znüni → Frühstückspause · Natel → Handy · Offerte → Angebot · innert → innerhalb von · retournieren → zurücksenden.
   Kachel auf der Startseite kurz «Stundenlohn» (`b().regieKurz`). Briefkopf: «USt-IdNr.», IBAN DE. CSV: EUR + Dezimalkomma.
   Wörter, die auch in Namen stehen (Spital, Velo, Trottoir), bewusst nicht.
@@ -293,9 +303,10 @@ im DOM ist bei CH nie eingeschaltet.
   (`totalAusZeilen(…, land)`) und Datenbank (`regie_runden(betrag, firma)` in 0075; `regie_betrag_nachfuehren` und
   `regierapport_betrag_schutz` rufen sie). Spalten heissen weiter `_rappen` (bei DE = Cent).
 - **MwSt:** CH 8.1 %, DE 19 % (`MWST_ZEHNTELPROZENT`). Die App rechnet heute nirgends MwSt dazu (Beträge netto).
-- **PDF/Mail/Kundenlink:** `rapport_pdf.ts` (jeder Text durch `landText`, Tarif-Titel «Stundenlohnsätze 2026/27»,
-  Beträge «1.234,50»), `regierapport-senden` (Betreff, HTML, Text), `bestaetigung` (liefert `land`) — **nach dem
-  Einspielen von 0075 neu ausliefern.** Ohne Spalte gilt überall CH.
+- **PDF/Mail/Kundenlink:** `rapport_pdf.ts` (Tarif-Titel «Stundenlohnsätze 2026/27», Beträge «1.234,50», Menge
+  «17,50» statt «17.500» — E-48), `regierapport-senden` (Betreff, HTML, Text), `bestaetigung` (liefert `land`, auch bei
+  410/409 und nach POST — E-49; die Seite übernimmt es nur über `landAusAntwort()`, fehlt es, bleibt das Land) —
+  **nach dem Einspielen von 0075 neu ausliefern.** Ohne Spalte gilt überall CH.
 - **Offen:** Feiertage (Bern, auch in SQL 0051), «ss» statt «ß», SGUV-Tarifliste (Ansätze in CHF erscheinen als €),
   Albanisch/Englisch zusammen mit DE (die Wörterbücher kennen nur die CH-Texte), Bilder in «Neu in Rapporto»
   (NeuBilder.tsx, Beispiel «Fr. 476.00»), Nachtrag-Link /n/ (kennt das Land nicht), Platzhalter im Briefkopf (031 …, .ch).

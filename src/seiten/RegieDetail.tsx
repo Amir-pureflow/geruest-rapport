@@ -6,7 +6,7 @@ import { FotoGalerie } from '../ui/FotoGalerie';
 import { fotoVerkleinern } from '../lib/foto';
 import { supabase } from '../lib/supabase';
 import { formatChf, materialmiete, tarifNachCode, positionBetrag, rundTotal, totalAnzeige, tarifHinweis, ETAPPE_MIN_RAPPEN } from '../lib/tarif';
-import { t } from '../lib/land';
+import { b } from '../lib/land';
 import { ausIso, iso, lang, stunden } from '../lib/datum';
 import { taetigkeitText } from '../lib/zusatzauftrag';
 import { funktionsFehlerText } from '../lib/funktionsfehler';
@@ -164,7 +164,7 @@ export function RegieDetail() {
       const objUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = objUrl;
-      a.download = (data.dateiname as string | undefined) ?? t(`Regierapport ${rapport.nummer ?? ''}.pdf`.replace(/\s+\.pdf$/, '.pdf'));
+      a.download = (data.dateiname as string | undefined) ?? `${b().regierapport} ${rapport.nummer ?? ''}.pdf`.replace(/\s+\.pdf$/, '.pdf');
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -585,8 +585,8 @@ export function RegieDetail() {
   // Nur bei abgelaufener Frist: nachfassen statt vergessen (Bestätigen bleibt Sache des Kunden)
   const nachfrageMoeglich = fristAbgelaufen && !!rapport.empfaenger_email;
   const kundenlink = `${window.location.origin}/b/${rapport.link_token}`;
-  // Teilen-Text nach dem Land der Firma (T-54) — landet nicht im DOM, darum über t()
-  const waLink = `https://wa.me/?text=${encodeURIComponent(t(`Guten Tag, der ${rapport.nummer ? `Regierapport ${rapport.nummer}` : 'Regierapport'} für ${rapport.baustelle?.bezeichnung ?? 'die Baustelle'} ist noch offen. Hier können Sie ihn ansehen und gegenzeichnen: ${kundenlink}`))}`;
+  // Teilen-Text nach dem Land der Firma (T-54) — Begriff aus land.ts, der Baustellenname bleibt, wie er ist (E-47)
+  const waLink = `https://wa.me/?text=${encodeURIComponent(`Guten Tag, der ${b().regierapport}${rapport.nummer ? ` ${rapport.nummer}` : ''} für ${rapport.baustelle?.bezeichnung ?? 'die Baustelle'} ist noch offen. Hier können Sie ihn ansehen und gegenzeichnen: ${kundenlink}`)}`;
   // Offen ist eine Rückfrage, solange nach ihr nicht nochmals gesendet wurde — auch wenn der Rapport wieder Entwurf ist
   const rf = [...logs].reverse().find((l) => l.ereignis === 'rueckfrage');
   const letzteSendung = [...logs].reverse().find((l) => l.ereignis === 'gesendet');
@@ -679,7 +679,7 @@ export function RegieDetail() {
   );
   const betreffHinweis = (
     <p className="text-[11px] text-ink3">
-      Fester Betreff «Regie {rapport.baustelle?.bezeichnung} · {rapport.baustelle?.konto_nr}», Frist läuft ab Versand 3 Tage.
+      Fester Betreff «Regie <span translate="no">{rapport.baustelle?.bezeichnung}</span> · {rapport.baustelle?.konto_nr}», Frist läuft ab Versand 3 Tage.
     </p>
   );
   const verwerfenTeil = !rapport.versendet_am && (
@@ -712,7 +712,7 @@ export function RegieDetail() {
     <header className="flex items-start justify-between gap-4">
       <div className="min-w-0">
         <p className="lbl mb-1">Regierapport{rapport.nummer ? ` ${rapport.nummer}` : ''}</p>
-        <h1 className="text-[26px] font-semibold tracking-tight lg:text-[28px]">
+        <h1 translate="no" className="text-[26px] font-semibold tracking-tight lg:text-[28px]">
           {rapport.baustelle?.bezeichnung ?? '—'}
         </h1>
         <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-ink3">
@@ -743,7 +743,7 @@ export function RegieDetail() {
             <p className="text-xs tabular-nums text-ink3">{zeitstempel(rf.zeitpunkt)}</p>
           </div>
           {rf.detail?.kommentar
-            ? <p className="text-[15px] leading-relaxed text-ink">«{rf.detail.kommentar}»</p>
+            ? <p translate="no" className="text-[15px] leading-relaxed text-ink">«{rf.detail.kommentar}»</p>
             : <p className="text-sm text-ink3">Ohne Text.</p>}
           {rapport.status === 'entwurf' ? (
             <p className="border-t border-line pt-2.5 text-xs leading-relaxed text-ink3">
@@ -895,7 +895,7 @@ export function RegieDetail() {
         <>
           {l.ereignis === 'erinnert' && l.detail?.neue_frist && <p className="mt-0.5 text-xs text-ink3">neue Frist bis {lang(ausIso(l.detail.neue_frist))}</p>}
           {l.ereignis === 'rueckfrage' && l.detail?.kommentar && <p className="mt-0.5 text-xs italic text-ink2">«{l.detail.kommentar}»</p>}
-          {l.ereignis === 'bestaetigt' && l.detail?.unterschrieben_von && <p className="mt-0.5 text-xs text-ink2">unterschrieben von {l.detail.unterschrieben_von}</p>}
+          {l.ereignis === 'bestaetigt' && l.detail?.unterschrieben_von && <p className="mt-0.5 text-xs text-ink2">unterschrieben von <span translate="no">{l.detail.unterschrieben_von}</span></p>}
           {l.ereignis === 'bestaetigt' && l.detail?.pdf_fehler && <p className="mt-0.5 text-xs text-amber-deep">Unterschriebenes PDF nicht erstellt — «PDF mit Unterschrift» drücken</p>}
         </>
       ),
@@ -967,11 +967,11 @@ export function RegieDetail() {
             )}
             {m.transkript && (
               <div className="rounded-mittel bg-ground px-3 py-2 text-ink2">
-                <p className="italic">«{m.transkript}»</p>
+                <p translate="no" className="italic">«{m.transkript}»</p>
                 {m.transkript_quelle && (
                   <details className="mt-1 text-xs text-ink3">
                     <summary className="cursor-pointer">{(m.transkript_sprache ?? 'de') === 'de' ? 'So wurde es gesprochen · Text ist bereinigt' : `Original (${{ sq: 'Albanisch', pt: 'Portugiesisch', it: 'Italienisch', fr: 'Französisch', es: 'Spanisch', ar: 'Arabisch', pl: 'Polnisch', en: 'Englisch' }[m.transkript_sprache ?? ''] ?? 'andere Sprache'}) · automatisch übersetzt`}</summary>
-                    <p className="mt-1 italic" dir="auto">{m.transkript_quelle}</p>
+                    <p translate="no" className="mt-1 italic" dir="auto">{m.transkript_quelle}</p>
                   </details>
                 )}
               </div>

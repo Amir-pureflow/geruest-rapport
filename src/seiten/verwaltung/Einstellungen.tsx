@@ -614,7 +614,7 @@ function LieferwagenKarte() {
       ) : (
         <Segment
           label="Betrag pro Tag"
-          optionen={LIEFERWAGEN_VORSCHLAEGE.map((v) => ({ wert: v, text: v === 0 ? 'aus' : `Fr. ${v / 100}` }))}
+          optionen={LIEFERWAGEN_VORSCHLAEGE.map((v) => ({ wert: v, text: v === 0 ? 'aus' : b().waehrung === '€' ? `${v / 100} €` : `Fr. ${v / 100}` }))}
           wert={LIEFERWAGEN_VORSCHLAEGE.includes(rp) ? rp : -1}
           aendern={(v) => void waehlen(v)}
         />

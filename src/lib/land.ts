@@ -80,3 +80,16 @@ export function landAnzeigeAnwenden(): void {
   if (soll && !uebersetzer.aktiv()) uebersetzer.einschalten();
   else if (!soll && uebersetzer.aktiv()) uebersetzer.ausschalten();
 }
+
+/**
+ * Land aus einer Server-Antwort übernehmen (Kundenlink /b/, Function `bestaetigung`): nur wenn `land` wirklich drin
+ * steht ('CH' oder 'DE') — auch bei 410/409 (E-49). Fehlt es (404, Netzfehler, alte Function), bleibt das Land, wie es
+ * ist. Gibt zurück, ob umgestellt wurde.
+ */
+export function landAusAntwort(antwort: unknown): boolean {
+  const l = antwort && typeof antwort === 'object' ? (antwort as { land?: unknown }).land : undefined;
+  if (l !== 'CH' && l !== 'DE') return false;
+  landSetzen(l);
+  landAnzeigeAnwenden();
+  return true;
+}

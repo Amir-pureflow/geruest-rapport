@@ -14,8 +14,9 @@ import { arbeitstagLaden, arbeitstagWaehlen } from './arbeitstag.ts';
 import { begriffe, betragZahl, landDerFirma, landText, type Land } from './land.ts';
 
 export { chf };
-function menge(hundertstel: number): string {
-  return (hundertstel / 100).toFixed(3);
+/** Menge in der Tabelle: CH wie im SORBA-Ausdruck «17.500», DE deutsches Zahlenformat «17,50» (E-48). */
+export function menge(hundertstel: number, land: Land = 'CH'): string {
+  return land === 'DE' ? (hundertstel / 100).toFixed(2).replace('.', ',') : (hundertstel / 100).toFixed(3);
 }
 function datumCh(iso: string | null | undefined): string {
   if (!iso) return '';
@@ -87,7 +88,10 @@ export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
   const land: Land = d.land ?? 'CH';
   // Beträge ohne Währung wie im SORBA-Ausdruck: CH «1'234.50», DE «1.234,50»
   const chf = (rappen: number) => betragZahl(rappen, land);
-  doc.setTitle(landText(`Regierapport ${d.nummer ?? ''}`.trim(), land));
+  const B = begriffe(land);
+  // Nur feste Vorlagentexte gehen durch landText — nie Kundendaten (Namen, Adressen, Beschrieb): E-47
+  const v = (text: string) => landText(text, land);
+  doc.setTitle(`${B.regierapport} ${d.nummer ?? ''}`.trim());
   doc.setAuthor(d.firma.FIRMA_NAME ?? 'Rapporto');
   const A4: [number, number] = [595.28, 841.89];
   // let: Fotos können auf weitere Seiten fliessen — t() und die Linien zeichnen immer auf die aktuelle Seite
@@ -102,8 +106,7 @@ export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
 
   const t = (text: string, x: number, yy: number, o: { f?: PDFFont; g?: number; farbe?: ReturnType<typeof rgb>; rechts?: boolean } = {}) => {
     const f = o.f ?? normal, g = o.g ?? 10;
-    // Deutschland-Fassung (T-54): jeder Text durch die Begriffe des Landes — bei CH unverändert
-    const s = sicher(landText(text, land));
+    const s = sicher(text);
     const xx = o.rechts ? x - f.widthOfTextAtSize(s, g) : x;
     seite.drawText(s, { x: xx, y: yy, size: g, font: f, color: o.farbe ?? tinte });
   };
@@ -144,7 +147,7 @@ export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
   y -= 34;
 
   // ── Titel + Arbeit ─────────────────────────────────────────────────────────
-  t(`Regierapport ${d.nummer ?? ''}`.trim(), L, y, { f: fett, g: 12 });
+  t(`${B.regierapport} ${d.nummer ?? ''}`.trim(), L, y, { f: fett, g: 12 });
   y -= 24;
   t('Arbeit:', L, y, { f: fett, g: 10 }); y -= 13;
   if (d.arbeitsdatum) { t(`Arbeiten ausgeführt am ${datumCh(d.arbeitsdatum)}`, L, y, { g: 10 }); y -= 13; }
@@ -159,11 +162,11 @@ export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
   t('Text', cText, y, { f: fett, g: 10 }); t('Me', cMe, y, { f: fett, g: 10 });
   t('Menge', cMenge, y, { f: fett, g: 10, rechts: true }); t('Preis', cPreis, y, { f: fett, g: 10, rechts: true }); t('Summe', cSumme, y, { f: fett, g: 10, rechts: true });
   y -= 18;
-  t(begriffe(land).tarifTitel, cText, y, { f: fett, g: 10 }); y -= 18;
+  t(B.tarifTitel, cText, y, { f: fett, g: 10 }); y -= 18;
   const { personal, rest } = gruppieren(d.positionen);
   const zeile = (z: Klassenzeile) => {
     t(z.text, cText, y, { g: 10 }); t(z.me, cMe, y, { g: 10 });
-    t(menge(z.menge), cMenge, y, { g: 10, rechts: true }); t(chf(z.ansatz), cPreis, y, { g: 10, rechts: true }); t(chf(z.summe), cSumme, y, { g: 10, rechts: true });
+    t(menge(z.menge, land), cMenge, y, { g: 10, rechts: true }); t(chf(z.ansatz), cPreis, y, { g: 10, rechts: true }); t(chf(z.summe), cSumme, y, { g: 10, rechts: true });
     y -= 13;
   };
   if (personal.length) { t('Stundensätze', cText, y, { f: fett, g: 10 }); y -= 14; personal.forEach(zeile); y -= 6; }
@@ -188,7 +191,7 @@ export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
     if (y - 110 < 56) {
       seite = doc.addPage(A4);
       y = 790;
-      t(`Regierapport ${d.nummer ?? ''} · ${d.baustelle?.bezeichnung ?? ''}`.trim(), L, y, { g: 9, farbe: grau });
+      t(`${B.regierapport} ${d.nummer ?? ''} · ${d.baustelle?.bezeichnung ?? ''}`.trim(), L, y, { g: 9, farbe: grau });
       y -= 30;
     }
     t('Bestätigt durch', L, y, { f: fett, g: 10 });
@@ -206,7 +209,7 @@ export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
     t(`Digital unterschrieben${zeit ? ` am ${zeit} Uhr` : ''} über den Bestätigungslink`, L, y, { g: 9, farbe: grau }); y -= 14;
   } else {
     t('Unterschrift Auftraggeber: ' + '.'.repeat(70), L, y, { g: 10 }); y -= 22;
-    t(`Wir bitten Sie, den Regierapport innert ${d.frist_tage} ${d.frist_tage === 1 ? 'Tag' : 'Tagen'} unterschrieben zu retournieren.`, L, y, { g: 10 }); y -= 14;
+    t(v(`Wir bitten Sie, den Regierapport innert ${d.frist_tage} ${d.frist_tage === 1 ? 'Tag' : 'Tagen'} unterschrieben zu retournieren.`), L, y, { g: 10 }); y -= 14;
     // Wortlaut wie in der Mail (Prüfung T-6, 03.12.2026): «bestätigen, ohne Anmeldung» + Link ist das Muster von
     // Phishing-Mails — Spamfilter lesen auch den Text im PDF-Anhang (CLAUDE.md «Regie-Mails: Postfach statt Spam»).
     if (d.link) { t(`Online ansehen und gegenzeichnen: ${d.link}`, L, y, { g: 9, farbe: grau }); y -= 14; }
@@ -243,7 +246,7 @@ export async function pdfBauen(d: RapportDaten): Promise<Uint8Array> {
     const fotoSeite = () => {
       seite = doc.addPage(A4);
       y = OBEN;
-      t(`Regierapport ${d.nummer ?? ''} · ${d.baustelle?.bezeichnung ?? ''} · Fotos`.trim(), L, y, { g: 9, farbe: grau });
+      t(`${B.regierapport} ${d.nummer ?? ''} · ${d.baustelle?.bezeichnung ?? ''} · Fotos`.trim(), L, y, { g: 9, farbe: grau });
       y -= 22;
     };
     if (y - 18 - reiheH(reihen[0]) < UNTEN) {

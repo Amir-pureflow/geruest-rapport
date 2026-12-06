@@ -156,51 +156,65 @@ export function zahlKnapp(rappen: number, land: Land): string {
 }
 
 // ── Texte umschreiben ─────────────────────────────────────────────────────────────────────────────────────────────
-// Für DE werden sichtbare Texte Wort für Wort umgeschrieben: zuerst die langen Formen, dann die kurzen. Vor jedem
-// Begriff steht «Anfang oder kein Buchstabe» als eigene Gruppe statt eines Lookbehind (ältere iPads kennen den nicht).
+// Für DE werden feste Oberflächentexte umgeschrieben — NIE Daten (Kunden-, Baustellen-, Personennamen, Beschriebe,
+// Chat): Skeptiker E-47, «Bauhof Franken GmbH» und «Regiebau AG» müssen bleiben, wie sie sind. Darum:
+//  - nur ganze Wörter und eine feste Liste bekannter Zusammensetzungen («Regieverdacht», «Regie-Modus»), kein
+//    Teilwort-Ersatz («Regiebau» bleibt);
+//  - «Fr.» nur vor einem richtigen Betrag (mit Tausender-Hochkomma oder Rappen: «Fr. 1'234», «Fr. 12.50»), nie vor einer
+//    Uhrzeit oder einem Datum («Fr. 7 Uhr», «Fr. 4.12.2026» = Freitag);
+//  - «Franken»/«Rappen» nur in bekannten Wendungen der Oberfläche («in Franken», «auf 5 Rappen»), nie allein;
+//  - PDF und Mail schicken nur ihre Vorlagentexte hier durch, nie Kundendaten; im Browser lässt der Übersetzer alles in
+//    `[translate="no"]`, `[data-daten]` und `[data-bleibt-deutsch]` stehen (uebersetzer.ts).
+// Vor jedem Begriff steht «Anfang oder kein Buchstabe» als eigene Gruppe statt eines Lookbehind (ältere iPads).
 
 type Ersatz = string | ((...m: string[]) => string);
-const VOR = '(^|[^A-Za-zÄÖÜäöüß])';
-const wort = (w: string, flags = 'g') => new RegExp(VOR + w + '(?![A-Za-zÄÖÜäöüß])', flags);
-const anfang = (w: string, flags = 'g') => new RegExp(VOR + w, flags);
+const BUCHSTABE = 'A-Za-zÄÖÜäöüß';
+const VOR = `(^|[^${BUCHSTABE}])`;
+const NACH = `(?![${BUCHSTABE}])`;
+const wort = (w: string, flags = 'g') => new RegExp(VOR + w + NACH, flags);
 
-/** Fr. 1'234.50 · -Fr. 5.00 · Fr. 100 · Fr. 108.– → deutsches Zahlenformat mit €. */
-function frankenZuEuro(_m: string, minus: string, ganz: string, rp: string | undefined): string {
+/** Fr. 1'234.50 · -Fr. 5.00 · Fr. 1'200 · Fr. 108.– → deutsches Zahlenformat mit €. */
+function frankenZuEuro(m: string, vor: string, minus: string, ganz: string, rp: string | undefined, strich: string | undefined): string {
+  // Ohne Hochkomma, Rappen oder «.–» ist es kein Betrag aus der App («Fr. 7 Uhr» = Freitag) — bleibt
+  if (!ganz.includes("'") && !rp && !strich) return m;
   const g = Number(ganz.replace(/'/g, ''));
   const z = tausender(g, '.');
-  return `${minus}${rp ? `${z},${rp}` : z} €`;
+  return `${vor}${minus}${rp ? `${z},${rp}` : z} €`;
 }
 
+/** Bekannte Zusammensetzungen mit «Regie» in der Oberfläche (zusammengeschrieben) — alles andere bleibt. */
+const REGIE_ZUSAMMEN = 'verdachtsfälle|verdachtsfall|verdacht|fälle|fall|tarife|tarif|beträge|betrag|stunden|zuschlag|zahlen|ansätze|ansatz';
+/** … und mit Bindestrich («Regie-Modus»). */
+const REGIE_BINDESTRICH = 'Modus|Meldungen|Meldung|Liste|Firma|Fragen|Frage|Auswertung|Tabellen|Tabelle|Teile|Teil|Zahlen|Karten|Karte|Seiten|Seite|Kasten|Ablauf|Schritt|Arbeiten|Betrag|Tarif|Tarife';
+
 /**
- * Die Ersetzungen für DE, in dieser Reihenfolge. Jede Zeile: Muster, Ersatz, Beispiel (für die Liste in CLAUDE.md und
- * die Tests). Nur ganze Wörter bzw. Wortanfänge — «Regie-Modus» → «Stundenlohn-Modus», «Regieverdacht» →
- * «Stundenlohnverdacht».
+ * Die Ersetzungen für DE, in dieser Reihenfolge (lange Formen zuerst). Jede Zeile: Muster und Ersatz.
  */
 export const ERSETZUNGEN_DE: readonly [RegExp, Ersatz][] = [
   // Regierapport in allen Formen (Mehrzahl gleich wie Einzahl: der/die Stundenlohnzettel)
-  [anfang('Regierapporten'), '$1Stundenlohnzetteln'],
-  [anfang('Regierapports'), '$1Stundenlohnzettels'],
-  [anfang('Regierapporte'), '$1Stundenlohnzettel'],
-  [anfang('Regierapport'), '$1Stundenlohnzettel'],
+  [wort('Regierapporten'), '$1Stundenlohnzetteln'],
+  [wort('Regierapports'), '$1Stundenlohnzettels'],
+  [wort('Regierapporte'), '$1Stundenlohnzettel'],
+  [wort('Regierapport'), '$1Stundenlohnzettel'],
   // Regiearbeit
-  [anfang('Regiearbeiten'), '$1Stundenlohnarbeiten'],
-  [anfang('Regiearbeit'), '$1Stundenlohnarbeit'],
+  [wort('Regiearbeiten'), '$1Stundenlohnarbeiten'],
+  [wort('Regiearbeit'), '$1Stundenlohnarbeit'],
   // Feste Wendungen mit «Regie» allein, die mit der Mehrzahl sonst schief klingen
   [/War das Regie\?/g, 'Waren das Stundenlohnarbeiten?'],
   [/war das Regie\?/g, 'waren das Stundenlohnarbeiten?'],
   [wort('Regie ist'), '$1Stundenlohnarbeiten sind'],
   [wort('Regie war'), '$1Stundenlohnarbeiten waren'],
-  // Zusammensetzungen: Regie-Modus, Regiebetrag, SGUV-Regietarife
-  [anfang('Regie-'), '$1Stundenlohn-'],
-  // … aber nie «Regierung», «regieren» (Regierapport ist oben schon ersetzt)
-  [new RegExp(VOR + 'Regie(?!r)([a-zäöü])', 'g'), '$1Stundenlohn$2'],
+  // Bekannte Zusammensetzungen: Regie-Modus, Regieverdacht, SGUV-Regietarife — «Regiebau», «Regierung» bleiben
+  [new RegExp(`${VOR}Regie-(${REGIE_BINDESTRICH})${NACH}`, 'g'), '$1Stundenlohn-$2'],
+  [new RegExp(`${VOR}Regie(${REGIE_ZUSAMMEN})${NACH}`, 'g'), '$1Stundenlohn$2'],
+  [new RegExp(`(-)Regie(${REGIE_ZUSAMMEN})${NACH}`, 'g'), '$1Stundenlohn$2'],
   // Regie allein
   [wort('Regie'), '$1Stundenlohnarbeiten'],
-  // Geld
-  [/(-?)Fr\.\s?(\d{1,3}(?:'\d{3})+|\d+)(?:\.(\d{2}))?(?:\.[–-])?/g, frankenZuEuro],
+  // Geld: «Fr.» nur vor einem Betrag mit Hochkomma oder Rappen; danach darf keine weitere Zahl folgen (Datum)
+  [/(^|[^A-Za-zÄÖÜäöüß])(-?)Fr\.\s?(\d{1,3}(?:'\d{3})+|\d+)(?:\.(\d{2})|(\.[–-]))?(?![\d'])(?!\.\d)/g, frankenZuEuro],
   [wort('CHF'), '$1EUR'],
-  [wort('Franken'), '$1Euro'],
-  [wort('Rappen'), '$1Cent'],
+  [wort('in Franken'), '$1in Euro'],
+  [wort('auf 5 Rappen'), '$1auf den Cent'],
   [wort('MWST'), '$1MwSt.'],
   // Schweizer Wörter
   [wort('Znüni-Pause'), '$1Frühstückspause'],
@@ -214,7 +228,7 @@ export const ERSETZUNGEN_DE: readonly [RegExp, Ersatz][] = [
   [wort('retournieren'), '$1zurücksenden'],
 ];
 // Bewusst NICHT umgeschrieben: Wörter, die auch in Namen von Baustellen, Kunden oder Orten stehen können («Spital
-// Tiefenau», «Velo Müller») — die Ersetzungen laufen auch über Text, in dem solche Namen stehen (Mail, PDF, Listen).
+// Tiefenau», «Velo Müller», «Bauhof Franken GmbH»).
 
 /** Text für dieses Land: CH unverändert, DE mit den Ersetzungen oben. */
 export function landText(text: string, land: Land): string {
@@ -225,6 +239,20 @@ export function landText(text: string, land: Land): string {
     s = s.replace(muster, ersatz as never);
   }
   return s;
+}
+
+/**
+ * Vorlage mit Daten (Mail): Kundendaten werden mit `d()` als Platzhalter eingesetzt, `fertig()` schreibt nur den
+ * Vorlagentext für das Land um und setzt die Daten danach unverändert wieder ein (E-47: «Bauhof Franken GmbH» bleibt).
+ * Für HTML die Daten schon escapt übergeben: `d(h(name))`. Bei CH kommt genau der Text heraus, der ohne Platzhalter
+ * entstanden wäre.
+ */
+export function landVorlage(land: Land): { d: (x: unknown) => string; fertig: (s: string) => string } {
+  const daten: string[] = [];
+  return {
+    d: (x) => { daten.push(String(x ?? '')); return `\uE000${daten.length - 1}\uE001`; },
+    fertig: (s) => landText(s, land).replace(/\uE000(\d+)\uE001/g, (_m, i: string) => daten[Number(i)] ?? ''),
+  };
 }
 
 /** Hat der Text etwas, das bei DE umgeschrieben würde? (Für die Oberfläche: nur dann einen Textknoten anfassen.) */

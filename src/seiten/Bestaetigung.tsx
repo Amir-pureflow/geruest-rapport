@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { Marke, Wortmarke } from '../ui/Shell';
 import { supabaseUrl } from '../lib/supabase';
 import { formatChf } from '../lib/tarif';
-import { landAnzeigeAnwenden, landSetzen } from '../lib/land';
+import { landAusAntwort } from '../lib/land';
 import { ausIso, lang } from '../lib/datum';
 import { kundenAntwort } from '../lib/kundenlink';
 import { Unterschrift } from '../ui/Unterschrift';
@@ -70,9 +70,9 @@ export function Bestaetigung() {
     void fetch(`${basis}?token=${encodeURIComponent(token)}`)
       .then(async (r) => {
         const j = (await r.json()) as Daten & { fehler?: string };
-        // Begriffe und Beträge nach dem Land der Firma des Rapports — nicht nach dem Gerät (T-54)
-        landSetzen(j.land);
-        landAnzeigeAnwenden();
+        // Begriffe und Beträge nach dem Land der Firma des Rapports — nicht nach dem Gerät (T-54). Auch bei 410/409
+        // steht es in der Antwort (E-49); fehlt es (404, Netz), bleibt das Land, wie es ist — nie blind auf CH
+        landAusAntwort(j);
         if (!r.ok) {
           setZustand('fehler');
           setMeldung(j.fehler ?? 'Dieser Link ist ungültig.');
@@ -112,6 +112,7 @@ export function Bestaetigung() {
       }),
     }).catch(() => null);
     const body: unknown = r ? await r.json().catch(() => null) : null;
+    landAusAntwort(body);
     setSendet(false);
     // Abgelaufen (410), zurück auf Entwurf (409) oder ungültig (404): nochmals senden hilft nicht — den Grund der Function
     // zeigen und die Knöpfe wegnehmen (T-4). Rückfrage zu einem inzwischen bestätigten Rapport: die Function antwortet
@@ -154,7 +155,7 @@ export function Bestaetigung() {
             <header>
               <p className="lbl mb-1">Regierapport</p>
               {/* text-balance (21.10.2026): sonst stand die Hausnummer allein auf der zweiten Zeile («…Lorrainestrasse» / «18») */}
-              <h1 className="font-display text-2xl font-semibold text-balance">{daten.bezeichnung ?? '—'}</h1>
+              <h1 translate="no" className="font-display text-2xl font-semibold text-balance">{daten.bezeichnung ?? '—'}</h1>
               <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink3">
                 {daten.konto_nr && <span className="knr">{daten.konto_nr}</span>}
                 {daten.betrag_rappen != null && (
@@ -170,7 +171,7 @@ export function Bestaetigung() {
             {daten.beschrieb && (
               <section className="card">
                 <p className="lbl">Was gemacht wurde</p>
-                <p className="whitespace-pre-line text-sm text-ink2">{daten.beschrieb}</p>
+                <p translate="no" className="whitespace-pre-line text-sm text-ink2">{daten.beschrieb}</p>
               </section>
             )}
 

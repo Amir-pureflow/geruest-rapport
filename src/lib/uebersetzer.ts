@@ -5,7 +5,7 @@
  * darf beim Sprachwechsel nicht verloren gehen).
  *
  * Nie übersetzt: Eingaben (input, textarea), aria-label (Tests und Vorlesen suchen Knöpfe daran) und alles in einem
- * Element mit `data-bleibt-deutsch` — Baustelle, Adresse, Treffpunkt, Hinweis des Büros (Erin 19.11.2026: «die Adresse
+ * Element mit `data-bleibt-deutsch`, `data-daten` oder `translate="no"` — Baustelle, Adresse, Treffpunkt, Hinweis des Büros (Erin 19.11.2026: «die Adresse
  * bleibt einfach so, und der Treffpunkt auch»).
  */
 
@@ -29,6 +29,9 @@ export function textUebersetzen(text: string, wb: Woerterbuch): string | null {
 }
 
 const NICHT = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CODE', 'PRE']);
+/** Daten statt Oberfläche — bleiben in jeder Sprache und jedem Land, wie sie sind (T-54/E-47: Kunden-, Baustellen-,
+ *  Personennamen, Beschriebe, Kommentare). `translate="no"` ist zugleich der Standard-Hinweis für Browser-Übersetzer. */
+export const DATEN_SELEKTOR = '[data-bleibt-deutsch],[data-daten],[translate="no"]';
 const ATTRIBUTE = ['placeholder', 'title'] as const;
 
 export function uebersetzerBauen(wb: Woerterbuch, sprache: string) {
@@ -44,7 +47,7 @@ export function uebersetzerBauen(wb: Woerterbuch, sprache: string) {
 
   function textKnoten(n: Text) {
     const p = n.parentElement;
-    if (!p || NICHT.has(p.tagName) || p.closest('[data-bleibt-deutsch]')) return;
+    if (!p || NICHT.has(p.tagName) || p.closest(DATEN_SELEKTOR)) return;
     const jetzt = n.nodeValue ?? '';
     // Unsere eigene Änderung kommt als Mutation zurück — nicht nochmals anfassen
     if (zuletzt.get(n) === jetzt) return;
@@ -57,7 +60,7 @@ export function uebersetzerBauen(wb: Woerterbuch, sprache: string) {
   }
 
   function element(el: Element) {
-    if (el.closest('[data-bleibt-deutsch]')) return;
+    if (el.closest(DATEN_SELEKTOR)) return;
     for (const a of ATTRIBUTE) {
       const v = el.getAttribute(a);
       if (!v) continue;

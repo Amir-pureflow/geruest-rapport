@@ -326,7 +326,7 @@ export function RegieListe() {
                 return (
                   <Link key={rf.regierapport_id} to={`/regie/${z.id}`} className="block rounded-[12px] bg-surface px-3.5 py-2.5 transition-colors hover:bg-ground">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                      <span className="text-sm font-semibold">{z.baustelle?.bezeichnung ?? 'Baustelle'} <span className="font-mono text-xs font-normal text-ink3">{z.nummer ?? ''}</span></span>
+                      <span className="text-sm font-semibold"><span translate="no">{z.baustelle?.bezeichnung ?? 'Baustelle'}</span> <span className="font-mono text-xs font-normal text-ink3">{z.nummer ?? ''}</span></span>
                       <span className="text-xs text-ink3">{kurz(rf.zeitpunkt)} · {z.status === 'entwurf' ? 'zurück auf Entwurf — nochmals senden' : 'wartet auf deine Antwort'}</span>
                     </div>
                     {rf.kommentar && <p className="mt-1 text-sm italic text-ink2">«{rf.kommentar}»</p>}
@@ -360,7 +360,7 @@ export function RegieListe() {
                         return (
                           <Link key={z.id} to={`/regie/${z.id}`} className={'block px-4 py-2.5 transition-colors hover:bg-ground ' + (v.warn === 'rot' ? 'bg-accent-soft/60 hover:bg-accent-soft' : v.warn === 'gelb' ? 'bg-amber-soft/50 hover:bg-amber-soft' : '')}>
                             <div className="flex items-start justify-between gap-3">
-                              <p className="min-w-0 truncate text-[14px] font-semibold leading-tight">{z.baustelle?.bezeichnung ?? 'Baustelle'}</p>
+                              <p translate="no" className="min-w-0 truncate text-[14px] font-semibold leading-tight">{z.baustelle?.bezeichnung ?? 'Baustelle'}</p>
                               <span className="shrink-0 font-mono text-[14px] font-semibold tabular-nums">{z.betrag_rappen != null ? formatChf(z.betrag_rappen) : '—'}</span>
                             </div>
                             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-ink3">
@@ -471,12 +471,12 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
                   {/* Ab 1280 px eine Zeile, der Kommentar behält mindestens 220 px; darunter steht er in einer eigenen Zeile
                       (bis zwei Zeilen) — vorher verschwand er bei 1024 ganz (Skeptiker E-35) */}
                   <span className="flex min-w-0 items-baseline gap-3">
-                    <span className="min-w-0 truncate text-sm font-semibold">{z.baustelle?.bezeichnung ?? 'Baustelle'}</span>
+                    <span translate="no" className="min-w-0 truncate text-sm font-semibold">{z.baustelle?.bezeichnung ?? 'Baustelle'}</span>
                     {z.nummer && <span className="shrink-0 font-mono text-xs text-ink3">{z.nummer}</span>}
-                    {xl && r.kommentar && <span className="min-w-[220px] flex-1 truncate text-sm italic text-ink2" title={r.kommentar}>«{r.kommentar}»</span>}
+                    {xl && r.kommentar && <span translate="no" className="min-w-[220px] flex-1 truncate text-sm italic text-ink2" title={r.kommentar}>«{r.kommentar}»</span>}
                     <span className={'shrink-0 text-xs text-ink3' + (xl && r.kommentar ? '' : ' ml-auto')}>{kurz(r.zeitpunkt)} · {z.status === 'entwurf' ? 'zurück auf Entwurf — nochmals senden' : 'wartet auf deine Antwort'} ›</span>
                   </span>
-                  {!xl && r.kommentar && <span className="mt-0.5 line-clamp-2 text-sm italic text-ink2" title={r.kommentar}>«{r.kommentar}»</span>}
+                  {!xl && r.kommentar && <span translate="no" className="mt-0.5 line-clamp-2 text-sm italic text-ink2" title={r.kommentar}>«{r.kommentar}»</span>}
                 </Link>
               );
             })}
@@ -532,7 +532,7 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
                         <td className={TD + (v.warn === 'rot' && !mitNummer ? RAND_ROT : '')}>
                           {/* Konto-Nr. (und unter 1400 px die Nummer, unter 1280 px der Kunde) unter dem Namen — so bleibt der
                               Platz für die Bezeichnung (E-34) */}
-                          <Link to={`/regie/${z.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-semibold text-ink" title={z.baustelle?.bezeichnung ?? undefined}>
+                          <Link to={`/regie/${z.id}`} onClick={(e) => e.stopPropagation()} translate="no" className="block truncate font-semibold text-ink" title={z.baustelle?.bezeichnung ?? undefined}>
                             {z.baustelle?.bezeichnung ?? 'Baustelle'}
                           </Link>
                           <span className="mt-0.5 block truncate text-[12.5px] text-ink3">

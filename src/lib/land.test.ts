@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   BEGRIFFE, ERSETZUNGEN_DE, aktuellesLand, begriffe, betragZahl, bruttoRappen, geld, geldKnapp, landAus, landDerFirma,
-  landSetzen, landText, landUebersetzen, mwstRappen, mwstSatzText, rundTotal, t, zahlKnapp,
+  landAusAntwort, landSetzen, landText, landUebersetzen, landVorlage, mwstRappen, mwstSatzText, rundTotal, t, zahlKnapp,
 } from './land';
 import { formatChf, rechneRegie, rund5, rundTotal as rundTotalTarif, totalAnzeige } from './tarif';
 
@@ -125,10 +125,13 @@ describe('Texte', () => {
     ['über Fr. 3\'699.20.', 'über 3.699,20 €.'],
     ['Fr. 955.93', '955,93 €'],
     ['-Fr. 5.00', '-5,00 €'],
-    ['Fr. 100', '100 €'],
+    ["Fr. 1'200", '1.200 €'],
     ['Fr. 108.–', '108 €'],
     ['Entwurf CHF', 'Entwurf EUR'],
-    ['Rundung auf 5 Rappen', 'Rundung auf 5 Cent'],
+    ['Rundung auf 5 Rappen', 'Rundung auf den Cent'],
+    ['Betrag Monteur in Franken', 'Betrag Monteur in Euro'],
+    ['Regieverdachtsfälle', 'Stundenlohnverdachtsfälle'],
+    ['Regie-Meldung', 'Stundenlohn-Meldung'],
     ['Znüni', 'Frühstückspause'],
     ['Natel', 'Handy'],
     ['in der Offerte / Pauschale drin', 'im Angebot / Pauschale drin'],
@@ -150,6 +153,30 @@ describe('Texte', () => {
     for (const s of ['Regierung', 'Kantonsregierung', 'Frisch', 'Fr', 'Fr.', 'Konto-Nr.', 'Rapport', 'Monatsrapport', 'Spital Tiefenau', 'Velo Müller', 'Gerüst GmbH', 'Zusatzauftrag']) {
       expect(landText(s, 'DE')).toBe(s);
     }
+  });
+
+  // Skeptiker E-47: Daten dürfen sich nie ändern — weder im PDF/Mail noch im Browser
+  const DATEN = ['Bauhof Franken GmbH', 'Regiebau AG', 'Treffpunkt Fr. 7 Uhr', 'Fr. 4.12.2026', 'Termin Fr. 4.12.2026 um 7 Uhr', 'Regiebau-Müller', 'Fr. 7', 'Rappen & Co', 'Unterfranken'];
+  it.each(DATEN)('DE: Daten «%s» bleiben unverändert', (s) => {
+    expect(landText(s, 'DE')).toBe(s);
+    expect(landUebersetzen(s)).toBeNull();
+  });
+
+  it('echte Oberflächentexte werden weiter ersetzt (E-47)', () => {
+    expect(landText('Regierapporte', 'DE')).toBe('Stundenlohnzettel');
+    expect(landText('Neuer Regierapport', 'DE')).toBe('Neuer Stundenlohnzettel');
+    expect(landText('Regie-Modus ist aus', 'DE')).toBe('Stundenlohn-Modus ist aus');
+    expect(landText("Offen: Fr. 2'799.43", 'DE')).toBe('Offen: 2.799,43 €');
+    expect(landText('über Fr. 476.00.', 'DE')).toBe('über 476,00 €.');
+    expect(landText('Rundung auf 5 Rappen', 'DE')).toBe('Rundung auf den Cent');
+  });
+
+  it('Vorlage mit Daten (Mail): nur der Vorlagentext wird umgeschrieben', () => {
+    const v = landVorlage('DE');
+    const s = `Regie ${v.d('Bauhof Franken GmbH')} · ${v.d('Regiebau AG')}: der Regierapport über Fr. 1'234.50 — ${v.d('Treffpunkt Fr. 7 Uhr, Fr. 4.12.2026')}`;
+    expect(v.fertig(s)).toBe('Stundenlohnarbeiten Bauhof Franken GmbH · Regiebau AG: der Stundenlohnzettel über 1.234,50 € — Treffpunkt Fr. 7 Uhr, Fr. 4.12.2026');
+    const c = landVorlage('CH');
+    expect(c.fertig(`Regie ${c.d('Bauhof Franken GmbH')} über Fr. 5.00`)).toBe('Regie Bauhof Franken GmbH über Fr. 5.00');
   });
 
   it('t() folgt dem aktuellen Land', () => {
@@ -184,5 +211,22 @@ describe('landDerFirma (Edge Functions)', () => {
     expect(await landDerFirma(leser({ data: null, error: { code: '42703' } }), 'f')).toBe('CH');
     expect(await landDerFirma(leser(new Error('kein Netz')), 'f')).toBe('CH');
     expect(await landDerFirma(leser({ data: { land: 'DE' }, error: null }), null)).toBe('CH');
+  });
+});
+
+describe('landAusAntwort (Kundenlink, E-49)', () => {
+  it('übernimmt das Land auch aus Fehlerantworten (410/409)', () => {
+    landSetzen('CH');
+    expect(landAusAntwort({ fehler: 'Dieser Link ist abgelaufen.', land: 'DE' })).toBe(true);
+    expect(aktuellesLand()).toBe('DE');
+  });
+  it('ohne Land (404, Netzfehler) bleibt das Land, wie es ist — nie blind auf CH', () => {
+    landSetzen('DE');
+    expect(landAusAntwort({ fehler: 'Dieser Link ist ungültig.' })).toBe(false);
+    expect(landAusAntwort(null)).toBe(false);
+    expect(landAusAntwort({ land: 'AT' })).toBe(false);
+    expect(aktuellesLand()).toBe('DE');
+    expect(landAusAntwort({ status: 'versendet', land: 'CH' })).toBe(true);
+    expect(aktuellesLand()).toBe('CH');
   });
 });

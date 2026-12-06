@@ -213,8 +213,8 @@ export function Auswertung() {
                       <div key={z.konto_nr} className="grid gap-x-4 gap-y-1.5 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] sm:items-center lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto]">
                         <div className="min-w-0">
                           {/* Am PC unter 1280 px (hier steht die Liste statt der Tabelle) bricht der Name um statt gekürzt zu werden (E-37) */}
-                          <p className="truncate text-sm font-medium lg:whitespace-normal"><span className="knr">{z.konto_nr}</span> <span className="ml-1">{z.bezeichnung}</span></p>
-                          <p className="truncate text-xs text-ink3">{z.kunde} · {z.anzahl} {z.anzahl === 1 ? 'Rapport' : 'Rapporte'}</p>
+                          <p className="truncate text-sm font-medium lg:whitespace-normal"><span className="knr">{z.konto_nr}</span> <span translate="no" className="ml-1">{z.bezeichnung}</span></p>
+                          <p className="truncate text-xs text-ink3"><span translate="no">{z.kunde}</span> · {z.anzahl} {z.anzahl === 1 ? 'Rapport' : 'Rapporte'}</p>
                         </div>
                         <div className="min-w-0">
                           {/* Ein Balken je Baustelle: wie viel davon schon bestätigt, beim Kunden oder noch Entwurf ist */}
@@ -245,7 +245,7 @@ export function Auswertung() {
                   <div className="divide-y divide-line">
                     {proKunde.map((k) => (
                       <div key={k.kunde} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
-                        <span className="min-w-0 truncate">{k.kunde} <span className="text-xs text-ink3">· {k.anzahl} {k.anzahl === 1 ? 'Rapport' : 'Rapporte'}</span></span>
+                        <span className="min-w-0 truncate"><span translate="no">{k.kunde}</span> <span className="text-xs text-ink3">· {k.anzahl} {k.anzahl === 1 ? 'Rapport' : 'Rapporte'}</span></span>
                         <span className="shrink-0 font-mono tabular-nums">{formatChf(k.total)}{k.bestaetigt > 0 && <span className="ml-2 text-xs text-good-deep">{Math.round((k.bestaetigt / k.total) * 100)} % bestätigt</span>}</span>
                       </div>
                     ))}
@@ -319,15 +319,15 @@ function BaustellenTabelle({ zeilen, breit }: { zeilen: ProBaustelle[]; breit: b
             <tr key={z.konto_nr} className="border-b border-[#f1efea] last:border-0">
               <td className={TD}>
                 {/* Konto-Nr. unter dem Namen: so bleibt der ganze Platz für die Bezeichnung (E-34) */}
-                <span className="block truncate font-semibold" title={z.bezeichnung}>{z.bezeichnung}</span>
+                <span translate="no" className="block truncate font-semibold" title={z.bezeichnung}>{z.bezeichnung}</span>
                 <span className="mt-0.5 flex min-w-0 items-center gap-3 text-[12.5px] text-ink3">
-                  <span className="min-w-0 truncate"><span className="knr">{z.konto_nr}</span>{breit ? '' : ` · ${z.kunde}`}</span>
+                  <span className="min-w-0 truncate"><span className="knr">{z.konto_nr}</span>{breit ? '' : <> · <span translate="no">{z.kunde}</span></>}</span>
                   {breit && (
                     <Balken teile={teile} total={t} />
                   )}
                 </span>
               </td>
-              {breit && <td className={TD + ' truncate text-ink2'} title={z.kunde}>{z.kunde}</td>}
+              {breit && <td translate="no" className={TD + ' truncate text-ink2'} title={z.kunde}>{z.kunde}</td>}
               <td className={TD + ' text-right font-mono tabular-nums text-ink2'}>{z.anzahl}</td>
               <td className={GELD}>{geld(z.entwurf, 'text-amber-deep')}</td>
               <td className={GELD}>{geld(z.kunde_r, 'text-steel')}</td>
