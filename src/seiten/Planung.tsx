@@ -599,7 +599,7 @@ export function Planung() {
             <p className="mt-1 text-sm text-ink3">Welches Team wann auf welcher Baustelle ist — und wer an welchem Tag in welchem Team arbeitet.</p>
           </div>
           <span className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setTeamNeu(true)} className="btn-ghost py-2.5">
+            <button type="button" onClick={() => setTeamNeu(true)} className="btn-ghost !rounded-full px-4 py-2.5">
               <Plus size={15} strokeWidth={2.4} aria-hidden="true" /> Team
             </button>
             <button
