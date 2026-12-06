@@ -1,4 +1,6 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Segment } from '../../ui/Segment';
+import { Meldung } from '../../ui/Meldung';
 import { Link } from 'react-router-dom';
 import { MapPin, MessagesSquare, Navigation, Plus } from 'lucide-react';
 import { funktion } from '../../lib/einstellungen';
@@ -62,7 +64,7 @@ function AdresseFeld({ b, speichern, naehe, sofortSuchen = false }: {
   return (
     <div className="space-y-2">
       <span className="lbl">Adresse</span>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-line bg-white px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-mittel border border-line bg-white px-3 py-2.5">
         <span className="flex min-w-0 items-start gap-2">
           <MapPin size={16} className={'mt-0.5 shrink-0 ' + (geprueft ? 'text-good' : 'text-ink3')} aria-hidden="true" />
           <span className="min-w-0">
@@ -80,7 +82,7 @@ function AdresseFeld({ b, speichern, naehe, sofortSuchen = false }: {
         </span>
         <span className="flex shrink-0 flex-wrap items-center gap-2">
           {(b.strasse || b.bezeichnung) && (
-            <a href={navigationsLink(b, apple)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-steel hover:underline">
+            <a href={navigationsLink(b, apple)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs link">
               <Navigation size={13} aria-hidden="true" /> Navigieren testen
             </a>
           )}
@@ -94,7 +96,7 @@ function AdresseFeld({ b, speichern, naehe, sofortSuchen = false }: {
           fuss={(b.strasse || geprueft) && <button type="button" onClick={() => void entfernen()} className="font-semibold text-ink3 hover:text-accent-deep">Adresse entfernen</button>} />
       )}
       {meldung && <p className={'text-xs ' + (meldung.ok ? 'text-good-deep' : 'font-semibold text-accent-deep')}>{meldung.text}</p>}
-      <Suspense fallback={<div className="h-64 rounded-[12px] border border-line bg-white sm:h-72" />}>
+      <Suspense fallback={<div className="h-64 rounded-mittel border border-line bg-white sm:h-72" />}>
         <OrtWahl lat={b.lat ?? null} lon={b.lon ?? null} naehe={naehe} vonHand={b.lage_quelle === 'von_hand'}
           onSpeichern={(o) => speichern({ lat: o.lat, lon: o.lon, lage_quelle: 'von_hand', lage_geprueft_am: new Date().toISOString() })} />
       </Suspense>
@@ -269,7 +271,7 @@ export function Baustellen() {
         </div>
         {/* Baustellen-Chat und Unterlagen (T-19, nur mit funk_chat) */}
         {funktion('chat') && (
-          <Link to={`/chat/${b.id}?tab=unterlagen`} className="flex items-center gap-2 rounded-[10px] bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-ground">
+          <Link to={`/chat/${b.id}?tab=unterlagen`} className="flex items-center gap-2 rounded-mittel bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-ground">
             <MessagesSquare size={16} className="text-ink3" aria-hidden="true" /> Chat und Unterlagen <span className="ml-auto text-ink3" aria-hidden="true">›</span>
           </Link>
         )}
@@ -314,16 +316,16 @@ export function Baustellen() {
   return (
     <div className="space-y-3">
       {ladeFehler && <p className="card text-sm font-semibold text-accent-deep">{ladeFehler}</p>}
-      {hinweis && <p className="rounded-[12px] border border-good/30 bg-good-soft px-4 py-2 text-sm font-medium text-good-deep" role="status">{hinweis}</p>}
+      <Meldung text={hinweis} weg={() => setHinweis('')} />
       <p className="text-sm text-ink2"><b className="text-ink">{liste.length}</b> Konten · {zaehl('aktiv')} aktiv · {zaehl('fertig_gemeldet')} fertig gemeldet · {zaehl('abgeschlossen')} abgeschlossen</p>
 
       <section className="card space-y-2 p-3 lg:max-w-3xl">
         <p className="lbl mb-0">Neue Baustelle (bei Auftragsbestätigung)</p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <input value={neuNr} onChange={(e) => setNeuNr(e.target.value)} placeholder="Konto-Nr." inputMode="numeric" className="field w-28 font-mono" />
           <input value={neuPlz} onChange={(e) => setNeuPlz(e.target.value)} placeholder="PLZ" inputMode="numeric" maxLength={4} aria-label="Postleitzahl" className="field w-20 font-mono" />
-          <input value={neuBez} onChange={(e) => setNeuBez(e.target.value)} placeholder="Ort Strasse Nr." className="field" />
-          <button type="button" onClick={() => void anlegen()} disabled={legtAn} className="btn-ghost whitespace-nowrap disabled:opacity-50"><Plus size={15} strokeWidth={2.4} aria-hidden="true" /> Anlegen</button>
+          <input value={neuBez} onChange={(e) => setNeuBez(e.target.value)} placeholder="Ort Strasse Nr." className="field min-w-0 flex-1 basis-48" />
+          <button type="button" onClick={() => void anlegen()} disabled={legtAn} className="btn-ghost whitespace-nowrap disabled:opacity-50 max-sm:w-full"><Plus size={15} strokeWidth={2.4} aria-hidden="true" /> Anlegen</button>
         </div>
         {fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>}
       </section>
@@ -334,9 +336,8 @@ export function Baustellen() {
       <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Strasse, Nummer oder PLZ …" className="field lg:max-w-md" />
       {/* flex-wrap: am Handy lief «ohne geprüften Ort» rechts aus dem Bild (waagrechter Bildlauf, T-30) */}
       <div className="flex flex-wrap gap-1.5 lg:flex-1">
-        {(['aktiv', 'fertig_gemeldet', 'abgeschlossen', 'alle'] as const).map((k) => (
-          <button key={k} type="button" onClick={() => setFilter(k)} className={'chip px-3 py-1 text-xs ' + (filter === k ? 'chip-on' : '')}>{k === 'alle' ? 'alle' : STATUS[k][0]}</button>
-        ))}
+        <Segment label="Stand" klein wert={filter} aendern={setFilter}
+          optionen={(['aktiv', 'fertig_gemeldet', 'abgeschlossen', 'alle'] as const).map((k) => ({ wert: k, text: k === 'alle' ? 'alle' : STATUS[k][0] }))} />
         {liste.some((b) => b.lat !== undefined) && (
           <button type="button" onClick={() => setOhneOrt(!ohneOrt)} aria-pressed={ohneOrt} className={'chip ml-auto px-3 py-1 text-xs ' + (ohneOrt ? 'chip-on' : '')}>
             ohne geprüften Ort · {liste.filter((b) => (filter === 'alle' || b.status === filter) && !hatKoordinaten(b)).length}

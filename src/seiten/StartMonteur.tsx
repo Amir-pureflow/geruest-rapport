@@ -196,7 +196,7 @@ export function StartMonteur() {
             </div>
           )}
           {fehler ? (
-            <div className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep">
+            <div className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep">
               {fehler}
               <button type="button" className="btn-ghost mt-2 block w-full" onClick={() => setNochmal((n) => n + 1)}>Nochmals</button>
             </div>
@@ -244,7 +244,7 @@ export function StartMonteur() {
         </div>
 
         {(fehler || wocheFehler) && (
-          <div className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="alert">
+          <div className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="alert">
             {fehler ?? wocheFehler}
             <button type="button" className="btn-ghost mt-2 block w-full" onClick={() => setNochmal((n) => n + 1)}>Nochmals</button>
           </div>
@@ -316,7 +316,7 @@ export function StartMonteur() {
                               {e.oev ? ' · öV' : e.km > 0 ? ` · ${e.km} km` : ''}
                             </p>
                             {korr.length > 0 && (
-                              <div className="rounded-[8px] bg-amber-soft px-2.5 py-1.5 text-xs text-amber-deep">
+                              <div className="rounded-klein bg-amber-soft px-2.5 py-1.5 text-xs text-amber-deep">
                                 <p className="font-semibold">Bauführer hat angepasst{korr[0].grund ? ` · ${korr[0].grund}` : ''}</p>
                                 {korr.map((k, j) => (
                                   <p key={j}>{k.feld === 'ueber_min' ? 'Überstunden' : 'Normal'}: {stunden(k.alt)} → {stunden(k.neu)} h</p>

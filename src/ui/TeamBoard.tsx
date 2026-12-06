@@ -42,7 +42,7 @@ function Kachel({ t }: { t: TeamStand }) {
 
   return (
     <li
-      className={'rounded-[14px] border px-3.5 py-3 shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_24px_-18px_rgb(17_17_19/0.28)] ' + s.kachel}
+      className={'rounded-gross border px-3.5 py-3 shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_24px_-18px_rgb(17_17_19/0.28)] ' + s.kachel}
       /* Zustand auch für Vorlesegeräte — nicht nur über die Farbe */
       aria-label={
         `${t.bezeichnung}, ${t.chefmonteur ?? 'kein Chefmonteur'}: ` +
@@ -94,7 +94,7 @@ export function TeamBoard({ teams }: { teams: TeamStand[] }) {
             {teile.length > 0 ? teile.join(' · ') : `Alle ${teams.length} Teams haben gemeldet`}
           </p>
         </div>
-        <Link to="/heute" className="shrink-0 text-xs font-semibold text-steel">
+        <Link to="/heute" className="link shrink-0 text-xs">
           Tagesübersicht ›
         </Link>
       </div>

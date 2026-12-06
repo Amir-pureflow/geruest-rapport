@@ -67,10 +67,10 @@ export interface PcTeile {
 
 // Masse aus dem Konzept (konzepte.html, Klassen .b, .neu, .f, .fl, .seg, .pill, .steps, .gh, .btn)
 const FL = 'mb-1.5 block text-xs font-semibold text-ink2';
-const KNOPF_ROT = 'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[12px] px-[18px] py-[11px] text-sm font-bold text-white transition hover:brightness-105 active:translate-y-px disabled:opacity-60 ';
+const KNOPF_ROT = 'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-mittel px-[18px] py-[11px] text-sm font-bold text-white transition hover:brightness-105 active:translate-y-px disabled:opacity-60 ';
 const ROT = 'bg-[linear-gradient(#ef4a35,#d4271a)] shadow-[0_8px_18px_-8px_rgb(224_48_30/0.6)]';
 const GRUEN = 'bg-[linear-gradient(#3fc27a,#1f9d55)] shadow-[0_8px_18px_-8px_rgb(31_157_85/0.6)]';
-const GH = 'inline-flex items-center gap-1 whitespace-nowrap rounded-[11px] border border-[#dcd8d0] bg-white px-[13px] py-2 text-[13px] font-semibold text-ink2 transition hover:border-line-strong hover:text-ink';
+const GH = 'inline-flex items-center gap-1 whitespace-nowrap rounded-mittel border border-[#dcd8d0] bg-white px-[13px] py-2 text-[13px] font-semibold text-ink2 transition hover:border-line-strong hover:text-ink';
 const TH = 'px-3 py-3 min-[1400px]:px-4 text-left text-[11px] font-bold uppercase tracking-[0.07em] text-ink3';
 const TD = 'px-3 py-3.5 align-top min-[1400px]:px-4';
 const PUNKT: Record<StandPunkt, string> = { amber: 'bg-amber', steel: 'bg-[#2f62c9]', good: 'bg-good-deep', grau: 'bg-ink3' };
@@ -130,7 +130,7 @@ function TaetigkeitWahl({ wert, aendern }: { wert: string; aendern: (w: string) 
       <button ref={knopf} id="taetigkeit" type="button" onClick={() => (offen ? setOffen(false) : oeffnen())} aria-haspopup="listbox" aria-expanded={offen}
         aria-controls="taetigkeit-liste"
         onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); oeffnen(); } }}
-        className={'field flex items-center gap-1.5 text-left ' + (offen ? 'border-accent shadow-[0_0_0_3px_rgb(224_48_30/0.12)]' : '')}>
+        className={'field flex items-center gap-1.5 text-left ' + (offen ? 'field-offen' : '')}>
         <span className="truncate text-ink">{TAETIGKEIT_LABEL[wert] ?? wert}</span>
         <ChevronDown size={13} strokeWidth={2.4} className="shrink-0 text-ink3" aria-hidden="true" />
       </button>
@@ -144,17 +144,17 @@ function TaetigkeitWahl({ wert, aendern }: { wert: string; aendern: (w: string) 
             const n = listenSchritt(e.key, aktiv, TAETIGKEITEN.length);
             if (n !== null) { e.preventDefault(); setAktiv(n); }
           }}
-          className="absolute left-0 top-full z-30 mt-1.5 w-full min-w-[220px] rounded-[14px] border border-line bg-white p-1.5 shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)] outline-none">
+          className="absolute left-0 top-full z-30 mt-1.5 w-full min-w-[220px] rounded-gross border border-line bg-white p-1.5 shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)] outline-none">
           {TAETIGKEITEN.map(([w, label], i) => {
             const Icon = TAETIGKEIT_ICON[w] ?? Ellipsis;
             const an = w === wert;
             return (
               <li key={w} id={`taetigkeit-${w}`} role="option" aria-selected={an}
                 onClick={() => { aendern(w); schliessen(); }} onMouseEnter={() => setAktiv(i)}
-                className={'flex w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-[13.5px] transition '
-                  + (an ? 'bg-accent-soft font-semibold text-accent-deep' : 'text-ink')
-                  + (i === aktiv ? (an ? ' ring-2 ring-inset ring-accent/30' : ' bg-ground') : '')}>
-                <Icon size={16} strokeWidth={2} className={an ? 'text-accent' : 'text-ink3'} aria-hidden="true" />
+                className={'flex w-full cursor-pointer items-center gap-2.5 rounded-mittel px-3 py-2 text-left text-[13.5px] transition '
+                  + (an ? 'font-semibold text-ink' : 'text-ink')
+                  + (i === aktiv ? ' bg-surface-3' : an ? ' bg-ground' : '')}>
+                <Icon size={16} strokeWidth={2} className={an ? 'text-ink' : 'text-ink3'} aria-hidden="true" />
                 {label}
                 {an && <Check size={14} strokeWidth={2.6} className="ml-auto text-accent" aria-hidden="true" />}
               </li>
@@ -180,7 +180,7 @@ function WannFeld({ f, nachtrag, kurz }: { f: PcFormular; nachtrag: boolean; kur
         {f.bisDa && (
           <button type="button" aria-pressed={zeitraum}
             onClick={() => { f.setMehrereTage(!zeitraum); if (zeitraum) f.setGeplantBis(''); f.setFehler(''); }}
-            className="mb-1.5 whitespace-nowrap text-xs font-semibold text-steel hover:underline">
+            className="link mb-1.5 whitespace-nowrap text-xs">
             {zeitraum ? 'ein Tag' : 'mehrere Tage'}
           </button>
         )}
@@ -236,7 +236,8 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
             <label className={FL} htmlFor="baustelle-suche">Baustelle</label>
             {f.gewaehlt ? (
               <button type="button" onClick={() => { f.setGewaehlt(null); f.setSuche(''); }} title="Andere Baustelle wählen"
-                className="field flex items-center gap-2 border-accent/40 bg-accent-soft/40 text-left">
+                className="field flex items-center gap-2 text-left">
+                <span className="hak h-4 w-4" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>
                 <span className="min-w-0 flex-1 truncate font-medium text-ink">{f.gewaehlt.bezeichnung ?? f.gewaehlt.konto_nr}</span>
                 <span className="knr shrink-0">{f.gewaehlt.konto_nr}</span>
                 <X size={14} className="shrink-0 text-ink3" aria-label="ändern" />
@@ -260,7 +261,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
                   }} />
                 {bsOffen && (
                   <ul id="baustelle-treffer" role="listbox" aria-label="Baustellen"
-                    className="absolute left-0 top-full z-30 mt-1.5 w-full min-w-[340px] overflow-hidden rounded-[14px] border border-line bg-white shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
+                    className="absolute left-0 top-full z-30 mt-1.5 w-full min-w-[340px] overflow-hidden rounded-gross border border-line bg-white shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
                     {f.treffer.map((b, i) => (
                       <li key={b.id} id={`baustelle-treffer-${i}`} role="option" aria-selected={i === bsAktiv}
                         onMouseDown={(e) => e.preventDefault()} onClick={() => waehleBaustelle(b)} onMouseEnter={() => setBsAktiv(i)}
@@ -297,11 +298,11 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
               {/* Bauleitung des Kunden als Vorschlag (am Handy der Chip über dem Feld) */}
               {werOffen && (
                 <ul id="besteller-vorschlag" role="listbox" aria-label="Vorschlag"
-                  className="absolute left-0 top-full z-30 mt-1.5 w-full min-w-[240px] rounded-[14px] border border-line bg-white p-1.5 shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
+                  className="absolute left-0 top-full z-30 mt-1.5 w-full min-w-[240px] rounded-gross border border-line bg-white p-1.5 shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
                   <li id="besteller-vorschlag-0" role="option" aria-selected={werAktiv}
                     onMouseDown={(e) => { e.preventDefault(); f.setBesteller(vorschlag); }} onMouseEnter={() => setWerAktiv(true)}
                     title={f.gewaehlt?.kunde?.email ?? undefined}
-                    className={'flex w-full cursor-pointer items-center gap-1.5 rounded-[10px] px-3 py-2 text-left text-[13.5px] ' + (werAktiv ? 'bg-ground' : '')}>
+                    className={'flex w-full cursor-pointer items-center gap-1.5 rounded-mittel px-3 py-2 text-left text-[13.5px] ' + (werAktiv ? 'bg-ground' : '')}>
                     <span className="text-ink3">Bauleitung:</span><span className="truncate font-medium text-ink">{vorschlag}</span>
                   </li>
                 </ul>
@@ -365,7 +366,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {f.mailVorschlaege.map((m) => (
                           <button key={m} type="button" onClick={() => { f.setKundeMail(m); f.setKundeMailBeruehrt(true); f.setFehler(''); }}
-                            className={'chip rounded-full px-3 py-1 text-xs font-semibold ' + (f.kundeMail.trim().toLowerCase() === m ? 'chip-on' : '')}>
+                            className={'chip px-3 py-1 text-xs ' + (f.kundeMail.trim().toLowerCase() === m ? 'chip-on' : '')}>
                             {m}
                           </button>
                         ))}
@@ -391,7 +392,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
               <div className="flex shrink-0 items-center gap-3">
                 {f.fehler && <p className="max-w-[420px] text-right text-sm font-semibold text-accent-deep" role="alert">{f.fehler}</p>}
                 {f.rueckmeldung?.art === 'wartet' && (
-                  <p role="status" className="max-w-[420px] rounded-[12px] bg-amber-soft px-3 py-2 text-sm font-semibold text-amber-deep">{f.rueckmeldung.text}</p>
+                  <p role="status" className="max-w-[420px] rounded-mittel bg-amber-soft px-3 py-2 text-sm font-semibold text-amber-deep">{f.rueckmeldung.text}</p>
                 )}
                 <button type="button" onClick={() => void f.speichern()} disabled={f.speichert}
                   className={KNOPF_ROT + (f.rueckmeldung?.art === 'gesendet' ? GRUEN : ROT) + ' min-w-[160px]'}>
@@ -403,7 +404,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
         )}
       </section>
 
-      {l.listeFehler && <p className="mb-3 rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">{l.listeFehler}</p>}
+      {l.listeFehler && <p className="mb-3 rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">{l.listeFehler}</p>}
 
       {/* ── Tabelle ──────────────────────────────────────────────────────────── */}
       <section className="card overflow-hidden p-0" aria-label={l.zeigeErledigte ? 'Erledigte Aufträge' : 'Offene Aufträge'}>
@@ -520,7 +521,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
                         {/* Ohne Regie: abhaken mit einem Klick, auch ohne aufzuklappen */}
                         {!regie && offen && (
                           <button type="button" onClick={() => void l.ohneRegieErledigen(a, 'sorba')} title="Erledigt — in SORBA rapportiert"
-                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-[11px] bg-good px-3 py-2 text-[13px] font-semibold text-white transition hover:bg-good-deep">
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-mittel bg-good px-3 py-2 text-[13px] font-semibold text-white transition hover:bg-good-deep">
                             <Check size={13} strokeWidth={3} aria-hidden="true" />Erledigt
                           </button>
                         )}
@@ -567,7 +568,7 @@ function AuftragMehr({ a, regie, vorUnterschrift, n, heuteIso, t }: {
   // Einplanen: in die Planungswoche des Termins (wie der Schritt «Nachtrag unterschrieben — einplanen» auf der Startseite)
   const planungWoche = isoDatum(montag(ausIso(a.geplant_fuer ?? heuteIso)));
   return (
-    <div className="rounded-[14px] border border-line bg-white p-4">
+    <div className="rounded-gross border border-line bg-white p-4">
       <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-6">
         <div className="min-w-0">
           {a.notiz && (
@@ -604,11 +605,11 @@ function AuftragMehr({ a, regie, vorUnterschrift, n, heuteIso, t }: {
 
       <div className="mt-4 flex flex-wrap items-center justify-end gap-1.5 border-t border-line pt-3 text-xs">
         {a.stand === 'bestellt' && (
-          <Link to={`/planung?woche=${planungWoche}`} className="mr-auto rounded-full px-2.5 py-1.5 font-semibold text-steel transition hover:bg-steel-soft">Einplanen ›</Link>
+          <Link to={`/planung?woche=${planungWoche}`} className="mr-auto rounded-full px-2.5 py-1.5 link transition hover:bg-surface-3">Einplanen ›</Link>
         )}
         {t.aktionen(a)}
       </div>
-      {t.loeschLeiste(a, 'mt-3 rounded-[12px]')}
+      {t.loeschLeiste(a, 'mt-3 rounded-mittel')}
     </div>
   );
 }

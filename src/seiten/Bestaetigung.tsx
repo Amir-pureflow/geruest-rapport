@@ -152,7 +152,7 @@ export function Bestaetigung() {
               <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink3">
                 {daten.konto_nr && <span className="knr">{daten.konto_nr}</span>}
                 {daten.betrag_rappen != null && (
-                  <span className="font-mono font-semibold text-accent-deep">
+                  <span className="font-mono font-semibold text-ink">
                     {formatChf(daten.betrag_rappen)}
                   </span>
                 )}
@@ -188,7 +188,7 @@ export function Bestaetigung() {
                 {daten.betrag_rappen != null && (
                   <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
                     <span className="font-display font-semibold">Total</span>
-                    <span className="font-mono font-semibold tabular-nums text-accent-deep">{formatChf(daten.betrag_rappen)}</span>
+                    <span className="whitespace-nowrap font-mono text-lg font-semibold tabular-nums text-ink">{formatChf(daten.betrag_rappen)}</span>
                   </div>
                 )}
                 <p className="mt-2 text-[11px] text-ink3">Verbindlich ist das Dokument, das Ihnen per Mail zugestellt wurde.</p>
@@ -207,7 +207,7 @@ export function Bestaetigung() {
                 <p className="lbl">Fotos von der Baustelle · {daten.fotos.length}</p>
                 <div className="grid grid-cols-3 gap-1.5">
                   {daten.fotos.map((u, i) => (
-                    <a key={i} href={u} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-[8px] border border-line bg-ground">
+                    <a key={i} href={u} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-klein border border-line bg-ground">
                       <img src={u} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" loading="lazy" />
                     </a>
                   ))}

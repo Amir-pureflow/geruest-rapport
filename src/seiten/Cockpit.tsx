@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Meldung } from '../ui/Meldung';
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { Shell } from '../ui/Shell';
@@ -495,7 +496,6 @@ export function Cockpit() {
 
   function melden(text: string, art: 'ok' | 'fehler' = 'ok') {
     setRueckmeldung({ text, art });
-    window.setTimeout(() => setRueckmeldung((r) => (r?.text === text ? null : r)), art === 'ok' ? 4000 : 8000);
   }
   /** Freigeben — dieselbe Funktion wie auf der Startseite (lib/freigabe.ts: zeit_freigeben + freigabe_log) */
   async function freigeben(liste: Eintrag[], was = 'Einträge') {
@@ -670,7 +670,7 @@ export function Cockpit() {
               <button type="button" className="leiste-pfeil text-lg" onClick={() => setWochenStart(addTage(wochenStart, -7))} aria-label="Vorherige Woche">‹</button>
               <button
                 type="button"
-                className="h-9 whitespace-nowrap rounded-[10px] px-3 text-sm text-ink transition-colors hover:bg-[#f4f2ee]"
+                className="h-9 whitespace-nowrap rounded-mittel px-3 text-sm text-ink transition-colors hover:bg-[#f4f2ee]"
                 onClick={() => setWochenwahlOffen((o) => !o)}
                 aria-haspopup="listbox"
                 aria-expanded={wochenwahlOffen}
@@ -696,7 +696,7 @@ export function Cockpit() {
                       role="option"
                       aria-selected={aktiv}
                       onClick={() => { setWochenStart(d); setWochenwahlOffen(false); }}
-                      className={'flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors ' + (aktiv ? 'bg-accent-soft text-accent-deep' : zukunft ? 'text-ink3 hover:bg-surface-2' : 'hover:bg-surface-2')}
+                      className={'flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors ' + (aktiv ? 'bg-surface-3 text-ink' : zukunft ? 'text-ink3 hover:bg-surface-2' : 'hover:bg-surface-2')}
                     >
                       <span className={aktiv ? 'font-semibold' : 'font-medium'}>KW {kw(d)}</span>
                       <span className="tabular-nums text-ink3">{ch(d)} – {ch(addTage(d, 6))}{heute ? ' · jetzt' : ''}</span>
@@ -708,33 +708,30 @@ export function Cockpit() {
           </div>
         </header>
 
-        {rueckmeldung && (
-          <p role="status" className={'rounded-[12px] border px-4 py-2.5 text-sm font-semibold ' + (rueckmeldung.art === 'ok' ? 'border-good/40 bg-good-soft text-good-deep' : 'border-accent/40 bg-accent-soft text-accent-deep')}>
-            {rueckmeldung.text}
-          </p>
-        )}
+        {/* Rückmeldung als Toast unten (T-36): Freigeben schiebt die Woche nicht mehr nach unten */}
+        <Meldung text={rueckmeldung?.text} art={rueckmeldung?.art === 'fehler' ? 'fehler' : 'ok'} weg={() => setRueckmeldung(null)} />
         {ladeFehler && (
-          <p className="flex items-center justify-between gap-3 rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-2.5 text-sm text-accent-deep">
+          <p className="flex items-center justify-between gap-3 rounded-mittel border border-accent/40 bg-accent-soft px-4 py-2.5 text-sm text-accent-deep">
             <span>Woche konnte nicht geladen werden: {ladeFehler}</span>
             <button type="button" className="btn-ghost shrink-0" onClick={() => void laden()}>Nochmals</button>
           </p>
         )}
         {teamFehler && (
-          <p className="flex items-center justify-between gap-3 rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-2.5 text-sm text-accent-deep">
+          <p className="flex items-center justify-between gap-3 rounded-mittel border border-accent/40 bg-accent-soft px-4 py-2.5 text-sm text-accent-deep">
             <span>Teams konnten nicht geladen werden: {teamFehler}</span>
             <button type="button" className="btn-ghost shrink-0" onClick={() => void teamsLaden()}>Nochmals</button>
           </p>
         )}
         {regie && herkunftRapport && (
-          <div className="flex items-center justify-between gap-3 rounded-[12px] border border-steel/40 bg-steel-soft px-4 py-2.5 text-sm">
+          <div className="flex items-center justify-between gap-3 rounded-mittel border border-steel/40 bg-steel-soft px-4 py-2.5 text-sm">
             <span>Sicht aus dem Regierapport</span>
-            <Link to={`/regie/${herkunftRapport}`} className="shrink-0 font-semibold text-steel">‹ zurück zum Rapport</Link>
+            <Link to={`/regie/${herkunftRapport}`} className="shrink-0 link">‹ zurück zum Rapport</Link>
           </div>
         )}
 
         {/* Stand der Woche in einer Zeile — und der eine Knopf für alles, was keinen Hinweis hat */}
         {!laedt && eintraege.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[14px] border border-line bg-surface px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-gross border border-line bg-surface px-4 py-3">
             <p className="text-sm">
               {zaehler.offenTage === 0 ? (
                 <span className="font-semibold text-good-deep">✓ Alles freigegeben</span>
@@ -766,9 +763,9 @@ export function Cockpit() {
                 role="tab"
                 aria-selected={filter === c.key}
                 onClick={() => setFilter(c.key)}
-                className={'-mb-px border-b-2 pb-2.5 text-sm transition-colors duration-150 ' + (filter === c.key ? 'border-accent font-medium text-ink' : 'border-transparent text-ink3 hover:text-ink')}
+                className={'-mb-px border-b-2 pb-2.5 text-sm transition-colors duration-150 ' + (filter === c.key ? 'border-ink font-medium text-ink' : 'border-transparent text-ink3 hover:text-ink')}
               >
-                {c.label} <span className={'ml-1 tabular-nums ' + (filter === c.key ? 'text-accent-deep' : 'text-ink3')}>{c.n}</span>
+                {c.label} <span className={'ml-1 tabular-nums ' + (filter === c.key ? 'text-ink2' : 'text-ink3')}>{c.n}</span>
               </button>
             ))}
           </div>
@@ -847,7 +844,7 @@ export function Cockpit() {
                         {z.alle.length === 0 ? (
                           <span className="rounded-full bg-surface-2 px-2.5 py-1 font-semibold text-ink2">noch keine Meldung</span>
                         ) : darfFreigeben && z.gruene.length > 0 ? (
-                          <button type="button" className="inline-flex items-center gap-1.5 rounded-full bg-good px-3 py-1.5 text-xs font-semibold text-white shadow-[0_4px_10px_-4px_rgb(31_157_85/0.6)] transition hover:bg-good-deep disabled:opacity-60" disabled={!userId || speichert} onClick={() => void freigeben(z.gruene, `${z.team.bezeichnung}: ${z.gruenTage} Tage`)}>
+                          <button type="button" className="tipp44 inline-flex items-center gap-1.5 rounded-full bg-good px-3 py-1.5 text-xs font-semibold text-white shadow-[0_4px_10px_-4px_rgb(31_157_85/0.6)] transition hover:bg-good-deep disabled:opacity-60" disabled={!userId || speichert} onClick={() => void freigeben(z.gruene, `${z.team.bezeichnung}: ${z.gruenTage} Tage`)}>
                             <Check size={13} strokeWidth={3} aria-hidden="true" />
                             {z.gruenTage} {z.gruenTage === 1 ? 'Tag' : 'Tage'} freigeben
                           </button>
@@ -879,7 +876,7 @@ export function Cockpit() {
                             disabled={t.status === 'leer'}
                             onClick={() => tagUmschalten(z.team.id, t.datum)}
                             aria-label={`${tagName(t.datum)}: ${t.status === 'leer' ? 'keine Meldung' : stunden(t.min) + ' h'}`}
-                            className={'@container relative flex min-h-[56px] flex-col justify-center rounded-[12px] px-1 py-1.5 text-center leading-tight transition sm:items-start sm:pl-3.5 sm:pr-2.5 sm:text-left ' + (leiseLeer ? 'bg-transparent' : ZELLE[t.status].kachel) + ' ' + (aktiv ? 'ring-2 ring-accent' : markiert ? 'ring-2 ring-steel/70' : ZELLE[t.status].rand)}
+                            className={'@container relative flex min-h-[56px] flex-col justify-center rounded-mittel px-1 py-1.5 text-center leading-tight transition sm:items-start sm:pl-3.5 sm:pr-2.5 sm:text-left ' + (leiseLeer ? 'bg-transparent' : ZELLE[t.status].kachel) + ' ' + (aktiv ? 'ring-2 ring-accent' : markiert ? 'ring-2 ring-steel/70' : ZELLE[t.status].rand)}
                           >
                             {/* Konzept A (03.12.2026): Stand als feiner Strich links */}
                             {t.status !== 'leer' && <span className={'absolute inset-x-3 bottom-0 h-[3px] rounded-t-full sm:inset-x-auto sm:left-0 sm:top-2.5 sm:bottom-2.5 sm:h-auto sm:w-[3px] sm:rounded-t-none sm:rounded-r-full ' + ZELLE[t.status].strich} aria-hidden="true" />}
@@ -932,7 +929,7 @@ export function Cockpit() {
                         {regie && baustellen.length > 0 && (
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                             {baustellen.map((b) => (
-                              <Link key={b.id} to={`/regie/erstellen?baustelle=${b.id}&tag=${tag.datum}`} className="text-xs font-semibold text-steel">
+                              <Link key={b.id} to={`/regie/erstellen?baustelle=${b.id}&tag=${tag.datum}`} className="text-xs link">
                                 Regierapport erstellen{mehrereBaustellen ? <> · <span className="knr">{b.konto_nr}</span></> : ''} ›
                               </Link>
                             ))}
@@ -943,7 +940,7 @@ export function Cockpit() {
                         {/* Ein Block pro Person, der Name einmal (08.10.2026 — vorher stand jede Person doppelt da, wenn sie
                             neben dem normalen Tag Zusatzarbeit hatte; Amir: «verwirrend mit den doppelten Namen»).
                             Darunter je Eintrag eine Zeile: erst der normale Tag, dann Zusatzarbeit — jede mit eigener Korrektur. */}
-                        <div className="divide-y divide-line rounded-[12px] border border-line">
+                        <div className="divide-y divide-line rounded-mittel border border-line">
                           {[...detail.reduce((m, e) => m.set(e.mitarbeiter.id, [...(m.get(e.mitarbeiter.id) ?? []), e]), new Map<string, typeof detail>()).values()].map((eintraege) => {
                             const reihe = [...eintraege].sort((a, b) => Number(b.tagesmeldung.normalfall) - Number(a.tagesmeldung.normalfall) || beginn(a) - beginn(b));
                             const person = reihe[0].mitarbeiter;
@@ -982,7 +979,7 @@ export function Cockpit() {
                                               disabled={!userId || speichert}
                                               onClick={() => void pauseUmschalten(e)}
                                               title={ab ? `Pause ${zeit} wieder als Arbeitszeit zählen` : `Pause ${zeit} abziehen — ${z.bis - z.von} Minuten`}
-                                              className="font-semibold text-steel underline underline-offset-2 hover:text-ink disabled:opacity-60"
+                                              className="link disabled:opacity-60"
                                             >
                                               {ab ? 'Pause wieder zählen' : `Pause abziehen (${zeit})`}
                                             </button>
@@ -1010,7 +1007,7 @@ export function Cockpit() {
                         {korrektur && detail.some((e) => e.id === korrektur.id) && korrektur.total !== korrektur.alt && (
                           // 04.12.2026 (Amir: «cleaner»): weisse Karte mit blauem Strich wie der Regie-Kasten, Abbrechen leise rechts,
                           // «alle im Team» als Pillen unter einer feinen Linie statt unterstrichener Links.
-                          <div className="relative overflow-hidden rounded-[14px] border border-line bg-surface py-3 pl-5 pr-4 shadow-[0_1px_2px_rgb(17_17_19/0.04)]">
+                          <div className="relative overflow-hidden rounded-gross border border-line bg-surface py-3 pl-5 pr-4 shadow-[0_1px_2px_rgb(17_17_19/0.04)]">
                             <span className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full bg-steel" aria-hidden="true" />
                             <div className="flex items-baseline justify-between gap-3">
                               <p className="text-[13px] text-ink2">
@@ -1029,7 +1026,7 @@ export function Cockpit() {
                               <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
                                 <span className="mr-1 text-[11.5px] text-ink3">Für alle im Team an diesem Tag:</span>
                                 {GRUENDE.slice(0, 2).map((g) => (
-                                  <button key={g} type="button" disabled={speichert} className="rounded-full border border-steel/30 px-2.5 py-0.5 text-[11.5px] font-semibold text-steel transition hover:border-steel/60 hover:bg-steel-soft/60" onClick={() => void teamSetzen(tag.eintraege, korrektur.total, g)}>
+                                  <button key={g} type="button" disabled={speichert} className="pille text-[11.5px]" onClick={() => void teamSetzen(tag.eintraege, korrektur.total, g)}>
                                     alle auf {stunden(korrektur.total)} h · {g}
                                   </button>
                                 ))}
@@ -1039,7 +1036,7 @@ export function Cockpit() {
                         )}
 
                         {doppelteNormalmeldungen(detail) > new Set(detail.map((e) => e.mitarbeiter.id)).size && (
-                          <p className="rounded-[10px] bg-amber-soft px-3 py-2 text-xs text-amber-deep">
+                          <p className="rounded-mittel bg-amber-soft px-3 py-2 text-xs text-amber-deep">
                             Der normale Tag wurde mehrfach gemeldet — die Stunden addieren sich. Falls doppelt: im Teamgerät «Frühere ersetzen» wählen.
                           </p>
                         )}
@@ -1047,13 +1044,13 @@ export function Cockpit() {
                         {/* Bemerkung zum Tag: Sprachnotiz ohne Überstunden-Karte (seit 20.09. immer möglich; seit 09.10. auch Überstunden
                             unter «Gelb markieren ab»). Meldungen mit Überstunden-Karte zeigen die Notiz dort. */}
                         {[...new Map(detail.filter((e) => (e.tagesmeldung.transkript || e.tagesmeldung.audio_pfad) && !faelle.some((f) => f.meldung.id === e.tagesmeldung.id)).map((e) => [e.tagesmeldung.id, e.tagesmeldung])).values()].map((meldung) => (
-                          <div key={meldung.id} className="rounded-[12px] border border-line bg-ground p-3">
+                          <div key={meldung.id} className="rounded-mittel border border-line bg-ground p-3">
                             <p className="font-display text-[14px] font-semibold">
                               Bemerkung zum Tag
                               {mehrereBaustellen && <span className="font-body text-xs font-normal text-ink3"> · {meldung.baustelle?.bezeichnung ?? '—'}</span>}
                             </p>
                             {meldung.transkript ? (
-                              <div className="mt-1.5 rounded-[10px] bg-surface px-3 py-2 text-sm text-ink2">
+                              <div className="mt-1.5 rounded-mittel bg-surface px-3 py-2 text-sm text-ink2">
                                 <p className="italic">«{meldung.transkript}»</p>
                                 {meldung.transkript_quelle && (meldung.transkript_sprache ?? 'de') !== 'de' && (
                                   <details className="mt-1 text-xs text-ink3">
@@ -1082,7 +1079,7 @@ export function Cockpit() {
                         {faelle.map(({ meldung, eintraege: liste, ausloeser, geprueft, info, rapport, keineRegie: keineRegieGrund }) => (
                           // 04.12.2026 (Amir: Grau und Gelb «sehen altmodisch aus»): weisse Karte wie die Wochenzellen (Konzept A),
                           // der Stand steckt im feinen Strich links — Bernstein = noch entscheiden, Grün = erledigt, Blau = nur Info.
-                          <div key={meldung.id} className={'relative overflow-hidden rounded-[14px] border bg-surface py-3.5 pl-5 pr-4 shadow-[0_1px_2px_rgb(17_17_19/0.04)] ' + (rapport || keineRegieGrund || geprueft || info ? 'border-line' : 'border-amber/35') + (markierteMeldung === meldung.id ? ' ring-2 ring-steel' : '')}>
+                          <div key={meldung.id} className={'relative overflow-hidden rounded-gross border bg-surface py-3.5 pl-5 pr-4 shadow-[0_1px_2px_rgb(17_17_19/0.04)] ' + (rapport || keineRegieGrund || geprueft || info ? 'border-line' : 'border-amber/35') + (markierteMeldung === meldung.id ? ' ring-2 ring-steel' : '')}>
                             <span className={'absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full ' + (info ? 'bg-steel' : rapport || keineRegieGrund || geprueft ? 'bg-good' : 'bg-amber')} aria-hidden="true" />
                             <div className="flex items-baseline justify-between gap-2">
                               <span className={'font-display text-[14px] font-semibold ' + (rapport || keineRegieGrund || geprueft || info ? 'text-ink' : 'text-amber-deep')}>
@@ -1103,7 +1100,7 @@ export function Cockpit() {
                               </div>
                             )}
                             {meldung.transkript && (
-                              <div className="mt-2 rounded-[10px] bg-ground px-3 py-2 text-sm text-ink2">
+                              <div className="mt-2 rounded-mittel bg-ground px-3 py-2 text-sm text-ink2">
                                 <p className="italic">«{meldung.transkript}»</p>
                                 {meldung.transkript_quelle && (
                                   <details className="mt-1 text-xs text-ink3">
@@ -1137,7 +1134,7 @@ export function Cockpit() {
                                 : <>{stunden(liste.reduce((s, e) => s + e.normal_min + e.ueber_min, 0))} h {meldung.abweichung_typ === 'laenger' ? 'länger' : 'Zusatzarbeit'}</>}
                               {regie && !info && (
                                 <> ·{' '}
-                                  <span className="font-mono font-semibold text-accent-deep">
+                                  <span className="font-mono font-semibold text-ink">
                                     {formatChf(betragVorgerechnet(meldung.normalfall ? liste.map((e) => ({ ...e, normal_min: e.ueber_min, ueber_min: 0 })) : liste))}
                                   </span>
                                   <span className="text-xs text-ink3"> vorgerechnet</span>
@@ -1150,22 +1147,22 @@ export function Cockpit() {
                             {regie && (
                               <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
                                 {rapport ? (
-                                  <Link to={`/regie/${rapport.id}`} className="btn-ghost shrink-0 border-steel text-steel">
+                                  <Link to={`/regie/${rapport.id}`} className="btn-ghost shrink-0">
                                     {rapport.nummer ?? 'Regierapport'} · {RAPPORT_STAND[rapport.status] ?? rapport.status} ›
                                   </Link>
                                 ) : keineRegieGrund ? (
                                   <span className="flex items-center gap-2 text-xs text-ink2">
                                     <span>keine Regie · {keineRegieGrund}</span>
-                                    {darfFreigeben && <button type="button" className="font-semibold text-steel" onClick={() => void dochRegie(meldung.id)}>doch Regie</button>}
+                                    {darfFreigeben && <button type="button" className="link" onClick={() => void dochRegie(meldung.id)}>doch Regie</button>}
                                   </span>
                                 ) : info ? (
-                                  <Link to={`/regie/neu?meldung=${meldung.id}${meldung.normalfall ? '&nur=ueber' : ''}`} className="shrink-0 text-xs font-semibold text-steel">Doch Regie? Vorrechnen ›</Link>
+                                  <Link to={`/regie/neu?meldung=${meldung.id}${meldung.normalfall ? '&nur=ueber' : ''}`} className="shrink-0 text-xs link">Doch Regie? Vorrechnen ›</Link>
                                 ) : (
                                   <>
                                     {darfFreigeben && (
                                       <button type="button" className="btn-ghost" onClick={() => setKeineRegieFrage(keineRegieFrage === meldung.id ? null : meldung.id)}>Keine Regie …</button>
                                     )}
-                                    <Link to={`/regie/neu?meldung=${meldung.id}${meldung.normalfall ? '&nur=ueber' : ''}`} className="btn-ghost border-accent text-accent-deep">
+                                    <Link to={`/regie/neu?meldung=${meldung.id}${meldung.normalfall ? '&nur=ueber' : ''}`} className="btn-ghost">
                                       Regierapport vorrechnen ›
                                     </Link>
                                   </>
@@ -1173,7 +1170,7 @@ export function Cockpit() {
                               </div>
                             )}
                             {regie && keineRegieFrage === meldung.id && !rapport && !keineRegieGrund && (
-                              <div className="mt-2 space-y-1.5 rounded-[10px] bg-surface p-3">
+                              <div className="mt-2 space-y-1.5 rounded-mittel bg-surface p-3">
                                 <p className="text-xs text-ink2">Warum keine Regie? Die Stunden bleiben im Lohn — nur die Verrechnung an den Kunden entfällt.</p>
                                 <div className="flex flex-wrap gap-1.5">
                                   {Object.entries(REGIE_GRUND).map(([k, text]) => (

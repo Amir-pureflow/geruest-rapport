@@ -159,14 +159,14 @@ function EinsatzZeilen({ einsaetze, beginnFirma, aenderungen = [] }: { einsaetze
                 {neu && <span className="rounded-md bg-amber-soft px-1.5 py-px text-[11px] font-bold text-amber-deep">{neu}</span>}
               </p>
               {e.hinweis && (
-                <p data-bleibt-deutsch className="mt-1.5 flex items-start gap-2 rounded-[10px] bg-steel-soft/60 px-2.5 py-1.5 text-sm text-ink">
-                  <MessageSquareText size={15} className="mt-0.5 shrink-0 text-steel" aria-hidden="true" />{e.hinweis}
+                <p data-bleibt-deutsch className="mt-1.5 flex items-start gap-2 rounded-mittel bg-surface-3 px-2.5 py-1.5 text-sm text-ink">
+                  <MessageSquareText size={15} className="mt-0.5 shrink-0 text-ink2" aria-hidden="true" />{e.hinweis}
                 </p>
               )}
             </div>
             <a href={navigationsLink(e.baustelle, apple)} target="_blank" rel="noopener noreferrer" aria-label={`Navigieren zu ${e.baustelle.bezeichnung ?? 'Baustelle'}`}
               title={hatKoordinaten(e.baustelle) ? 'Navigieren' : 'Navigieren · Ort nicht geprüft'}
-              className="mt-0.5 grid h-10 w-10 place-items-center rounded-[12px] bg-steel-soft text-steel transition hover:bg-steel-soft/70">
+              className="mt-0.5 grid h-10 w-10 place-items-center rounded-mittel border border-line-strong bg-white text-ink transition hover:bg-[#f7f6f4]">
               <Navigation size={17} aria-hidden="true" />
             </a>
           </div>
@@ -212,7 +212,7 @@ function LeuteZeile({ leute, tagWort, onFehlt, onZurueck }: {
           const text = <>{p.art === 'dazu' ? '+ ' : ''}{p.name.split(' ')[0]}{p.art === 'abwesend' ? ` · ${p.info}` : ''}{p.art === 'fehlt' ? ' · fehlt' : ''}{p.art === 'weg' ? ` → ${p.info}` : ''}</>;
           return antippbar(p) ? (
             <button key={p.id + p.art} type="button" aria-pressed={frage?.id === p.id} onClick={() => { setAntwort(null); setFrage(frage?.id === p.id ? null : p); }}
-              className={'rounded-full px-2 py-0.5 font-semibold transition ' + klasse[p.art] + (frage?.id === p.id ? ' ring-2 ring-ink/70' : ' hover:ring-1 hover:ring-ink/20')}>
+              className={'tippflaeche rounded-full px-2 py-0.5 font-semibold transition ' + klasse[p.art] + (frage?.id === p.id ? ' ring-2 ring-ink/70' : ' hover:ring-1 hover:ring-ink/20')}>
               {text}
             </button>
           ) : (
@@ -221,7 +221,7 @@ function LeuteZeile({ leute, tagWort, onFehlt, onZurueck }: {
         })}
       </p>
       {frage && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-ground px-3 py-2.5" role="dialog" aria-label="Fehlt melden">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-mittel bg-ground px-3 py-2.5" role="dialog" aria-label="Fehlt melden">
           <span className="text-sm text-ink">
             {frage.art === 'fehlt'
               ? <>«Fehlt» für <b className="font-semibold">{frage.name}</b> zurücknehmen?</>
@@ -290,7 +290,7 @@ export function Warteschlange({ nurProbleme = false }: { nurProbleme?: boolean }
   return (
     <>
       {!nurProbleme && wartendOhneProblem > 0 && (
-        <div className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="status">
+        <div className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="status">
           <p className="font-semibold">{wartendOhneProblem} Meldung{wartendOhneProblem === 1 ? '' : 'en'} noch nicht gesendet — geht automatisch raus.</p>
           {stand.fehlerText && (
             <p className="mt-0.5 text-xs">
@@ -302,11 +302,11 @@ export function Warteschlange({ nurProbleme = false }: { nurProbleme?: boolean }
       {stand.probleme.map((p) => {
         const wer = p.namen.join(', ');
         return (
-          <section key={p.client_uuid} className="space-y-2 rounded-[12px] border-2 border-amber/60 bg-amber-soft px-4 py-3 text-sm" role="alert">
+          <section key={p.client_uuid} className="space-y-2 rounded-mittel border-2 border-amber/60 bg-amber-soft px-4 py-3 text-sm" role="alert">
             <p className="font-semibold text-amber-deep">Meldung vom {tagKurz(p.datum)} — {p.art === 'kopf' ? 'konnte nicht gesendet werden' : 'nicht ganz gesendet'}</p>
             <p className="text-ink">{p.text}</p>
             {frage?.uuid === p.client_uuid ? (
-              <div className="space-y-2 rounded-[10px] bg-surface p-3">
+              <div className="space-y-2 rounded-mittel bg-surface p-3">
                 <p className="text-ink2">
                   {frage.art === 'auslassen'
                     ? `Ohne ${wer} abschliessen? Die Stunden von ${wer} an diesem Tag fehlen dann beim Bauführer — er kann sie in der Wochenübersicht nachtragen. Die Meldung bleibt auf diesem Gerät gespeichert.`
@@ -329,7 +329,7 @@ export function Warteschlange({ nurProbleme = false }: { nurProbleme?: boolean }
         );
       })}
       {!nurProbleme && stand.fremd.map((f, i) => (
-        <p key={i} className="rounded-[12px] bg-surface-2 px-4 py-2.5 text-xs text-ink2">
+        <p key={i} className="rounded-mittel bg-surface-2 px-4 py-2.5 text-xs text-ink2">
           {f.anzahl} Meldung{f.anzahl === 1 ? '' : 'en'} {f.name ? `von «${f.name}»` : 'einer anderen Anmeldung'} {f.anzahl === 1 ? 'wartet' : 'warten'} auf diesem Gerät — {f.anzahl === 1 ? 'sie geht' : 'sie gehen'} raus, sobald diese Firma hier wieder angemeldet ist.
         </p>
       ))}
@@ -717,7 +717,7 @@ export function StartChef() {
             <button type="button" onClick={() => setWeitereTeams((n) => n + 5)} className="btn-ghost w-full">Weitere Teams …</button>
           )}
           {teams.length === 0 && (teamFehler ? (
-            <div className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="alert">
+            <div className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="alert">
               <strong>Teams konnten nicht geladen werden.</strong> Verbindung prüfen und nochmals versuchen.
               <button type="button" className="btn-ghost mt-2 block w-full" onClick={teamsLaden}>Nochmals</button>
             </div>
@@ -805,7 +805,7 @@ export function StartChef() {
         <Warteschlange />
 
         {fehler && (
-          <div className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep">
+          <div className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep">
             <strong>Woche konnte nicht geladen werden.</strong> {navigator.onLine ? fehler : 'Gezeigt wird, was auf diesem Gerät liegt.'}
             <button type="button" className="btn-ghost mt-2 block w-full" onClick={() => void laden()}>Nochmals</button>
           </div>
@@ -853,7 +853,7 @@ export function StartChef() {
               {heutige.length > 0 ? 'Ändern oder nochmals melden' : <><CheckCircle2 size={20} strokeWidth={2.2} aria-hidden="true" /> Tag melden</>}
             </Link>
             {heutige.length === 0 && planHeute && (
-              <Link to="/erfassung?baustelle=wahl" className="block text-center text-xs font-semibold text-steel">Woanders gewesen? Andere Baustelle ›</Link>
+              <Link to="/erfassung?baustelle=wahl" className="link block text-center text-xs">Woanders gewesen? Andere Baustelle ›</Link>
             )}
           </section>
         ) : (
@@ -870,7 +870,7 @@ export function StartChef() {
               <span className="flex items-center gap-2">
                 {geaendertSchild(karteNaechster.datum)}
                 <button type="button" onClick={() => void teilen(karteNaechster)} aria-label="Teilen" title="Teilen — für den Team-Chat"
-                  className={'inline-flex h-9 items-center justify-center gap-1.5 rounded-[11px] bg-surface-2 text-xs font-semibold text-ink2 hover:text-ink ' + (geteilt === karteNaechster.datum ? 'px-3' : 'w-9')}>
+                  className={'inline-flex h-9 items-center justify-center gap-1.5 rounded-mittel bg-surface-2 text-xs font-semibold text-ink2 hover:text-ink ' + (geteilt === karteNaechster.datum ? 'px-3' : 'w-9 max-sm:w-11')}>
                   {geteilt === karteNaechster.datum ? 'Kopiert ✓' : <Share2 size={16} aria-hidden="true" />}
                 </button>
               </span>
@@ -901,8 +901,8 @@ export function StartChef() {
               </span>
             </span>
             <span className="flex gap-1">
-              <button type="button" className="grid h-9 w-9 place-items-center rounded-[11px] bg-surface-2 text-ink2" onClick={() => setWochenStart(addTage(wochenStart, -7))} aria-label="Vorwoche"><ChevronLeft size={17} aria-hidden="true" /></button>
-              <button type="button" className="grid h-9 w-9 place-items-center rounded-[11px] bg-surface-2 text-ink2 disabled:opacity-40" disabled={istDieseWoche} onClick={() => setWochenStart(addTage(wochenStart, 7))} aria-label="nächste Woche"><ChevronRight size={17} aria-hidden="true" /></button>
+              <button type="button" className="grid h-9 w-9 place-items-center rounded-mittel bg-surface-2 text-ink2" onClick={() => setWochenStart(addTage(wochenStart, -7))} aria-label="Vorwoche"><ChevronLeft size={17} aria-hidden="true" /></button>
+              <button type="button" className="grid h-9 w-9 place-items-center rounded-mittel bg-surface-2 text-ink2 disabled:opacity-40" disabled={istDieseWoche} onClick={() => setWochenStart(addTage(wochenStart, 7))} aria-label="nächste Woche"><ChevronRight size={17} aria-hidden="true" /></button>
             </span>
           </div>
           <div className="card divide-y divide-line p-0">
@@ -933,17 +933,17 @@ export function StartChef() {
                       {ms.length > 0
                         ? lokal ? <span title="noch nicht gesendet" className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-deep"><Clock size={14} aria-hidden="true" /> wartet</span>
                           : frei ? <CheckCircle2 size={18} className="text-good" aria-label="vom Bauführer freigegeben" />
-                          : <CheckCircle2 size={18} className="text-steel/70" aria-label="gemeldet" />
+                          : <CheckCircle2 size={18} className="text-ink3" aria-label="gemeldet" />
                         : zukunft ? null
                         // Nur Tage, die die Erfassung auch nimmt (lib/nachtrag.ts) — ältere trägt der Bauführer ein
-                        : nachtragMoeglich(dIso, heute) ? <Link to={`/erfassung?tag=${dIso}`} className="whitespace-nowrap rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-deep">nachtragen</Link>
+                        : nachtragMoeglich(dIso, heute) ? <Link to={`/erfassung?tag=${dIso}`} className="tippflaeche whitespace-nowrap rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent-deep">nachtragen</Link>
                         : null}
                     </span>
                   </div>
                   {korr.length > 0 && (
                     // Korrekturen des Bauführers als ruhige Tabelle: je Person eine Zeile, nichts bricht um (04.12.2026, Amir:
                     // «unübersichtlich»). Name · alt → neu · Grund; nur die neue Zahl farbig, «Bauführer» steht im Titel.
-                    <div className="mt-1.5 ml-[4.25rem] rounded-[10px] bg-surface-2/70 px-2.5 py-1.5 text-xs">
+                    <div className="mt-1.5 ml-[4.25rem] rounded-mittel bg-surface-2/70 px-2.5 py-1.5 text-xs">
                       <p className="mb-0.5 flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[.06em] text-ink3">
                         <PencilLine size={11} aria-hidden="true" /><span>Vom Bauführer korrigiert</span>
                       </p>
@@ -1009,7 +1009,7 @@ function MaterialKarte({ teamId }: { teamId: string }) {
   return (
     <Link to="/material" className="card flex items-center justify-between gap-3">
       <span className="flex min-w-0 items-center gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-surface-2 text-ink2"><Package size={17} strokeWidth={1.8} aria-hidden="true" /></span>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-mittel bg-surface-2 text-ink2"><Package size={17} strokeWidth={1.8} aria-hidden="true" /></span>
         <span className="min-w-0">
           <span className="block text-[15px] font-semibold">Material</span>
           <span className="block text-sm text-ink3">

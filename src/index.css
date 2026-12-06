@@ -1,11 +1,12 @@
 @import 'tailwindcss';
 
 /**
- * Designsystem «Gerüst Rapport» — Refresh 11.09.2026, Vorbild wisprflow.ai:
- * helle neutrale Basis, viel Weissraum, eine Schrift (Inter), Karten ohne Rahmen mit weichem Schatten,
- * 8-px-Raster, 12–16 px Radien. Das Firmenrot bleibt die einzige Akzentfarbe — sparsam, nur für die
- * eine Hauptaktion pro Seite. Grün und Bernstein sind Status, keine Dekoration.
- * Klassennamen sind unverändert (card, cta, btn-ghost, chip, field, lbl, knr), damit keine Seite bricht.
+ * Designsystem Rapporto — seit 05.12.2026 Konzept A «Firmenrot, flach» (T-34, Amir: «bitte A nehmen ausser
+ * Primärknopf so lassen wie es ist»): ruhiger grauer Grund ohne Schein und Raster, Karten mit feiner Linie statt
+ * Schatten, Auswahl als grauer Schalter mit weissem gewähltem Teil, gewählte Karte flach mit rotem Häkchen,
+ * Schrittnummern als Umriss-Kreise, Beträge schwarz. Rot nur noch für den Hauptknopf (`.cta`, bleibt wie er war:
+ * Verlauf, Schatten, Glanz), das Häkchen, den Fokus — und für Fehler und Fristen. Grün und Bernstein sind Status.
+ * Klassennamen sind unverändert (card, cta, btn-ghost, chip, field, lbl, knr, schiene), damit keine Seite bricht.
  */
 
 @theme {
@@ -13,9 +14,10 @@
   --font-sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Inter', 'Segoe UI', system-ui, sans-serif;
 
-  --color-ground: #f7f6f3;      /* Seitengrund — leicht warm, kein kaltes Grau */
+  --color-ground: #f6f6f4;      /* Seitengrund — ruhig, kaum warm (Konzept A) */
   --color-surface: #ffffff;     /* Karten, Felder */
-  --color-surface-2: #f1efea;   /* leise Flächen: Chips, Kontonummern, Tabellenköpfe */
+  --color-surface-2: #f1efea;   /* leise Flächen: Kontonummern, Tabellenköpfe */
+  --color-surface-3: #eeede9;   /* Schalter-Spur (Segment, Chip), gewählter Menüeintrag (Konzept A) */
   --color-line: #e9e6e0;
   --color-line-strong: #d3cfc7;
   --color-ink: #1a1917;
@@ -33,6 +35,12 @@
   --color-amber-deep: #9a6508;
   --color-amber-soft: #fff3d6;
   /* Lila (T-23, 04.12.2026, Konzept «Posteingang A» und «Karte C» von Amir gewählt): Chat im Posteingang, Team 5 auf der Karte */
+  /* Rundungen in drei Stufen (T-36): klein = Knöpfe/Pillen/Teile im Schalter, mittel = Felder, Chips, Auswahlkarten,
+     Hauptknopf, gross = Karten, Flächen, Leisten. Als Utility `rounded-klein|mittel|gross`. */
+  --radius-klein: 8px;
+  --radius-mittel: 12px;
+  --radius-gross: 16px;
+
   --color-lila: #7c5cc4;
   --color-lila-soft: #f0ebfa;
 }
@@ -42,34 +50,14 @@
     color-scheme: light;
   }
   body {
-    /* Warmer Schleier oben (05.10.2026, Vorbild moderner Dashboards): Firmenrot und
-       Bernstein, die in den Seitengrund auslaufen */
-    background:
-      radial-gradient(1400px 680px at 70% -12%, rgb(224 48 30 / 0.17), transparent 70%),
-      radial-gradient(1050px 580px at 4% -8%, rgb(217 147 15 / 0.14), transparent 64%),
-      linear-gradient(to bottom, rgb(224 48 30 / 0.05), transparent 720px),
-      var(--color-ground);
+    /* Ruhiger Grund (Konzept A, T-34): kein Schein, kein Raster mehr */
+    background: var(--color-ground);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 15px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     font-feature-settings: 'cv11', 'ss01';
-  }
-  /* Feines Raster im Kopfbereich (wie technisches Millimeterpapier), das nach unten verblasst */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0 0 auto 0;
-    height: 440px;
-    z-index: -1;
-    pointer-events: none;
-    background-image:
-      linear-gradient(rgb(26 25 23 / 0.045) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(26 25 23 / 0.045) 1px, transparent 1px);
-    background-size: 44px 44px;
-    -webkit-mask-image: linear-gradient(to bottom, black 10%, transparent);
-    mask-image: linear-gradient(to bottom, black 10%, transparent);
   }
   h1, h2, h3 {
     letter-spacing: -0.02em;
@@ -105,23 +93,15 @@
 }
 
 @layer components {
-  /* Kopfzeile (Handy): weiss, haftet oben, feine Linie — und ein roter Lichtstrich als Kante */
+  /* Kopfzeile (Handy): weiss, haftet oben, feine Linie (Konzept A: ohne roten Lichtstrich) */
   .appbar {
-    background: rgb(255 255 255 / 0.85);
+    background: rgb(255 255 255 / 0.92);
     backdrop-filter: blur(14px) saturate(1.4);
     -webkit-backdrop-filter: blur(14px) saturate(1.4);
     border-bottom: 1px solid var(--color-line);
   }
-  .appbar::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 2px;
-    background: linear-gradient(90deg, var(--color-accent) 0%, #ff8a6e 35%, rgb(255 138 110 / 0) 80%);
-    pointer-events: none;
-  }
 
-  /* Seitenleiste: gewählter Bereich mit weichem Verlauf und roter Kante links */
+  /* Seitenleiste: gewählter Bereich als ruhige graue Fläche (Konzept A) */
   .nav-link {
     position: relative;
     transition: background 150ms ease, color 150ms ease, transform 150ms ease;
@@ -130,18 +110,7 @@
     transform: scale(0.98);
   }
   .nav-link-on {
-    background: linear-gradient(90deg, #fde6e2 0%, var(--color-accent-soft) 70%, transparent 100%);
-  }
-  .nav-link-on::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 6px;
-    bottom: 6px;
-    width: 3px;
-    border-radius: 3px;
-    background: linear-gradient(180deg, #ff6d4c, var(--color-accent));
-    box-shadow: 0 0 8px rgb(224 48 30 / 0.5);
+    background: var(--color-surface-3);
   }
 
   /* Bildmarke: roter Verlauf mit Glanzkante und Schein; Lichtstreif läuft einmal beim Laden und beim Zeigen */
@@ -193,25 +162,20 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .marke::after, .marke-knoten, .cta::after { animation: none; }
-    .cta:hover, .btn-ghost:hover, a.card:hover, button.card:hover { transform: none; }
+    .cta:hover { transform: none; }
   }
 
-  /* Karte: kein Rahmen, weicher zweistufiger Schatten, 16 px Radius */
+  /* Karte (Konzept A): feine Linie statt Schatten, Rundung «gross» (16 px) */
   .card {
     background: var(--color-surface);
-    border: 1px solid transparent;
-    border-radius: 16px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-gross);
     padding: 1.25rem 1.375rem;
-    box-shadow: 0 1px 2px rgb(17 17 19 / 0.04), 0 8px 24px rgb(17 17 19 / 0.04);
     transition: box-shadow 150ms ease, border-color 150ms ease;
   }
-  a.card, button.card {
-    transition: box-shadow 180ms ease, transform 180ms ease, border-color 150ms ease;
-  }
   a.card:hover, button.card:hover {
-    transform: translateY(-2px);
-    border-color: rgb(224 48 30 / 0.12);
-    box-shadow: 0 1px 2px rgb(17 17 19 / 0.05), 0 16px 36px -8px rgb(17 17 19 / 0.12), 0 0 0 1px rgb(224 48 30 / 0.04);
+    border-color: var(--color-line-strong);
+    box-shadow: 0 1px 2px rgb(20 20 19 / 0.05), 0 6px 16px -10px rgb(20 20 19 / 0.18);
   }
 
   /* Der eine grosse Knopf: dunkel als Standard, .cta-accent für die Hauptaktion in Firmenrot, .cta-good für «alles gut» */
@@ -286,92 +250,89 @@
       inset 0 -1px 0 rgb(0 0 0 / 0.15);
   }
 
-  /* Zweitknopf (06.10.2026 modernisiert): weisse Pille mit Haarlinie und weichem Schatten —
-     vorher ein kantiger grauer Umriss, der neben den Kacheln altmodisch wirkte. */
+  /* Zweitknopf (Konzept A): weiss, feine Linie, 8 px Radius, kein Schweben — beim Darüberfahren leise grau */
   .btn-ghost {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.375rem;
-    border: 1px solid rgb(26 25 23 / 0.1);
-    border-radius: 999px;
-    padding: 0.5rem 1rem;
+    min-height: 2.25rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-klein);
+    padding: 0.4375rem 0.875rem;
     font-size: 0.8125rem;
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: -0.005em;
     color: var(--color-ink);
-    background: linear-gradient(180deg, #ffffff 0%, #fbfaf8 100%);
-    box-shadow: 0 1px 2px rgb(17 17 19 / 0.06), 0 4px 12px -6px rgb(17 17 19 / 0.14);
-    transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgb(20 20 19 / 0.04);
+    transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
   }
   .btn-ghost:hover {
-    border-color: rgb(224 48 30 / 0.3);
-    color: var(--color-accent-deep);
-    transform: translateY(-1px);
-    box-shadow: 0 1px 2px rgb(17 17 19 / 0.06), 0 10px 20px -10px rgb(224 48 30 / 0.35);
+    background: #f7f6f4;
+    border-color: #c9c5be;
   }
   .btn-ghost:active {
-    transform: translateY(0);
-    box-shadow: 0 1px 2px rgb(17 17 19 / 0.06);
+    background: var(--color-surface-3);
   }
   .btn-ghost:disabled {
-    transform: none;
     opacity: 0.6;
   }
 
-  /* Chip (06.10.2026): weiss mit Haarlinie statt grauer Fläche; gewählt = Hauch Firmenrot (siehe .chip-on) */
+  /* Chip (Konzept A): einzelne Wahl-Kachel — weiss mit feiner Linie wie Feld und Zweitknopf; gewählt mit dunklem
+     Rand. (Grau mit weissem Teil steht nur in der Gruppe: `Segment`/`schiene`. Einzelne graue Kacheln auf dem grauen
+     Grund sahen im Teamgerät gesperrt aus.) Gilt auch für die grossen Kacheln (Team, Ziffern). */
   .chip {
-    border: 1px solid rgb(26 25 23 / 0.1);
-    border-radius: 12px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-mittel);
     background: #ffffff;
     padding: 0.5rem 0.75rem;
     font-size: 0.8125rem;
     font-weight: 500;
     color: var(--color-ink2);
-    box-shadow: 0 1px 2px rgb(17 17 19 / 0.05);
+    box-shadow: 0 1px 2px rgb(20 20 19 / 0.04);
     transition: background 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
   }
   .chip:hover {
-    border-color: rgb(26 25 23 / 0.2);
+    background: #f7f6f4;
+    border-color: #c9c5be;
     color: var(--color-ink);
-    box-shadow: 0 1px 2px rgb(17 17 19 / 0.05), 0 6px 14px -10px rgb(17 17 19 / 0.3);
   }
   .chip:active {
     transform: scale(0.97);
   }
-  /* Gewählt = Hauch Firmenrot mit dunkler Schrift (04.10.2026, dritter Anlauf):
-     Vollrot las sich wie ein Fehler, Schwarz passte nicht zur warmen Palette. */
-  .chip-on {
-    background: var(--color-accent-soft);
-    color: var(--color-ink);
-    border-color: rgb(224 48 30 / 0.4);
-  }
+  /* Gewählt (T-36, Stil A): kein schwarzer Rahmen mehr — leise graue Fläche wie der gewählte Menüeintrag, Rand eine
+     Stufe dunkler, Schrift dunkel mit Hauch Kontur. Gruppen mit wenigen Optionen nehmen `Segment` (graue Spur, weisser
+     gewählter Teil); einzelne Kacheln und lange Listen bleiben Chips. */
+  .chip-on,
   .chip-on:hover {
-    background: #fbe2de;
+    background: var(--color-surface-3);
+    color: var(--color-ink);
+    -webkit-text-stroke: 0.35px currentColor;
+    border-color: #bdb8ae;
+    box-shadow: inset 0 1px 2px rgb(20 20 19 / 0.06);
   }
-  /* Kontonummer auf dem roten Hauch: etwas dunkler, damit sie lesbar bleibt */
   .chip-on .knr {
     color: var(--color-ink2);
   }
 
-  /* Kleine Aktions-Pille (11.10.2026, Amir: die weissen Chips «sehen zu browsermässig aus»): warmer Verlauf
-     statt reinem Weiss, das Plus im roten Hauch-Kreis, beim Darüberfahren Firmenrot. Gewählt = dunkel wie im
-     Segment-Umschalter. Für «+ Team», «+ Einsatz planen», Schnellwahl — nicht für die grossen Kacheln (.chip). */
+  /* Kleine Aktions-Pille: «+ Team», «+ Einsatz planen», Schnellwahl. Konzept A: flach, weiss mit feiner Linie,
+     das Plus im grauen Kreis; gewählt = dunkler Rand. Für Auswahl aus wenigen Werten lieber `Segment`. */
   .pille {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    border: 1px solid rgb(26 25 23 / 0.08);
-    border-radius: 999px;
-    padding: 0.375rem 0.85rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-klein);
+    padding: 0.375rem 0.75rem;
     font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.2;
     color: var(--color-ink);
     white-space: nowrap;
-    background: linear-gradient(180deg, #ffffff 0%, #f6f3ee 100%);
-    box-shadow: 0 1px 2px rgb(17 17 19 / 0.05), inset 0 1px 0 rgb(255 255 255 / 0.9);
-    transition: background 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgb(20 20 19 / 0.04);
+    transition: background 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
   }
   .pille-plus {
     padding-left: 0.3rem;
@@ -381,54 +342,150 @@
     place-items: center;
     width: 1.25rem;
     height: 1.25rem;
-    border-radius: 999px;
-    background: var(--color-accent-soft);
-    color: var(--color-accent);
+    border-radius: 6px;
+    background: var(--color-surface-3);
+    color: var(--color-ink2);
     transition: background 150ms ease, color 150ms ease;
   }
   .pille:hover {
-    border-color: rgb(224 48 30 / 0.28);
-    color: var(--color-accent-deep);
-    background: linear-gradient(180deg, #fff7f5 0%, var(--color-accent-soft) 100%);
-    transform: translateY(-1px);
-    box-shadow: 0 1px 2px rgb(17 17 19 / 0.05), 0 8px 16px -10px rgb(224 48 30 / 0.45);
+    background: #f7f6f4;
+    border-color: #c9c5be;
   }
   .pille:hover .pille-icon {
-    background: var(--color-accent);
-    color: #ffffff;
+    background: #e7e6e1;
+    color: var(--color-ink);
   }
   .pille:active {
-    transform: translateY(0) scale(0.98);
+    background: var(--color-surface-3);
   }
   .pille:disabled {
     opacity: 0.5;
-    transform: none;
   }
   .pille-an,
   .pille-an:hover {
-    border-color: var(--color-ink);
-    color: #ffffff;
-    background: var(--color-ink);
-    box-shadow: 0 1px 2px rgb(17 17 19 / 0.15), 0 6px 14px -8px rgb(17 17 19 / 0.5);
+    border-color: #bdb8ae;
+    color: var(--color-ink);
+    background: var(--color-surface-3);
+    box-shadow: inset 0 1px 2px rgb(20 20 19 / 0.06);
   }
 
   .field {
     width: 100%;
     border: 1px solid var(--color-line-strong);
-    border-radius: 12px;
+    border-radius: var(--radius-mittel);
     background: var(--color-surface);
-    padding: 0.7rem 0.875rem;
+    padding: 0.625rem 0.75rem;
     font-size: 0.9375rem;
     color: var(--color-ink);
+    box-shadow: 0 1px 2px rgb(20 20 19 / 0.04);
     transition: border-color 150ms ease, box-shadow 150ms ease;
   }
   .field::placeholder {
     color: var(--color-ink3);
   }
-  .field:focus {
+  /* Fokus wie A: roter Rand mit feinem Ring, kein Schein */
+  .field:focus,
+  .field-offen {
     border-color: var(--color-accent);
-    box-shadow: 0 0 0 3px rgb(224 48 30 / 0.12), 0 8px 20px -12px rgb(224 48 30 / 0.35);
+    box-shadow: 0 0 0 3px rgb(224 48 30 / 0.14);
     outline: none;
+  }
+
+  /* Gewählt ohne Sprung: statt fetter Schrift ein Hauch Kontur, die Breite bleibt gleich */
+  .fett-ohne-sprung {
+    -webkit-text-stroke: 0.35px currentColor;
+  }
+
+  /* Schrittnummer (Konzept A, ui/Schritt.tsx): Umriss-Kreis, erledigt grau gefüllt */
+  .nr {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    border: 1px solid var(--color-line-strong);
+    color: var(--color-ink2);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .nr-fertig {
+    border-color: transparent;
+    background: var(--color-surface-3);
+    color: var(--color-ink);
+  }
+
+  /* Gewählte Auswahlkarte (Konzept A): flach, feine Linie, rotes Häkchen vorne */
+  .wahl {
+    display: flex;
+    width: 100%;
+    /* Nie breiter als die Karte (T-36): lange Baustellennamen kürzen, «Ändern» bleibt ganz sichtbar */
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-mittel);
+    background: #ffffff;
+    padding: 0.6875rem 0.75rem 0.6875rem 0.875rem;
+    text-align: left;
+    box-shadow: 0 1px 2px rgb(20 20 19 / 0.04);
+    transition: border-color 150ms ease;
+  }
+  .wahl:hover {
+    border-color: #c9c5be;
+  }
+  .hak {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: #ffffff;
+  }
+  /* «Ändern» in der Auswahlkarte: kleiner Zweitknopf */
+  .aendern {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 30px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-klein);
+    background: #ffffff;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-ink);
+  }
+
+  /* Verweis im Text (Konzept A): dunkel, fein unterstrichen, beim Darüberfahren rot */
+  .link {
+    color: var(--color-ink);
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: #c9c5be;
+    text-underline-offset: 3px;
+    transition: color 150ms ease, text-decoration-color 150ms ease;
+  }
+  .link:hover {
+    color: var(--color-accent-deep);
+    text-decoration-color: currentColor;
+  }
+  /* Text-Knopf («Andere Leute — selbst eintragen ›»): leise, beim Darüberfahren unterstrichen */
+  .tbtn {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-ink2);
+    text-underline-offset: 3px;
+  }
+  .tbtn:hover {
+    color: var(--color-ink);
+    text-decoration: underline;
   }
 
   /* Abschnittstitel: klein, ruhig, Mixed Case */
@@ -540,7 +597,7 @@
   /* Leise Fläche: Nebeninformation ohne Schatten — hebt die weissen Karten hervor */
   .panel {
     background: var(--color-surface-2);
-    border-radius: 16px;
+    border-radius: var(--radius-gross);
     padding: 1.125rem 1.25rem;
   }
 
@@ -633,20 +690,24 @@
 .rp-blase .maplibregl-popup-close-button:hover { background: var(--color-surface-2); color: var(--color-ink); }
 
 /*
- * Umschalter «Reiter mit rotem Strich» (Konzept C, T-28, 04.12.2026 — vorher «weisser Schieber» auf grauem Band):
- * kein Kasten, nur Text. Nicht gewählt grau (ink3, 500), gewählt schwarz (ink, 600) mit rotem Strich darunter, der die
- * feine Grundlinie der Gruppe überdeckt. Zahlen als kleine Marke (gewählt rot-hell). Gilt für alle Firmen.
+ * Umschalter «grauer Schalter» (Konzept A, T-34, 05.12.2026 — vorher Reiter mit rotem Strich, T-28): graue Spur, die
+ * Wahl als weisses Feld mit Hauch Schatten. Gilt für `Segment` und alle Stellen mit `schiene`, für alle Firmen.
  * Bewusst ausserhalb der Layer: schlägt die `rounded-full`/`h-8`/`px-*`-Utilities alter Markup-Stellen.
- * Varianten: `schiene-klein` (niedriger, in Dialogzeilen) · `schiene-flach` (ohne eigene Grundlinie, wenn die Gruppe
- * direkt auf einer Trennlinie steht) · `schiene-weiss` (über der Karte: weisse Kapsel — auf dem Luftbild wäre Text weg).
+ * Varianten: `schiene-klein` (niedriger, in Dialogzeilen) · `schiene-flach` (früher ohne Grundlinie; heute gleich) ·
+ * `schiene-weiss` (über der Karte: weisse Kapsel — auf dem Luftbild wäre die graue Spur weg).
  */
 .schiene {
-  gap: 16px;
-  padding: 0;
+  /* Nie breiter als der Platz (E-40): zu viele Teile brechen in eine zweite Zeile um, statt aus der Karte zu ragen
+     oder seitlich zu scrollen */
+  flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
+  gap: 2px;
+  padding: 3px;
   border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: inset 0 -1px 0 var(--color-line);
+  border-radius: var(--radius-mittel);
+  background: var(--color-surface-3);
+  box-shadow: none;
   scrollbar-width: none;
 }
 .schiene::-webkit-scrollbar {
@@ -659,40 +720,33 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 40px;
-  padding: 0 3px;
-  border-radius: 6px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: var(--radius-klein);
   background: none;
   box-shadow: none;
-  color: var(--color-ink3);
+  color: var(--color-ink2);
   font-weight: 500;
   white-space: nowrap;
-  transition: color 0.15s;
+  transition: color 0.15s, background-color 0.15s, box-shadow 0.15s;
 }
 .schiene > button:hover:not(:disabled) {
-  color: var(--color-ink2);
+  color: var(--color-ink);
 }
 .schiene > button.schiene-an,
 .schiene > button.schiene-an:hover {
+  background: #ffffff;
   color: var(--color-ink);
-  font-weight: 600;
+  /* Halbfett ohne Sprung: gleiche Schriftstärke, nur ein Hauch Kontur — die Breite bleibt (Lead) */
+  -webkit-text-stroke: 0.35px currentColor;
+  box-shadow: 0 1px 2px rgb(20 20 19 / 0.1), 0 0 0 0.5px rgb(20 20 19 / 0.08);
 }
-.schiene > button.schiene-an::after {
-  content: '';
-  position: absolute;
-  left: 3px;
-  right: 3px;
-  bottom: 0;
-  height: 2.5px;
-  border-radius: 2px;
-  background: var(--color-accent);
-}
-/* Fokus in voller Akzentfarbe wie der App-Standard (3:1, WCAG 1.4.11) — nur nach innen versetzt, sonst schnitte der
+/* Fokus in voller Akzentfarbe wie der App-Standard (3:1, WCAG 1.4.11) — nach innen versetzt, sonst schnitte der
    waagrecht scrollbare Rand den Ring ab (E-30) */
 .schiene > button:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
-  border-radius: 6px;
+  border-radius: var(--radius-klein);
 }
 .schiene > button:disabled {
   opacity: 0.45;
@@ -706,52 +760,64 @@
   font-weight: 600;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
-  background: var(--color-surface-2);
-  color: var(--color-ink3);
+  background: rgb(20 20 19 / 0.06);
+  color: var(--color-ink2);
   opacity: 1;
 }
 .schiene > button.schiene-an .zahl {
-  background: var(--color-accent-soft);
-  color: var(--color-accent-deep);
+  background: var(--color-surface-3);
+  color: var(--color-ink);
 }
 .schiene.schiene-klein > button {
-  height: 32px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
 }
-.schiene.schiene-flach {
-  box-shadow: none;
-}
-/* Über der Karte: weisse Kapsel ohne Grundlinie, der Strich innen über dem Rand */
+/* Über der Karte: weisse Kapsel, die Wahl grau gefüllt */
 .schiene.schiene-weiss {
-  gap: 12px;
-  padding: 0 10px;
-  border-radius: 12px;
   background: rgb(255 255 255 / 0.95);
   box-shadow: 0 2px 8px -2px rgb(17 17 19 / 0.25);
 }
 .schiene.schiene-weiss > button {
-  height: 32px;
-  color: var(--color-ink2);
+  height: 30px;
+  padding: 0 10px;
 }
 .schiene.schiene-weiss > button.schiene-an {
-  color: var(--color-ink);
+  background: var(--color-surface-3);
+  box-shadow: none;
 }
-.schiene.schiene-weiss > button.schiene-an::after {
-  bottom: 3px;
+/* Am Handy mindestens 44 px hoch (Handschuhe, T-36; vorher 40) — steht nach allen Varianten, damit es gewinnt */
+@media (max-width: 639px) {
+  .schiene > button,
+  .schiene.schiene-klein > button,
+  .schiene.schiene-weiss > button {
+    height: 44px;
+  }
+}
+
+/* Reiter-Reihe (Verwaltung): nie umbrechen — der Eltern-Rahmen scrollt waagrecht, die Seite nicht */
+.schiene.schiene-wisch { flex-wrap: nowrap; max-width: none; }
+.schiene.schiene-wisch > button { flex: 0 0 auto; white-space: nowrap; }
+
+/* Am Handy über die ganze Breite, Teile gleich breit (Heute/Gestern/Vorgestern wie in S_A_handy) */
+@media (max-width: 639px) {
+  .schiene-handy-voll > .schiene { display: flex; width: 100%; }
+  .schiene-handy-voll > .schiene > button { flex: 1 1 0; }
 }
 
 /* Datums-Leiste (Konzept C «eine Leiste», Amir 15.11.2026): weiss, ‹ Titel › | Heute */
 .leiste {
-  border-radius: 14px;
+  border-radius: var(--radius-gross);
   background: #fff;
   padding: 4px;
-  box-shadow: 0 0 0 1px var(--color-line), 0 6px 18px -12px rgb(40 30 20 / 0.35);
+  box-shadow: 0 0 0 1px var(--color-line), 0 1px 2px rgb(20 20 19 / 0.04);
 }
 .leiste-pfeil {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--radius-klein);
   color: var(--color-ink2);
   transition: background-color 0.15s;
 }
@@ -765,7 +831,7 @@
   gap: 7px;
   height: 36px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-klein);
   font-size: 13.5px;
   font-weight: 600;
   transition: background-color 0.15s;
@@ -883,4 +949,130 @@
 .pe-neu::after {
   content: ''; display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 999px; background: var(--color-accent);
   margin-left: 7px;
+}
+
+/* ── T-36: Bausteine ─────────────────────────────────────────────────────────────────────────────────────────── */
+
+/* Büro am PC: Seitenleiste 236 px, von 1024 bis 1199 px nur Symbole (72 px) — eigene Regel, weil `min-[1200px]:` die
+   `lg:`-Spalten nicht sicher überschreibt (Reihenfolge rem/px) */
+@media (min-width: 1024px) { .buero-raster { display: grid; grid-template-columns: 72px minmax(0, 1fr); } }
+@media (min-width: 1200px) { .buero-raster { grid-template-columns: 236px minmax(0, 1fr); } }
+
+/* Seitenleiste 1024–1199 px nur Symbole: Name als kleiner Hinweis rechts daneben (Zeigen oder Tab) */
+.nav-tipp { display: none; }
+@media (min-width: 1024px) and (width < 1200px) {
+  .nav-tipp {
+    position: absolute; left: calc(100% + 10px); top: 50%; z-index: 40; display: block;
+    transform: translate(-4px, -50%); opacity: 0; pointer-events: none; white-space: nowrap;
+    padding: 5px 9px; border-radius: var(--radius-klein); background: var(--color-ink); color: #fff;
+    font-size: 12.5px; font-weight: 500; line-height: 1.3; box-shadow: 0 6px 16px -8px rgb(17 17 19 / 0.45);
+    transition: opacity 120ms ease, transform 120ms ease;
+  }
+  .nav-link:hover .nav-tipp, .nav-link:focus-visible .nav-tipp { opacity: 1; transform: translate(0, -50%); }
+}
+
+/* z-Stufen (T-36, E-46) — wer liegt über wem:
+   Inhalt, der scrollt ........ 0–10  (klebende Spalten/Köpfe in Tabellen z-10/z-20 nur innerhalb ihrer Reihe;
+                                      Wisch ist `isolate`, seine Pfeile (z 2) bleiben in der Reihe)
+   App-Kopf (.appbar) ......... 20    klebt oben, über allem, was scrollt
+   Seitenleiste / Ausklapp-Menüs 30   (Auswahl, Konto-Menü)
+   Hinweis der Seitenleiste ... 40
+   Dialoge (ui/Dialog) ........ 50
+   Datumsblatt, Einführung .... 69–70
+   Meldungen (.meldung-bereich) 80    immer zuoberst
+   Neue Elemente mit eigenem z-index unterhalb von 20 halten oder `isolate` um die Gruppe legen. */
+/* Wischbare Reihe (ui/Wisch.tsx): weicher Rand, wo es weitergeht, und ein kleiner Pfeil */
+.wisch-rechts { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+/* Links beginnt die Maske erst nach einer festen Spalte (`--wl`, z. B. die Team-Spalte der Planung) */
+.wisch-links { -webkit-mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px)); mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px)); }
+.wisch-beide { -webkit-mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px), #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px), #000 calc(100% - 48px), transparent); }
+.wisch-pfeil {
+  position: absolute; z-index: 2; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
+  width: 28px; height: 28px; border-radius: 999px; background: #fff; color: var(--color-ink2);
+  box-shadow: 0 0 0 1px var(--color-line), 0 2px 6px -2px rgb(17 17 19 / 0.2);
+}
+.wisch-pfeil:hover { color: var(--color-ink); }
+
+/* Umschalter (ui/Schalter.tsx): graue Spur, ein = dunkel — ruhig, ohne Grün und Rot */
+.schalter {
+  display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.25rem; text-align: left;
+  font-weight: 500; color: var(--color-ink2); border-radius: var(--radius-klein); transition: color 150ms ease;
+}
+.schalter:hover:not(:disabled) { color: var(--color-ink); }
+.schalter:disabled { opacity: 0.55; cursor: not-allowed; }
+.schalter-spur {
+  position: relative; flex: none; width: 34px; height: 20px; border-radius: 999px;
+  background: #d9d6cf; transition: background-color 160ms ease;
+}
+.schalter-knopf {
+  position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 999px; background: #fff;
+  box-shadow: 0 1px 2px rgb(17 17 19 / 0.25); transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.schalter-an { background: var(--color-ink); }
+.schalter-an .schalter-knopf { transform: translateX(14px); }
+
+/* Häkchen-Kästchen (ui/Schalter.tsx `Haken`): weiss mit feiner Linie, gewählt rot mit weissem Haken wie `.hak` */
+.haken-zeile {
+  display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.25rem; text-align: left;
+  color: var(--color-ink); border-radius: var(--radius-klein);
+}
+.haken-zeile:disabled { opacity: 0.55; cursor: not-allowed; }
+.haken {
+  display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 5px;
+  border: 1px solid var(--color-line-strong); background: #fff; color: #fff;
+  box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); transition: background-color 120ms ease, border-color 120ms ease;
+}
+.haken-zeile:hover:not(:disabled) .haken { border-color: #b7b2a8; }
+.haken-an, .haken-zeile:hover:not(:disabled) .haken-an { background: var(--color-accent); border-color: var(--color-accent); }
+
+/* Rückmeldung (ui/Meldung.tsx): weisser Toast unten, feine Linie, kleines Status-Symbol */
+.meldung-bereich {
+  position: fixed; z-index: 80; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+}
+#meldung-alarm.meldung-bereich { bottom: calc(68px + env(safe-area-inset-bottom)); }
+@media (min-width: 640px) {
+  .meldung-bereich { left: auto; right: 24px; bottom: 24px; align-items: flex-end; }
+  #meldung-alarm.meldung-bereich { bottom: 84px; }
+}
+.meldung {
+  pointer-events: auto; display: flex; align-items: center; gap: 10px; width: 100%; max-width: 420px;
+  padding: 10px 8px 10px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-mittel);
+  background: #fff; color: var(--color-ink); font-size: 13.5px; font-weight: 500; line-height: 1.4;
+  box-shadow: 0 1px 2px rgb(20 20 19 / 0.05), 0 12px 32px -12px rgb(17 17 19 / 0.25);
+  animation: meldung-rein 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes meldung-rein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.meldung-symbol { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 999px; color: #fff; }
+.meldung-ok { background: var(--color-good); }
+.meldung-fehler { background: var(--color-accent); }
+.meldung-info { background: var(--color-ink2); }
+.meldung-zu {
+  display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--radius-klein);
+  color: var(--color-ink3);
+}
+.meldung-zu:hover { background: var(--color-surface-2); color: var(--color-ink); }
+
+/* Tippflächen am Handy mindestens 44 px (T-36): echte Höhe für Chips, Zweitknöpfe, Pillen, Blätter-Leiste und
+   Schalter; kleine Text-Knöpfe («ändern», «Andere Leute …») bekommen eine unsichtbar grössere Fläche ohne Sprung. */
+@media (max-width: 639px) {
+  .chip, .btn-ghost, .pille, .schalter, .haken-zeile { min-height: 44px; }
+  .aendern { height: 36px; }
+  .leiste-pfeil { width: 44px; height: 44px; }
+  .leiste-heute { height: 44px; }
+  .tbtn, .aendern, .tippflaeche { position: relative; }
+  .tbtn::after, .aendern::after, .tippflaeche::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+}
+/* Kartenzoom am Handy (T-36): ± der Karte 44 px statt 29 px (maplibre-gl.css kommt später, darum !important) */
+@media (max-width: 639px) {
+  .maplibregl-ctrl.maplibregl-ctrl-group button { width: 44px !important; height: 44px !important; }
+  .maplibregl-ctrl.maplibregl-ctrl-group { border-radius: var(--radius-mittel) !important; }
+}
+
+/* Kleine Symbol-Knöpfe am Handy (T-36/E-45): Knöpfe und Links mit fester Höhe h-7…h-10 werden 44 px hoch, quadratische
+   (grid + w-7…w-10) auch 44 px breit — Pfeile, Löschen, Teilen, Stunden je Person. Gilt nicht für den Hauptknopf. */
+@media (max-width: 639px) {
+  :is(button, a):is(.h-7, .h-8, .h-9, .h-10):not(.cta) { height: 44px; }
+  :is(button, a).grid:is(.w-7, .w-8, .w-9, .w-10) { width: 44px; }
+  .tipp44 { min-height: 44px; }
 }

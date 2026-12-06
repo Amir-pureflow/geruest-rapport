@@ -104,7 +104,7 @@ export function Demo() {
             Löscht alle Tagesmeldungen und Zeiteinträge. Stammdaten bleiben.
           </p>
           {bestaetigen === 'leeren' ? (
-            <div className="rounded-[10px] border border-accent/40 bg-accent-soft p-3 text-sm">
+            <div className="rounded-mittel border border-accent/40 bg-accent-soft p-3 text-sm">
               <p className="font-semibold">Wirklich alles leeren? Das lässt sich nicht rückgängig machen.</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <button type="button" disabled={laeuft} onClick={() => void leeren()} className="cta w-auto px-5 py-2.5 text-sm">{laeuft ? 'Leert …' : 'Ja, alles leeren'}</button>
@@ -117,13 +117,13 @@ export function Demo() {
         </div>
         {fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>}
         {ergebnis && (
-          <p className="rounded-[10px] bg-good-soft p-3 text-sm text-good-deep">
+          <p className="rounded-mittel bg-good-soft p-3 text-sm text-good-deep">
             Fertig: {ergebnis.mitarbeiter} Mitarbeitende, {ergebnis.teams} Teams, {ergebnis.kunden} Kunden, {ergebnis.meldungen} Tagesmeldungen mit {ergebnis.eintraege} Zeiteinträgen.
             {ergebnis.regierapporte !== undefined && ` Dazu ${ergebnis.regierapporte} Regierapporte in allen Stadien.`}
           </p>
         )}
         {protokoll.length > 0 && (
-          <pre className="max-h-48 overflow-auto rounded-[10px] bg-surface-2 p-3 font-mono text-[11px] text-ink2">{protokoll.join('\n')}</pre>
+          <pre className="max-h-48 overflow-auto rounded-mittel bg-surface-2 p-3 font-mono text-[11px] text-ink2">{protokoll.join('\n')}</pre>
         )}
       </section>
     </div>
