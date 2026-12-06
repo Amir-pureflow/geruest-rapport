@@ -562,19 +562,32 @@ nimmt keine neue Nachricht/Unterlage/Datei an (`RPC10`, auch in der Demo-Firma).
 
 Amir: «wie bei den grossen Apps, wenn man introduced wird». Einmal nach dem Update je Zugang (Auth-Konto) und Gruppe
 (Büro = Bauführer/Sekretariat/Firmen-Zugang, Chefmonteur, Lager, Monteur): `localStorage neu-gesehen:<user>:<gruppe>` =
-`NEU_VERSION` (`lib/neu.ts`, heute `2026-12`). **Neue Einführung = neue Karten + neue Version.** Am Handy ganze Seite, am PC
+`NEU_VERSION` (`lib/neu.ts`, heute `2026-12b`). **Neue Einführung = neue Karten + neue Version.** Am Handy ganze Seite, am PC
 Fenster in der Mitte (`ui/NeuEinfuehrung.tsx`); Bilder sind Nachbauten der echten Bedienelemente (`ui/NeuBilder.tsx`).
 Wischen, Pfeiltasten, Escape, Fokus-Falle, «Weniger Bewegung». Nie von selbst in `/erfassung`, `/ansicht`, Kundenlinks.
 Wieder aufrufbar: Konto-Menü → «Was ist neu» (nur wenn es Karten gibt).
-- Karten nur, wenn `funktion(…)` an ist UND die Ansicht die Seite hat (`seitenFuer`); 0 Karten = nichts. «Aufgeräumter»
-  (Wochenübersicht) erscheint nie allein. Gerüst GmbH sieht nichts; Monteur hat keine Karten.
+- Karten nur, wenn `funktion(…)` an ist UND die Ansicht die Seite hat (`seitenFuer`); 0 Karten = nichts. Begleitende
+  Karten erscheinen nie allein. Gerüst GmbH sieht nichts; Monteur hat keine Karten.
 - Live-Standort-Karte zusätzlich nur, wenn `ui/StandortTeilen.tsx` existiert (T-20, `STANDORT_GEBAUT` in `ui/neuKarten.ts`).
   **T-20 ist auf main** (seit dem Merge in T-21): die Standort-Karten erscheinen jetzt — Büro «Wo die Teams gerade sind»
   (→ `/karte`), Chefmonteur «Standort teilen».
 - **Kleine Handys** (E-15): Bühnenhöhe nur aus der Bildschirmhöhe (`clamp(150px, 100dvh − 454px, 420px)`, PC 312 px),
   springt zwischen Karten nicht; das Bild wird darin eingepasst (`Einpassen`, nur verkleinern). Geprüft 360×640 bis
   390×844 und 1366: Titel, Text und «Ansehen» ohne Scrollen sichtbar. Bildteile dürfen sich nicht überdecken (E-16).
-- Chefmonteur/Lager albanisch: Texte im Block `NEU_IN_RAPPORTO` in `albanisch_woerter.ts`. Englische Demo: nicht übersetzt.
+- Chefmonteur/Lager albanisch: Texte in den Blöcken `NEU_IN_RAPPORTO` und `NEU_IN_RAPPORTO_2` in `albanisch_woerter.ts`.
+  Englische Demo übersetzt (Block `NEU_IN_RAPPORTO` in `englisch_woerter.ts`, alle Karten und Knöpfe, Test in neu.test.ts).
+- **Zweite Fassung `2026-12b` (Inhalt T-41, übernommen in T-44 am 06.12.2026 ohne die Optik von T-34 bis T-37):**
+  Neuestes zuerst, **höchstens 7 je Gruppe** (`MAX_KARTEN`); Karten der Erstfassung (`frueher`) füllen nur auf,
+  begleitende (`begleitend`: Chef-Korrekturtabelle) stehen am Schluss und nie allein. Büro: Leitstand (nur Bauführer,
+  `funk_leitstand`), Regierapport selbst erstellen (Seite `regie`), Material als Board, Zusatzaufträge über mehrere Tage,
+  Posteingang «Als erledigt markieren» (`/posteingang`). Chefmonteur: Zusatzarbeit über mehrere Tage (nur Regie-Modus,
+  Feld `regie`), Chat mit Absender, Material, Standort, Korrekturen als Tabelle. Lager: «Wie ein Lieferschein».
+  Büro zusätzlich «Alles in einer Tabelle» (Regierapporte als Tabelle, T-35, Seite `regie`).
+  **Nicht** übernommen (Optik zurückgenommen): «Ruhiger und übersichtlicher» / «… leichter zu tippen». Einführung und
+  Bilder im flachen Stil von main seit c41f4bd (Stil A aus T-41, ohne die Optik-Karten).
+- **Echte Firmen** (nicht `istDemoFirma()`, Lead-Entscheid T-41): Einführung nur, wenn mindestens eine gezeigte Karte an
+  einem Firmen-Schalter `funk_*` hängt. Karten ohne Schalter kommen nur mit. Die Gerüst GmbH (alles aus) sieht also
+  weiterhin nichts; Demo-Firmen sehen alles, was gilt.
 
 ## Startseite Bauführer am PC als «Leitstand» (T-27, 0070, 04.12.2026)
 

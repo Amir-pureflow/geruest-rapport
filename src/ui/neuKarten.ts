@@ -4,8 +4,9 @@
  */
 import { useMemo } from 'react';
 import { seitenFuer, useAnsicht } from '../lib/ansicht';
-import { funktion } from '../lib/einstellungen';
+import { einstellungen, funktion } from '../lib/einstellungen';
 import { kartenFuer, type NeuKarte } from '../lib/neu';
+import { istDemoFirma } from '../lib/demo';
 
 /**
  * Ist der Live-Standort (T-20) in dieser App-Fassung schon gebaut? Bis T-20 auf main ist, gibt es nur den Schalter —
@@ -18,7 +19,7 @@ export const STANDORT_GEBAUT = Object.keys(import.meta.glob('./StandortTeilen.ts
 export function useNeuKarten(): NeuKarte[] {
   const ansicht = useAnsicht();
   return useMemo(
-    () => (ansicht ? kartenFuer({ ansicht, funktion, seiten: seitenFuer(ansicht), standortGebaut: STANDORT_GEBAUT }) : []),
+    () => (ansicht ? kartenFuer({ ansicht, funktion, seiten: seitenFuer(ansicht), regie: einstellungen().erfassung === 'regie', standortGebaut: STANDORT_GEBAUT, demo: istDemoFirma() }) : []),
     [ansicht],
   );
 }

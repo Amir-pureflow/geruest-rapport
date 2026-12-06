@@ -212,6 +212,96 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Wir haben das Gerüst auf die Nordseite versetzt. Etwa eine Stunde mehr.': 'We moved the scaffold to the north side. About one hour more.',
 }));
 
+/**
+ * «Neu in Rapporto» (T-21, zweite Fassung T-41/T-44): Fenster, Karten aller Gruppen und Wörter in den Bildern. Eigener Block,
+ * nur ergänzt, was fehlt — gleiche Schlüssel aus anderen Zweigen gewinnen.
+ */
+const NEU_IN_RAPPORTO: Record<string, string> = {
+  'Neu in Rapporto': 'New in Rapporto', 'Was ist neu': "What's new", 'Weiter': 'Next', 'Überspringen': 'Skip', 'Los geht’s': "Let's go",
+  'Ansehen': 'Take a look', 'Zurück': 'Back',
+  // Orte
+  'Startseite am PC': 'Home page on the computer', 'Regierapporte und Auswertung': 'Extra-work reports and analytics',
+  'Posteingang am PC': 'Inbox on the computer', 'Startseite': 'Home page', 'Baustellen-Chat': 'Site chat',
+  'Karte': 'Map', 'Oben in der App': 'At the top of the app',
+  // Büro — neu
+  'Die ganze Woche auf einen Blick': 'The whole week at a glance',
+  'Oben die Kennzahlen, darunter die Woche als Tabelle: Stunden je Team und Tag. Tage ohne Hinweis geben Sie gleich dort frei.':
+    'Key figures at the top, the week as a table below: hours per team and day. Approve days without a flag right there.',
+  'Regierapport selbst erstellen': 'Create an extra-work report yourself',
+  'Hat das Team die Regie nicht gemeldet, erstellen Sie den Rapport selbst: Baustelle und Tag wählen, Leute und Stunden eintragen.':
+    "If the team didn't report the extra work, create the report yourself: pick the site and day, enter people and hours.",
+  'Alles in einer Tabelle': 'Everything in one table',
+  'Oben eine Karte je Stand, darunter die Rapporte mit Frist und Betrag. Ein Klick auf eine Karte zeigt nur diese Rapporte.':
+    'One card per status at the top, the reports with deadline and amount below. Click a card to show only those reports.',
+  'Material als Board': 'Material as a board',
+  'Am PC steht jeder Tag als Spalte, jede Bestellung als Packliste. Am Handy blättern Sie Tag für Tag wie in einem Lieferschein.':
+    'On the computer each day is a column and each order a packing list. On the phone you leaf through day by day like a delivery note.',
+  'Zusatzaufträge über mehrere Tage': 'Extra work orders over several days',
+  'Bei «Wann?» wählen Sie «Mehrere Tage» — vom ersten bis zum letzten Tag. Am PC stehen alle Aufträge als Tabelle.':
+    'Under «When?» choose «Several days» — from the first to the last day. On the computer all orders are listed as a table.',
+  'Als erledigt markieren': 'Mark as done',
+  'Haben Sie etwas selbst geklärt, markieren Sie den Eintrag in der Vorschau als erledigt. Er zählt nicht mehr für die Glocke.':
+    "Sorted something out yourself? Mark the entry as done in the preview. It no longer counts for the bell.",
+  // Büro — Erstfassung
+  'Der Kunde unterschreibt den Rapport': 'The client signs the report',
+  'Die Bauleitung unterschreibt im Link mit dem Finger. Das PDF mit Unterschrift laden Sie mit einem Klick herunter.':
+    'Site management signs in the link with a finger. Download the signed PDF with one click.',
+  'Nachtrag: erst unterschreiben, dann arbeiten': 'Change order: sign first, then work',
+  'Will der Kunde etwas zusätzlich, geht der Nachtrag per Link an ihn. Er unterschreibt vor der Arbeit — Sie sehen den Stand in der Liste.':
+    'If the client wants something extra, the change order goes to them as a link. They sign before the work — you see the status in the list.',
+  'Wiederkehrende Einsätze als Serie': 'Recurring assignments as a series',
+  '«Jeden Freitag Gerüstkontrolle» einmal planen statt zehnmal. Feiertage und Tage, an denen das Team schon woanders ist, sagt die Vorschau an.':
+    'Plan «scaffold check every Friday» once instead of ten times. The preview flags holidays and days the team is already elsewhere.',
+  'Ein Chat je Baustelle': 'One chat per site',
+  'Schreiben Sie dem Chefmonteur direkt, mit Fotos und Dateien. Jede Nachricht zeigt, wer sie geschrieben hat. Pläne liegen unter «Unterlagen».':
+    'Write to the foreman directly, with photos and files. Every message shows who wrote it. Plans are under «Documents».',
+  'Wo die Teams gerade sind': 'Where the teams are right now',
+  'Während der Arbeitszeit zeigt die Karte den Standort der Teamgeräte. Ohne Verlauf — und das Team kann jederzeit pausieren.':
+    "During working hours the map shows where the team phones are. No history — and the team can pause at any time.",
+  'Nachfragen, wenn die Frist abläuft': 'Follow up when the deadline passes',
+  'Hat der Kunde nicht reagiert, geht mit einem Klick eine Mail mit neuer Frist hinaus — oder Sie schicken den Link per WhatsApp.':
+    "If the client hasn't responded, one click sends an email with a new deadline — or send the link via WhatsApp.",
+  'Beträge selbst anpassen': 'Adjust amounts yourself',
+  'Im Entwurf den Betrag einer Position antippen und ändern. Angepasste Zeilen sind markiert, das Total rechnet mit.':
+    'In the draft, tap an item\'s amount and change it. Adjusted lines are marked, the total updates.',
+  // Chefmonteur und Lager
+  'Zusatzarbeit über mehrere Tage': 'Extra work over several days',
+  'Bestellt der Kunde Arbeit für mehrere Tage, steht unter «Vom Kunden bestellt», von wann bis wann sie geplant ist.':
+    'If the client orders work for several days, «Ordered by the client» shows from when to when it is planned.',
+  'Korrekturen auf einen Blick': 'Corrections at a glance',
+  'Ändert der Bauführer eure Stunden, steht es beim Tag als kleine Tabelle: wer, vorher und nachher, und warum.':
+    'If the site manager changes your hours, a small table appears at the day: who, before and after, and why.',
+  'Chat mit dem Büro': 'Chat with the office',
+  'Schreib dem Büro je Baustelle und schick Fotos. Bei jeder Nachricht steht, wer sie geschrieben hat. Pläne findest du unter «Unterlagen».':
+    'Write to the office per site and send photos. Every message shows who wrote it. Plans from the office are under «Documents».',
+  'Material beim Lager bestellen': 'Order material from the warehouse',
+  'Schreib je Baustelle auf, was ihr heute oder am nächsten Arbeitstag braucht — das Lager stellt es bereit.':
+    'Write down per site what you need today or on the next working day — the warehouse gets it ready.',
+  'Standort teilen': 'Share location',
+  'Während der Arbeitszeit sieht das Büro, wo dein Team ist. Du entscheidest selbst und kannst jederzeit pausieren.':
+    'During working hours the office sees where your team is. You decide and can pause at any time.',
+  'Wie ein Lieferschein': 'Like a delivery note',
+  'Am Handy blätterst du Tag für Tag, je Baustelle ein Blatt mit grossen Häkchen. Am PC steht jeder Tag als Spalte.':
+    'On the phone you leaf through day by day, one sheet per site with big checkboxes. On the computer each day is a column.',
+  // Bilder
+  'Teams heute': 'Teams today', 'Überstunden Vorwoche': 'Overtime last week', 'Entwürfe': 'Drafts', 'Bestätigt': 'Confirmed',
+  'Baustelle und Tag': 'Site and day', 'Wer war dort?': 'Who was there?', 'Als Entwurf speichern': 'Save as draft',
+  'Wann?': 'When?', 'Ein Tag': 'One day', 'Mehrere Tage': 'Several days', 'Erster Tag': 'First day', 'Letzter Tag': 'Last day',
+  'Zum Rapport': 'To the report', 'Rückfrage vom Kunden': 'Query from the client', 'Rückgängig': 'Undo', 'Termin': 'Date',
+  'Ohne Hinweis': 'Without a flag', 'Vom Kunden bestellt': 'Ordered by the client', 'Vom Bauführer korrigiert': 'Corrected by the site manager',
+  'Pause abgezogen': 'Break deducted', 'Nachrichten': 'Messages', 'Unterlagen': 'Documents', 'Verstanden': 'Got it',
+  'Wir sind unterwegs': "We're on our way", 'An das Lager senden': 'Send to the warehouse', 'Zusätzliche Lage': 'Additional level',
+  'Netz montieren': 'Fit netting', 'Positionen': 'Items', 'angepasst': 'adjusted', 'Bestätigt durch': 'Confirmed by',
+  'PDF mit Unterschrift': 'PDF with signature', 'Nochmals nachfragen': 'Follow up again',
+  // Bilder der zweiten Fassung (T-44)
+  'Zur Freigabe': 'To approve', 'offen': 'open', 'erledigt': 'done', 'Alle 5 freigeben': 'Approve all 5',
+  '5 Tage ohne Hinweis': '5 days without a flag', 'warten auf dich': 'are waiting for you', 'Materiallisten': 'Material lists',
+  'Heute': 'Today', 'Morgen': 'Tomorrow', '3 Listen': '3 lists', 'Baustelle': 'Site', 'Plan geändert': 'Plan changed',
+  '3 neue Nachrichten': '3 new messages', 'Regierapport 1042': 'Extra-work report 1042', 'Erledigt': 'Done',
+  'Chefmonteur': 'Foreman', 'Gerüstbauer': 'Scaffolder', 'Rückfrage': 'Query', 'verstrichen': 'passed', 'bis Fr': 'until Fri', 'bis Mo': 'until Mon',
+};
+for (const [de, en] of Object.entries(NEU_IN_RAPPORTO)) if (!WOERTER.has(de)) WOERTER.set(de, en);
+
 /** Muster für Texte mit Zahlen, Daten und Namen — der erste Treffer gilt. */
 export const MUSTER: [RegExp, string | ((...m: string[]) => string)][] = [
   // Leitstand: Kennzahl-Karten (T-32) — vor dem allgemeinen Wochentag-Muster

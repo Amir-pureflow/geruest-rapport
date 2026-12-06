@@ -457,6 +457,27 @@ const NEU_IN_RAPPORTO: Record<string, string> = {
 };
 for (const [de, sq] of Object.entries(NEU_IN_RAPPORTO)) if (!WOERTER.has(de)) WOERTER.set(de, sq);
 
+/** «Neu in Rapporto», zweite Fassung (T-41/T-44): neue Karten für Chefmonteur und Lager und Wörter in ihren Bildern. Nur ergänzt, was fehlt. */
+const NEU_IN_RAPPORTO_2: Record<string, string> = {
+  'Startseite': 'Faqja kryesore',
+  'Zusatzarbeit über mehrere Tage': 'Punë shtesë për disa ditë',
+  'Bestellt der Kunde Arbeit für mehrere Tage, steht unter «Vom Kunden bestellt», von wann bis wann sie geplant ist.':
+    'Kur klienti porosit punë për disa ditë, te «Porositur nga klienti» shkruhet prej kur deri kur është planifikuar.',
+  'Korrekturen auf einen Blick': 'Korrigjimet me një shikim',
+  'Ändert der Bauführer eure Stunden, steht es beim Tag als kleine Tabelle: wer, vorher und nachher, und warum.':
+    'Kur shefi i kantierit ndryshon orët tuaja, te dita shfaqet një tabelë e vogël: kush, para dhe pas, dhe pse.',
+  'Schreib dem Büro je Baustelle und schick Fotos. Bei jeder Nachricht steht, wer sie geschrieben hat. Pläne findest du unter «Unterlagen».':
+    'Shkruaji zyrës për çdo kantier dhe dërgo foto. Te çdo mesazh shkruhet kush e ka shkruar. Planet i gjen te «Dokumentet».',
+  'Wie ein Lieferschein': 'Si një fletëdorëzim',
+  'Am Handy blätterst du Tag für Tag, je Baustelle ein Blatt mit grossen Häkchen. Am PC steht jeder Tag als Spalte.':
+    'Në telefon shfleton ditë pas dite, një fletë për çdo kantier me shenja të mëdha. Në kompjuter çdo ditë është një kolonë.',
+  // Bilder
+  'Pause abgezogen': 'Pushimi u zbrit', 'Vom Bauführer korrigiert': 'Korrigjuar nga shefi i kantierit',
+  'Zusätzliche Lage': 'Shtresë shtesë',
+  'Netz montieren': 'Monto rrjetën',
+};
+for (const [de, sq] of Object.entries(NEU_IN_RAPPORTO_2)) if (!WOERTER.has(de)) WOERTER.set(de, sq);
+
 /** Zusatzauftrag über mehrere Tage (T-25, 0069): Umschalter und Hinweise im Feld «Wann?». Nur ergänzt, was fehlt. */
 const MEHRERE_TAGE: Record<string, string> = {
   'Ein Tag': 'Një ditë',
