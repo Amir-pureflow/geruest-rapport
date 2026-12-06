@@ -13,7 +13,7 @@ import {
   markierenAbMin, markierenAusDatenbank, znueni, znueniAusDatenbank, znueniSetzen, lieferwagenTagRp,
   arbeitstag, arbeitstagAusDatenbank, arbeitstagSetzen, funktion, standortFenster, feierabendAusDatenbank,
   notizPflichtAbMin, notizAusDatenbank,
-  funktionSetzen, funktionenAusDatenbank, ZUSATZFUNKTIONEN, NUR_MIT_REGIE,
+  funktionSetzen, funktionenAusDatenbank, sichtbareZusatzfunktionen, NUR_MIT_REGIE,
   type Briefkopf, type Einstellungen, type EinzelEinstellung, type Zusatzfunktion,
 } from '../../lib/einstellungen';
 import { stunden } from '../../lib/datum';
@@ -789,6 +789,7 @@ const ZUSATZ_TEXTE: Record<Zusatzfunktion, { titel: string; text: string }> = {
   chat: { titel: 'Baustellen-Chat und Unterlagen', text: 'Nachrichten, Pläne und Fotos je Baustelle an einem Ort.' },
   standort: { titel: 'Live-Standort', text: 'Das Büro sieht auf der Karte, wo die Teams gerade arbeiten — nur während der Arbeitszeit, nur vom Teamgerät, ohne Verlauf.' },
   leitstand: { titel: 'Startseite als Leitstand', text: 'Am PC zeigt die Startseite des Bauführers die ganze Woche als Tabelle — je Team und Tag die Stunden, freigeben direkt dort. Handy und iPad bleiben wie bisher.' },
+  hintergrund: { titel: 'Klassischer Hintergrund', text: 'Der Seitengrund wie früher: roter Schein oben und ein feines Raster — auf allen Geräten der Firma. Karten und Knöpfe bleiben gleich.' },
 };
 
 /**
@@ -803,8 +804,9 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
   const [meldung, setMeldung] = useState<{ text: string; art: 'ok' | 'fehler' } | null>(null);
   const ausDatenbank = funktionenAusDatenbank();
   const mitRegie = werte.erfassung === 'regie';
-  const etwasAn = ZUSATZFUNKTIONEN.some((f) => stand[f]);
-  if (!waehlbar && !etwasAn) return null;
+  // Bei echten Firmen nur Eingeschaltetes, und der klassische Hintergrund (T-40) gar nicht — die Gerüst GmbH sieht die Karte nicht
+  const sichtbar = sichtbareZusatzfunktionen(stand, waehlbar);
+  if (sichtbar.length === 0) return null;
 
   async function umlegen(f: Zusatzfunktion, an: boolean) {
     if (speichert) return;
@@ -841,7 +843,7 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
         </p>
       ) : (
         <ul className="divide-y divide-line rounded-mittel border border-line bg-white">
-          {ZUSATZFUNKTIONEN.filter((f) => waehlbar || stand[f]).map((f) => {
+          {sichtbar.map((f) => {
             const an = stand[f];
             const ohneRegie = an && NUR_MIT_REGIE.includes(f) && !mitRegie;
             return (

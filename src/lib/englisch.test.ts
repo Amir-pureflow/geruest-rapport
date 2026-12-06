@@ -24,6 +24,11 @@ describe('Englische Oberfläche (nur Demo-Firma)', () => {
     expect(uebersetzen('Rückfrage · 4.12.')).toBe('Query · 4.12.');
     expect(uebersetzen('Rückfragen · 2')).toBe('Queries · 2');
   });
+  it('übersetzt die Zusatzfunktion «Klassischer Hintergrund» (T-40)', () => {
+    expect(uebersetzen('Klassischer Hintergrund')).toBe('Classic background');
+    expect(uebersetzen('Der Seitengrund wie früher: roter Schein oben und ein feines Raster — auf allen Geräten der Firma. Karten und Knöpfe bleiben gleich.'))
+      .toBe('The page background as before: a red glow at the top and a fine grid — on all devices of the company. Cards and buttons stay the same.');
+  });
   it('übersetzt die Kennzahl-Karten des Leitstands (T-32)', () => {
     expect(uebersetzen('Zur Freigabe')).toBe('To approve');
     expect(uebersetzen('von 5')).toBe('of 5');

@@ -209,6 +209,9 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Frist heute': 'Due today', 'Frist verstrichen': 'Overdue', 'nur diese': 'only these', 'alle zeigen': 'show all', 'Entwürfe': 'Drafts', 'Rückfrage': 'Query', 'Regie total': 'Extra work total',
   'noch nicht verschickt': 'not sent yet', 'verschickt, wartet auf Bestätigung': 'sent, waiting for confirmation',
   'vom Kunden bestätigt': 'confirmed by the client', 'warten auf die Unterschrift': 'waiting for the signature', 'bereit zum Verrechnen': 'ready to bill',
+  // Zusatzfunktion «Klassischer Hintergrund» (T-40, 0072) in Verwaltung → Einstellungen
+  'Klassischer Hintergrund': 'Classic background',
+  'Der Seitengrund wie früher: roter Schein oben und ein feines Raster — auf allen Geräten der Firma. Karten und Knöpfe bleiben gleich.': 'The page background as before: a red glow at the top and a fine grid — on all devices of the company. Cards and buttons stay the same.',
   // Sprachnotiz-Text im Video (die App übersetzt ins Deutsche; die Demo zeigt ihn auf Englisch)
   'Wir haben das Gerüst auf die Nordseite versetzt. Etwa eine Stunde mehr.': 'We moved the scaffold to the north side. About one hour more.',
 }));
