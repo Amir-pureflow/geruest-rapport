@@ -287,7 +287,7 @@ const NEU_IN_RAPPORTO: Record<string, string> = {
   '5 Tage ohne Hinweis': '5 days without a flag', 'warten auf dich': 'are waiting for you', 'Materiallisten': 'Material lists',
   'Heute': 'Today', 'Morgen': 'Tomorrow', '3 Listen': '3 lists', 'Baustelle': 'Site', 'Plan geändert': 'Plan changed',
   '3 neue Nachrichten': '3 new messages', 'Regierapport 1042': 'Extra-work report 1042', 'Erledigt': 'Done',
-  'Chefmonteur': 'Foreman', 'Gerüstbauer': 'Scaffolder',
+  'Chefmonteur': 'Foreman', 'Gerüstbauer': 'Scaffolder', 'Rückfrage': 'Query',
 };
 for (const [de, en] of Object.entries(NEU_IN_RAPPORTO)) if (!WOERTER.has(de)) WOERTER.set(de, en);
 

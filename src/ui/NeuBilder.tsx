@@ -13,7 +13,7 @@
  */
 import type { ReactNode } from 'react';
 import {
-  CalendarDays, Check, CheckCircle2, Clock, Download, FileText, Inbox, Mail, MessageCircle, Minus,
+  CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, Download, FileText, Inbox, Mail, MessageCircle, Minus,
   Pause, PencilLine, Plus, Repeat, Send, SquareCheckBig, Users, type LucideIcon,
 } from 'lucide-react';
 import type { NeuBild } from '../lib/neu';
@@ -203,9 +203,9 @@ function MiniPackliste({ team, farbe, bau, knr, zeilen, erledigt, v }: {
 /** Material am PC als Board (T-29): je Tag eine Spalte, jede Bestellung als Packliste */
 function BildMaterialBoard() {
   const spalten = [
-    { wort: 'Heute', datum: 'Do 3.12.', karte: { team: 'Team 2', farbe: 'bg-steel', bau: 'Viktoriastrasse 12', knr: '903673', zeilen: ['12 Rahmen 2.0 m', '20 Beläge 3.07 m', '8 Konsolen'], erledigt: 3 } },
+    { wort: 'Heute', datum: 'Do 3.12.', karte: { team: 'Team 2', farbe: 'bg-steel', bau: 'Marktgasse 8', knr: '903673', zeilen: ['12 Rahmen', '20 Beläge', '8 Konsolen'], erledigt: 3 } },
     { wort: 'Morgen', datum: 'Fr 4.12.', karte: { team: 'Team 1', farbe: 'bg-good', bau: 'Eigerplatz 5', knr: '903512', zeilen: ['Netz 50 m', '6 Anker', 'Bordbretter'], erledigt: 1 } },
-    { wort: 'Mo', datum: '7.12.', karte: { team: 'Team 4', farbe: 'bg-lila', bau: 'Kramgasse 41', knr: '903590', zeilen: ['10 Rahmen 2.0 m', '4 Leitern'], erledigt: 0 } },
+    { wort: 'Mo', datum: '7.12.', karte: { team: 'Team 4', farbe: 'bg-lila', bau: 'Kramgasse 41', knr: '903590', zeilen: ['10 Rahmen', '4 Leitern'], erledigt: 0 } },
   ];
   return (
     <div className="neu-blatt w-[320px] rounded-[16px] bg-ground p-2.5 shadow-[0_1px_2px_rgb(17_17_19/0.05),0_22px_44px_-22px_rgb(17_17_19/0.32)]">
@@ -259,12 +259,12 @@ function BildMehrereTage() {
 /** Posteingang am PC (T-23/T-24): Liste und Vorschau, «Als erledigt markieren» */
 function BildPosteingang() {
   const liste = [
-    { t: 'Rückfrage vom Kunden', s: 'Eigerplatz 5', an: true },
+    { t: 'Rückfrage', s: 'Eigerplatz 5', an: true },
     { t: '3 neue Nachrichten', s: 'Kramgasse 41' },
     { t: 'Plan geändert', s: 'Team 2 · morgen' },
   ];
   return (
-    <Blatt className="grid w-[320px] grid-cols-[122px_minmax(0,1fr)] overflow-hidden">
+    <Blatt className="grid w-[320px] grid-cols-[136px_minmax(0,1fr)] overflow-hidden">
       <div className="border-r border-line py-2">
         <p className="px-3 pb-1 text-[9px] font-medium text-ink3">Heute</p>
         {liste.map((e) => (
@@ -663,12 +663,32 @@ function Position({ text, betrag, pille = false }: { text: string; betrag: strin
   );
 }
 
+/** Lieferschein am Handy (T-29): oben die Tage zum Blättern wie in Material.tsx, darunter das Blatt mit Abhak-Zeilen */
+function BildMaterialLager() {
+  const tage: [string, number, boolean][] = [['Do 3.12.', 2, true], ['Fr 4.12.', 1, false], ['Mo 7.12.', 3, false]];
+  return (
+    <div className="flex flex-col items-center gap-2.5">
+      <div className="flex items-center gap-1.5">
+        <span className="grid h-7 w-7 place-items-center rounded-full bg-white text-ink3 shadow-[0_1px_2px_rgb(17_17_19/0.08)]"><ChevronLeft size={14} /></span>
+        {tage.map(([t, n, an], i) => (
+          <span key={t} className={'neu-auf neu-v' + (1 + i) + ' inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold tabular-nums shadow-[0_1px_2px_rgb(17_17_19/0.05)] '
+            + (an ? 'border-ink bg-ink text-white' : 'border-ink/10 bg-white text-ink2')}>
+            <span>{t}</span><span className={'rounded-full px-1.5 text-[9.5px] ' + (an ? 'bg-white/20 text-white' : 'bg-surface-2 text-ink3')}>{n}</span>
+          </span>
+        ))}
+        <span className="grid h-7 w-7 place-items-center rounded-full bg-white text-ink3 shadow-[0_1px_2px_rgb(17_17_19/0.08)]"><ChevronRight size={14} /></span>
+      </div>
+      <MaterialListe />
+    </div>
+  );
+}
+
 // ── Chefmonteur ─────────────────────────────────────────────────────────────
 
 /** Startseite Chefmonteur «Vom Kunden bestellt» mit Zeitraum (T-25), wie die Karten in StartChef.tsx */
 function BildAuftragChef() {
   const auftraege = [
-    { was: 'Zusätzliche Lage', wer: 'Sandra Keller', wann: 'für 7.12.–11.12.', bau: 'Eigerplatz 5, Bern', knr: '903512', neu: true },
+    { was: 'Zusätzliche Lage', wer: 'S. Keller', wann: 'für 7.12.–11.12.', bau: 'Eigerplatz 5, Bern', knr: '903512', neu: true },
     { was: 'Netz montieren', wer: 'Peter Graf', wann: 'für 9.12.', bau: 'Kramgasse 41, Bern', knr: '903590' },
   ];
   return (
@@ -758,7 +778,7 @@ export function NeuBildAnzeige({ bild }: { bild: NeuBild }) {
     case 'posteingang': return <BildPosteingang />;
     case 'unterschrift': return <BildUnterschrift />;
     case 'nachtrag': return <BildNachtrag />;
-    case 'material-lager': return <MaterialListe teilen />;
+    case 'material-lager': return <BildMaterialLager />;
     case 'serien': return <BildSerien />;
     case 'chat-buero': return <BildChatBuero />;
     case 'chat-chef': return <BildChatChef />;
