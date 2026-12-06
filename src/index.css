@@ -54,8 +54,8 @@
  * Gewählter Teil: weiss mit weichem Schatten, ohne Rand.
  *
  * ── Zweitknopf-Variante: DIE EINE STELLE ──────────────────────────────────────────────────────────────────────────
- * Aktiv ist Z_A (sanft grau gefüllt, ohne Rand). Auf Z_B (weiss mit weichem Schatten) umstellen: im Block darunter
- * «.zweitknopf-z-b» durch «:root» ersetzen. (Zum Vergleich ohne Umbau: Klasse `zweitknopf-z-b` an <html> setzen.)
+ * Aktiv ist Z_B (weiss mit weichem Schatten). Zurück auf Z_A (sanft grau gefüllt): im Block darunter «:root» mit
+ * «/* Z_B» wieder durch «.zweitknopf-z-b» ersetzen. (Zum Vergleich ohne Umbau: Klasse `zweitknopf-z-b` an <html> setzen.)
  */
 :root {
   --spur: rgb(15 15 30 / 0.066);
@@ -71,8 +71,8 @@
   --zk-an-grund: #ffffff;
   --zk-an-schatten: var(--gewaehlt-schatten);
 }
-.zweitknopf-z-b {
-  /* Z_B */
+:root {
+  /* Z_B — aktiv seit 06.12.2026 (Amir: weiss statt grau, auf dem rötlichen Hintergrund sauberer) */
   --zk-grund: #ffffff;
   --zk-grund-hover: #ffffff;
   --zk-grund-druck: #fafaf9;
