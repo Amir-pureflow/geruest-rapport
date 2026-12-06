@@ -148,7 +148,7 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Schutznetz an der Strassenseite ergänzt, die Polizei hat das verlangt.': 'Added the safety net on the street side — the police required it.',
   'Gerüst auf der Nordseite um ein Feld verlängert, die Bauleitung wollte das heute noch. Eine Stunde länger geblieben.': 'Extended the scaffold on the north side by one bay — site management wanted it today. Stayed an hour longer.',
   // ── Planung, Teamgerät-Start ──
-  '1 Woche': '1 week', '2 Wochen': '2 weeks', '4 Wochen': '4 weeks', 'Aktueller Plan': 'Current plan', 'Aktuell': 'Current', 'Gewesen': 'Actual', 'Arbeitstag': 'working day', 'Arbeitstage': 'working days',
+  '1 Woche': '1 week', '2 Wochen': '2 weeks', '4 Wochen': '4 weeks', 'Aktueller Plan': 'Current plan', 'Arbeitstag': 'working day', 'Arbeitstage': 'working days',
   'Baustelle und Leute für diesen Tag': 'Site and people for this day', 'Bis Freitag': 'Until Friday', 'bis Freitag': 'until Friday',
   'Der Einsatz bleibt an den anderen Tagen, wie er ist — nur': 'The assignment stays as it is on the other days — only',
   'geht das Team auf die gewählte Baustelle (Notfall, kurzfristig).': 'does the team go to the chosen site (emergency, short notice).',

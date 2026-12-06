@@ -109,7 +109,7 @@ export function RegieVorschau() {
                 Team meldet: <strong>{nurUeber || !meldung.abweichung_typ ? 'Überstunden (nur die Mehrzeit wird vorgerechnet)' : ABWEICHUNG_TEXT[meldung.abweichung_typ ?? ''] ?? '—'}</strong>
                 {meldung.wer_hats_gewollt && <> · {WER_TEXT[meldung.wer_hats_gewollt] ?? meldung.wer_hats_gewollt}</>}
               </p>
-              {meldung.transkript && <p className="rounded-[10px] bg-ground px-3 py-2 italic text-ink2">«{meldung.transkript}»</p>}
+              {meldung.transkript && <p className="rounded-mittel bg-ground px-3 py-2 italic text-ink2">«{meldung.transkript}»</p>}
               {meldung.foto.length > 0 && <FotoGalerie pfade={meldung.foto.map((f) => f.pfad)} klein />}
             </section>
 
@@ -133,7 +133,7 @@ export function RegieVorschau() {
               )}
               <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
                 <span className="font-display font-semibold">Total</span>
-                <span className="font-mono text-lg font-semibold tabular-nums text-accent-deep">{formatChf(rund5(summe(positionen)))}</span>
+                <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums tracking-[-0.01em] text-ink">{formatChf(rund5(summe(positionen)))}</span>
               </div>
               <p className="mt-1 text-[11px] text-ink3">
                 Lieferwagen, Etappenzuschlag und Materialmiete kommen im Entwurf dazu, Stunden lassen sich dort anpassen.

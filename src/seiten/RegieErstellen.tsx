@@ -14,14 +14,14 @@
  * Nur Regie-Modus (Route in main.tsx) und nur Büro (Datenbank: 0041/0048 + `regierapport_ohne_meldung`, 0071).
  */
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Haken } from '../ui/Schalter';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ImagePlus, Minus, Plus, Search, Users, X } from 'lucide-react';
+import { Check, ImagePlus, Minus, Plus, Search, Users, X } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { DatumWahl } from '../ui/DatumWahl';
 import { PersonWahl } from '../ui/PersonWahl';
 import { Segment } from '../ui/Segment';
 import { Schritt } from '../ui/Schritt';
-import { Haken, WahlKreis } from '../ui/Schalter';
 import { supabase } from '../lib/supabase';
 import { alle } from '../lib/abfrage';
 import { addTage, ausIso, iso, lang, stunden } from '../lib/datum';
@@ -226,15 +226,15 @@ export function RegieErstellen() {
           <h1 className="text-[26px] font-semibold tracking-tight lg:text-[28px]">Regierapport erstellen</h1>
           <p className="mt-1 text-sm text-ink3">Für eine Baustelle und einen Tag — auch wenn das Team keine Regie gemeldet hat.</p>
         </header>
-        {ladeFehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">Konnte nicht laden: {ladeFehler}</p>}
+        {ladeFehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">Konnte nicht laden: {ladeFehler}</p>}
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
           <div className="min-w-0 space-y-5 lg:col-span-7">
             <Schritt karte nr={1} titel="Baustelle und Tag" fertig={!!gewaehlt}>
               {gewaehlt ? (
-                <button type="button" onClick={() => { setSuche(''); setzen('', tag); }} className="wahl wahl-an">
+                <button type="button" onClick={() => { setSuche(''); setzen('', tag); }} className="wahl">
                   <span className="flex min-w-0 items-center gap-3">
-                    <WahlKreis an />
+                    <span className="hak" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
                     <span className="min-w-0">
                       <span className="block truncate font-display text-[15px] font-semibold">{gewaehlt.bezeichnung ?? 'Baustelle'}</span>
                       <span className="mt-0.5 flex items-center gap-2 text-xs text-ink3"><span className="knr">{gewaehlt.konto_nr}</span>{gewaehlt.status === 'abgeschlossen' ? 'abgeschlossen' : ''}</span>
@@ -247,7 +247,7 @@ export function RegieErstellen() {
                   <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink3" aria-hidden="true" />
                   <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Strasse, Name oder Kontonummer …" className="field pl-10" aria-label="Baustelle suchen" autoFocus />
                   {treffer.length > 0 && (
-                    <div className="absolute inset-x-0 top-full z-20 mt-1.5 overflow-hidden rounded-[14px] border border-line bg-white shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
+                    <div className="absolute inset-x-0 top-full z-20 mt-1.5 overflow-hidden rounded-gross border border-line bg-white shadow-[0_16px_40px_-12px_rgb(17_17_19/0.25)]">
                       {treffer.map((b) => (
                         <button key={b.id} type="button" onClick={() => setzen(b.id, tag)} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm hover:bg-ground">
                           <span className="knr">{b.konto_nr}</span>
@@ -272,10 +272,10 @@ export function RegieErstellen() {
             {gewaehlt && meldungen !== null && (
               <Schritt karte nr={2} titel="Wer war dort?" fertig={!!quelle}>
                 {schonOhneMeldung.length > 0 && (
-                  <p className="rounded-[12px] bg-amber-soft/70 px-3.5 py-2.5 text-sm text-ink">
+                  <p className="rounded-mittel bg-amber-soft/70 px-3.5 py-2.5 text-sm text-ink">
                     {schonOhneMeldung.length === 1 ? 'Für diesen Tag gibt es schon einen Rapport vom Büro:' : `Für diesen Tag gibt es schon ${schonOhneMeldung.length} Rapporte vom Büro:`}{' '}
                     {schonOhneMeldung.map((r, i) => (
-                      <span key={r.id}>{i > 0 && ', '}<Link to={`/regie/${r.id}`} className="font-semibold text-steel">{`${r.nummer ?? 'Regierapport'} · ${STAND[r.status] ?? r.status} ›`}</Link></span>
+                      <span key={r.id}>{i > 0 && ', '}<Link to={`/regie/${r.id}`} className="link">{`${r.nummer ?? 'Regierapport'} · ${STAND[r.status] ?? r.status} ›`}</Link></span>
                     ))}
                   </p>
                 )}
@@ -287,9 +287,9 @@ export function RegieErstellen() {
                       const rapport = m.regierapport[0];
                       const an = quelle?.art === 'meldung' && quelle.meldung.id === m.id;
                       return (
-                        <div key={m.id} className={'wahl-karte px-3.5 py-3 ' + (an ? 'wahl-karte-an' : '')}>
-                          <p className="flex items-start gap-2.5 text-sm">
-                            <span className="mt-px">{!rapport && <WahlKreis an={an} />}</span>
+                        <div key={m.id} className={'rounded-mittel border px-3.5 py-3 ' + (an ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface')}>
+                          <p className="flex items-start gap-2 text-sm">
+                            {an && <span className="hak mt-px" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>}
                             <span>
                             <span className="font-semibold">{`${k.team} war dort`}</span>
                             <span className="text-ink2">{` · ${k.leute} ${k.leute === 1 ? 'Person' : 'Leute'} · ${stunden(k.min)} h`}</span>
@@ -299,20 +299,20 @@ export function RegieErstellen() {
                           <p className="mt-0.5 break-words text-xs text-ink3">{m.zeiteintrag.map((e) => e.mitarbeiter?.name ?? '?').join(', ')}</p>
                           <div className="mt-2.5 flex flex-wrap items-center gap-2">
                             {rapport ? (
-                              <Link to={`/regie/${rapport.id}`} className="btn-ghost border-steel text-steel">
+                              <Link to={`/regie/${rapport.id}`} className="btn-ghost">
                                 {`Schon erstellt: ${rapport.nummer ?? 'Regierapport'} · ${STAND[rapport.status] ?? rapport.status} ›`}
                               </Link>
                             ) : an ? (
-                              <span className="text-xs font-semibold text-accent-deep">Übernommen — unten anpassen</span>
+                              <span className="text-xs font-medium text-ink2">Übernommen — unten anpassen</span>
                             ) : (
-                              <button type="button" className="btn-ghost border-accent text-accent-deep" onClick={() => ausMeldung(m, 'alles')}>Daraus vorrechnen</button>
+                              <button type="button" className="btn-ghost" onClick={() => ausMeldung(m, 'alles')}>Daraus vorrechnen</button>
                             )}
                           </div>
                         </div>
                       );
                     })}
                     {quelle?.art !== 'selbst' && (
-                      <button type="button" className="text-xs font-semibold text-steel" onClick={() => { setQuelle({ art: 'selbst' }); setZeilen([]); }}>
+                      <button type="button" className="tbtn" onClick={() => { setQuelle({ art: 'selbst' }); setZeilen([]); }}>
                         Andere Leute — selbst eintragen ›
                       </button>
                     )}
@@ -338,7 +338,7 @@ export function RegieErstellen() {
                 {quelle.art === 'selbst' && (
                   <div className="space-y-2">
                     {planTeams.filter((t) => t.leute.some((p) => !zeilen.some((z) => z.schluessel === p.id))).map((t) => (
-                      <button key={t.id} type="button" onClick={() => teamDazu(t)} className="chip mr-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold">
+                      <button key={t.id} type="button" onClick={() => teamDazu(t)} className="pille mr-2">
                         <Users size={13} aria-hidden="true" /> {`${t.bezeichnung} war eingeplant — ${t.leute.length} ${t.leute.length === 1 ? 'Person' : 'Leute'} dazu`}
                       </button>
                     ))}
@@ -347,7 +347,7 @@ export function RegieErstellen() {
                 )}
 
                 {zeilen.length > 0 ? (
-                  <div className="divide-y divide-line rounded-[12px] border border-line">
+                  <div className="divide-y divide-line rounded-mittel border border-line">
                     {zeilen.map((z) => (
                       <div key={z.schluessel} className={'flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-2 ' + (z.min === 0 ? 'opacity-60' : '')}>
                         <span className="min-w-[10rem] flex-1">
@@ -357,7 +357,7 @@ export function RegieErstellen() {
                           </span>
                         </span>
                         <span className="flex shrink-0 items-center gap-1.5">
-                          <span className="inline-flex h-8 items-stretch overflow-hidden rounded-full border border-line bg-surface">
+                          <span className="inline-flex h-8 items-stretch overflow-hidden rounded-klein border border-line-strong bg-surface">
                             <button type="button" onClick={() => aendern(z.schluessel, (x) => stundenAendern(x, -SCHRITT_MIN))} disabled={z.min === 0}
                               className="grid w-8 place-items-center text-ink3 hover:bg-surface-2 hover:text-ink disabled:opacity-40" aria-label={`${z.name}: eine Viertelstunde weniger`}><Minus size={13} /></button>
                             <span className="w-px bg-line" aria-hidden="true" />
@@ -395,7 +395,7 @@ export function RegieErstellen() {
             )}
 
             {gewaehlt && quelle && (
-              <Schritt karte nr={4} titel="Was wurde gemacht?" fertig={beschrieb.trim().length > 0}>
+              <Schritt karte nr={4} titel="Was wurde gemacht?">
                 <textarea value={beschrieb} onChange={(e) => setBeschrieb(e.target.value)} rows={3} maxLength={4000} className="field min-h-[5rem] text-sm"
                   placeholder="z. B. Gerüst an der Westfassade auf Wunsch der Bauleitung versetzt." aria-label="Beschrieb" />
                 <div className="flex flex-wrap items-center gap-2">
@@ -440,18 +440,18 @@ export function RegieErstellen() {
                 )}
                 <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
                   <span className="font-display font-semibold">Total</span>
-                  <span className="font-mono text-lg font-semibold tabular-nums text-accent-deep">{formatChf(rund5(total))}</span>
+                  <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums tracking-[-0.01em] text-ink">{formatChf(rund5(total))}</span>
                 </div>
                 <p className="mt-1 text-[11px] text-ink3">Lieferwagen, Etappenzuschlag und Materialmiete kommen im Entwurf dazu.</p>
               </section>
               {doppelt.length > 0 && (
-                <section className="rounded-[14px] border border-amber/50 bg-amber-soft/70 px-3.5 py-3 text-sm" role="alert">
+                <section className="rounded-gross border border-amber/50 bg-amber-soft/70 px-3.5 py-3 text-sm" role="alert">
                   <p className="font-semibold text-amber-deep">Achtung: doppelt verrechnen?</p>
                   <p className="mt-1 text-ink2">{doppelt.length === 1 ? 'An diesem Tag gibt es auf dieser Baustelle schon einen Regierapport:' : `An diesem Tag gibt es auf dieser Baustelle schon ${doppelt.length} Regierapporte:`}</p>
                   <ul className="mt-1.5 space-y-1">
                     {doppelt.map((d) => (
                       <li key={d.id} className="break-words">
-                        <Link to={`/regie/${d.id}`} className="font-semibold text-steel">{`${d.nummer ?? 'Regierapport'} · ${STAND[d.status] ?? d.status} ›`}</Link>
+                        <Link to={`/regie/${d.id}`} className="link">{`${d.nummer ?? 'Regierapport'} · ${STAND[d.status] ?? d.status} ›`}</Link>
                         {d.gleiche.length > 0 && <span className="text-accent-deep">{` — schon drin: ${d.gleiche.join(', ')}`}</span>}
                       </li>
                     ))}
@@ -459,7 +459,7 @@ export function RegieErstellen() {
                   <Haken an={doppeltOk} aendern={setDoppeltOk} className="mt-2.5 items-start [&>.haken]:mt-0.5" text="Das ist andere Arbeit — trotzdem einen weiteren Rapport erstellen." />
                 </section>
               )}
-              {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep" role="alert">Nicht gespeichert: {fehler}</p>}
+              {fehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep" role="alert">Nicht gespeichert: {fehler}</p>}
               <button type="button" className="cta" disabled={speichert || leer || (doppelt.length > 0 && !doppeltOk)} onClick={() => void speichern()}>
                 {speichert ? 'Speichert …' : 'Als Entwurf speichern'}
               </button>

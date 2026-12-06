@@ -4,7 +4,7 @@
  * für alle Geräte dieser Firma. Nach dem Umschalten lädt die App neu, damit Menü und Erfassung passen.
  */
 import { useEffect, useState } from 'react';
-import { Clock3, Coffee, Highlighter, MapPin, Mic, Minus, Plus, Puzzle, Sunrise, Truck, Warehouse } from 'lucide-react';
+import { Check, Clock3, Coffee, Highlighter, MapPin, Mic, Minus, Plus, Puzzle, Sunrise, Truck, Warehouse } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AdressSuche } from '../../ui/AdressSuche';
 import {
@@ -20,7 +20,7 @@ import { stunden } from '../../lib/datum';
 import { ARBEITSTAG_BEREICH, uhrzeit } from '../../lib/zeiten';
 import { FEIERABEND_BEREICH } from '../../lib/standort';
 import { Segment } from '../../ui/Segment';
-import { Schalter, WahlKreis } from '../../ui/Schalter';
+import { Schalter } from '../../ui/Schalter';
 import { Meldung } from '../../ui/Meldung';
 import { Auswahl } from '../../ui/Auswahl';
 import { istDemoFirma } from '../../lib/demo';
@@ -52,13 +52,13 @@ function NormaltagKarte() {
     setSpeichert(false);
     if (f) { setMeldung({ text: f, art: 'fehler' }); return; }
     setGespeichert(min);
-    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung({ text: 'Normaler Arbeitstag gespeichert ✓', art: 'ok' });
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <Clock3 size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -70,7 +70,8 @@ function NormaltagKarte() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Nebeneinander erst, wenn die Karte selbst breit genug ist (nicht nach Fensterbreite — am PC stehen zwei Karten nebeneinander) */}
+      <div className="flex flex-col gap-4 @xl:flex-row @xl:items-center @xl:justify-between">
         <div className="flex items-center gap-3">
           <button type="button" onClick={() => stellen(min - schritt)} disabled={min <= unten} aria-label="6 Minuten weniger"
             className="grid h-11 w-11 place-items-center rounded-full border border-line bg-white text-ink2 transition hover:text-ink disabled:opacity-40">
@@ -85,7 +86,7 @@ function NormaltagKarte() {
             <Plus size={18} aria-hidden="true" />
           </button>
         </div>
-        <div className="space-y-1.5">
+        <div className="min-w-0 space-y-1.5">
           <p className="lbl">Schnellwahl</p>
           <Segment
             label="Normaler Arbeitstag"
@@ -96,7 +97,7 @@ function NormaltagKarte() {
         </div>
       </div>
 
-      <p className="rounded-[12px] bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
         Beispiel: 7:00–12:00 und 13:00–18:00 = {alsStunden(beispiel)} h →{' '}
         <b className="text-ink">{alsStunden(Math.min(beispiel, min))} h normal</b>
         {beispiel > min && <> + <b className="text-amber-deep">{alsStunden(beispiel - min)} h Überstunden</b></>}
@@ -111,7 +112,7 @@ function NormaltagKarte() {
         <span className="text-[11px] text-ink3">Gilt ab sofort für neue Meldungen und Korrekturen. Bereits gemeldete Tage bleiben, wie sie sind.</span>
       </div>
       {ausDatenbank === false && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0026 fehlt) — bis dahin gilt 8.4 h.
         </p>
       )}
@@ -145,13 +146,13 @@ function MarkierenKarte() {
     setSpeichert(false);
     if (f) { setMeldung({ text: f, art: 'fehler' }); return; }
     setWert(ziel);
-    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung({ text: '«Gelb markieren ab» gespeichert ✓', art: 'ok' });
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_147_15/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_147_15/0.6)]">
           <Highlighter size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -171,7 +172,7 @@ function MarkierenKarte() {
         aendern={(v) => void waehlen(v)}
       />
 
-      <p className="rounded-[12px] bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
         {beispiel !== null ? (
           <>
             Beispiel: {alsStunden(normaltag)} h normal + <b className="text-ink">{alsStunden(beispiel - normaltag)} h Überstunden</b> = {alsStunden(beispiel)} h →
@@ -191,7 +192,7 @@ function MarkierenKarte() {
       )}
       <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0028 fehlt) — bis dahin wird jede Überstunde gelb.
         </p>
       )}
@@ -227,13 +228,13 @@ function NotizKarte() {
     setSpeichert(false);
     if (f) { setMeldung({ text: f, art: 'fehler' }); return; }
     setWert(ziel);
-    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung({ text: 'Pflicht für die Sprachnotiz gespeichert ✓', art: 'ok' });
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(17_17_19/0.35)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(17_17_19/0.35)]">
           <Mic size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -253,7 +254,7 @@ function NotizKarte() {
         aendern={(v) => void waehlen(v)}
       />
 
-      <p className="rounded-[12px] bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
         {beispiel !== null ? (
           <>
             Beispiel: {alsStunden(normaltag)} h normal + {alsStunden(beispiel - normaltag)} h Überstunden = {alsStunden(beispiel)} h →
@@ -273,7 +274,7 @@ function NotizKarte() {
       )}
       <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0046 fehlt) — bis dahin gilt 9.0 h.
         </p>
       )}
@@ -306,7 +307,7 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
     setSpeichert(false);
     if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
     setA(arbeitstag());
-    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung({ text: 'Arbeitszeiten gespeichert ✓', art: 'ok' });
     geaendert();
   }
 
@@ -316,9 +317,9 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
   const dauerListe = MITTAG_DAUER.includes(dauer) ? MITTAG_DAUER : [...MITTAG_DAUER, dauer].sort((x, y) => x - y);
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_147_15/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_147_15/0.6)]">
           <Sunrise size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -330,7 +331,7 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 @md:grid-cols-2">
         <div className="space-y-1.5">
           <p className="lbl">Arbeitsbeginn</p>
           <Auswahl
@@ -355,7 +356,7 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
             art="pille"
           />
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 @md:col-span-2">
           <p className="lbl">Mittag dauert</p>
           <Segment
             label="Dauer des Mittags"
@@ -366,7 +367,7 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
         </div>
       </div>
 
-      <p className="rounded-[12px] bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
         Vorgabe im Teamgerät: Vormittag <b className="text-ink">{uhrzeit(a.beginn)}–{uhrzeit(a.mittagVon)}</b>, Nachmittag ab{' '}
         <b className="text-ink">{uhrzeit(a.mittagBis)}</b> (das Ende trägt das Team ein). Mittag {uhrzeit(a.mittagVon)}–{uhrzeit(a.mittagBis)} unbezahlt.
         Bei zwei Baustellen am Tag wählt das Team den Wechsel um {uhrzeit(a.mittagVon)} oder {uhrzeit(a.mittagBis)}.
@@ -379,7 +380,7 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
       )}
       <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0047 fehlt) — bis dahin gilt Arbeitsbeginn 7:00, Mittag 12:00–13:00.
         </p>
       )}
@@ -407,13 +408,13 @@ function StandortKarte() {
     setSpeichert(false);
     if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
     setF(standortFenster());
-    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung({ text: 'Live-Standort gespeichert ✓', art: 'ok' });
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <MapPin size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -450,7 +451,7 @@ function StandortKarte() {
       )}
       <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt den Live-Standort noch nicht (Migration 0067 fehlt) — bis dahin wird nichts geteilt.
         </p>
       )}
@@ -483,7 +484,7 @@ function ZnueniKarte() {
     setSpeichert(false);
     if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
     setZ(znueni());
-    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung({ text: 'Pause am Morgen gespeichert ✓', art: 'ok' });
   }
   /** Beginn verschieben, Dauer behalten — reicht sie nicht mehr bis zum Mittag, endet sie beim Mittag */
   const beginnSetzen = (von: number) => void speichern(() => znueniSetzen(von, Math.min(von + dauer, a.mittagVon)));
@@ -495,9 +496,9 @@ function ZnueniKarte() {
   const dauerListe = PAUSE_DAUER.includes(dauer) ? PAUSE_DAUER : [...PAUSE_DAUER, dauer].sort((x, y) => x - y);
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-good text-white shadow-[0_4px_10px_-4px_rgb(31_157_85/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-good text-white shadow-[0_4px_10px_-4px_rgb(31_157_85/0.6)]">
           <Coffee size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -513,13 +514,13 @@ function ZnueniKarte() {
         <p className="lbl">Abziehen</p>
         <Segment
           label="Pause abziehen"
-          optionen={[{ wert: 1, text: 'immer' }, { wert: 0, text: 'nur wenn der Bauherr nicht zahlt' }]}
+          optionen={[{ wert: 1, text: 'immer' }, { wert: 0, text: 'nur wenn Bauherr nicht zahlt' }]}
           wert={z.immer ? 1 : 0}
           aendern={(v) => void speichern(() => einstellungSetzen('znueniImmer', v === 1))}
         />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_1fr]">
+      <div className="grid gap-3 @2xl:grid-cols-[minmax(0,12rem)_1fr]">
         <div className="space-y-1.5">
           <p className="lbl">Beginn</p>
           <Auswahl
@@ -543,7 +544,7 @@ function ZnueniKarte() {
         </div>
       </div>
 
-      <p className="rounded-[12px] bg-ground px-3.5 py-2.5 text-xs text-ink2">
+      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
         Pause {uhrzeit(z.von)}–{uhrzeit(z.bis)} ({dauer} Min.).{' '}
         {z.immer ? (
           <>Vormittag {uhrzeit(a.beginn)}–{uhrzeit(a.mittagVon)} → <b className="text-ink">{stunden(vormittag - dauer)} h bezahlt</b>. Das Teamgerät zeigt {uhrzeit(a.beginn)}–{uhrzeit(z.von)} und {uhrzeit(z.bis)}–{uhrzeit(a.mittagVon)}.</>
@@ -559,7 +560,7 @@ function ZnueniKarte() {
       )}
       <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0036 fehlt) — bis dahin gilt 9:00–9:30, abgezogen nur auf Knopfdruck.
         </p>
       )}
@@ -588,13 +589,13 @@ function LieferwagenKarte() {
     setSpeichert(false);
     if (f) { setMeldung({ text: f, art: 'fehler' }); return; }
     setRp(neu);
-    setMeldung({ text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung({ text: 'Lieferwagen gespeichert ✓', art: 'ok' });
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <Truck size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -606,7 +607,7 @@ function LieferwagenKarte() {
         </div>
       </div>
       {rp === null ? (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0036 fehlt) — bis dahin gibt es den Haken beim Melden nicht.
         </p>
       ) : (
@@ -653,13 +654,13 @@ function WerkhofKarte() {
     if (error) { setMeldung({ text: 'Nicht gespeichert: ' + error.message, art: 'fehler' }); return; }
     setWert(neu);
     setOffen(false);
-    setMeldung({ text: neu.adresse ? 'Gespeichert ✓' : 'Entfernt.', art: 'ok' });
+    setMeldung({ text: neu.adresse ? 'Werkhof gespeichert ✓' : 'Werkhof entfernt.', art: 'ok' });
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <Warehouse size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -671,10 +672,10 @@ function WerkhofKarte() {
         </div>
       </div>
       {fehlt ? (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">Die Datenbank kennt den Werkhof noch nicht (Migration 0050 fehlt).</p>
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">Die Datenbank kennt den Werkhof noch nicht (Migration 0050 fehlt).</p>
       ) : wert && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-line bg-white px-3 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-mittel border border-line bg-white px-3 py-2.5">
             <span className={'text-sm ' + (wert.adresse ? 'font-medium text-ink' : 'text-ink3')}>{wert.adresse ?? 'Noch nicht erfasst'}</span>
             <button type="button" onClick={() => setOffen(!offen)} className="btn-ghost py-1.5 text-xs">{offen ? 'Schliessen' : wert.adresse ? 'Ändern' : 'Adresse suchen'}</button>
           </div>
@@ -686,7 +687,7 @@ function WerkhofKarte() {
         </>
       )}
       {meldung?.art === 'fehler' && <p className="text-sm font-semibold text-accent-deep">{meldung.text}</p>}
-      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
+        <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
     </section>
   );
 }
@@ -717,7 +718,7 @@ function BriefkopfKarte() {
     setSpeichert(true);
     const f = await briefkopfSetzen(werte);
     setSpeichert(false);
-    setMeldung(f ? { text: f, art: 'fehler' } : { text: 'Gespeichert ✓', art: 'ok' });
+    setMeldung(f ? { text: f, art: 'fehler' } : { text: 'Briefkopf gespeichert ✓', art: 'ok' });
   }
 
   return (
@@ -813,15 +814,15 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
     setSpeichert(null);
     if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
     setStand({ ...stand, [f]: an });
-    setMeldung({ text: 'Gespeichert ✓ — die App lädt neu.', art: 'ok' });
+    setMeldung({ text: 'Zusatzfunktionen gespeichert ✓ — die App lädt neu.', art: 'ok' });
     // Menü und Seiten werden einmal an diesen Schaltern hängen — neu laden ist ehrlicher als halb umgestellt
     setTimeout(() => location.reload(), 400);
   }
 
   return (
-    <section className="card space-y-4">
+    <section className="@container card space-y-4">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
           <Puzzle size={19} strokeWidth={2.2} aria-hidden="true" />
         </span>
         <div>
@@ -835,11 +836,11 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
       </div>
 
       {waehlbar && ausDatenbank === false ? (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt die Zusatzfunktionen noch nicht (Migration 0061 fehlt) — bis dahin sind alle aus.
         </p>
       ) : (
-        <ul className="divide-y divide-line rounded-[12px] border border-line bg-white">
+        <ul className="divide-y divide-line rounded-mittel border border-line bg-white">
           {ZUSATZFUNKTIONEN.filter((f) => waehlbar || stand[f]).map((f) => {
             const an = stand[f];
             const ohneRegie = an && NUR_MIT_REGIE.includes(f) && !mitRegie;
@@ -863,7 +864,7 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
       )}
 
       {meldung?.art === 'fehler' && <p className="text-sm font-semibold text-accent-deep">{meldung.text}</p>}
-      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
+        <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
     </section>
   );
 }
@@ -886,8 +887,8 @@ function SpracheKarte() {
           const aktiv = en === o.wert;
           return (
             <button key={o.label} type="button" onClick={() => { if (!aktiv) englischSetzen(o.wert); }} aria-pressed={aktiv}
-              className={'wahl-karte ' + (aktiv ? 'wahl-karte-an' : '')}>
-              <span className="flex items-center gap-2 text-sm font-semibold"><WahlKreis an={aktiv} klein />{o.label}</span>
+              className={'rounded-mittel border p-3 text-left transition ' + (aktiv ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface hover:bg-ground')}>
+              <span className="flex items-center gap-2 text-sm font-semibold">{aktiv && <span className="hak h-4 w-4" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>}{o.label}</span>
               <span className="mt-1 block text-xs leading-snug text-ink2">{o.text}</span>
             </button>
           );
@@ -931,12 +932,12 @@ export function Einstellungen() {
         weder diese Einstellungen noch diese Daten.
       </p>
       {ohneDatenbank && !fehler && (
-        <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-2.5 text-sm text-amber-deep lg:col-span-2">
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-2.5 text-sm text-amber-deep lg:col-span-2">
           Diese Einstellungen konnten nicht gelesen werden. Entweder fehlt Migration 0019, oder dieser Zugang hängt an
           keiner Firma. Bis dahin gilt, was unten angekreuzt ist, und Umschalten wird abgewiesen.
         </p>
       )}
-      {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-2.5 text-sm text-accent-deep lg:col-span-2">{fehler}</p>}
+      {fehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-2.5 text-sm text-accent-deep lg:col-span-2">{fehler}</p>}
 
       <ArbeitstagKarte geaendert={() => neuZeichnen((n) => n + 1)} />
       {funktion('standort') && <StandortKarte />}
@@ -964,10 +965,10 @@ export function Einstellungen() {
                   disabled={speichert !== null}
                   onClick={() => void setzen(w.feld, o.wert as never)}
                   aria-pressed={aktiv}
-                  className={'wahl-karte disabled:opacity-60 ' + (aktiv ? 'wahl-karte-an' : '')}
+                  className={'rounded-mittel border p-3 text-left transition disabled:opacity-60 ' + (aktiv ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface hover:bg-ground')}
                 >
                   <span className="flex items-center gap-2 text-sm font-semibold">
-                    <WahlKreis an={aktiv} klein />{o.label}
+                    {aktiv && <span className="hak h-4 w-4" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>}{o.label}
                   </span>
                   <span className="mt-1 block text-xs leading-snug text-ink2">{o.text}</span>
                 </button>

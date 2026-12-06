@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 /**
- * Nummerierter Schritt (aus T-34, seit T-45 in Rot): Nummer als Umriss-Kreis vor dem Titel, erledigt rot
+ * Nummerierter Schritt (Konzept A «Firmenrot, flach», T-34): Nummer als Umriss-Kreis vor dem Titel, erledigt grau
  * gefüllt (Klassen `nr`/`nr-fertig` in index.css). `karte`: der Schritt ist eine eigene Karte (Regierapport erstellen);
  * ohne steht er als Abschnitt in einer grösseren Karte (Zusatzauftrag). `rechts`: z. B. ein Umschalter neben dem Titel.
  */

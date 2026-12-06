@@ -2,9 +2,9 @@ import { useId, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 
 /**
- * Ein/Aus (T-36, 05.12.2026; seit T-45 in Rot) — ersetzt jede Browser-Checkbox. Zwei Formen:
+ * Ein/Aus im Stil A (T-36, 05.12.2026) — ersetzt jede Browser-Checkbox. Zwei Formen:
  * - `Schalter`: Umschalter für Einstellungen, die sofort gelten («nur Freigegebenes», Zusatzfunktionen).
- *   Ein = rote Spur (T-45, Amir: moderne Bedienelemente, aber im Firmenrot).
+ *   Ein = dunkle Spur (ruhig, kein Grün und kein Rot — Rot gehört dem Hauptknopf, dem Häkchen und dem Fokus).
  * - `Haken`: ruhiges Kästchen für «gehört dazu» in Formularen und Listen (öV, aktiv, Zeilen übernehmen).
  *   Gewählt = rotes Kästchen mit weissem Haken, wie `.hak`.
  * Beides ist ein echter Knopf (`role="switch"` bzw. `role="checkbox"`): Tab erreicht ihn, Leertaste/Enter schaltet,
@@ -55,15 +55,4 @@ export function Haken({ an, aendern, text, label, gesperrt = false, hinweis, cla
       )}
     </button>
   );
-}
-
-/**
- * Zeichen vorne in einer Auswahlkarte (T-45): gewählt = rotes Häkchen (`.hak`), sonst ein leerer Kreis (`.hak-leer`).
- * Die Karte selbst trägt `wahl-karte` und gewählt zusätzlich `wahl-karte-an` (roter Rand, keine rosa Fläche).
- */
-export function WahlKreis({ an, klein = false }: { an: boolean; klein?: boolean }) {
-  const gr = klein ? ' h-4 w-4' : '';
-  return an
-    ? <span className={'hak' + gr} aria-hidden="true"><Check size={klein ? 10 : 12} strokeWidth={3} /></span>
-    : <span className={'hak-leer' + gr} aria-hidden="true" />;
 }

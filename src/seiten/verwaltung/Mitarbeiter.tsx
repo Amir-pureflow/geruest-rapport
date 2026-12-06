@@ -1,4 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Meldung } from '../../ui/Meldung';
+import { Haken } from '../../ui/Schalter';
 import { supabase } from '../../lib/supabase';
 import { gemerkt, merken } from '../../lib/merker';
 import { Plus, Search, UserRound } from 'lucide-react';
@@ -186,7 +188,7 @@ export function Mitarbeiter() {
   const f = (patch: Partial<Person>) => setBearbeitet((b) => (b ? { ...b, ...patch } : b));
   /** Schon erfasste Subunternehmer-Firmen (für die Vorschläge im Dialog) */
   const firmen = useMemo(() => [...new Set(liste.map((p) => p.subunternehmer_firma?.trim()).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, 'de')), [liste]);
-  const schliessen = useCallback(() => { setBearbeitet(null); abbrechen(); }, [abbrechen]);
+  const schliessen = useCallback(() => { setBearbeitet(null); setHinweis(''); abbrechen(); }, [abbrechen]);
 
   const anzahl = { alle: fest + temp, intern: fest, temporaer: temp, inaktiv: liste.filter((p) => !p.aktiv).length };
   const funktionText = (code: string) => code === FUNKTION_BUERO ? 'Büro / Sekretariat' : tarife.personal.find((t) => t.code === code)?.bezeichnung ?? code;
@@ -211,7 +213,7 @@ export function Mitarbeiter() {
         </button>
       </div>
       {!bearbeitet && fehler && <p className="card text-sm font-semibold text-accent-deep">{fehler}</p>}
-      {hinweis && <p className="card text-sm text-ink2" role="status">{hinweis}</p>}
+      <Meldung text={!bearbeitet && hinweis} art="info" weg={() => setHinweis('')} />
 
       <div className="card overflow-hidden p-0">
         <table className="w-full text-left text-sm">
@@ -344,12 +346,12 @@ export function Mitarbeiter() {
                 </div>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[14px] bg-surface-2/70 px-4 py-3 text-sm">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={bearbeitet.oev_standard} onChange={(e) => f({ oev_standard: e.target.checked, km_standard: e.target.checked ? 0 : bearbeitet.km_standard })} /> reist mit öV</label>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-gross bg-surface-2/70 px-4 py-3 text-sm">
+              <Haken an={bearbeitet.oev_standard} aendern={(an) => f({ oev_standard: an, km_standard: an ? 0 : bearbeitet.km_standard })} text="reist mit öV" />
               {!bearbeitet.oev_standard && (
                 <label className="flex items-center gap-2">km pro Tag <input type="number" min={0} value={bearbeitet.km_standard} onChange={(e) => f({ km_standard: Math.max(0, Number(e.target.value) || 0) })} className="field w-20 py-1" /></label>
               )}
-              <label className="flex items-center gap-2"><input type="checkbox" checked={bearbeitet.aktiv} onChange={(e) => f({ aktiv: e.target.checked })} /> aktiv</label>
+              <Haken an={bearbeitet.aktiv} aendern={(an) => f({ aktiv: an })} text="aktiv" />
             </div>
             {/* Benutzerkonto (0034) — erst wenn die Person gespeichert ist, sonst gibt es keine id */}
             {bearbeitet.id && konten && hinweis && <p className="text-sm text-ink2" role="status">{hinweis}</p>}

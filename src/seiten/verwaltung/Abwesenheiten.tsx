@@ -236,7 +236,7 @@ export function Abwesenheiten() {
     <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:space-y-0">
       <section className="card space-y-4">
         <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
             <CalendarOff size={19} strokeWidth={2.2} aria-hidden="true" />
           </span>
           <div>
@@ -248,7 +248,9 @@ export function Abwesenheiten() {
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        {/* Nach Kartenbreite statt Fensterbreite (T-36): bei 1024 stand das Datum als «M.» da — die Person bekommt dann eine eigene Zeile */}
+        <div className="@container">
+        <div className="grid gap-3 @[34rem]:grid-cols-2">
           <div>
             <label className="lbl" htmlFor="abw-person">Person</label>
             <PersonWahl id="abw-person" leute={leute} wert={personId} aendern={setPersonId}
@@ -265,14 +267,12 @@ export function Abwesenheiten() {
             </div>
           </div>
         </div>
+        </div>
 
         <div>
           <p className="lbl">Art</p>
-          <div className="flex flex-wrap gap-2">
-            {ARTEN.map((a) => (
-              <button key={a.wert} type="button" title={a.hinweis} aria-pressed={art === a.wert} onClick={() => artWaehlen(a.wert)} className={'chip px-3 py-2 text-sm ' + (art === a.wert ? 'chip-on' : '')}>{a.text}</button>
-            ))}
-          </div>
+          {/* Grauer Schalter mit weissem gewähltem Teil (T-36, statt Chips mit schwarzem Rahmen) — bricht bei Platzmangel um */}
+          <Segment label="Art" wert={art} aendern={artWaehlen} optionen={ARTEN.map((a) => ({ wert: a.wert, text: a.text, titel: a.hinweis }))} />
           {ARTEN.find((a) => a.wert === art)?.hinweis && <p className="mt-1.5 text-[11px] text-ink3">{ARTEN.find((a) => a.wert === art)?.hinweis}</p>}
         </div>
 
@@ -300,7 +300,7 @@ export function Abwesenheiten() {
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-ground px-3.5 py-2.5 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-mittel bg-ground px-3.5 py-2.5 text-sm">
           <span className="text-ink2">
             {tage.length === 0
               ? <span className="text-amber-deep">Kein Arbeitstag im Zeitraum</span>
@@ -313,7 +313,7 @@ export function Abwesenheiten() {
         </div>
         {meldung && <p className={'text-sm font-semibold ' + (meldung.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>{meldung.text}</p>}
         {planFrage && (
-          <div className="space-y-2.5 rounded-[14px] border border-amber/40 bg-amber-soft/70 px-4 py-3 text-sm" role="status">
+          <div className="space-y-2.5 rounded-gross border border-amber/40 bg-amber-soft/70 px-4 py-3 text-sm" role="status">
             <p className="flex items-center gap-2 font-semibold text-amber-deep"><TriangleAlert size={15} aria-hidden="true" /> Betrifft die Planung</p>
             {planFrage.einteilungen.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -333,7 +333,7 @@ export function Abwesenheiten() {
               </p>
             ))}
             {darfPlanen && planFrage.weniger.length > 0 && (
-              <Link to={`/planung?woche=${planFrage.woche}`} className="inline-block text-xs font-semibold text-steel hover:underline">In der Planung ansehen →</Link>
+              <Link to={`/planung?woche=${planFrage.woche}`} className="inline-block text-xs link">In der Planung ansehen →</Link>
             )}
           </div>
         )}
@@ -352,7 +352,7 @@ export function Abwesenheiten() {
             heute={{ da: monat.getFullYear() === new Date().getFullYear() && monat.getMonth() === new Date().getMonth(), los: () => setMonat(new Date(new Date().getFullYear(), new Date().getMonth(), 1, 12)) }} />
         </div>
         {fehler ? (
-          <p className="m-4 rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">{fehler}</p>
+          <p className="m-4 rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">{fehler}</p>
         ) : liste2.length === 0 ? (
           <p className="px-5 py-10 text-center text-sm text-ink3">{laedt ? 'Lädt …' : `Keine Abwesenheiten im ${MONATE[monat.getMonth()]}.`}</p>
         ) : (

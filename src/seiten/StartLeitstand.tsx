@@ -10,14 +10,15 @@
  * Keine doppelten Zahlen: das Team-Board und die Diagramm-Karten gibt es am PC nicht mehr — die Tabelle zeigt die Woche,
  * «Heute im Einsatz» den Tag.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Calendar, Check, Clock, FileText, SquareCheckBig, Users, type LucideIcon } from 'lucide-react';
+import { Calendar, Check, Clock, FileText, SquareCheckBig, Users, type LucideIcon } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { addTage, ausIso, iso, kurz, kw, montag, stunden } from '../lib/datum';
 import { zeitFreigeben, type FreigabeEintrag } from '../lib/freigabe';
-import { kennzahlKarten, leitstand as leitstandRechnen, sammelLeiste, zeilenMarke, zellStand, type AktionFarbe, type KartenTon, type KennzahlKarte, type LeitTeam, type LeitZelle, type ZellArt } from '../lib/leitstand';
+import { kennzahlKarten, leitstand as leitstandRechnen, sammelLeiste, zeilenMarke, zellStand, type KennzahlKarte, type LeitTeam, type LeitZelle, type ZellArt } from '../lib/leitstand';
 import type { TeamStand } from '../lib/kennzahlen';
+import { Kennzahl, LEISTE_KZ } from '../ui/Kennzahl';
 import type { BrauchtDich, RegieKachel, ZusatzUebersicht } from '../lib/zusatzuebersicht';
 
 const WOCHENTAG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -65,104 +66,16 @@ export function LeitKopf({ heute, rechts }: { heute: Date; rechts?: ReactNode })
   );
 }
 
-/**
- * Farben Konzept B (T-33, Amir 05.12.2026): getöntes Symbol-Quadrat vor dem Titel und Status-Pille neben der Zahl in
- * der Zustandsfarbe. Blau = Info, Bernstein = offen, Grün = erledigt, Rot nur bei abgelaufener Frist. Ohne Aussage
- * (Regie lädt / Ladefehler) bleibt das Quadrat grau.
- */
-const TON_FLAECHE: Record<Exclude<KartenTon, null> | 'leer', string> = {
-  blau: 'bg-steel-soft text-steel', bernstein: 'bg-amber-soft text-amber-deep', gruen: 'bg-good-soft text-good-deep', rot: 'bg-accent-soft text-accent-deep', leer: 'bg-surface-2 text-ink3',
-};
-const AKTION_FARBE: Record<AktionFarbe, string> = { grau: 'text-ink2', gruen: 'text-good-deep', rot: 'text-accent-deep' };
+/** Symbol je Karte; «Nächster Einsatz» zeigt den Kalender, «Teams heute» die Leute */
 const SYMBOL: Record<KennzahlKarte['id'], LucideIcon> = { teams: Users, freigabe: SquareCheckBig, ueber: Clock, regie: FileText };
-/** Karte der Vorlage K_B: weiss, 16 px Radius, schwebt — keine Linie oben mehr (T-33). */
-const KARTE_KZ = 'relative row-span-4 grid min-w-0 grid-rows-subgrid gap-y-0 overflow-hidden rounded-[16px] bg-white px-4 pb-4 pt-[18px] text-left xl:px-[22px] xl:pb-[18px] xl:pt-5 ' +
-  'shadow-[0_1px_2px_rgb(17_17_19/0.04),0_8px_24px_-14px_rgb(17_17_19/0.12)]';
 
 /**
- * Eine Kennzahl-Karte (T-32, Konzept B): Label, grosse Zahl, eine Zeile Kontext (bricht um, nie abgeschnitten), unten
- * die Handlung nur bei Handlungsbedarf. Die ganze Karte ist ein Link. Die vier Zeilen liegen im Raster der Leiste
- * (subgrid) — so stehen die Zahlen auf einer Linie, auch wenn ein Label bei 1024 px umbricht.
+ * Eine Kennzahl-Karte (T-32, Konzept B; Farben T-33): der gemeinsame Baustein `Kennzahl` aus ui/Kennzahl.tsx (seit T-35,
+ * auch in Regierapporte und Auswertung). Label, grosse Zahl, Kontext, unten die Handlung nur bei Handlungsbedarf.
  */
-function Kennzahl({ karte: c, neuLaden }: { karte: KennzahlKarte; neuLaden: () => void }) {
-  const lang = (c.wert?.zahl.length ?? 0) > 5;
-  // «Nächster Einsatz» zeigt den Kalender, «Teams heute» die Leute
-  const Symbol = c.id === 'teams' && c.titel === 'Nächster Einsatz' ? Calendar : SYMBOL[c.id];
-  const flaeche = TON_FLAECHE[c.ton ?? 'leer'];
-  const pille = c.pille && c.zustand === 'ok' ? c.pille : null;
-  // Passt die Pille nicht neben die Zahl (langer Betrag, englischer Text, 1280 px), bricht sie in der Zeile um und wäre
-  // abgeschnitten — dann steht sie rechts in der Titelzeile (E-39). Gemessen: ragt sie aus der Zeile, wandert sie hoch.
-  const zeileRef = useRef<HTMLDivElement>(null);
-  const pilleRef = useRef<HTMLSpanElement>(null);
-  const [oben, setOben] = useState(false);
-  useLayoutEffect(() => {
-    const zeile = zeileRef.current, pl = pilleRef.current;
-    if (!zeile || !pl) { setOben(false); return; }
-    const messen = () => setOben(pl.offsetParent === zeile && (pl.offsetTop + pl.offsetHeight > zeile.clientHeight + 0.5 || pl.offsetLeft + pl.offsetWidth > zeile.clientWidth + 0.5));
-    messen();
-    const ro = new ResizeObserver(messen);
-    // auch die Zahl beobachten: kommt der Betrag später (oder länger), ändert sich nur ihre Breite
-    ro.observe(zeile); ro.observe(pl);
-    if (zeile.firstElementChild) ro.observe(zeile.firstElementChild);
-    return () => ro.disconnect();
-  }, [pille]);
-  const pilleKlasse = 'hidden flex-none whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold leading-[1.5] xl:inline-block ' + flaeche;
-  const inhalt = (
-    <>
-      <p className="flex min-w-0 items-center gap-2 text-[12.5px] font-medium leading-[1.35] text-ink3 xl:text-[13px]">
-        <span className={'grid h-6 w-6 flex-none place-items-center rounded-[7px] xl:h-7 xl:w-7 xl:rounded-[8px] ' + flaeche} aria-hidden="true">
-          <Symbol strokeWidth={2} className="h-[13px] w-[13px] xl:h-[15px] xl:w-[15px]" />
-        </span>
-        <span className="min-w-0 flex-1">{c.titel}</span>
-        {pille && oben && <span className={pilleKlasse}>{pille}</span>}
-      </p>
-      {/* Zahl und Pille in einer Zeile. Reicht der Platz nicht, bricht die Pille in die zweite Zeile und wird
-          abgeschnitten — die Zahl nie. Unter xl (1024 px) gibt es keine Pille, das Quadrat trägt die Farbe. */}
-      <div ref={zeileRef} className="relative mb-2 mt-3.5 flex h-[27px] min-w-0 flex-wrap items-center justify-between gap-x-2 self-end overflow-hidden xl:h-8">
-        <p className={'whitespace-nowrap font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink ' + (lang ? 'text-[23px] xl:text-[28px]' : 'text-[27px] xl:text-[32px]')}>
-          {c.zustand === 'laedt' ? <span className="inline-block h-[27px] w-28 animate-pulse rounded-lg bg-surface-2 align-middle xl:h-8" aria-busy="true" />
-            : !c.wert ? '–'
-              : (
-                <>
-                  {c.wert.vor && <small className="mr-1 text-[15px] font-medium tracking-normal text-ink3">{c.wert.vor}</small>}
-                  {c.wert.zahl}
-                  {c.wert.nach && <small className={(c.wert.nach.startsWith('.') ? '' : 'ml-1 ') + 'text-[15px] font-medium tracking-normal text-ink3'}>{c.wert.nach}</small>}
-                </>
-              )}
-        </p>
-        {pille && <span ref={pilleRef} aria-hidden={oben || undefined} className={pilleKlasse}>{pille}</span>}
-      </div>
-      <p className="text-[13px] leading-[1.4] text-ink2 [overflow-wrap:anywhere]">
-        {c.kontext}
-        {c.zusatz && (
-          <>
-            {c.kontext && <span className="text-ink3"> · </span>}
-            <span className={c.zusatz.leise ? 'text-ink3' : ''}>{c.zusatz.text}</span>
-          </>
-        )}
-        {c.zustand === 'fehler' && (
-          <>
-            <span className="text-ink3"> · </span>
-            <button type="button" className="font-semibold text-steel hover:underline" onClick={neuLaden}>Erneut</button>
-          </>
-        )}
-      </p>
-      {c.aktion ? (
-        <p className={'pt-4 text-[12.5px] font-semibold leading-[1.35] xl:text-[13px] ' + AKTION_FARBE[c.aktionFarbe]}>
-          {/* Pfeil im Textfluss: bricht die Handlung bei 1024 px um, bleibt er beim letzten Wort */}
-          {c.aktion}<ArrowRight size={14} strokeWidth={2} className="ml-1.5 inline-block align-[-2px] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-        </p>
-      ) : <span aria-hidden="true" />}
-    </>
-  );
-  const klasse = KARTE_KZ;
-  // Ladefehler: keine Link-Karte, damit «Erneut» ein eigener Knopf bleibt (kein Knopf im Link)
-  if (c.zustand === 'fehler') return <div className={klasse}>{inhalt}</div>;
-  return (
-    <Link to={c.zu} className={'group ' + klasse + ' transition duration-150 hover:-translate-y-px hover:shadow-[0_1px_2px_rgb(17_17_19/0.05),0_14px_30px_-14px_rgb(17_17_19/0.22)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-steel'}>
-      {inhalt}
-    </Link>
-  );
+function LeitKennzahl({ karte: c, neuLaden }: { karte: KennzahlKarte; neuLaden: () => void }) {
+  const symbol = c.id === 'teams' && c.titel === 'Nächster Einsatz' ? Calendar : SYMBOL[c.id];
+  return <Kennzahl karte={c} symbol={symbol} zu={c.zu} neuLaden={neuLaden} />;
 }
 
 /** Zelle der Wochentabelle, Vorlage W_B: nur die Stunden auf einer blassen Fläche, ohne Rahmen und ohne Wort. */
@@ -251,8 +164,8 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
     },
   });
   const leiste = (
-    <div className={'grid grid-rows-[auto_auto_auto_auto] gap-3 xl:gap-4 ' + (karten.length === 4 ? 'grid-cols-4' : 'grid-cols-3')}>
-      {karten.map((c) => <Kennzahl key={c.id} karte={c} neuLaden={() => void neuLaden()} />)}
+    <div className={LEISTE_KZ + ' ' + (karten.length === 4 ? 'grid-cols-4' : 'grid-cols-3')}>
+      {karten.map((c) => <LeitKennzahl key={c.id} karte={c} neuLaden={() => void neuLaden()} />)}
     </div>
   );
 
