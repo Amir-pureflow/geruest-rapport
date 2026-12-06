@@ -13,7 +13,9 @@
  */
 import { useEffect, useRef } from 'react';
 import { supabase } from './supabase';
-import { addTage, iso, kurz } from './datum';
+import { addTage, ausIso, iso, kurz } from './datum';
+import { besetzung } from './planung';
+import { FUNKTION_BUERO } from './benutzername';
 import { vorratLesen, vorratSchreiben } from './vorrat';
 
 export type Seite = 'buero' | 'team';
@@ -289,57 +291,232 @@ export function fotosAus(liste: ChatNachricht[]): ChatNachricht[] {
     .sort((a, b) => b.erstellt_am.localeCompare(a.erstellt_am));
 }
 
-// ── Eingeplant (Infospalte, T-22) ────────────────────────────────────────────────────────────
-
-export interface PlanEinsatz {
-  team_id: string | null;
-  von: string;
-  bis: string;
-  soll_leute: number | null;
-  team: { bezeichnung: string | null; chefmonteur: { name: string | null } | null } | null;
-}
-
-export interface Eingeplant { team_id: string; team: string; chef: string | null; heute: boolean; morgen: boolean; leute: number | null }
-
-/** Einsätze → je Team einmal: heute und/oder morgen dort, Chefmonteur, Leute laut Plan (grösste Zahl). Heute zuerst. */
-export function eingeplantAus(einsaetze: PlanEinsatz[], heute: string, morgen: string): Eingeplant[] {
-  const je = new Map<string, Eingeplant>();
-  for (const e of einsaetze) {
-    if (!e.team_id) continue;
-    const x = je.get(e.team_id) ?? { team_id: e.team_id, team: e.team?.bezeichnung ?? 'Team', chef: e.team?.chefmonteur?.name ?? null, heute: false, morgen: false, leute: null };
-    if (e.von <= heute && e.bis >= heute) x.heute = true;
-    if (e.von <= morgen && e.bis >= morgen) x.morgen = true;
-    if (e.soll_leute != null) x.leute = Math.max(x.leute ?? 0, e.soll_leute);
-    je.set(e.team_id, x);
-  }
-  return [...je.values()].filter((x) => x.heute || x.morgen)
-    .sort((a, b) => Number(b.heute) - Number(a.heute) || a.team.localeCompare(b.team, 'de'));
-}
-
-/** «Heute und morgen · 4 Leute», «Morgen · Chefmonteur Arben» */
-export function eingeplantText(e: Eingeplant): string {
-  const wann = e.heute && e.morgen ? 'Heute und morgen' : e.heute ? 'Heute' : 'Morgen';
-  if (e.leute) return `${wann} · ${e.leute} ${e.leute === 1 ? 'Person' : 'Leute'}`;
-  return e.chef ? `${wann} · ${e.chef}` : wann;
-}
-
 /** Chip im Kopf: «Heute: Team 2, Team 5» — null, wenn heute niemand eingeplant ist. */
-export function heuteChip(liste: Eingeplant[]): string | null {
+export function heuteChip(liste: { team: string; heute: boolean }[]): string | null {
   const t = liste.filter((e) => e.heute).map((e) => e.team);
   return t.length ? `Heute: ${t.join(', ')}` : null;
 }
 
-/** Teams heute und morgen auf der Baustelle (aus der Planung). Ohne Netz: letzter Stand. */
-export async function eingeplantLaden(baustelle: string, heute: string, morgen: string): Promise<Eingeplant[] | null> {
-  const name = `eingeplant:${baustelle}`;
-  if (!supabase) return vorratLesen<Eingeplant[]>(name);
-  const { data, error } = await supabase.from('jahresplan')
-    .select('team_id,von,bis,soll_leute,team:team_id(bezeichnung,chefmonteur:chefmonteur_id(name))')
-    .eq('baustelle_id', baustelle).lte('von', morgen).gte('bis', heute).limit(200);
-  if (error) return vorratLesen<Eingeplant[]>(name);
-  const liste = eingeplantAus((data ?? []) as unknown as PlanEinsatz[], heute, morgen);
+// ── Teams auf der Baustelle (Infospalte, T-52) ───────────────────────────────────────────────
+//
+// Amir 06.12.2026: «rechts soll stehen, welches Team und wer im Team ist». Dieselbe Karte wie «Eingeplant», dazu die
+// Namen — und sie steht auch da, wenn heute und morgen niemand eingeplant ist: nächster oder letzter Einsatz (±30 Tage
+// wie `chat_uebersicht`), sonst «schreibt im Chat».
+
+/** So weit schaut die Infospalte in der Planung zurück und voraus (wie `chat_uebersicht` für das Team). */
+export const TEAMS_FENSTER_TAGE = 30;
+
+export interface TeamEinsatz { team_id: string | null; von: string; bis: string; soll_leute: number | null }
+
+export type TeamWann = 'jetzt' | 'bald' | 'zuletzt' | 'chat';
+
+export interface BaustellenTeam {
+  team_id: string;
+  team: string;
+  chef: string | null;
+  wann: TeamWann;
+  heute: boolean;
+  morgen: boolean;
+  /** bald: erster Tag des nächsten Einsatzes, zuletzt: letzter Tag — sonst null */
+  datum: string | null;
+  /** Der Tag, dessen Besetzung die Namen zeigen (heute, morgen, Beginn/Ende des Einsatzes) — null bei «chat» */
+  tag: string | null;
+  soll_leute: number | null;
+  /** Chefmonteur zuerst; leer, wenn niemand bekannt ist */
+  namen: { name: string; chef: boolean }[];
+}
+
+const RANG: Record<TeamWann, number> = { jetzt: 0, bald: 1, zuletzt: 2, chat: 3 };
+
+/**
+ * Einsätze der Baustelle (±30 Tage) und Teams, die im Chat geschrieben haben → je Team einmal, das Wichtigste zuerst:
+ * heute/morgen eingeplant, dann nächster Einsatz (früheste zuerst), letzter Einsatz (jüngste zuerst), nur im Chat.
+ * `namen` bleibt hier leer — die füllt `leuteEinsetzen`.
+ */
+export function teamsAus(
+  einsaetze: TeamEinsatz[], chatTeams: { team_id: string; team: string }[],
+  teams: Map<string, { team: string; chef: string | null }>, heute: string, morgen: string,
+): BaustellenTeam[] {
+  const je = new Map<string, BaustellenTeam>();
+  const neu = (id: string, wann: TeamWann, rufname?: string): BaustellenTeam => ({
+    team_id: id, team: teams.get(id)?.team ?? rufname ?? 'Team', chef: teams.get(id)?.chef ?? null,
+    wann, heute: false, morgen: false, datum: null, tag: null, soll_leute: null, namen: [],
+  });
+  const proTeam = new Map<string, TeamEinsatz[]>();
+  for (const e of einsaetze) if (e.team_id) proTeam.set(e.team_id, [...(proTeam.get(e.team_id) ?? []), e]);
+  for (const [id, es] of proTeam) {
+    const x = neu(id, 'jetzt');
+    const jetzt = es.filter((e) => e.von <= morgen && e.bis >= heute);
+    const bald = es.filter((e) => e.von > morgen).sort((a, b) => a.von.localeCompare(b.von))[0];
+    const zuletzt = es.filter((e) => e.bis < heute).sort((a, b) => b.bis.localeCompare(a.bis))[0];
+    if (jetzt.length) {
+      x.heute = jetzt.some((e) => e.von <= heute);
+      x.morgen = jetzt.some((e) => e.bis >= morgen);
+      x.tag = x.heute ? heute : morgen;
+      for (const e of jetzt) if (e.soll_leute != null) x.soll_leute = Math.max(x.soll_leute ?? 0, e.soll_leute);
+    } else if (bald) {
+      Object.assign(x, { wann: 'bald', datum: bald.von, tag: bald.von, soll_leute: bald.soll_leute });
+    } else if (zuletzt) {
+      Object.assign(x, { wann: 'zuletzt', datum: zuletzt.bis, tag: zuletzt.bis, soll_leute: zuletzt.soll_leute });
+    } else continue;
+    je.set(id, x);
+  }
+  for (const c of chatTeams) if (!je.has(c.team_id)) je.set(c.team_id, neu(c.team_id, 'chat', c.team));
+  return [...je.values()].sort((a, b) =>
+    RANG[a.wann] - RANG[b.wann]
+    || Number(b.heute) - Number(a.heute)
+    || (a.wann === 'bald' ? (a.datum ?? '').localeCompare(b.datum ?? '') : a.wann === 'zuletzt' ? (b.datum ?? '').localeCompare(a.datum ?? '') : 0)
+    || a.team.localeCompare(b.team, 'de'));
+}
+
+/**
+ * Wer an `tag` im Team ist — wie die Planung (`besetzung`): feste Mitglieder ohne die an dem Tag Versetzten, plus die
+ * dorthin Eingeteilten (`einsatz_person`). Ohne Tag (nur Chat): die feste Besetzung. Chefmonteur zuerst.
+ */
+export function leuteEinsetzen(
+  liste: BaustellenTeam[], fest: { team_id: string; id: string; name: string }[],
+  versetzt: { datum: string; mitarbeiter_id: string; team_id: string; name: string | null }[],
+  chefIds: Map<string, string | null>,
+): BaustellenTeam[] {
+  const basis = new Map<string, string[]>();
+  const namen = new Map<string, string>();
+  for (const f of fest) { basis.set(f.team_id, [...(basis.get(f.team_id) ?? []), f.id]); namen.set(f.id, f.name); }
+  for (const v of versetzt) if (v.name && !namen.has(v.mitarbeiter_id)) namen.set(v.mitarbeiter_id, v.name);
+  return liste.map((t) => {
+    const ids = t.tag ? besetzung(basis, versetzt, t.tag).get(t.team_id)?.ids ?? [] : basis.get(t.team_id) ?? [];
+    const chefId = chefIds.get(t.team_id) ?? null;
+    const leute = [...new Set(ids)].filter((id) => namen.has(id))
+      .map((id) => ({ name: namen.get(id) as string, chef: id === chefId }))
+      .sort((a, b) => Number(b.chef) - Number(a.chef) || a.name.localeCompare(b.name, 'de'));
+    return { ...t, namen: leute };
+  });
+}
+
+/** «Heute und morgen», «Morgen», «ab Mo 7.12.», «zuletzt Fr 4.12.», «schreibt im Chat» */
+export function teamWannText(t: BaustellenTeam): string {
+  if (t.wann === 'jetzt') return t.heute && t.morgen ? 'Heute und morgen' : t.heute ? 'Heute' : 'Morgen';
+  if (t.wann === 'chat' || !t.datum) return 'schreibt im Chat';
+  const d = ausIso(t.datum);
+  const tag = `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()]} ${kurz(d)}`;
+  return t.wann === 'bald' ? `ab ${tag}` : `zuletzt ${tag}`;
+}
+
+/** Zweite Zeile der Karte: «Heute und morgen · 3 Leute» — gezählt werden die Namen, sonst die Zahl laut Plan. */
+export function teamText(t: BaustellenTeam): string {
+  const wann = teamWannText(t);
+  const n = t.namen.length || t.soll_leute || 0;
+  if (n) return `${wann} · ${n} ${n === 1 ? 'Person' : 'Leute'}`;
+  return t.chef ? `${wann} · ${t.chef}` : wann;
+}
+
+/** Dritte Zeile: «Francesco Gallo (Chef) · Kevin Keller · Ilir Ademi» — null, wenn niemand bekannt ist. */
+export function teamNamenText(t: BaustellenTeam): string | null {
+  if (!t.namen.length) return t.chef ? `${t.chef} (Chef)` : null;
+  return t.namen.map((p) => (p.chef ? `${p.name} (Chef)` : p.name)).join(' · ');
+}
+
+/** Teams, die im Verlauf geschrieben haben (je Team einmal, zurückgezogene zählen nicht). */
+export function chatTeamsAus(liste: ChatNachricht[]): { team_id: string; team: string }[] {
+  const je = new Map<string, string>();
+  for (const n of liste) if (n.seite === 'team' && n.team_id && !n.zurueckgezogen_am && !je.has(n.team_id)) je.set(n.team_id, n.team_name ?? 'Team');
+  return [...je].map(([team_id, team]) => ({ team_id, team }));
+}
+
+/**
+ * Teams der Baustelle mit ihren Leuten (Büro am Bildschirm). Liest nur, was die Planung auch liest (`jahresplan`,
+ * `team`, `team_mitglied`, `einsatz_person`, `mitarbeiter`) — keine neue Migration. Ohne Netz: letzter Stand.
+ */
+export async function teamsLaden(baustelle: string, chatTeams: { team_id: string; team: string }[], jetzt = new Date()): Promise<BaustellenTeam[] | null> {
+  const name = `teams:${baustelle}`;
+  if (!supabase) return vorratLesen<BaustellenTeam[]>(name);
+  const c = supabase;
+  const heute = iso(jetzt);
+  const morgen = iso(addTage(jetzt, 1));
+  const p = await c.from('jahresplan').select('team_id,von,bis,soll_leute').eq('baustelle_id', baustelle)
+    .lte('von', iso(addTage(jetzt, TEAMS_FENSTER_TAGE))).gte('bis', iso(addTage(jetzt, -TEAMS_FENSTER_TAGE))).limit(500);
+  if (p.error) return vorratLesen<BaustellenTeam[]>(name);
+  const einsaetze = (p.data ?? []) as TeamEinsatz[];
+  const ids = [...new Set([...einsaetze.map((e) => e.team_id), ...chatTeams.map((x) => x.team_id)].filter((x): x is string => !!x))];
+  if (!ids.length) { vorratSchreiben(name, []); return []; }
+  const t = await c.from('team').select('id,bezeichnung,chefmonteur_id,chefmonteur:chefmonteur_id(name)').in('id', ids);
+  const tz = (t.error ? [] : t.data ?? []) as unknown as { id: string; bezeichnung: string | null; chefmonteur_id: string | null; chefmonteur: { name: string | null } | null }[];
+  const teams = new Map(tz.map((x) => [x.id, { team: x.bezeichnung ?? 'Team', chef: x.chefmonteur?.name ?? null }]));
+  const chefIds = new Map(tz.map((x) => [x.id, x.chefmonteur_id]));
+  const roh = teamsAus(einsaetze, chatTeams, teams, heute, morgen);
+  const tage = [...new Set(roh.map((x) => x.tag).filter((x): x is string => !!x))];
+  // Alle festen Mitglieder (nicht nur dieser Teams): sonst zählte, wer aus einem anderen Team versetzt ist, doppelt
+  const [m, v] = await Promise.all([
+    c.from('team_mitglied').select('team_id,mitarbeiter:mitarbeiter_id(id,name,aktiv,funktion)').is('bis', null),
+    tage.length
+      ? c.from('einsatz_person').select('datum,mitarbeiter_id,team_id,mitarbeiter:mitarbeiter_id(name)').in('datum', tage)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const fest = ((m.error ? [] : m.data ?? []) as unknown as { team_id: string; mitarbeiter: { id: string; name: string; aktiv: boolean; funktion: string | null } | null }[])
+    .filter((x) => x.mitarbeiter?.aktiv && x.mitarbeiter.funktion !== FUNKTION_BUERO)
+    .map((x) => ({ team_id: x.team_id, id: x.mitarbeiter!.id, name: x.mitarbeiter!.name }));
+  // einsatz_person fehlt (vor 0036) oder kein Recht: dann eben die feste Besetzung
+  const versetzt = ((v.error ? [] : v.data ?? []) as unknown as { datum: string; mitarbeiter_id: string; team_id: string; mitarbeiter: { name: string | null } | null }[])
+    .map((x) => ({ datum: x.datum, mitarbeiter_id: x.mitarbeiter_id, team_id: x.team_id, name: x.mitarbeiter?.name ?? null }));
+  const liste = leuteEinsetzen(roh, fest, versetzt, chefIds);
   vorratSchreiben(name, liste);
   return liste;
+}
+
+/** Kurz für die Liste links: das erste Team, bei mehreren «Team 1 +1» — null ohne Team. */
+export function teamKurz(liste: BaustellenTeam[]): string | null {
+  if (!liste.length) return null;
+  return liste.length > 1 ? `${liste[0].team} +${liste.length - 1}` : liste[0].team;
+}
+
+/** Einsätze und Team-Nachrichten mehrerer Baustellen → je Baustelle «Team 1» / «Team 1 +1» (dieselbe Reihenfolge wie rechts). */
+export function listenTeamsAus(
+  einsaetze: (TeamEinsatz & { baustelle_id: string })[], chat: { baustelle_id: string; team_id: string | null; team_name: string | null }[],
+  teams: Map<string, { team: string; chef: string | null }>, heute: string, morgen: string,
+): Record<string, string> {
+  const ein = new Map<string, TeamEinsatz[]>();
+  for (const e of einsaetze) ein.set(e.baustelle_id, [...(ein.get(e.baustelle_id) ?? []), e]);
+  const ch = new Map<string, Map<string, string>>();
+  for (const n of chat) {
+    if (!n.team_id) continue;
+    const m = ch.get(n.baustelle_id) ?? new Map<string, string>();
+    if (!m.has(n.team_id)) m.set(n.team_id, n.team_name ?? 'Team');
+    ch.set(n.baustelle_id, m);
+  }
+  const out: Record<string, string> = {};
+  for (const b of new Set([...ein.keys(), ...ch.keys()])) {
+    const chatTeams = [...(ch.get(b) ?? [])].map(([team_id, team]) => ({ team_id, team }));
+    const k = teamKurz(teamsAus(ein.get(b) ?? [], chatTeams, teams, heute, morgen));
+    if (k) out[b] = k;
+  }
+  return out;
+}
+
+/**
+ * Teams je Baustelle für die Liste links (Büro, T-52). Clientseitig aus `jahresplan` (±30 Tage) und den
+ * Team-Nachrichten — `chat_uebersicht` bleibt, wie sie ist. Ohne Netz: letzter Stand.
+ */
+export async function listenTeamsLaden(baustellen: string[], mitChat: string[], jetzt = new Date()): Promise<Record<string, string> | null> {
+  const name = 'chatliste:teams';
+  if (!supabase || !baustellen.length) return vorratLesen<Record<string, string>>(name);
+  const c = supabase;
+  const stuecke = <T,>(a: T[]) => Array.from({ length: Math.ceil(a.length / 80) }, (_, i) => a.slice(i * 80, i * 80 + 80));
+  const von = iso(addTage(jetzt, -TEAMS_FENSTER_TAGE));
+  const bis = iso(addTage(jetzt, TEAMS_FENSTER_TAGE));
+  const [p, n] = await Promise.all([
+    Promise.all(stuecke(baustellen).map((ids) => c.from('jahresplan')
+      .select('baustelle_id,team_id,von,bis,soll_leute,team:team_id(bezeichnung)').in('baustelle_id', ids).lte('von', bis).gte('bis', von).limit(2000))),
+    Promise.all(stuecke(mitChat).map((ids) => c.from('chat_nachricht')
+      .select('baustelle_id,team_id,team_name').eq('seite', 'team').is('zurueckgezogen_am', null).in('baustelle_id', ids)
+      .order('erstellt_am', { ascending: false }).limit(2000))),
+  ]);
+  if (p.some((r) => r.error)) return vorratLesen<Record<string, string>>(name);
+  const einsaetze = p.flatMap((r) => (r.data ?? []) as unknown as (TeamEinsatz & { baustelle_id: string; team: { bezeichnung: string | null } | null })[]);
+  const chat = n.flatMap((r) => (r.error ? [] : r.data ?? []) as { baustelle_id: string; team_id: string | null; team_name: string | null }[]);
+  const teams = new Map<string, { team: string; chef: string | null }>();
+  for (const e of einsaetze) if (e.team_id && e.team?.bezeichnung) teams.set(e.team_id, { team: e.team.bezeichnung, chef: null });
+  const out = listenTeamsAus(einsaetze, chat, teams, iso(jetzt), iso(addTage(jetzt, 1)));
+  vorratSchreiben(name, out);
+  return out;
 }
 
 // ── Laden ────────────────────────────────────────────────────────────────────────────────────

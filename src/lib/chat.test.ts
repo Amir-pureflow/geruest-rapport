@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_BYTES, absenderText, chatPfad, dateiPruefen, eingeplantAus, eingeplantText, endung, filterZahlen, fotosAus, gekuerzt,
-  groesseText, heuteChip, istBild, istEigene, kuerzelVon, listeGruppieren, listenZeit, nachTagen, passtSuche,
+  MAX_BYTES, absenderText, chatPfad, chatTeamsAus, dateiPruefen, endung, filterZahlen, fotosAus, gekuerzt,
+  groesseText, heuteChip, leuteEinsetzen, listenTeamsAus, teamKurz, teamNamenText, teamsAus, teamText, teamWannText, istBild, istEigene, kuerzelVon, listeGruppieren, listenZeit, nachTagen, passtSuche,
   sichtbar, spaeterGesendet, tagText, titelAusName, tonVon, uhr, ungelesenSumme, unterlagePfad, vorschauText, zurueckziehbar, zusammenfuehren,
-  type ChatNachricht, type ChatZeile, type PlanEinsatz,
+  type ChatNachricht, type ChatZeile, type TeamEinsatz,
 } from './chat';
 import { eintragText, type Eintrag } from './posteingang';
 import { erzeugeDemoBetrieb } from './demo';
@@ -360,29 +360,83 @@ describe('Infospalte (T-22)', () => {
     expect(f.map((x) => x.id)).toEqual(['lokal', 'f2', 'f1']);
   });
 
-  const plan = (team: string | null, von: string, bis: string, extra: Partial<PlanEinsatz> = {}): PlanEinsatz => ({
-    team_id: team, von, bis, soll_leute: null,
-    team: team ? { bezeichnung: `Team ${team}`, chefmonteur: { name: `Chef ${team}` } } : null, ...extra,
+  const plan = (team: string | null, von: string, bis: string, extra: Partial<TeamEinsatz> = {}): TeamEinsatz => ({
+    team_id: team, von, bis, soll_leute: null, ...extra,
+  });
+  const TEAMS = new Map(['1', '2', '3', '4', '5', '9'].map((t) => [t, { team: `Team ${t}`, chef: `Chef ${t}` }]));
+  // Sonntag 6.12.2026: heute, morgen Montag 7.12.
+  const H = '2026-12-06';
+  const M = '2026-12-07';
+
+  it('Teams der Baustelle: heute/morgen zuerst, dann nächster, letzter Einsatz, dann nur im Chat — je Team einmal', () => {
+    const t = teamsAus([
+      plan('2', '2026-12-07', '2026-12-11'),
+      plan('1', '2026-12-01', '2026-12-04', { soll_leute: 3 }),
+      plan('1', '2026-12-06', '2026-12-08', { soll_leute: 4 }),
+      plan('3', '2026-12-14', '2026-12-18', { soll_leute: 2 }),
+      plan('3', '2026-12-09', '2026-12-10'),
+      plan('4', '2026-11-23', '2026-11-27'),
+      plan('4', '2026-11-30', '2026-12-04'),
+      plan(null, '2026-12-06', '2026-12-06'),
+    ], [{ team_id: '5', team: 'Team 5' }, { team_id: '1', team: 'Team 1' }], TEAMS, H, M);
+    expect(t.map((x) => [x.team, x.wann, x.datum, x.tag])).toEqual([
+      ['Team 1', 'jetzt', null, H], ['Team 2', 'jetzt', null, M], ['Team 3', 'bald', '2026-12-09', '2026-12-09'],
+      ['Team 4', 'zuletzt', '2026-12-04', '2026-12-04'], ['Team 5', 'chat', null, null],
+    ]);
+    expect(t.map(teamWannText)).toEqual(['Heute und morgen', 'Morgen', 'ab Mi 9.12.', 'zuletzt Fr 4.12.', 'schreibt im Chat']);
+    // Leute laut Plan nur aus dem aktuellen Einsatz (nicht 3 vom letzten)
+    expect(t[0].soll_leute).toBe(4);
+    expect(teamText(t[0])).toBe('Heute und morgen · 4 Leute');
+    expect(teamText({ ...t[1], chef: null })).toBe('Morgen');
+    expect(teamText(t[1])).toBe('Morgen · Chef 2');
+    expect(heuteChip(t)).toBe('Heute: Team 1');
+    expect(heuteChip(t.slice(1))).toBeNull();
+    expect(teamsAus([], [], TEAMS, H, M)).toEqual([]);
+    // Unbekanntes Team aus dem Chat: Name aus der Nachricht
+    expect(teamsAus([], [{ team_id: 'x', team: 'Team Gast' }], TEAMS, H, M)[0].team).toBe('Team Gast');
   });
 
-  it('Eingeplant: je Team einmal, heute/morgen, Leute laut Plan, heute zuerst', () => {
-    const e = eingeplantAus([
-      plan('2', '2026-12-05', '2026-12-09'),
-      plan('1', '2026-12-01', '2026-12-04', { soll_leute: 3 }),
-      plan('1', '2026-12-05', '2026-12-05', { soll_leute: 4 }),
-      plan('3', '2026-12-04', '2026-12-04'),
-      plan(null, '2026-12-04', '2026-12-04'),
-      plan('9', '2026-12-08', '2026-12-09'),
-    ], '2026-12-04', '2026-12-05');
-    expect(e.map((x) => [x.team, x.heute, x.morgen, x.leute])).toEqual([
-      ['Team 1', true, true, 4], ['Team 3', true, false, null], ['Team 2', false, true, null],
+  it('Leute je Team: Einsätze je Person für den Tag, sonst feste Besetzung, Chefmonteur zuerst', () => {
+    const t = teamsAus([plan('1', H, M), plan('3', '2026-12-09', '2026-12-10')], [{ team_id: '5', team: 'Team 5' }], TEAMS, H, M);
+    const fest = [
+      { team_id: '1', id: 'kevin', name: 'Kevin Keller' }, { team_id: '1', id: 'gallo', name: 'Francesco Gallo' },
+      { team_id: '1', id: 'ilir', name: 'Ilir Ademi' }, { team_id: '3', id: 'sandro', name: 'Sandro Meier' },
+      { team_id: '3', id: 'luan', name: 'Luan Berisha' }, { team_id: '5', id: 'arben', name: 'Arben Krasniqi' },
+    ];
+    const versetzt = [
+      { datum: H, mitarbeiter_id: 'ilir', team_id: '3', name: 'Ilir Ademi' }, // heute weg aus Team 1
+      { datum: '2026-12-09', mitarbeiter_id: 'ilir', team_id: '3', name: 'Ilir Ademi' }, // am 9.12. bei Team 3
+      { datum: H, mitarbeiter_id: 'gast', team_id: '1', name: 'Mehmet Gast' }, // ohne Team, heute bei Team 1
+    ];
+    const chefs = new Map([['1', 'gallo'], ['3', 'luan'], ['5', 'arben']]);
+    const l = leuteEinsetzen(t, fest, versetzt, chefs);
+    expect(l.map(teamNamenText)).toEqual([
+      'Francesco Gallo (Chef) · Kevin Keller · Mehmet Gast',
+      'Luan Berisha (Chef) · Ilir Ademi · Sandro Meier',
+      'Arben Krasniqi (Chef)',
     ]);
-    expect(eingeplantText(e[0])).toBe('Heute und morgen · 4 Leute');
-    expect(eingeplantText(e[1])).toBe('Heute · Chef 3');
-    expect(eingeplantText({ ...e[2], chef: null })).toBe('Morgen');
-    expect(eingeplantText({ ...e[1], leute: 1 })).toBe('Heute · 1 Person');
-    expect(heuteChip(e)).toBe('Heute: Team 1, Team 3');
-    expect(heuteChip(e.filter((x) => !x.heute))).toBeNull();
+    expect(teamText(l[0])).toBe('Heute und morgen · 3 Leute');
+    expect(teamText(l[2])).toBe('schreibt im Chat · 1 Person');
+    // Ohne bekannte Leute: der Chefmonteur aus dem Team, sonst nichts
+    expect(teamNamenText({ ...l[0], namen: [] })).toBe('Chef 1 (Chef)');
+    expect(teamNamenText({ ...l[0], namen: [], chef: null })).toBeNull();
+  });
+
+  it('Teams im Chat: je Team einmal, ohne Büro und ohne zurückgezogene', () => {
+    const n = (id: string, seite: 'team' | 'buero', team: string | null, zurueck = false) =>
+      ({ id, seite, team_id: team, team_name: team ? `Team ${team}` : null, zurueckgezogen_am: zurueck ? '2026-12-06T08:00:00Z' : null }) as ChatNachricht;
+    expect(chatTeamsAus([n('a', 'team', '1'), n('b', 'buero', null), n('c', 'team', '1'), n('d', 'team', '2', true), n('e', 'team', '3')]))
+      .toEqual([{ team_id: '1', team: 'Team 1' }, { team_id: '3', team: 'Team 3' }]);
+  });
+
+  it('Liste links: je Baustelle das erste Team, bei mehreren «+n», ohne Team nichts', () => {
+    expect(teamKurz([])).toBeNull();
+    const ein = [
+      { ...plan('1', H, H), baustelle_id: 'a' }, { ...plan('2', '2026-12-01', '2026-12-04'), baustelle_id: 'a' },
+      { ...plan('3', '2026-12-10', '2026-12-11'), baustelle_id: 'b' },
+    ];
+    const chat = [{ baustelle_id: 'c', team_id: '9', team_name: 'Team 9' }, { baustelle_id: 'b', team_id: null, team_name: null }];
+    expect(listenTeamsAus(ein, chat, TEAMS, H, M)).toEqual({ a: 'Team 1 +1', b: 'Team 3', c: 'Team 9' });
   });
 
   it('Albanisch: Gruppen, Filter und «+ n weitere» für den Chefmonteur', () => {
