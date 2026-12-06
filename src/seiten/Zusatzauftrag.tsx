@@ -777,7 +777,7 @@ export function Zusatzauftrag() {
 
   if (breit) {
     return (
-      <Shell zurueck breitAbPc>
+      <Shell zurueck breitAmPc>
         <ZusatzauftragPc
           regie={regie} mitNachtrag={mitNachtrag} nachtragJetzt={nachtragJetzt}
           formular={{

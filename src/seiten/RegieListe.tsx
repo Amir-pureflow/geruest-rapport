@@ -248,7 +248,7 @@ export function RegieListe() {
   }
 
   return (
-    <Shell zurueck breitAbPc>
+    <Shell zurueck breitAmPc>
       {tarifWarnung && (
         <p className={'mb-4 rounded-xl px-4 py-3 text-sm ' + (tarifWarnung.art === 'abgelaufen' ? 'bg-accent-soft text-accent-deep' : 'bg-amber-soft text-ink')} role="status">
           {tarifWarnung.text}
