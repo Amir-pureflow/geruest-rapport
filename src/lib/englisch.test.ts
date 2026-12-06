@@ -75,4 +75,15 @@ describe('Englische Oberfläche (nur Demo-Firma)', () => {
   it('ist ohne Schalter aus (echte Firmen und Geräte ohne Wahl bleiben deutsch)', () => {
     expect(englischGewaehlt()).toBe(false);
   });
+  it('übersetzt die rechte Spalte des Leitstands (T-46, Konzept R_C)', () => {
+    expect(uebersetzen('Alle ›')).toBe('All ›');
+    expect(uebersetzen('1 Nachtrag ohne Unterschrift')).toBe('1 addendum without a signature');
+    expect(uebersetzen('2 Nachträge ohne Unterschrift')).toBe('2 addenda without a signature');
+    expect(uebersetzen('4 von 5 gemeldet')).toBe('4 of 5 reported');
+    expect(uebersetzen('Mo 7.12. · 3 Teams')).toBe('Mon 7.12. · 3 teams');
+    expect(uebersetzen('bis 11.12.')).toBe('until 11.12.');
+    expect(uebersetzen('Team 1 und 5 ohne Einsatz')).toBe('Team 1 and 5 without an assignment');
+    expect(uebersetzen('Team 4 fehlt noch')).toBe('Team 4 still missing');
+    expect(uebersetzen('fehlt')).toBe('missing');
+  });
 });

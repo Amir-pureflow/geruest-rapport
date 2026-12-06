@@ -43,6 +43,10 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Zeile überfahren zum Freigeben': 'Hover a row to approve', 'Knopf rechts gibt die Zeile frei': 'The button on the right approves the row',
   '· Stunden je Team': '· hours per team', 'Wochenübersicht ›': 'Week overview ›', 'Bauführer · Woche': 'Site manager · week',
   'Nichts offen.': 'Nothing open.', 'Braucht dich': 'Needs you', 'Heute im Einsatz': 'On site today', 'Regie und Zusatz': 'Extra work',
+  // ── Leitstand: rechte Spalte nach Konzept R_C (T-46) ──
+  'Alle ›': 'All ›', 'Öffnen ›': 'Open ›', 'Planung ›': 'Planning ›', 'fehlt': 'missing', 'gemeldet um': 'reported at',
+  'nicht eingeplant': 'not scheduled', 'Noch nichts geplant.': 'Nothing planned yet.', 'Keine aktiven Teams.': 'No active teams.',
+  'Stand von vorhin — konnte nicht neu laden.': "Earlier state — couldn't reload.",
   // ── Übersicht (Bauführer) ──
   'Teams heute': 'Teams today', 'haben schon gemeldet': 'have reported', 'Freigabe': 'Approval', 'Tage warten auf Freigabe': 'days waiting for approval',
   'Tage warten': 'days waiting', 'auf Freigabe': 'for approval', 'Team-': 'team ', 'Überstunden': 'Overtime',
@@ -232,6 +236,14 @@ export const MUSTER: [RegExp, string | ((...m: string[]) => string)][] = [
   [/^Woche (\d+) · Stunden je Team$/, 'Week $1 · hours per team'],
   [/^(\d+) von (\d+) Tagen freigegeben$/, '$1 of $2 days approved'],
   [/^Bauführer · Woche (\d+)$/, 'Site manager · week $1'],
+  // rechte Spalte R_C (T-46)
+  [/^(\d+) Nachtr(?:ag|äge) ohne Unterschrift$/, (_, n) => `${n} addend${n === '1' ? 'um' : 'a'} without a signature`],
+  [/^(\d+) von (\d+) gemeldet$/, '$1 of $2 reported'],
+  [/^(Mo|Di|Mi|Do|Fr|Sa|So) (\d{1,2}\.\d{1,2}\.) · (\d+) Teams?$/, (_, t, d, n) => `${TAGE[t]} ${d} · ${n} team${n === '1' ? '' : 's'}`],
+  [/^bis (\d{1,2}\.\d{1,2}\.)$/, 'until $1'],
+  [/^(Team .+) ohne Einsatz$/, (_, t) => `${t.replace(/ und /, ' and ')} without an assignment`],
+  [/^(Team .+) (?:fehlt|fehlen) noch$/, (_, t) => `${t.replace(/ und /, ' and ')} still missing`],
+  [/^(\d+) Baustellen$/, '$1 sites'],
   // Regierapport ohne Regie-Meldung (T-31)
   [/^(.+) war dort$/, '$1 was there'],
   [/^An diesem Tag gibt es auf dieser Baustelle schon (\d+) Regierapporte:$/, 'There are already $1 extra-work reports for this site on this day:'],
