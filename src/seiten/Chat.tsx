@@ -188,9 +188,8 @@ function ZeileAktiv({ z, jetzt, an, ersetzen }: { z: ChatZeile; jetzt: Date; an:
           <span className="mt-[3px] flex items-center gap-1.5">
             <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink3">
               <span className="knr text-[12px]" data-bleibt-deutsch>{z.konto_nr}</span>
-              {z.letzte_zurueck
-                ? <> · <span className="italic">Nachricht zurückgezogen</span></>
-                : <> · <span data-bleibt-deutsch>{z.letzte_von ? `${z.letzte_von}: ` : ''}{vorschau}</span></>}
+              {/* letzte_zurueck: nur aus altem Vorrat/vor 0073 — dann keine Vorschau statt «zurückgezogen» (T-50) */}
+              {!z.letzte_zurueck && <> · <span data-bleibt-deutsch>{z.letzte_von ? `${z.letzte_von}: ` : ''}{vorschau}</span></>}
             </span>
             <Ungelesen n={z.ungelesen} />
           </span>
@@ -564,7 +563,7 @@ function Blase({ n, eigen, ich, konto, jetzt, bild, mitKopf, onZurueck, onNochma
   n: ChatNachricht; eigen: boolean; ich: Ich; konto: string | null; jetzt: Date; bild?: string; mitKopf: boolean;
   onZurueck: (n: ChatNachricht) => void; onNochmals: (n: ChatNachricht) => void; onGross: (src: string) => void;
 }) {
-  const weg = !!n.zurueckgezogen_am;
+  // Zurückgezogene kommen hier nicht an — zusammenfuehren/nachTagen lassen sie weg (T-50)
   const andererTeam = ich.seite === 'team' && n.seite === 'team' && !eigen;
   const zeit = uhr(n.lokal ? n.geschrieben_am : n.erstellt_am);
   // Eigene Nachricht im Büro: «Sie»; Team: fett der Team-Name, dahinter der Vorname; Büro: fett der Name
@@ -583,23 +582,22 @@ function Blase({ n, eigen, ich, konto, jetzt, bild, mitKopf, onZurueck, onNochma
           <span aria-hidden="true">·</span>
           {!n.lokal && spaeterGesendet(n) && <span>{`geschrieben ${uhr(n.geschrieben_am)} ·`}</span>}
           <span className="tabular-nums">{zeit}</span>
-          {weg && <span className="font-medium">· zurückgezogen</span>}
           {n.lokal && !n.lokal.fehler && <Clock size={11} className="text-amber-deep" aria-label="wartet" />}
         </span>
       )}
 
       {n.art === 'foto' && (bild
         ? <button type="button" onClick={() => onGross(bild)} className="block h-[150px] w-[240px] max-w-full overflow-hidden rounded-gross bg-surface-2" title={zeit}>
-            <img src={bild} alt="Foto im Chat" className={'h-full w-full object-cover ' + (weg ? 'opacity-60 grayscale' : '')} loading="lazy" />
+            <img src={bild} alt="Foto im Chat" className="h-full w-full object-cover" loading="lazy" />
           </button>
         : <span className="grid h-[150px] w-[240px] place-items-center rounded-gross bg-surface-2 text-ink3"><BildIcon size={22} aria-hidden="true" /></span>)}
 
       {n.art === 'datei' && (
         <a href={bild ?? undefined} target="_blank" rel="noreferrer" title={zeit}
-          className={'flex w-[280px] max-w-full items-center gap-2.5 rounded-gross border border-line bg-surface px-3 py-2.5 transition-colors hover:border-line-strong ' + (bild ? '' : 'pointer-events-none ') + (weg ? 'opacity-60' : '')}>
+          className={'flex w-[280px] max-w-full items-center gap-2.5 rounded-gross border border-line bg-surface px-3 py-2.5 transition-colors hover:border-line-strong ' + (bild ? '' : 'pointer-events-none')}>
           <DateiMarke name={n.datei_name} typ={n.datei_typ} />
           <span className="min-w-0 leading-[1.5]">
-            <span className={'block truncate text-[13px] font-semibold text-ink ' + (weg ? 'line-through' : '')} data-bleibt-deutsch>{titelAusName(n.datei_name ?? 'Datei')}</span>
+            <span className="block truncate text-[13px] font-semibold text-ink" data-bleibt-deutsch>{titelAusName(n.datei_name ?? 'Datei')}</span>
             <span className="block text-[11.5px] text-ink3">{endung(n.datei_name ?? '').toUpperCase()} · {groesseText(n.datei_groesse)}</span>
           </span>
         </a>
@@ -612,8 +610,7 @@ function Blase({ n, eigen, ich, konto, jetzt, bild, mitKopf, onZurueck, onNochma
           data-bleibt-deutsch
           className={
             'max-w-full whitespace-pre-wrap break-words border px-[13px] py-[10px] text-[13.5px] leading-[1.45] ' +
-            (eigen ? 'rounded-[16px_16px_6px_16px] border-ink bg-ink text-[#f5f3ef]' : 'rounded-[16px_16px_16px_6px] border-line bg-surface text-ink') +
-            (weg ? ' line-through opacity-60' : '')
+            (eigen ? 'rounded-[16px_16px_6px_16px] border-ink bg-ink text-[#f5f3ef]' : 'rounded-[16px_16px_16px_6px] border-line bg-surface text-ink')
           }
         >
           {n.text}
@@ -645,12 +642,19 @@ function Verlauf({ g, ich, trennerOben }: { g: Gespraech; ich: Ich; trennerOben:
   const zu = useCallback(() => setGross(null), []);
 
   // Nach unten: beim ersten Laden und wenn eine neue Nachricht dazukommt
-  const letzte = g.alle.length ? g.alle.reduce((a, b) => (a.erstellt_am > b.erstellt_am ? a : b)).id : '';
+  // Nur wenn die neueste Nachricht wirklich neuer ist: wird die letzte zurückgezogen (T-50), rückt die vorherige nach —
+  // das ist kein Grund zu scrollen (sonst springt der Verlauf nach unten, wenn man weiter oben liest).
+  const neueste = g.alle.length ? g.alle.reduce((a, b) => (a.erstellt_am > b.erstellt_am ? a : b)) : null;
+  const letzte = neueste?.id ?? '';
+  const bisher = useRef('');
   useEffect(() => {
-    if (!letzte) return;
+    if (!neueste) return;
+    const zeit = neueste.erstellt_am;
+    if (!erstesMal.current && zeit <= bisher.current) return;
+    bisher.current = zeit;
     ende.current?.scrollIntoView({ block: 'end', behavior: erstesMal.current ? 'auto' : 'smooth' });
     erstesMal.current = false;
-  }, [letzte]);
+  }, [letzte]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <section aria-label="Nachrichten" className="flex flex-col">

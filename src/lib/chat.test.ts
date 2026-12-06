@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_BYTES, absenderText, chatPfad, dateiPruefen, eingeplantAus, eingeplantText, endung, filterZahlen, fotosAus, gekuerzt,
   groesseText, heuteChip, istBild, istEigene, kuerzelVon, listeGruppieren, listenZeit, nachTagen, passtSuche,
-  spaeterGesendet, tagText, titelAusName, tonVon, ungelesenSumme, unterlagePfad, vorschauText, zurueckziehbar, zusammenfuehren,
+  sichtbar, spaeterGesendet, tagText, titelAusName, tonVon, uhr, ungelesenSumme, unterlagePfad, vorschauText, zurueckziehbar, zusammenfuehren,
   type ChatNachricht, type ChatZeile, type PlanEinsatz,
 } from './chat';
 import { eintragText, type Eintrag } from './posteingang';
@@ -125,6 +125,56 @@ describe('Anzeige', () => {
     const r = zusammenfuehren([n({ id: 'a' }), n({ id: 'b' })], [n({ id: 'b', lokal: {} }), n({ id: 'c', lokal: {} })]);
     expect(r.map((x) => x.id)).toEqual(['a', 'b', 'c']);
     expect(r[1].lokal).toBeUndefined();
+  });
+
+  it('T-50: zurückgezogen ist ganz weg — Text, Foto und Datei, eigene und fremde', () => {
+    const zz = new Date(2026, 11, 4, 9, 3).toISOString();
+    const liste = [
+      n({ id: 'a', erstellt_am: new Date(2026, 11, 4, 9, 0).toISOString() }),
+      n({ id: 'foto', art: 'foto', text: null, datei_pfad: 'baustellen/b1/chat/foto/x.jpg', datei_name: 'x.jpg', erstellt_am: new Date(2026, 11, 4, 9, 1).toISOString(), zurueckgezogen_am: zz }),
+      n({ id: 'text', seite: 'team', team_id: 't2', team_name: 'Team 2', absender_konto: 'k9', erstellt_am: new Date(2026, 11, 4, 9, 2).toISOString(), zurueckgezogen_am: zz }),
+      n({ id: 'datei', art: 'datei', text: null, datei_pfad: 'baustellen/b1/chat/datei/p.pdf', datei_name: 'p.pdf', erstellt_am: new Date(2026, 11, 4, 9, 2, 30).toISOString(), zurueckgezogen_am: zz }),
+      n({ id: 'b', erstellt_am: new Date(2026, 11, 4, 9, 4).toISOString() }),
+    ];
+    expect(sichtbar(liste).map((x) => x.id)).toEqual(['a', 'b']);
+    expect(zusammenfuehren(liste, []).map((x) => x.id)).toEqual(['a', 'b']);
+    const g = nachTagen(liste, JETZT);
+    expect(g).toHaveLength(1);
+    expect(g[0].nachrichten.map((x) => x.id)).toEqual(['a', 'b']);
+    // Fotos-Raster: das zurückgezogene Foto fehlt auch dort
+    expect(fotosAus(zusammenfuehren(liste, []))).toEqual([]);
+  });
+
+  it('T-50: ein Tag mit nur Zurückgezogenem verschwindet samt Trenner', () => {
+    const zz = JETZT.toISOString();
+    const g = nachTagen([
+      n({ id: 'gestern', erstellt_am: new Date(2026, 11, 3, 16).toISOString(), zurueckgezogen_am: zz }),
+      n({ id: 'heute', erstellt_am: new Date(2026, 11, 4, 8).toISOString() }),
+    ], JETZT);
+    expect(g.map((x) => x.tag)).toEqual(['Heute']);
+    expect(nachTagen([n({ id: 'nur', zurueckgezogen_am: zz })], JETZT)).toEqual([]);
+  });
+
+  it('T-50: alles zurückgezogen → leere Liste (Leerzustand «Noch keine Nachricht»)', () => {
+    const zz = JETZT.toISOString();
+    expect(zusammenfuehren([n({ id: 'a', zurueckgezogen_am: zz }), n({ id: 'b', art: 'foto', zurueckgezogen_am: zz })], [])).toEqual([]);
+  });
+
+  it('T-50: zurückgezogen auf dem Server, Kopie noch auf dem Gerät → erscheint nicht wieder', () => {
+    const r = zusammenfuehren([n({ id: 'a', zurueckgezogen_am: JETZT.toISOString() })], [n({ id: 'a', lokal: {} }), n({ id: 'c', lokal: {} })]);
+    expect(r.map((x) => x.id)).toEqual(['c']);
+  });
+
+  it('T-50: Kopf (Absender/Zeit) richtet sich nach der vorherigen SICHTBAREN Nachricht', () => {
+    // Zwischen zwei Nachrichten von Erin stand eine zurückgezogene von Team 2 — danach folgen sie direkt aufeinander
+    const g = nachTagen([
+      n({ id: 'a', erstellt_am: new Date(2026, 11, 4, 9, 0, 10).toISOString() }),
+      n({ id: 'x', seite: 'team', team_id: 't2', team_name: 'Team 2', erstellt_am: new Date(2026, 11, 4, 9, 0, 20).toISOString(), zurueckgezogen_am: JETZT.toISOString() }),
+      n({ id: 'b', erstellt_am: new Date(2026, 11, 4, 9, 0, 30).toISOString() }),
+    ], JETZT);
+    const [vor, nach] = g[0].nachrichten;
+    expect([vor.id, nach.id]).toEqual(['a', 'b']);
+    expect(vor.seite === nach.seite && vor.absender_name === nach.absender_name && uhr(vor.erstellt_am) === uhr(nach.erstellt_am)).toBe(true);
   });
 
   it('Summe der Ungelesenen', () => {

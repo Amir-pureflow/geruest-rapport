@@ -6,7 +6,8 @@
  * legt Pläne und PDFs zur Baustelle ab, der Chefmonteur öffnet sie am Handy.
  *
  * Senden läuft über die Offline-Warteschlange (db.ts `enqueueChat`) — wie jede Meldung vom Teamgerät. Nichts wird
- * gelöscht (Regel #8): der Absender kann eine Nachricht innert 5 Minuten zurückziehen, der Inhalt bleibt als Beleg.
+ * gelöscht (Regel #8): der Absender kann eine Nachricht innert 5 Minuten zurückziehen, der Inhalt bleibt als Beleg in der
+ * Datenbank — in der App ist sie danach ganz weg (T-50).
  *
  * Hier stehen die reinen Helfer (getestet) und das Laden; die Seite ist `seiten/Chat.tsx`.
  */
@@ -62,7 +63,8 @@ export interface ChatZeile {
   letzte_text: string | null;
   letzte_von: string | null;
   letzte_seite: Seite | null;
-  /** Die letzte Nachricht ist zurückgezogen */
+  /** Die letzte Nachricht ist zurückgezogen — seit 0073 immer false (die Vorschau zeigt die letzte nicht zurückgezogene);
+   *  true kommt nur noch aus einem alten Vorrat oder vor dem Einspielen von 0073. */
   letzte_zurueck: boolean | null;
   ungelesen: number;
   nachrichten: number;
@@ -172,9 +174,18 @@ export function listenZeit(zeit: string, jetzt: Date): string {
   return `${TAGE[d.getDay()]} ${kurz(d)}`;
 }
 
-/** Nachrichten nach Tagen gruppiert, älteste oben, neueste unten (wie in jedem Chat). */
+/**
+ * Zurückgezogene Nachrichten sind im Verlauf ganz weg (T-50, Amir: «wenn man zurückzieht soll es weg sein») — für den
+ * Absender und alle anderen, egal ob Text, Foto oder Datei. In der Datenbank bleibt die Zeile als Beleg (Regel #8).
+ */
+export function sichtbar<T extends Pick<ChatNachricht, 'zurueckgezogen_am'>>(liste: T[]): T[] {
+  return liste.filter((n) => !n.zurueckgezogen_am);
+}
+
+/** Nachrichten nach Tagen gruppiert, älteste oben, neueste unten (wie in jedem Chat). Zurückgezogene fallen weg — ein
+ *  Tag, an dem nur Zurückgezogenes stand, bekommt keinen Trenner. */
 export function nachTagen(liste: ChatNachricht[], jetzt: Date): { tag: string; nachrichten: ChatNachricht[] }[] {
-  const sortiert = [...liste].sort((a, b) => a.erstellt_am.localeCompare(b.erstellt_am) || a.id.localeCompare(b.id));
+  const sortiert = sichtbar(liste).sort((a, b) => a.erstellt_am.localeCompare(b.erstellt_am) || a.id.localeCompare(b.id));
   const gruppen: { tag: string; nachrichten: ChatNachricht[] }[] = [];
   for (const n of sortiert) {
     const tag = tagText(n.erstellt_am, jetzt);
@@ -197,10 +208,11 @@ export function zurueckziehbar(n: ChatNachricht, konto: string | null, jetzt: Da
     && jetzt.getTime() - new Date(n.erstellt_am).getTime() < ZURUECK_MS;
 }
 
-/** Server-Stand und wartende Nachrichten vom Gerät zusammen — eine Nachricht, die schon angekommen ist, zählt einmal. */
+/** Server-Stand und wartende Nachrichten vom Gerät zusammen — eine Nachricht, die schon angekommen ist, zählt einmal.
+ *  Zurückgezogene fallen hier weg (T-50); auch die Kopie auf dem Gerät erscheint dann nicht mehr. */
 export function zusammenfuehren(server: ChatNachricht[], lokal: ChatNachricht[]): ChatNachricht[] {
   const da = new Set(server.map((n) => n.id));
-  return [...server, ...lokal.filter((n) => !da.has(n.id))];
+  return sichtbar([...server, ...lokal.filter((n) => !da.has(n.id))]);
 }
 
 /** Schnellantworten für den Chefmonteur — ein Tipp statt Tippen auf der Baustelle (Handschuhe, Regen). */

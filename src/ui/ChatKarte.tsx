@@ -38,7 +38,7 @@ export function ChatKarte({ team }: { team: string }) {
                   <span className="block truncate text-[14.5px] font-medium" data-bleibt-deutsch><span className="knr mr-1.5">{z.konto_nr}</span>{z.bezeichnung ?? 'Baustelle'}</span>
                   <span className="block truncate text-[12.5px] text-ink3">
                     {z.letzte_am
-                      ? (z.letzte_zurueck ? 'Nachricht zurückgezogen' : <><span>{z.letzte_von}: </span><span data-bleibt-deutsch>{vorschauText(z.letzte_art, z.letzte_art === 'foto' ? null : z.letzte_text, z.letzte_text)}</span></>)
+                      ? (z.letzte_zurueck ? '' : <><span>{z.letzte_von}: </span><span data-bleibt-deutsch>{vorschauText(z.letzte_art, z.letzte_art === 'foto' ? null : z.letzte_text, z.letzte_text)}</span></>)
                       : z.unterlagen > 0 ? `${z.unterlagen} Unterlage${z.unterlagen === 1 ? '' : 'n'}` : 'Noch keine Nachricht'}
                   </span>
                 </span>
