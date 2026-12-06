@@ -125,7 +125,7 @@
     border-bottom: 1px solid var(--color-line);
   }
 
-  /* Seitenleiste: gewählter Bereich als ruhige graue Fläche (Konzept A) */
+  /* Seitenleiste: gewählter Bereich rot wie vor T-34 (Amir 06.12.: «mach das wieder rot») */
   .nav-link {
     position: relative;
     transition: background 150ms ease, color 150ms ease, transform 150ms ease;
@@ -134,7 +134,18 @@
     transform: scale(0.98);
   }
   .nav-link-on {
-    background: var(--color-surface-3);
+    background: linear-gradient(90deg, #fde6e2 0%, var(--color-accent-soft) 70%, transparent 100%);
+  }
+  .nav-link-on::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #ff6d4c, var(--color-accent));
+    box-shadow: 0 0 8px rgb(224 48 30 / 0.5);
   }
 
   /* Bildmarke: roter Verlauf mit Glanzkante und Schein; Lichtstreif läuft einmal beim Laden und beim Zeigen */

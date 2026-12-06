@@ -283,10 +283,10 @@ function NavLink({ e, aktiv }: { e: NavEintrag; aktiv: boolean }) {
       aria-current={aktiv ? 'page' : undefined}
       className={
         'nav-link group/nav flex items-center gap-2.5 rounded-mittel px-3 py-[7px] text-[14px] max-[1200px]:h-10 max-[1200px]:w-10 max-[1200px]:justify-center max-[1200px]:px-0 ' +
-        (aktiv ? 'nav-link-on font-medium text-ink' : 'font-normal text-ink2 hover:bg-surface-2 hover:text-ink')
+        (aktiv ? 'nav-link-on font-medium text-accent-deep' : 'font-normal text-ink2 hover:bg-surface-2 hover:text-ink')
       }
     >
-      {e.icon && <e.icon size={17} strokeWidth={1.8} className={'shrink-0 ' + (aktiv ? 'text-ink' : 'text-ink3')} aria-hidden="true" />}
+      {e.icon && <e.icon size={17} strokeWidth={1.8} className={'shrink-0 ' + (aktiv ? 'text-accent' : 'text-ink3')} aria-hidden="true" />}
       <span className="max-[1200px]:sr-only">{e.label}</span>
       {!!e.zahl && <Zahl n={e.zahl} className="ml-auto max-[1200px]:absolute max-[1200px]:-right-1 max-[1200px]:-top-1 max-[1200px]:ml-0" />}
       <span className="nav-tipp" aria-hidden="true">{e.label}</span>
@@ -446,8 +446,8 @@ export function Shell({
                 {nav.flatMap((g) => g.eintraege).map((e) => {
                   const aktiv = istAktiv(e.zu);
                   return (
-                    <Link key={e.zu} to={e.zu} aria-current={aktiv ? 'page' : undefined} className={'nav-link flex shrink-0 items-center gap-1.5 rounded-mittel px-3 py-1.5 text-[13px] ' + (aktiv ? 'nav-link-on font-medium text-ink' : 'text-ink2 hover:bg-surface-2 hover:text-ink')}>
-                      {e.icon && <e.icon size={15} strokeWidth={1.8} className={aktiv ? 'text-ink' : 'text-ink3'} aria-hidden="true" />}
+                    <Link key={e.zu} to={e.zu} aria-current={aktiv ? 'page' : undefined} className={'nav-link flex shrink-0 items-center gap-1.5 rounded-mittel px-3 py-1.5 text-[13px] ' + (aktiv ? 'nav-link-on font-medium text-accent-deep' : 'text-ink2 hover:bg-surface-2 hover:text-ink')}>
+                      {e.icon && <e.icon size={15} strokeWidth={1.8} className={aktiv ? 'text-accent' : 'text-ink3'} aria-hidden="true" />}
                       {e.label}
                     </Link>
                   );
