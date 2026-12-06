@@ -335,9 +335,9 @@
     border-radius: var(--radius-klein);
     padding: 0.4375rem 0.875rem;
     font-size: 0.8125rem;
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: -0.005em;
-    color: var(--color-ink);
+    color: #3a3733;
     background: var(--zk-grund);
     box-shadow: var(--zk-schatten);
     transition: background 150ms ease, box-shadow 150ms ease, color 150ms ease;
@@ -406,9 +406,9 @@
     border-radius: var(--radius-klein);
     padding: 0.3125rem 0.75rem;
     font-size: 0.75rem;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1.2;
-    color: var(--color-ink);
+    color: #3a3733;
     white-space: nowrap;
     background: var(--zk-grund);
     box-shadow: var(--zk-schatten);
@@ -800,7 +800,7 @@
   border-radius: var(--radius-klein);
   background: none;
   box-shadow: none;
-  color: var(--color-ink2);
+  color: #6f6b64;
   font-weight: 500;
   white-space: nowrap;
   transition: color 0.15s, background-color 0.15s, box-shadow 0.15s;
@@ -811,9 +811,8 @@
 .schiene > button.schiene-an,
 .schiene > button.schiene-an:hover {
   background: #ffffff;
-  color: var(--color-ink);
-  /* Halbfett ohne Sprung: gleiche Schriftstärke, Kontur statt 600 — die Breite bleibt (Lead), wirkt halbfett (U_A) */
-  -webkit-text-stroke: 0.45px currentColor;
+  /* Amir 06.12.: «dieses Schwarz ist nicht so clean» — ruhiges Anthrazit, gleiche Schriftstärke, keine Kontur */
+  color: #2f2d2a;
   box-shadow: var(--gewaehlt-schatten);
 }
 /* Fokus in voller Akzentfarbe wie der App-Standard (3:1, WCAG 1.4.11) — nach innen versetzt, sonst schnitte der
