@@ -297,10 +297,30 @@ export function zeilenMarke(z: Pick<LeitZeile, 'freigebbarTage' | 'hinweisTage' 
  * Sammelleiste oben in der Karte: «13 Tage ohne Hinweis» «warten auf dich» «· 1 Tag mit Notiz bleibt offen» und der
  * Knopf «Alle 13 freigeben». null = nichts offen (dann keine Leiste).
  */
-export function sammelLeiste(l: Pick<Leitstand, 'freigebbarTage' | 'hinweisTage'>): { fett: string; text: string; rest: string | null; knopf: string | null } | null {
+export function sammelLeiste(l: Pick<Leitstand, 'freigebbarTage' | 'hinweisTage'> & { zeilen?: Pick<LeitZeile, 'freigebbarTage'>[] }): { fett: string; text: string; rest: string | null; knopf: string | null } | null {
   const n = l.freigebbarTage, m = l.hinweisTage;
   if (n === 0 && m === 0) return null;
   const rest = m === 0 ? null : `${m} ${m === 1 ? 'Tag' : 'Tage'} mit Notiz ${m === 1 ? 'bleibt' : 'bleiben'} offen`;
   if (n === 0) return { fett: 'Keine Tage ohne Hinweis', text: 'offen', rest, knopf: null };
-  return { fett: `${n} ${n === 1 ? 'Tag' : 'Tage'} ohne Hinweis`, text: n === 1 ? 'wartet auf dich' : 'warten auf dich', rest, knopf: n === 1 ? '1 freigeben' : `Alle ${n} freigeben` };
+  // Nur ein Team mit freigebbaren Tagen (T-48): kein «Alle», der Knopf nennt die Tage
+  const einzeln = !!l.zeilen && !zeilenKnoepfe(l.zeilen);
+  const knopf = einzeln ? `${n} ${n === 1 ? 'Tag' : 'Tage'} freigeben` : n === 1 ? '1 freigeben' : `Alle ${n} freigeben`;
+  return { fett: `${n} ${n === 1 ? 'Tag' : 'Tage'} ohne Hinweis`, text: n === 1 ? 'wartet auf dich' : 'warten auf dich', rest, knopf };
+}
+
+/**
+ * Zeilenknopf «N freigeben» (T-48): nur, wenn mehr als ein Team freigebbare Tage hat. Hat nur eine Zeile welche, meint
+ * der Sammelknopf oben genau dieselben Tage — dann bleibt nur er, die Zeile zeigt ruhig «N offen» und der Hinweis
+ * «Zeile überfahren zum Freigeben» entfällt.
+ */
+export function zeilenKnoepfe(zeilen: Pick<LeitZeile, 'freigebbarTage'>[]): boolean {
+  return zeilen.filter((z) => z.freigebbarTage > 0).length > 1;
+}
+
+/**
+ * Wenig Teams (T-48): bis zwei Zeilen ist die Tabelle so kurz, dass die rechte Spalte weit darunter hängt. Dann rückt
+ * die Karte «Regie und Zusatz»/«Einsatz» unter die Tabelle (Abschnitte nebeneinander), rechts bleibt «Braucht dich».
+ */
+export function wenigTeams(zeilen: unknown[]): boolean {
+  return zeilen.length <= 2;
 }

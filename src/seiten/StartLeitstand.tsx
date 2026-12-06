@@ -16,7 +16,7 @@ import { Calendar, Check, Clock, FileText, SquareCheckBig, Users, type LucideIco
 import { supabase } from '../lib/supabase';
 import { addTage, ausIso, iso, kurz, kw, montag, stunden } from '../lib/datum';
 import { zeitFreigeben, type FreigabeEintrag } from '../lib/freigabe';
-import { kennzahlKarten, leitstand as leitstandRechnen, sammelLeiste, zeilenMarke, zellStand, type KennzahlKarte, type LeitTeam, type LeitZelle, type ZellArt } from '../lib/leitstand';
+import { kennzahlKarten, leitstand as leitstandRechnen, sammelLeiste, wenigTeams, zeilenKnoepfe, zeilenMarke, zellStand, type KennzahlKarte, type LeitTeam, type LeitZelle, type ZellArt } from '../lib/leitstand';
 import type { TeamStand } from '../lib/kennzahlen';
 import { Kennzahl, LEISTE_KZ } from '../ui/Kennzahl';
 import type { BrauchtDich, RegieKachel, ZusatzUebersicht } from '../lib/zusatzuebersicht';
@@ -186,6 +186,10 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
   const mo = freigabeMo;
   const sammel = l ? sammelLeiste(l) : null;
   const gesperrt = !userId || speichert !== null;
+  // Zeilenknöpfe nur, wenn sie etwas anderes meinen als der Sammelknopf (mehr als ein Team mit offenen Tagen, T-48)
+  const proZeile = darfFreigeben && !!l && zeilenKnoepfe(l.zeilen);
+  // Wenig Teams: «Regie und Zusatz»/«Einsatz» unter die Tabelle, damit rechts nichts weit herunterhängt (T-48)
+  const kompakt = !!l && wenigTeams(l.zeilen);
   const tabelle = (
     <section className={KARTE + ' min-w-0 self-start px-6 pt-5'}>
       <div className="flex items-center justify-between gap-4">
@@ -247,7 +251,7 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
               const id = z.teamId || 'ohne';
               const marke = zeilenMarke(z);
               const ersteNotiz = z.zellen.find((c) => c.art === 'notiz');
-              const knopf = darfFreigeben && z.freigebbarTage > 0;
+              const knopf = proZeile && z.freigebbarTage > 0;
               const laeuft = speichert === id;
               const hell = 'transition-colors group-hover/zeile:bg-[#faf9f7] group-focus-within/zeile:bg-[#faf9f7]';
               return (
@@ -297,7 +301,7 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
           <span className="flex items-center gap-1.5"><i className="block h-3 w-3 rounded-[4px] bg-[#e3ecf8]" />wartet auf dich</span>
           <span className="flex items-center gap-1.5"><i className="block h-3 w-3 rounded-[4px] bg-[#fbe6b5]" />Überstunden · Notiz</span>
         </div>
-        {darfFreigeben && l && l.freigebbarTage > 0 && (
+        {proZeile && (
           <>
             <span className="[@media(hover:none)]:hidden">Zeile überfahren zum Freigeben</span>
             <span className="hidden [@media(hover:none)]:inline">Knopf rechts gibt die Zeile frei</span>
@@ -443,7 +447,7 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
     : stand && stand.length > 0 ? (gemeldet === 0 ? 'melden am Abend' : `${gemeldet} von ${stand.length} gemeldet`) : '';
 
   const einsatzAbschnitt = (
-    <div className={'px-5 py-[18px] ' + (regie ? 'border-t border-line' : '')}>
+    <div className={'min-w-0 px-5 py-[18px] ' + (!regie ? '' : kompakt ? 'border-t border-line xl:border-l xl:border-t-0' : 'border-t border-line')}>
       <div className="flex min-h-6 items-center justify-between gap-3">
         <h2 className={TITEL}>{frei ? 'Nächster Einsatz' : 'Heute im Einsatz'}</h2>
         {einsatzMeta && <span className="whitespace-nowrap text-[12.5px] font-medium tabular-nums text-ink3">{einsatzMeta}</span>}
@@ -471,8 +475,9 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
 
   const regieEinsatzKarte = (
     <section className={KARTE + ' min-w-0 overflow-hidden'}>
-      {regieAbschnitt}
-      {einsatzAbschnitt}
+      {kompakt && regie ? (
+        <div className="grid grid-cols-1 xl:grid-cols-2">{regieAbschnitt}{einsatzAbschnitt}</div>
+      ) : <>{regieAbschnitt}{einsatzAbschnitt}</>}
       {fuss && (
         <div className="flex items-center justify-between gap-3 border-t border-line bg-[#faf9f7] px-5 py-3 text-[12.5px] text-ink3">
           <span className="min-w-0 [overflow-wrap:anywhere]">{fuss.text}</span>
@@ -485,13 +490,25 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
   return (
     <div>
       {leiste}
-      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
-        {tabelle}
-        <div className="grid min-w-0 grid-cols-1 content-start items-start gap-5 lg:max-xl:grid-cols-2">
-          {brauchtKarte}
-          {regieEinsatzKarte}
+      {kompakt ? (
+        // Ab xl: links Tabelle und darunter «Regie und Zusatz»/«Einsatz», rechts nur «Braucht dich». Darunter (lg) wie
+        // bisher: Tabelle über die ganze Breite, darunter «Braucht dich» und die Regie-/Einsatz-Karte nebeneinander.
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:max-xl:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_330px]">
+          <div className="grid min-w-0 grid-cols-1 content-start gap-5 lg:max-xl:contents">
+            <div className="grid min-w-0 lg:max-xl:col-span-2">{tabelle}</div>
+            <div className="min-w-0 self-start lg:max-xl:order-last">{regieEinsatzKarte}</div>
+          </div>
+          <div className="min-w-0 self-start">{brauchtKarte}</div>
         </div>
-      </div>
+      ) : (
+        <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_330px]">
+          {tabelle}
+          <div className="grid min-w-0 grid-cols-1 content-start items-start gap-5 lg:max-xl:grid-cols-2">
+            {brauchtKarte}
+            {regieEinsatzKarte}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

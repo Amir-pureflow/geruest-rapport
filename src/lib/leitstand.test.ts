@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ausIso } from './datum';
 import { hinweisKontext, ohneHinweis, teamTage, zeitFreigeben, zellStatus, type FreigabeEintrag } from './freigabe';
-import { franken, freigabeUnter, kennzahlKarten, leitstand, nochNicht, sammelLeiste, zeilenMarke, zellArt, zellStand, type KartenEingabe, type LeitTeam } from './leitstand';
+import { franken, freigabeUnter, kennzahlKarten, leitstand, nochNicht, sammelLeiste, wenigTeams, zeilenKnoepfe, zeilenMarke, zellArt, zellStand, type KartenEingabe, type LeitTeam } from './leitstand';
 
 const MO = '2026-11-30';
 const HEUTE = '2026-12-04'; // Freitag
@@ -319,6 +319,24 @@ describe('Wochentabelle «Aktion beim Hover» (T-32)', () => {
     expect(l.hinweisTage).toBe(1);
     expect(l.zeilen.map((z) => zeilenMarke(z).text)).toEqual(['1 offen', '2 offen', '']);
     expect(sammelLeiste(l)?.knopf).toBe('Alle 3 freigeben');
+  });
+  it('Ein Team mit offenen Tagen (T-48): kein doppelter Knopf, Sammelknopf ohne «Alle»', () => {
+    // nur Team 1 hat Tage ohne Hinweis — Sammelknopf und Zeilenknopf meinten dieselben Tage
+    const eins = leitstand([e({ team: 't1', datum: MO }), e({ team: 't1', datum: '2026-12-01' }), e({ team: 't1', datum: '2026-12-02', ueber: 60 })], TEAMS, ausIso(MO), HEUTE, false);
+    expect(zeilenKnoepfe(eins.zeilen)).toBe(false);
+    expect(sammelLeiste(eins)).toEqual({ fett: '2 Tage ohne Hinweis', text: 'warten auf dich', rest: '1 Tag mit Notiz bleibt offen', knopf: '2 Tage freigeben' });
+    expect(sammelLeiste({ ...eins, freigebbarTage: 1, zeilen: [{ freigebbarTage: 1 }] })?.knopf).toBe('1 Tag freigeben');
+    // zwei Teams mit offenen Tagen: wie bisher
+    const zwei = leitstand([e({ team: 't1', datum: MO }), e({ team: 't2', datum: MO })], TEAMS, ausIso(MO), HEUTE, false);
+    expect(zeilenKnoepfe(zwei.zeilen)).toBe(true);
+    expect(sammelLeiste(zwei)?.knopf).toBe('Alle 2 freigeben');
+    expect(zeilenKnoepfe([])).toBe(false);
+  });
+  it('Wenig Teams (T-48): bis zwei Zeilen rückt die Regie-/Einsatz-Karte unter die Tabelle', () => {
+    expect(wenigTeams([1])).toBe(true);
+    expect(wenigTeams([1, 2])).toBe(true);
+    expect(wenigTeams([1, 2, 3])).toBe(false);
+    expect(wenigTeams([1, 2, 3, 4, 5])).toBe(false);
   });
   it('Stand in Worten für jede Zelle', () => {
     expect(['frei', 'wartet', 'notiz', 'abends', 'spaeter', 'leer'].map((a) => zellStand(a as never))).toEqual([
