@@ -42,7 +42,7 @@ function ids(k: Partial<NeuKontext> & { ansicht: Ansicht }): string[] {
 }
 
 /** Die neuen Büro-Karten der zweiten Fassung, Neuestes zuerst */
-const NEU_BUERO = ['leitstand', 'regie-erstellen', 'material', 'mehrere-tage', 'posteingang'];
+const NEU_BUERO = ['leitstand', 'regie-erstellen', 'regie-tabelle', 'material', 'mehrere-tage', 'posteingang'];
 
 describe('Version', () => {
   it('zweite Fassung: neue Version, damit die Einführung bei allen nochmals erscheint', () => {
@@ -65,14 +65,14 @@ describe('Karten je Rolle und Schalter', () => {
     }
   });
 
-  it('We-Plan (Regie, alles an ausser Standort): Bauführer sieht die fünf neuen Karten, zwei ältere füllen auf', () => {
+  it('We-Plan (Regie, alles an ausser Standort): Bauführer sieht die sechs neuen Karten, eine ältere füllt auf', () => {
     const f = firma(true, 'unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'leitstand');
     const o = { regie: true, voll: true, material: true, chat: true };
-    expect(ids({ ansicht: 'bauf', funktion: f, regie: true, seiten: seiten('bauf', o) })).toEqual([...NEU_BUERO, 'unterschrift', 'nachtrag']);
+    expect(ids({ ansicht: 'bauf', funktion: f, regie: true, seiten: seiten('bauf', o) })).toEqual([...NEU_BUERO, 'unterschrift']);
   });
 
-  it('T-44: keine Karten für zurückgenommene Funktionen (ruhige Optik, Regie-Tabelle)', () => {
-    for (const weg of ['regie-tabelle', 'ruhiger', 'chef-ruhiger', 'lager-ruhiger', 'aufgeraeumt']) {
+  it('T-44: keine Karten für zurückgenommene Funktionen (ruhige Optik)', () => {
+    for (const weg of ['ruhiger', 'chef-ruhiger', 'lager-ruhiger', 'aufgeraeumt']) {
       expect(NEU_KARTEN.map((c) => c.id)).not.toContain(weg);
     }
   });
@@ -82,19 +82,20 @@ describe('Karten je Rolle und Schalter', () => {
     const f = firma(true, 'unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'leitstand');
     const sek = ids({ ansicht: 'sekretariat', funktion: f, regie: true, seiten: seiten('sekretariat', o) });
     expect(sek).not.toContain('leitstand');
-    expect(sek).toEqual(['regie-erstellen', 'material', 'mehrere-tage', 'posteingang', 'unterschrift', 'nachtrag', 'serien']);
+    expect(sek).toEqual(['regie-erstellen', 'regie-tabelle', 'material', 'mehrere-tage', 'posteingang', 'unterschrift', 'nachtrag']);
     const ohne = ids({ ansicht: 'bauf', funktion: firma(true, 'material'), regie: true, seiten: seiten('bauf', o) });
     expect(ohne).not.toContain('leitstand');
   });
 
-  it('Regierapport erstellen nur im Regie-Modus (Seite «regie»)', () => {
+  it('Regierapport erstellen und Regie-Tabelle nur im Regie-Modus (Seite «regie»)', () => {
+    expect(ids({ ansicht: 'bauf', funktion: firma(false, ...ALLE), seiten: seiten('bauf', { material: true, chat: true }) })).not.toContain('regie-tabelle');
     const ohneRegie = ids({ ansicht: 'bauf', funktion: firma(false, ...ALLE), seiten: seiten('bauf', { material: true, chat: true }) });
     expect(ohneRegie).not.toContain('regie-erstellen');
     expect(ohneRegie).not.toContain('unterschrift');
     expect(ohneRegie).not.toContain('nachfrage');
     expect(ohneRegie).toEqual(['leitstand', 'material', 'mehrere-tage', 'posteingang', 'serien', 'chat', 'standort']);
     const mitRegie = ids({ ansicht: 'bauf', regie: true, seiten: seiten('bauf', { regie: true }) });
-    expect(mitRegie).toEqual(['regie-erstellen', 'mehrere-tage', 'posteingang', 'nachfrage', 'betrag']);
+    expect(mitRegie).toEqual(['regie-erstellen', 'regie-tabelle', 'mehrere-tage', 'posteingang', 'nachfrage', 'betrag']);
   });
 
   it('Demo-Firma im Wochenblatt, alles aus: Büro sieht, was es dort wirklich gibt; Baustelle sieht nichts', () => {

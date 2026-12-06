@@ -217,7 +217,7 @@ const NEU_IN_RAPPORTO: Record<string, string> = {
   'Neu in Rapporto': 'New in Rapporto', 'Was ist neu': "What's new", 'Weiter': 'Next', 'Überspringen': 'Skip', 'Los geht’s': "Let's go",
   'Ansehen': 'Take a look', 'Zurück': 'Back',
   // Orte
-  'Startseite am PC': 'Home page on the computer',
+  'Startseite am PC': 'Home page on the computer', 'Regierapporte und Auswertung': 'Extra-work reports and analytics',
   'Posteingang am PC': 'Inbox on the computer', 'Startseite': 'Home page', 'Baustellen-Chat': 'Site chat',
   'Karte': 'Map', 'Oben in der App': 'At the top of the app',
   // Büro — neu
@@ -227,6 +227,9 @@ const NEU_IN_RAPPORTO: Record<string, string> = {
   'Regierapport selbst erstellen': 'Create an extra-work report yourself',
   'Hat das Team die Regie nicht gemeldet, erstellen Sie den Rapport selbst: Baustelle und Tag wählen, Leute und Stunden eintragen.':
     "If the team didn't report the extra work, create the report yourself: pick the site and day, enter people and hours.",
+  'Alles in einer Tabelle': 'Everything in one table',
+  'Oben eine Karte je Stand, darunter die Rapporte mit Frist und Betrag. Ein Klick auf eine Karte zeigt nur diese Rapporte.':
+    'One card per status at the top, the reports with deadline and amount below. Click a card to show only those reports.',
   'Material als Board': 'Material as a board',
   'Am PC steht jeder Tag als Spalte, jede Bestellung als Packliste. Am Handy blättern Sie Tag für Tag wie in einem Lieferschein.':
     'On the computer each day is a column and each order a packing list. On the phone you leaf through day by day like a delivery note.',
@@ -292,7 +295,7 @@ const NEU_IN_RAPPORTO: Record<string, string> = {
   '5 Tage ohne Hinweis': '5 days without a flag', 'warten auf dich': 'are waiting for you', 'Materiallisten': 'Material lists',
   'Heute': 'Today', 'Morgen': 'Tomorrow', '3 Listen': '3 lists', 'Baustelle': 'Site', 'Plan geändert': 'Plan changed',
   '3 neue Nachrichten': '3 new messages', 'Regierapport 1042': 'Extra-work report 1042', 'Erledigt': 'Done',
-  'Chefmonteur': 'Foreman', 'Gerüstbauer': 'Scaffolder', 'Rückfrage': 'Query',
+  'Chefmonteur': 'Foreman', 'Gerüstbauer': 'Scaffolder', 'Rückfrage': 'Query', 'verstrichen': 'passed', 'bis Fr': 'until Fri', 'bis Mo': 'until Mon',
 };
 for (const [de, en] of Object.entries(NEU_IN_RAPPORTO)) if (!WOERTER.has(de)) WOERTER.set(de, en);
 

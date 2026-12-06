@@ -12,7 +12,8 @@
  *
  * Zweite Fassung (T-41, 05.12.2026, Amir: «wenn alles komplett fertig ist bei ‹Was ist neu› dann alles updaten»): neue
  * Version, die neuen Funktionen vorn, höchstens `MAX_KARTEN` Karten je Gruppe. Übernommen in T-44 (06.12.2026) ohne die
- * Karten zur ruhigen Optik und zur Regie-Tabelle (T-34 bis T-37 sind zurückgenommen, diese Funktionen gibt es nicht).
+ * Karten zur ruhigen Optik (T-34 bis T-37 sind zurückgenommen). Die Regie-Tabelle ist mit T-43 wieder auf main, ihre Karte
+ * darum auch.
  *
  * Hier nur Daten und Regeln (getestet in neu.test.ts); Bilder und Ablauf in `ui/NeuEinfuehrung.tsx`.
  */
@@ -22,7 +23,7 @@ import type { Zusatzfunktion } from './einstellungen';
 /**
  * Version dieser Einführung. Neue Karten für ein neues Update → neue Version, sonst sieht sie niemand.
  * '2026-12' = Erstfassung (T-21); '2026-12b' = zweite Fassung (T-41/T-44): Leitstand, Regierapport selbst erstellen,
- * Material-Board, Zusatzauftrag über mehrere Tage, Posteingang erledigen.
+ * Regierapporte als Tabelle (T-43), Material-Board, Zusatzauftrag über mehrere Tage, Posteingang erledigen.
  */
 export const NEU_VERSION = '2026-12b';
 
@@ -42,7 +43,7 @@ export function gruppeVon(a: Ansicht): NeuGruppe | null {
 
 /** Welches Bild die Karte zeigt (gezeichnet in NeuBilder.tsx — Nachbau des echten Bedienelements). */
 export type NeuBild =
-  | 'leitstand' | 'regie-erstellen' | 'material-board' | 'mehrere-tage' | 'posteingang'
+  | 'leitstand' | 'regie-erstellen' | 'regie-tabelle' | 'material-board' | 'mehrere-tage' | 'posteingang'
   | 'unterschrift' | 'nachtrag' | 'serien' | 'chat-buero' | 'standort-buero' | 'nachfrage' | 'betrag'
   | 'auftrag-chef' | 'korrektur-chef' | 'material-chef' | 'chat-chef' | 'standort-chef'
   | 'material-lager';
@@ -89,6 +90,12 @@ export const NEU_KARTEN: readonly NeuKarte[] = [
     ort: 'Regierapporte',
     titel: 'Regierapport selbst erstellen',
     text: 'Hat das Team die Regie nicht gemeldet, erstellen Sie den Rapport selbst: Baustelle und Tag wählen, Leute und Stunden eintragen.',
+  },
+  {
+    id: 'regie-tabelle', bild: 'regie-tabelle', gruppe: 'buero', seite: 'regie', ansehen: '/regie',
+    ort: 'Regierapporte und Auswertung',
+    titel: 'Alles in einer Tabelle',
+    text: 'Oben eine Karte je Stand, darunter die Rapporte mit Frist und Betrag. Ein Klick auf eine Karte zeigt nur diese Rapporte.',
   },
   {
     id: 'material', bild: 'material-board', gruppe: 'buero', funktion: 'material', seite: 'material', ansehen: '/material',

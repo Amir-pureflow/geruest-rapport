@@ -561,8 +561,9 @@ Wieder aufrufbar: Konto-Menü → «Was ist neu» (nur wenn es Karten gibt).
   `funk_leitstand`), Regierapport selbst erstellen (Seite `regie`), Material als Board, Zusatzaufträge über mehrere Tage,
   Posteingang «Als erledigt markieren» (`/posteingang`). Chefmonteur: Zusatzarbeit über mehrere Tage (nur Regie-Modus,
   Feld `regie`), Chat mit Absender, Material, Standort, Korrekturen als Tabelle. Lager: «Wie ein Lieferschein».
-  **Nicht** übernommen (Funktionen zurückgenommen): «Ruhiger und übersichtlicher» / «… leichter zu tippen» und «Alles in
-  einer Tabelle» (Regie-Tabelle T-35). Einführung und Bilder im Stil von main (nicht Stil A).
+  Büro zusätzlich «Alles in einer Tabelle» (Regierapporte als Tabelle, wieder auf main seit T-43, Seite `regie`).
+  **Nicht** übernommen (Optik zurückgenommen): «Ruhiger und übersichtlicher» / «… leichter zu tippen». Einführung und
+  Bilder im Stil von main (nicht Stil A).
 - **Echte Firmen** (nicht `istDemoFirma()`, Lead-Entscheid T-41): Einführung nur, wenn mindestens eine gezeigte Karte an
   einem Firmen-Schalter `funk_*` hängt. Karten ohne Schalter kommen nur mit. Die Gerüst GmbH (alles aus) sieht also
   weiterhin nichts; Demo-Firmen sehen alles, was gilt.

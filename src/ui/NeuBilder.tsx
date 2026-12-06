@@ -71,8 +71,8 @@ function Schiene({ teile, an, className = '' }: { teile: string[]; an: number; c
 // ── Büro: neu (T-24 bis T-31) ───────────────────────────────────────────────
 
 /** Kennzahl-Karte im Kleinen wie im Leitstand (T-32/T-33): getöntes Symbol-Quadrat, Titel, grosse Zahl, Pille */
-function MiniKennzahl({ ton, symbol: Symbol, titel, zahl, pille, v }: {
-  ton: 'blau' | 'bernstein' | 'gruen'; symbol: LucideIcon; titel: string; zahl: string; pille?: string; v: number;
+function MiniKennzahl({ ton, symbol: Symbol, titel, zahl, pille, pilleRot = false, v }: {
+  ton: 'blau' | 'bernstein' | 'gruen'; symbol: LucideIcon; titel: string; zahl: string; pille?: string; pilleRot?: boolean; v: number;
 }) {
   const flaeche = { blau: 'bg-steel-soft text-steel', bernstein: 'bg-amber-soft text-amber-deep', gruen: 'bg-good-soft text-good-deep' }[ton];
   return (
@@ -83,7 +83,7 @@ function MiniKennzahl({ ton, symbol: Symbol, titel, zahl, pille, v }: {
       </p>
       <p className="mt-2 flex items-center justify-between gap-1">
         <span className="text-[20px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">{zahl}</span>
-        {pille && <span className={'whitespace-nowrap rounded-full px-1.5 py-px text-[8.5px] font-semibold ' + flaeche}>{pille}</span>}
+        {pille && <span className={'whitespace-nowrap rounded-full px-1.5 py-px text-[8.5px] font-semibold ' + (pilleRot ? 'bg-accent-soft text-accent-deep' : flaeche)}>{pille}</span>}
       </p>
     </div>
   );
@@ -166,6 +166,42 @@ function BildRegieErstellen() {
         ))}
       </Blatt>
       <span className="cta neu-auf neu-v7 py-2! text-[12px]!">Als Entwurf speichern</span>
+    </div>
+  );
+}
+
+/** Regierapporte als Tabelle (T-43): eine Kennzahl-Karte je Stand, darunter die Gruppe als Überschrift mit Farbstrich */
+function BildRegieTabelle() {
+  const zeilen = [
+    { nr: 'B-1042', bau: 'Eigerplatz 5', frist: 'verstrichen', datum: '22.11.', betrag: "1'284.50", rot: true },
+    { nr: 'B-1047', bau: 'Marktgasse 8', frist: 'bis Fr', datum: '11.12.', betrag: '631.50' },
+    { nr: 'B-1049', bau: 'Kramgasse 41', frist: 'bis Mo', datum: '14.12.', betrag: '476.00' },
+  ];
+  const spalten = 'grid grid-cols-[46px_minmax(0,1fr)_78px_62px] items-center gap-x-1.5';
+  return (
+    <div className="w-[320px] space-y-2">
+      <div className="grid grid-cols-3 gap-1.5">
+        <MiniKennzahl ton="bernstein" symbol={FileText} titel="Entwürfe" zahl="2" pille="offen" v={1} />
+        <MiniKennzahl ton="blau" symbol={Send} titel="Beim Kunden" zahl="3" pille="Frist!" pilleRot v={2} />
+        <MiniKennzahl ton="gruen" symbol={CheckCircle2} titel="Bestätigt" zahl="5" v={3} />
+      </div>
+      <Blatt className="overflow-hidden pb-1">
+        <p className="flex items-center gap-1.5 px-3 pb-1.5 pt-2.5 text-[11px] font-semibold text-ink">
+          <span className="h-[3px] w-3.5 rounded-full bg-steel" />Beim Kunden<span className="font-normal text-ink3">· 3</span>
+        </p>
+        <div className={spalten + ' border-y border-line bg-surface-2/60 px-3 py-1 text-[9px] font-medium text-ink3'}>
+          <span>Nummer</span><span>Baustelle</span><span>Frist</span><span className="text-right">Betrag</span>
+        </div>
+        {zeilen.map((z, i) => (
+          <div key={z.nr} className={'neu-auf neu-v' + (4 + i) + ' relative ' + spalten + ' border-b border-line/70 px-3 py-2 text-[10.5px] last:border-b-0 ' + (z.rot ? 'bg-accent-soft/40' : '')}>
+            {z.rot && <span className="absolute inset-y-0 left-0 w-[3px] bg-accent" />}
+            <span className="font-mono text-[9.5px] tabular-nums text-ink3">{z.nr}</span>
+            <span className="truncate font-semibold text-ink" data-bleibt-deutsch>{z.bau}</span>
+            <span className={'whitespace-nowrap ' + (z.rot ? 'font-semibold text-accent-deep' : 'text-ink2')}><span>{z.frist}</span> <span className="tabular-nums">{z.datum}</span></span>
+            <span className="whitespace-nowrap text-right font-mono tabular-nums text-ink">{z.betrag}</span>
+          </div>
+        ))}
+      </Blatt>
     </div>
   );
 }
@@ -773,6 +809,7 @@ export function NeuBildAnzeige({ bild }: { bild: NeuBild }) {
   switch (bild) {
     case 'leitstand': return <BildLeitstand />;
     case 'regie-erstellen': return <BildRegieErstellen />;
+    case 'regie-tabelle': return <BildRegieTabelle />;
     case 'material-board': return <BildMaterialBoard />;
     case 'mehrere-tage': return <BildMehrereTage />;
     case 'posteingang': return <BildPosteingang />;
