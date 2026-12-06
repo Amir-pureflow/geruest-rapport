@@ -57,7 +57,7 @@ export function festeAnsicht(): Ansicht | null {
 
 const ANSICHTEN_ALLE: { key: Ansicht; titel: string; text: string; gruppe: Gruppe }[] = [
   { key: 'bauf', titel: 'Bauführer', text: 'Prüfen, freigeben, Rapporte im Blick', gruppe: 'buero' },
-  { key: 'sekretariat', titel: 'Sekretariat', text: 'Stunden, Lohn-Export, Temporärbüros, Mitarbeitende', gruppe: 'buero' },
+  { key: 'sekretariat', titel: 'Sekretariat', text: 'Stunden, Lohn-Export, Mitarbeitende', gruppe: 'buero' },
   { key: 'chef', titel: 'Chefmonteur', text: 'Tagesmeldung fürs Team, ein Knopf am Abend', gruppe: 'baustelle' },
   { key: 'monteur', titel: 'Monteur', text: 'Meine Stunden, wie auf dem Wochenblatt', gruppe: 'baustelle' },
   // Materialliste (T-17, 0064): nur mit der Zusatzfunktion `funk_material`
