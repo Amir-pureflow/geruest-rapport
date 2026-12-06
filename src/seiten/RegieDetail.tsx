@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ImagePlus, MessageSquareText, Minus, Plus } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { FotoGalerie } from '../ui/FotoGalerie';
@@ -12,6 +12,7 @@ import { funktionsFehlerText } from '../lib/funktionsfehler';
 import { zeitCh } from '../lib/unterschrift';
 import { terminText } from '../lib/termin';
 import { arbeitstagVon } from '../lib/regie_erstellen';
+import { regieFassung } from '../lib/regie_fassung';
 
 /**
  * Phase 4 — der einzelne Regierapport:
@@ -577,6 +578,11 @@ export function RegieDetail() {
       });
   }
 
+  // T-51: zwei Fassungen zur Wahl (lib/regie_fassung.ts), Hooks vor dem frühen Ausstieg
+  const ort = useLocation();
+  const fassung = regieFassung(ort.search);
+  const mitlaufen = useMitlaufen();
+
   if (!rapport || zustand !== 'bereit') {
     return (
       <Shell zurueck schmal>
@@ -593,450 +599,640 @@ export function RegieDetail() {
     );
   }
 
-  return (
-    <Shell zurueck breitAmPc krume={rapport.nummer ?? 'Regierapport'}>
-      {entwurf && tarifWarnung && (
-        <p className={'mb-4 rounded-xl px-4 py-3 text-sm ' + (tarifWarnung.art === 'abgelaufen' ? 'bg-accent-soft text-accent-deep' : 'bg-amber-soft text-ink')} role="status">
-          {tarifWarnung.text}
+  // ---- Zustand, für beide Fassungen gleich ------------------------------------------------------------------
+  const heute = iso(new Date());
+  const fristAbgelaufen = rapport.status === 'frist_abgelaufen' || (rapport.status === 'versendet' && !!rapport.frist_bis && rapport.frist_bis < heute);
+  const fristTage = fristAbgelaufen && rapport.frist_bis ? Math.max(1, Math.round((Date.parse(heute) - Date.parse(rapport.frist_bis)) / 86400000)) : 0;
+  // Nur bei abgelaufener Frist: nachfassen statt vergessen (Bestätigen bleibt Sache des Kunden)
+  const nachfrageMoeglich = fristAbgelaufen && !!rapport.empfaenger_email;
+  const kundenlink = `${window.location.origin}/b/${rapport.link_token}`;
+  const waLink = `https://wa.me/?text=${encodeURIComponent(`Guten Tag, der ${rapport.nummer ? `Regierapport ${rapport.nummer}` : 'Regierapport'} für ${rapport.baustelle?.bezeichnung ?? 'die Baustelle'} ist noch offen. Hier können Sie ihn ansehen und gegenzeichnen: ${kundenlink}`)}`;
+  // Offen ist eine Rückfrage, solange nach ihr nicht nochmals gesendet wurde — auch wenn der Rapport wieder Entwurf ist
+  const rf = [...logs].reverse().find((l) => l.ereignis === 'rueckfrage');
+  const letzteSendung = [...logs].reverse().find((l) => l.ereignis === 'gesendet');
+  const rueckfrageOffen = !!rf && rapport.status !== 'bestaetigt' && !(letzteSendung && letzteSendung.zeitpunkt > rf.zeitpunkt);
+  const hatUrsprung = !!(rapport.tagesmeldung || rapport.zusatzauftrag || herkunft.vomBuero);
+
+  /** Was die Status-Karte (A) bzw. -Leiste (B) oben sagt */
+  const stand: { punkt: string; titel: string; satz: string; frist: boolean } = entwurf
+    ? { punkt: 'bg-ink3', titel: rapport.versendet_am ? 'Zurück auf Entwurf' : 'Entwurf · noch nicht versendet', satz: 'Prüfen, dann an die Bauleitung senden. Die Mail nimmt automatisch ein PDF des Rapports mit.', frist: false }
+    : rapport.status === 'bestaetigt'
+      ? { punkt: 'bg-good', titel: 'Vom Kunden bestätigt', satz: rapport.bestaetigt_am ? `Am ${zeitCh(rapport.bestaetigt_am)} Uhr. Der Rapport ist abgeschlossen.` : 'Der Rapport ist abgeschlossen.', frist: false }
+      : fristAbgelaufen
+        ? { punkt: 'bg-accent', titel: `Frist ${fristTage > 0 ? `seit ${fristTage} ${fristTage === 1 ? 'Tag' : 'Tagen'} ` : ''}abgelaufen`, satz: 'Der Kunde hat weder bestätigt noch zurückgefragt.', frist: true }
+        : rapport.status === 'rueckfrage'
+          ? { punkt: 'bg-amber', titel: 'Rückfrage offen', satz: 'Die Bauleitung hat zurückgefragt. Antworten oder korrigieren, der Kundenlink bleibt gültig.', frist: false }
+          : { punkt: 'bg-amber', titel: 'Beim Kunden', satz: `${rapport.frist_bis ? `Frist bis ${lang(ausIso(rapport.frist_bis))}. ` : ''}Wartet auf die Bestätigung${rapport.empfaenger_email ? ` von ${rapport.empfaenger_email}` : ''}.`, frist: false };
+
+  const standTitel = (
+    <div className="min-w-0">
+      <p className="flex items-center gap-2 text-[15px] font-semibold">
+        {!stand.frist && <span aria-hidden className={'h-2 w-2 shrink-0 rounded-full ' + stand.punkt} />}
+        <span id="stand-titel">{stand.titel}</span>
+      </p>
+      <p className="mt-0.5 text-sm text-ink3">{stand.satz}</p>
+    </div>
+  );
+  const fristStrich = stand.frist && <span className="absolute left-0 top-5 bottom-5 w-[3px] rounded-r-full bg-accent" aria-hidden="true" />;
+  const fehlerZeile = fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>;
+
+  // Ein Kundenlink-Knopf statt zwei (vorher «Link kopieren» in der Frist-Karte und «Kundenlink kopieren» im Verlauf)
+  const kundenlinkKnopf = (
+    <button type="button" onClick={linkKopieren} className="tippflaeche text-sm link">{kopiert ? 'Kopiert ✓' : 'Kundenlink kopieren'}</button>
+  );
+  const whatsapp = nachfrageMoeglich && <a href={waLink} target="_blank" rel="noopener" className="tippflaeche text-sm link">Per WhatsApp</a>;
+  const nachfrageKnopf = (breite: string) => (
+    <button type="button" className={'cta cta-accent ' + breite} disabled={nachfrageLaeuft} onClick={() => void nachfragen()}>
+      {nachfrageLaeuft ? 'Sendet …' : 'Nochmals nachfragen'}
+    </button>
+  );
+  const nachfrageHinweis = nachfrageMoeglich && <p className="text-xs text-ink3">Mail an {rapport.empfaenger_email} mit neuer Frist. Bestätigen kann weiterhin nur der Kunde.</p>;
+  const nachfrageMeldung = nachfrageInfo && <p className={'text-sm font-semibold ' + (nachfrageInfo.includes('✓') ? 'text-good-deep' : 'text-accent-deep')}>{nachfrageInfo}</p>;
+
+  /** Unterschrift aus dem Kundenlink (0062) */
+  const unterschriftBild = (hoehe: string) => rapport.status === 'bestaetigt' && unterschrift && (
+    <div className="rounded-mittel border border-line bg-surface px-4 pb-3 pt-2" aria-label="Unterschrift der Bauleitung">
+      {unterschrift.url
+        ? <img src={unterschrift.url} alt={`Unterschrift von ${unterschrift.von}`} className={'mx-auto block w-auto max-w-full object-contain ' + hoehe} />
+        : <p className="py-6 text-center text-xs text-ink3">Bild lädt nicht — PDF ansehen.</p>}
+      <div className="mt-1 border-t border-line-strong pt-2">
+        <p className="text-sm font-semibold">{unterschrift.von}</p>
+        {rapport.bestaetigt_am && <p className="text-xs text-ink3">Digital unterschrieben am {zeitCh(rapport.bestaetigt_am)} Uhr</p>}
+      </div>
+    </div>
+  );
+  const unterschriftPdf = rapport.status === 'bestaetigt' && unterschrift && (
+    <button type="button" className="btn-ghost" disabled={pdfLaeuft} onClick={() => void pdfAnsehen()}>
+      {pdfLaeuft ? 'Erstellt …' : 'PDF mit Unterschrift'}
+    </button>
+  );
+
+  // ---- Senden (nur Entwurf) ---------------------------------------------------------------------------------
+  const pdfKnopf = (
+    <button type="button" className="btn-ghost shrink-0" disabled={pdfLaeuft} onClick={() => void pdfAnsehen()}>{pdfLaeuft ? 'Erstellt …' : 'PDF ansehen'}</button>
+  );
+  const anhangFeld = rapport.anhang_pfad ? (
+    <p className="text-sm">
+      📎 {rapport.anhang_pfad.split('/').pop()}{' '}
+      <label className="ml-1 cursor-pointer text-xs text-steel underline">
+        ersetzen
+        <input type="file" className="hidden" onChange={(e) => void anhangWaehlen(e)} />
+      </label>
+    </p>
+  ) : (
+    <label className="block cursor-pointer rounded-mittel border border-dashed border-line-strong px-3.5 py-2.5 text-center text-sm text-ink3 hover:border-ink3">
+      Datei wählen
+      <input type="file" className="hidden" onChange={(e) => void anhangWaehlen(e)} />
+    </label>
+  );
+  const empfaengerFeld = (
+    <div className="min-w-0">
+      <label className="lbl" htmlFor="empfaenger">E-Mail der Bauleitung</label>
+      <input id="empfaenger" type="email" value={empfaenger} onChange={(e) => setEmpfaenger(e.target.value)} placeholder="bauleitung@firma.ch" className="field" />
+    </div>
+  );
+  const empfaengerHinweis = <p className="text-[11px] text-ink3">Erlaubt: die hinterlegte Bauleitung, weitere Adressen des Kunden (Verwaltung → Kunden) und Adressen derselben Firma.</p>;
+  const sendenKnopf = (breite = '') => (
+    <button type="button" onClick={() => void senden()} disabled={sendet} className={'cta cta-accent ' + breite}>
+      {sendet ? 'Sendet …' : 'Regierapport senden'}
+    </button>
+  );
+  const betreffHinweis = (
+    <p className="text-[11px] text-ink3">
+      Fester Betreff «Regie {rapport.baustelle?.bezeichnung} · {rapport.baustelle?.konto_nr}», Frist läuft ab Versand 3 Tage.
+    </p>
+  );
+  const verwerfenTeil = !rapport.versendet_am && (
+    !verwerfenFrage ? (
+      <button type="button" onClick={() => setVerwerfenFrage(true)} className="tippflaeche text-xs font-semibold text-ink3 underline underline-offset-2">
+        Entwurf verwerfen
+      </button>
+    ) : (
+      <div className="rounded-mittel border border-accent/40 bg-accent-soft p-3 text-sm">
+        <p>Diesen Entwurf löschen? Die Meldung des Teams bleibt bestehen, du kannst später wieder einen Rapport daraus machen.</p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button type="button" className="btn-ghost" onClick={() => setVerwerfenFrage(false)}>Behalten</button>
+          <button type="button" className="btn-ghost border-accent text-accent-deep" onClick={() => void entwurfVerwerfen()}>Verwerfen</button>
+        </div>
+      </div>
+    )
+  );
+
+  // ---- Inhalte der Abschnitte ---------------------------------------------------------------------------------
+  const ueberschrift = (titel: string, zusatz?: string, rechts?: ReactNode) => (
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <h2 className="min-w-0 text-[15px] font-semibold">
+        {titel}{zusatz && <span className="font-normal text-ink3"> · {zusatz}</span>}
+      </h2>
+      {rechts}
+    </div>
+  );
+
+  const kopf = (mitPille: boolean) => (
+    <header className="flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <p className="lbl mb-1">Regierapport{rapport.nummer ? ` ${rapport.nummer}` : ''}</p>
+        <h1 className="text-[26px] font-semibold tracking-tight lg:text-[28px]">
+          {rapport.baustelle?.bezeichnung ?? '—'}
+        </h1>
+        <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-ink3">
+          {rapport.baustelle && <span className="knr">{rapport.baustelle.konto_nr}</span>}
+          {herkunft.arbeitstag && <span>{`Arbeit vom ${tagKurz(herkunft.arbeitstag)}`}</span>}
+          {herkunft.vomBuero && (
+            <span className="rounded-full border border-steel/30 bg-steel/5 px-2 py-0.5 text-[11px] font-semibold text-steel" title="Leute und Stunden hat das Büro eingetragen — keine Meldung des Teams. Nur intern, nicht auf dem PDF.">vom Büro erfasst</span>
+          )}
+          {rapport.frist_bis && rapport.status === 'versendet' && (
+            <span>Frist bis {lang(ausIso(rapport.frist_bis))}</span>
+          )}
         </p>
+      </div>
+      {mitPille && (
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink2 shadow-[0_1px_1px_rgb(17_17_19/.03)]">
+          <span aria-hidden className={'h-1.5 w-1.5 rounded-full ' + (STATUS_PUNKT[rapport.status] ?? 'bg-ink3')} />
+          {STATUS_TEXT[rapport.status] ?? rapport.status}
+        </span>
       )}
-      <div className="space-y-6">
-        <header className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="lbl mb-1">Regierapport{rapport.nummer ? ` ${rapport.nummer}` : ''}</p>
-            <h1 className="text-[26px] font-semibold tracking-tight lg:text-[28px]">
-              {rapport.baustelle?.bezeichnung ?? '—'}
-            </h1>
-            <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-ink3">
-              {rapport.baustelle && <span className="knr">{rapport.baustelle.konto_nr}</span>}
-              {herkunft.arbeitstag && <span>{`Arbeit vom ${tagKurz(herkunft.arbeitstag)}`}</span>}
-              {herkunft.vomBuero && (
-                <span className="rounded-full border border-steel/30 bg-steel/5 px-2 py-0.5 text-[11px] font-semibold text-steel" title="Leute und Stunden hat das Büro eingetragen — keine Meldung des Teams. Nur intern, nicht auf dem PDF.">vom Büro erfasst</span>
-              )}
-              {rapport.frist_bis && rapport.status === 'versendet' && (
-                <span>Frist bis {lang(ausIso(rapport.frist_bis))}</span>
-              )}
+    </header>
+  );
+
+  // Rückfrage der Bauleitung: der Text steht im zustellung_log — zuoberst im Inhalt, sonst sieht ihn niemand
+  const rueckfrageKarte = rueckfrageOffen && rf && (
+    <section className="card relative overflow-hidden !p-0">
+      <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-amber" />
+      <div className="flex gap-3.5 px-5 py-4">
+        <span aria-hidden className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-amber-soft text-amber-deep">
+          <MessageSquareText size={17} strokeWidth={2} />
+        </span>
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <p className="text-sm font-semibold text-ink">Rückfrage der Bauleitung</p>
+            <p className="text-xs tabular-nums text-ink3">{zeitstempel(rf.zeitpunkt)}</p>
+          </div>
+          {rf.detail?.kommentar
+            ? <p className="text-[15px] leading-relaxed text-ink">«{rf.detail.kommentar}»</p>
+            : <p className="text-sm text-ink3">Ohne Text.</p>}
+          {rapport.status === 'entwurf' ? (
+            <p className="border-t border-line pt-2.5 text-xs leading-relaxed text-ink3">
+              Zurück auf Entwurf. Positionen anpassen und nochmals senden, damit ist die Rückfrage beantwortet. Nummer und Kundenlink bleiben gleich.
             </p>
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink2 shadow-[0_1px_1px_rgb(17_17_19/.03)]">
-            <span aria-hidden className={'h-1.5 w-1.5 rounded-full ' + (STATUS_PUNKT[rapport.status] ?? 'bg-ink3')} />
-            {STATUS_TEXT[rapport.status] ?? rapport.status}
-          </span>
-        </header>
-
-        {/* Rückfrage der Bauleitung: der Text steht im zustellung_log — hier zuoberst, sonst sieht ihn niemand */}
-        {(() => {
-          // Offen ist eine Rückfrage, solange nach ihr nicht nochmals gesendet wurde — auch wenn der Rapport wieder Entwurf ist
-          const rf = [...logs].reverse().find((l) => l.ereignis === 'rueckfrage');
-          const letzteSendung = [...logs].reverse().find((l) => l.ereignis === 'gesendet');
-          const offen = !!rf && rapport.status !== 'bestaetigt' && !(letzteSendung && letzteSendung.zeitpunkt > rf.zeitpunkt);
-          if (!offen) return null;
-          return (
-            <section className="card relative overflow-hidden !p-0">
-              <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-amber" />
-              <div className="flex gap-3.5 px-5 py-4">
-                <span aria-hidden className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-amber-soft text-amber-deep">
-                  <MessageSquareText size={17} strokeWidth={2} />
-                </span>
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <p className="text-sm font-semibold text-ink">Rückfrage der Bauleitung</p>
-                    <p className="text-xs tabular-nums text-ink3">{zeitstempel(rf!.zeitpunkt)}</p>
-                  </div>
-                  {rf!.detail?.kommentar
-                    ? <p className="text-[15px] leading-relaxed text-ink">«{rf!.detail.kommentar}»</p>
-                    : <p className="text-sm text-ink3">Ohne Text.</p>}
-                  {rapport.status === 'entwurf' ? (
-                    <p className="border-t border-line pt-2.5 text-xs leading-relaxed text-ink3">
-                      Zurück auf Entwurf. Positionen anpassen und unten nochmals senden, damit ist die Rückfrage beantwortet. Nummer und Kundenlink bleiben gleich.
-                    </p>
-                  ) : (
-                    <div className="space-y-2.5 border-t border-line pt-2.5">
-                      <p className="text-xs leading-relaxed text-ink3">
-                        Antworten per Mail oder Telefon{rapport.empfaenger_email ? ` (${rapport.empfaenger_email})` : ''}. Stimmt alles, reicht die Antwort: der Kunde bestätigt über seinen Link. Stimmt etwas nicht: korrigieren und nochmals senden, Nummer und Link bleiben gleich.
-                      </p>
-                      <button type="button" className="btn-ghost" onClick={() => void korrigieren()}>Korrigieren — zurück auf Entwurf</button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </section>
-          );
-        })()}
-
-        <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
-          {/* Links: was der Bauführer bearbeitet. Ab 1760 px (T-49, volle Breite) in zwei Spalten: Positionen links,
-              Text und Bilder daneben — sonst lief die Positionsliste über 900 px zwischen Name und Betrag. */}
-          <div className="space-y-6 lg:col-span-7 3xl:col-span-8 3xl:grid 3xl:grid-cols-2 3xl:items-start 3xl:gap-6 3xl:space-y-0">
-            <section className="card">
-              <p className="lbl">Positionen · SGUV 2026/27</p>
-              <div className="divide-y divide-line">
-                {positionen.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-                    <span className="min-w-0 truncate">{p.bezeichnung}</span>
-                    <span className="flex flex-none items-center gap-3">
-                      {entwurf && !FIXE_POSITIONEN.has(p.tarif_code) && (
-                        // − / + als eine schmale Pille mit Trennstrich (04.12.2026, statt zwei runder Einzelknöpfe)
-                        <span className="inline-flex h-7 items-stretch overflow-hidden rounded-full border border-line bg-surface shadow-[0_1px_2px_rgb(17_17_19/0.04)]">
-                          <button type="button" onClick={() => void stundenAnpassen(p, -50)} disabled={arbeitet} className="grid w-8 place-items-center text-ink3 transition hover:bg-surface-2 hover:text-ink disabled:opacity-40" aria-label={`${p.bezeichnung}: 0.5 Stunden weniger`}><Minus size={13} strokeWidth={2.2} /></button>
-                          <span className="w-px bg-line" aria-hidden="true" />
-                          <button type="button" onClick={() => void stundenAnpassen(p, 50)} disabled={arbeitet} className="grid w-8 place-items-center text-ink3 transition hover:bg-surface-2 hover:text-ink disabled:opacity-40" aria-label={`${p.bezeichnung}: 0.5 Stunden mehr`}><Plus size={13} strokeWidth={2.2} /></button>
-                        </span>
-                      )}
-                      {entwurf && p.tarif_code !== 'materialmiete' ? (
-                        betragEdit?.id === p.id ? (
-                          <input
-                            autoFocus
-                            inputMode="decimal"
-                            value={betragEdit.text}
-                            onChange={(e) => setBetragEdit({ id: p.id, text: e.target.value })}
-                            onBlur={() => void betragSetzen(p, betragEdit.text)}
-                            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setBetragEdit(null); }}
-                            aria-label={`Betrag ${p.bezeichnung} in Franken`}
-                            className="h-8 w-28 rounded-mittel border border-steel/50 bg-surface px-2 text-right font-mono text-sm tabular-nums outline-none ring-2 ring-steel/15"
-                          />
-                        ) : (
-                          <button type="button" disabled={arbeitet} onClick={() => setBetragEdit({ id: p.id, text: (p.betrag_rappen / 100).toFixed(2) })}
-                            title="Betrag ändern" className="group flex w-28 flex-col items-end rounded-mittel px-2 py-0.5 text-right transition hover:bg-surface-2">
-                            <span className="font-mono tabular-nums underline decoration-line-strong decoration-dotted underline-offset-4 group-hover:decoration-ink3">{formatChf(p.betrag_rappen)}</span>
-                            {!FIXE_POSITIONEN.has(p.tarif_code) && p.betrag_rappen !== positionBetrag({ code: p.tarif_code, bezeichnung: p.bezeichnung, mengeHundertstel: p.menge_hundertstel, ansatzRappen: p.ansatz_rappen })
-                              && <span className="text-[10.5px] text-ink3">angepasst</span>}
-                          </button>
-                        )
-                      ) : (
-                        <span className="w-28 px-2 text-right font-mono tabular-nums">{formatChf(p.betrag_rappen)}</span>
-                      )}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              {entwurf && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => void fahrzeugUmschalten()} disabled={arbeitet} className={'chip ' + (fahrzeugZeile ? 'chip-on' : '')}>
-                    Lieferwagen 1 h
-                  </button>
-                  <button type="button" onClick={() => void etappeUmschalten()} disabled={arbeitet} className={'chip ' + (etappeZeile ? 'chip-on' : '')}>
-                    Etappenzuschlag
-                  </button>
-                  <button type="button" onClick={() => void mieteUmschalten()} disabled={arbeitet} className={'chip ' + (mieteZeile ? 'chip-on' : '')}>
-                    Materialmiete 9 %
-                  </button>
-                </div>
-              )}
-              {rundung !== 0 && (
-                <div className="mt-3 flex items-baseline justify-between text-sm text-ink3">
-                  <span>Rundung auf 5 Rappen</span>
-                  <span className="font-mono tabular-nums">{formatChf(rundung)}</span>
-                </div>
-              )}
-              <div className="mt-4 flex items-baseline justify-between border-t border-line pt-3">
-                <span className="text-[15px] font-semibold">Total</span>
-                <span className="text-[22px] font-semibold tracking-tight tabular-nums">
-                  {formatChf(total)}
-                </span>
-              </div>
-              <p className="mt-1 text-[11px] text-ink3">
-                Vorgerechnet als Entscheidungshilfe — der verbindliche Beleg ist das Dokument im Anhang.
-                {entwurf && ' Mit − / + nur die Stunden stehen lassen, die wirklich Zusatzarbeit waren. Betrag antippen, um ihn selbst zu ändern.'}
+          ) : (
+            <div className="space-y-2.5 border-t border-line pt-2.5">
+              <p className="text-xs leading-relaxed text-ink3">
+                Antworten per Mail oder Telefon{rapport.empfaenger_email ? ` (${rapport.empfaenger_email})` : ''}. Stimmt alles, reicht die Antwort: der Kunde bestätigt über seinen Link. Stimmt etwas nicht: korrigieren und nochmals senden, Nummer und Link bleiben gleich.
               </p>
-            </section>
-
-            {/* Text und Bilder zusammen: ab 3xl die zweite Spalte neben den Positionen */}
-            <div className="space-y-6">
-            {/* Leistungsbeschrieb: der Text, den der Bauführer in SORBA tippt — vorgeschlagen, nie ungeprüft */}
-            <section className="card space-y-2">
-              <div className="flex items-baseline justify-between gap-3">
-                <p className="lbl mb-0">Was gemacht wurde · Text für Rapport und Kunde</p>
-                {rapport.beschrieb && <span className="text-[11px] text-ink3">{rapport.beschrieb_quelle === 'ki' ? 'Vorschlag, geprüft' : 'von Hand'}</span>}
-              </div>
-              <textarea
-                value={beschrieb}
-                onChange={(e) => setBeschrieb(e.target.value)}
-                rows={4}
-                placeholder="z. B. Gerüst an der Westfassade auf Wunsch der Bauleitung versetzt, 3 Mann, 1 h."
-                className="field min-h-[6rem] text-sm"
-              />
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" className="btn-ghost disabled:opacity-60" disabled={beschriebLaeuft} onClick={() => void beschriebVorschlagen()}>
-                  {beschriebLaeuft ? 'Schreibt …' : 'Text vorschlagen'}
-                </button>
-                <button type="button" className="btn-ghost" disabled={beschrieb.trim() === (rapport.beschrieb ?? '')} onClick={() => void beschriebSpeichern(beschriebInfo.startsWith('Vorschlag aus') ? 'ki' : 'hand')}>
-                  Speichern
-                </button>
-                <button type="button" className="btn-ghost" disabled={!beschrieb.trim()} onClick={beschriebKopieren}>
-                  {beschriebKopiert ? 'Kopiert ✓' : 'Text kopieren'}
-                </button>
-              </div>
-              {beschriebInfo && <p className={'text-xs ' + (beschriebInfo.includes('fehlgeschlagen') || beschriebInfo.includes('nicht möglich') ? 'font-semibold text-accent-deep' : 'text-ink2')}>{beschriebInfo}</p>}
-              <p className="text-[11px] text-ink3">
-                Grundlage: {rapport.tagesmeldung?.transkript ? 'Sprachnotiz des Teams, Positionen' : herkunft.vomBuero ? 'Angaben des Büros, Positionen' : 'nur die Positionen — keine Sprachnotiz vorhanden'}{rapport.zusatzauftrag ? ', Zusatzauftrag' : ''}.
-                Die KI schreibt nur den Text. Zahlen kommen aus den Positionen, entscheiden tust du.
-              </p>
-            </section>
-
-            <section className="card space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <p className="lbl mb-0">Bilder zum Rapport</p>
-                <label className="btn-ghost cursor-pointer">
-                  {fotoLaedt ? 'lädt …' : <><ImagePlus size={15} aria-hidden="true" /> Bilder nachreichen</>}
-                  <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => void fotosNachreichen(e)} />
-                </label>
-              </div>
-              {rapport.foto?.length > 0
-                ? <FotoGalerie pfade={rapport.foto.map((f) => f.pfad)} />
-                : <p className="text-xs text-ink3">{rapport.tagesmeldung?.foto?.length ? 'Die Bilder des Teams stehen oben beim Ursprung.' : 'Noch keine Bilder — der Kunde will sehen, was gemacht wurde.'}</p>}
-            </section>
+              <button type="button" className="btn-ghost" onClick={() => void korrigieren()}>Korrigieren — zurück auf Entwurf</button>
             </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
 
-          </div>
-          {/* Rechts, mitlaufend: senden bzw. Verlauf, darunter woher die Zahlen kommen */}
-          <div className="space-y-6 lg:sticky lg:top-6 lg:col-span-5 3xl:col-span-4">
-            {entwurf ? (
-              <section className="card space-y-4">
-                <p className="text-[15px] font-semibold">An die Bauleitung senden</p>
-                <div>
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-mittel bg-ground px-3.5 py-3">
-                    <span className="text-sm text-ink2">Die Mail nimmt automatisch ein PDF des Rapports mit.</span>
-                    <span className="flex shrink-0 items-center gap-3">{pdfFertig}<button type="button" className="btn-ghost shrink-0" disabled={pdfLaeuft} onClick={() => void pdfAnsehen()}>{pdfLaeuft ? 'Erstellt …' : 'PDF ansehen'}</button></span>
-                  </div>
-                  <label className="lbl">Eigenes Dokument statt PDF (optional)</label>
-                  {rapport.anhang_pfad ? (
-                    <p className="text-sm">
-                      📎 {rapport.anhang_pfad.split('/').pop()}{' '}
-                      <label className="ml-1 cursor-pointer text-xs text-steel underline">
-                        ersetzen
-                        <input type="file" className="hidden" onChange={(e) => void anhangWaehlen(e)} />
-                      </label>
-                    </p>
-                  ) : (
-                    <label className="block cursor-pointer rounded-mittel border border-dashed border-line-strong px-3.5 py-3 text-center text-sm text-ink3 hover:border-ink3">
-                      Datei wählen
-                      <input type="file" className="hidden" onChange={(e) => void anhangWaehlen(e)} />
-                    </label>
-                  )}
-                  <p className="mt-1 text-[11px] text-ink3">
-                    Ohne eigenes Dokument hängt die App ihr PDF an.
-                  </p>
-                </div>
-                <div>
-                  <label className="lbl">E-Mail der Bauleitung</label>
-                  <input
-                    type="email"
-                    value={empfaenger}
-                    onChange={(e) => setEmpfaenger(e.target.value)}
-                    placeholder="bauleitung@firma.ch"
-                    className="field"
-                  />
-                  <p className="mt-1 text-[11px] text-ink3">Erlaubt: die hinterlegte Bauleitung, weitere Adressen des Kunden (Verwaltung → Kunden) und Adressen derselben Firma.</p>
-                </div>
-                <button type="button" onClick={() => void senden()} disabled={sendet} className="cta cta-accent">
-                  {sendet ? 'Sendet …' : 'Regierapport senden'}
-                </button>
-                {fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>}
-                <p className="text-[11px] text-ink3">
-                  Fester Betreff «Regie {rapport.baustelle?.bezeichnung} · {rapport.baustelle?.konto_nr}»,
-                  Frist läuft ab Versand 3 Tage.
-                </p>
-                {!rapport.versendet_am && <div className="border-t border-line pt-3">
-                  {!verwerfenFrage ? (
-                  <button type="button" onClick={() => setVerwerfenFrage(true)} className="text-xs font-semibold text-ink3 underline underline-offset-2">
-                    Entwurf verwerfen
-                  </button>
-                ) : (
-                  <div className="rounded-mittel border border-accent/40 bg-accent-soft p-3 text-sm">
-                    <p>Diesen Entwurf löschen? Die Meldung des Teams bleibt bestehen, du kannst später wieder einen Rapport daraus machen.</p>
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                      <button type="button" className="btn-ghost" onClick={() => setVerwerfenFrage(false)}>Behalten</button>
-                      <button type="button" className="btn-ghost border-accent text-accent-deep" onClick={() => void entwurfVerwerfen()}>Verwerfen</button>
-                    </div>
-                  </div>
-                  )}
-                </div>}
-              </section>
-            ) : (
-              <>
-              {rapport.status === 'bestaetigt' && unterschrift && (
-                <section className="card space-y-3" aria-labelledby="unterschrift-titel">
-                  <p id="unterschrift-titel" className="lbl mb-0">Unterschrift der Bauleitung</p>
-                  <div className="rounded-mittel border border-line bg-surface px-4 pb-3 pt-2">
-                    {unterschrift.url
-                      ? <img src={unterschrift.url} alt={`Unterschrift von ${unterschrift.von}`} className="mx-auto block h-24 w-auto max-w-full object-contain" />
-                      : <p className="py-6 text-center text-xs text-ink3">Bild lädt nicht — PDF ansehen.</p>}
-                    <div className="mt-1 border-t border-line-strong pt-2">
-                      <p className="text-sm font-semibold">{unterschrift.von}</p>
-                      {rapport.bestaetigt_am && <p className="text-xs text-ink3">Digital unterschrieben am {zeitCh(rapport.bestaetigt_am)} Uhr</p>}
-                    </div>
-                  </div>
-                  <button type="button" className="btn-ghost" disabled={pdfLaeuft} onClick={() => void pdfAnsehen()}>
-                    {pdfLaeuft ? 'Erstellt …' : 'PDF mit Unterschrift'}
-                  </button>
-                  {pdfFertig && <p>{pdfFertig}</p>}
-                  {fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>}
-                </section>
+  const positionenInhalt = (
+    <>
+      <div className="divide-y divide-line">
+        {positionen.map((p) => (
+          <div key={p.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
+            <span className="min-w-0 truncate">{p.bezeichnung}</span>
+            <span className="flex flex-none items-center gap-3">
+              {entwurf && !FIXE_POSITIONEN.has(p.tarif_code) && (
+                // − / + als eine schmale Pille mit Trennstrich (04.12.2026, statt zwei runder Einzelknöpfe)
+                <span className="inline-flex h-7 items-stretch overflow-hidden rounded-full border border-line bg-surface shadow-[0_1px_2px_rgb(17_17_19/0.04)]">
+                  <button type="button" onClick={() => void stundenAnpassen(p, -50)} disabled={arbeitet} className="grid w-8 place-items-center text-ink3 transition hover:bg-surface-2 hover:text-ink disabled:opacity-40" aria-label={`${p.bezeichnung}: 0.5 Stunden weniger`}><Minus size={13} strokeWidth={2.2} /></button>
+                  <span className="w-px bg-line" aria-hidden="true" />
+                  <button type="button" onClick={() => void stundenAnpassen(p, 50)} disabled={arbeitet} className="grid w-8 place-items-center text-ink3 transition hover:bg-surface-2 hover:text-ink disabled:opacity-40" aria-label={`${p.bezeichnung}: 0.5 Stunden mehr`}><Plus size={13} strokeWidth={2.2} /></button>
+                </span>
               )}
-              {(() => {
-                const heute = iso(new Date());
-                const abgelaufen = rapport.status === 'frist_abgelaufen' || (rapport.status === 'versendet' && !!rapport.frist_bis && rapport.frist_bis < heute);
-                if (!abgelaufen || !rapport.empfaenger_email) return null;
-                const tage = rapport.frist_bis ? Math.max(1, Math.round((Date.parse(heute) - Date.parse(rapport.frist_bis)) / 86400000)) : 0;
-                const link = `${window.location.origin}/b/${rapport.link_token}`;
-                const wa = `https://wa.me/?text=${encodeURIComponent(`Guten Tag, der ${rapport.nummer ? `Regierapport ${rapport.nummer}` : 'Regierapport'} für ${rapport.baustelle?.bezeichnung ?? 'die Baustelle'} ist noch offen. Hier können Sie ihn ansehen und gegenzeichnen: ${link}`)}`;
-                return (
-                  // Nur bei abgelaufener Frist: nachfassen statt vergessen (Bestätigen bleibt Sache des Kunden)
-                  <section className="card relative space-y-3 overflow-hidden pl-6" aria-labelledby="nachfrage-titel">
-                    <span className="absolute left-0 top-5 bottom-5 w-[3px] rounded-r-full bg-accent" aria-hidden="true" />
-                    <div>
-                      <p id="nachfrage-titel" className="text-[15px] font-semibold">Frist {tage > 0 ? `seit ${tage} ${tage === 1 ? 'Tag' : 'Tagen'} ` : ''}abgelaufen</p>
-                      <p className="mt-0.5 text-sm text-ink3">Der Kunde hat weder bestätigt noch zurückgefragt.</p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <button type="button" className="cta cta-accent w-auto! px-5" disabled={nachfrageLaeuft} onClick={() => void nachfragen()}>
-                        {nachfrageLaeuft ? 'Sendet …' : 'Nochmals nachfragen'}
-                      </button>
-                      <a href={wa} target="_blank" rel="noopener" className="text-sm link">Per WhatsApp</a>
-                      <button type="button" onClick={linkKopieren} className="text-sm link">{kopiert ? 'Kopiert ✓' : 'Link kopieren'}</button>
-                    </div>
-                    <p className="text-xs text-ink3">Mail an {rapport.empfaenger_email} mit neuer Frist. Bestätigen kann weiterhin nur der Kunde.</p>
-                    {nachfrageInfo && <p className={'text-sm font-semibold ' + (nachfrageInfo.includes('✓') ? 'text-good-deep' : 'text-accent-deep')}>{nachfrageInfo}</p>}
-                  </section>
-                );
-              })()}
-              <section className="card space-y-2">
-                <p className="lbl">Verlauf</p>
-                {rapport.versendet_am && !logs.some((l) => l.ereignis === 'gesendet') && (
-                  <div className="flex items-baseline justify-between gap-2 text-sm">
-                    <span>verschickt</span>
-                    <span className="font-mono text-xs text-ink3">{zeitstempel(rapport.versendet_am)}</span>
-                  </div>
-                )}
-                {logs.length === 0 && !rapport.versendet_am && <p className="text-sm text-ink3">Noch keine Ereignisse.</p>}
-                {/* Gleiche Ereignisse direkt hintereinander (z. B. der Kunde lädt die Seite dreimal) = eine Zeile mit Anzahl.
-                    Gespeichert bleibt jedes einzelne — nur die Anzeige fasst zusammen. */}
-                {verlaufZusammengefasst(logs).map(({ l, anzahl }) => (
-                  <div key={l.id} className="text-sm">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span>{l.ereignis === 'erinnert' && l.detail?.nachfrage ? 'Nachfrage gesendet' : (EREIGNIS_LABEL[l.ereignis] ?? l.ereignis)}{anzahl > 1 && <span className="text-ink3"> · {anzahl}×</span>}</span>
-                      <span className="font-mono text-xs text-ink3">{zeitstempel(l.zeitpunkt)}</span>
-                    </div>
-                    {l.ereignis === 'erinnert' && l.detail?.neue_frist && <p className="mt-0.5 text-xs text-ink3">neue Frist bis {lang(ausIso(l.detail.neue_frist))}</p>}
-                    {l.ereignis === 'rueckfrage' && l.detail?.kommentar && <p className="mt-0.5 text-xs italic text-ink2">«{l.detail.kommentar}»</p>}
-                    {l.ereignis === 'bestaetigt' && l.detail?.unterschrieben_von && <p className="mt-0.5 text-xs text-ink2">unterschrieben von {l.detail.unterschrieben_von}</p>}
-                    {l.ereignis === 'bestaetigt' && l.detail?.pdf_fehler && <p className="mt-0.5 text-xs text-amber-deep">Unterschriebenes PDF nicht erstellt — «PDF mit Unterschrift» drücken</p>}
-                  </div>
-                ))}
-                <div className="flex gap-2 pt-2">
-                  <button type="button" onClick={linkKopieren} className="btn-ghost">
-                    {kopiert ? 'Kopiert ✓' : 'Kundenlink kopieren'}
+              {entwurf && p.tarif_code !== 'materialmiete' ? (
+                betragEdit?.id === p.id ? (
+                  <input
+                    autoFocus
+                    inputMode="decimal"
+                    value={betragEdit.text}
+                    onChange={(e) => setBetragEdit({ id: p.id, text: e.target.value })}
+                    onBlur={() => void betragSetzen(p, betragEdit.text)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setBetragEdit(null); }}
+                    aria-label={`Betrag ${p.bezeichnung} in Franken`}
+                    className="h-8 w-28 rounded-mittel border border-steel/50 bg-surface px-2 text-right font-mono text-sm tabular-nums outline-none ring-2 ring-steel/15"
+                  />
+                ) : (
+                  <button type="button" disabled={arbeitet} onClick={() => setBetragEdit({ id: p.id, text: (p.betrag_rappen / 100).toFixed(2) })}
+                    title="Betrag ändern" className="group flex w-28 flex-col items-end rounded-mittel px-2 py-0.5 text-right transition hover:bg-surface-2">
+                    <span className="font-mono tabular-nums underline decoration-line-strong decoration-dotted underline-offset-4 group-hover:decoration-ink3">{formatChf(p.betrag_rappen)}</span>
+                    {!FIXE_POSITIONEN.has(p.tarif_code) && p.betrag_rappen !== positionBetrag({ code: p.tarif_code, bezeichnung: p.bezeichnung, mengeHundertstel: p.menge_hundertstel, ansatzRappen: p.ansatz_rappen })
+                      && <span className="text-[10.5px] text-ink3">angepasst</span>}
                   </button>
-                </div>
-                {/* Fehler ausserhalb des Entwurfs (z. B. «Korrigieren — zurück auf Entwurf» scheitert) — sonst stand er nirgends */}
-                {fehler && <p className="text-sm font-semibold text-accent-deep">{fehler}</p>}
-              </section>
-              </>
-            )}
-            {/* Ursprung: woher die Zahlen kommen — Tagesmeldung des Teams und die Bestellung des Kunden */}
-            {(rapport.tagesmeldung || rapport.zusatzauftrag || herkunft.vomBuero) && (
-              <section className="card space-y-3">
-                <p className="lbl mb-0">Ursprung · Meldung und Bestellung</p>
-                {herkunft.vomBuero && (() => {
-                  // Leute aus den Positionen (es gibt keine Meldung): jede Personen-Zeile «Name · X h»
-                  const leute = positionen.filter((p) => !['etappe', 'materialmiete', 'lieferwagen_35'].includes(p.tarif_code));
-                  const min = leute.reduce((s, p) => s + Math.round((p.menge_hundertstel * 60) / 100), 0);
-                  return (
-                    <div className="space-y-1.5 text-sm">
-                      <p><strong>Vom Büro erfasst</strong>{herkunft.arbeitstag && <span className="text-ink2">{` · Arbeit vom ${tagKurz(herkunft.arbeitstag)}`}</span>}</p>
-                      <p className="text-ink2">
-                        {leute.length > 0
-                          ? `Keine Meldung des Teams — Leute und Stunden hat das Büro eingetragen: ${leute.length} ${leute.length === 1 ? 'Person' : 'Leute'}, zusammen ${stunden(min)} h.`
-                          : 'Keine Meldung des Teams — Leute und Stunden hat das Büro eingetragen.'}
-                      </p>
-                      <p className="text-xs text-ink3">Diese Stunden gehen nur an den Kunden, nicht in den Lohn. Der Vermerk ist intern und steht nicht auf dem PDF.</p>
-                    </div>
-                  );
-                })()}
-                {rapport.tagesmeldung && (() => {
-                  const m = rapport.tagesmeldung;
-                  const total = m.zeiteintrag.reduce((s, z) => s + z.normal_min + z.ueber_min, 0);
-                  return (
-                    <div className="space-y-1.5 text-sm">
-                      <p>
-                        <strong>Tagesmeldung {tagKurz(m.datum)}</strong>
-                        {m.team && <> · {m.team.bezeichnung}{m.team.chefmonteur ? ` (${m.team.chefmonteur.name})` : ''}</>}
-                      </p>
-                      <p className="text-ink2">
-                        Team meldet: <strong>{ABWEICHUNG_TEXT[m.abweichung_typ ?? ''] ?? 'Überstunden'}</strong>
-                        {m.wer_hats_gewollt && <> · {WER_TEXT[m.wer_hats_gewollt] ?? m.wer_hats_gewollt}</>}
-                      </p>
-                      {m.zeiteintrag.length > 0 && (
-                        <p className="text-ink2">
-                          {m.zeiteintrag.map((z) => `${z.mitarbeiter?.name ?? '?'} ${stunden(z.normal_min + z.ueber_min)} h`).join(' · ')}
-                          <span className="text-ink3"> · zusammen {stunden(total)} h</span>
-                        </p>
-                      )}
-                      {m.foto?.length > 0 && (
-                        <div>
-                          <p className="mb-1 text-[11px] text-ink3">Fotos vom Team · {m.foto.length}</p>
-                          <FotoGalerie pfade={m.foto.map((f) => f.pfad)} />
-                        </div>
-                      )}
-                      {m.transkript && (
-                        <div className="rounded-mittel bg-ground px-3 py-2 text-ink2">
-                          <p className="italic">«{m.transkript}»</p>
-                          {m.transkript_quelle && (
-                            <details className="mt-1 text-xs text-ink3">
-                              <summary className="cursor-pointer">{(m.transkript_sprache ?? 'de') === 'de' ? 'So wurde es gesprochen · Text ist bereinigt' : `Original (${{ sq: 'Albanisch', pt: 'Portugiesisch', it: 'Italienisch', fr: 'Französisch', es: 'Spanisch', ar: 'Arabisch', pl: 'Polnisch', en: 'Englisch' }[m.transkript_sprache ?? ''] ?? 'andere Sprache'}) · automatisch übersetzt`}</summary>
-                              <p className="mt-1 italic" dir="auto">{m.transkript_quelle}</p>
-                            </details>
-                          )}
-                        </div>
-                      )}
-                      {!m.transkript && m.audio_pfad && (
-                        <p className="flex flex-wrap items-center gap-2 text-xs text-ink3">
-                          {transkriptLaeuft ? 'Text wird erstellt …' : 'Noch kein Text zur Sprachnotiz.'}
-                          {!transkriptLaeuft && <button type="button" className="btn-ghost px-2 py-0.5 text-xs" onClick={() => void transkribieren(m.id)}>Text erstellen</button>}
-                        </p>
-                      )}
-                      {m.audio_pfad && (
-                        <div className="flex items-center gap-2">
-                          {m.audio_pfad ? (
-                            <button type="button" onClick={() => void sprachnotizAnhoeren(m.audio_pfad!)} className="btn-ghost">▶ Sprachnotiz{m.audio_sekunden ? ` · ${m.audio_sekunden} Sek.` : ''}</button>
-                          ) : (
-                            <span className="font-mono text-[11px] text-ink3">Sprachnotiz {m.audio_sekunden} Sek. (Demo — keine Aufnahme hinterlegt)</span>
-                          )}
-                          {audioUrl && <audio controls autoPlay src={audioUrl} className="h-8 flex-1" />}
-                        </div>
-                      )}
-                      {m.team && (
-                        <Link to={`/cockpit?woche=${m.datum}&tag=${m.datum}&team=${m.team.id}&meldung=${m.id}&rapport=${rapport.id}`} className="inline-block link">
-                          Diese Woche in der Wochenübersicht anschauen ›
-                        </Link>
-                      )}
-                    </div>
-                  );
-                })()}
-                {rapport.zusatzauftrag && (
-                  <div className="border-t border-line pt-2.5 text-sm">
-                    <p>
-                      <strong>Bestellt von {rapport.zusatzauftrag.besteller_name}</strong> {KANAL_TEXT[rapport.zusatzauftrag.kanal] ?? rapport.zusatzauftrag.kanal}
-                      {' '}am {tagKurz(rapport.zusatzauftrag.bestellt_am)}
-                    </p>
-                    <p className="text-ink2">
-                      {taetigkeitText(rapport.zusatzauftrag.taetigkeit)}
-                      {rapport.zusatzauftrag.geplant_fuer && <> · geplant für {terminText(rapport.zusatzauftrag.geplant_fuer, rapport.zusatzauftrag.geplant_bis)}</>}
-                      {rapport.zusatzauftrag.notiz && <> · {rapport.zusatzauftrag.notiz}</>}
-                    </p>
-                    <Link to="/zusatzauftrag" className="tippflaeche mt-1 inline-block text-xs link">Zu den Zusatzaufträgen ›</Link>
-                  </div>
-                )}
-                {!rapport.tagesmeldung && !herkunft.vomBuero && (
-                  <p className="text-xs text-ink3">Zu diesem Rapport ist keine Tagesmeldung verknüpft (älterer Rapport).</p>
-                )}
-              </section>
-            )}
-
+                )
+              ) : (
+                <span className="w-28 whitespace-nowrap px-2 text-right font-mono tabular-nums">{formatChf(p.betrag_rappen)}</span>
+              )}
+            </span>
           </div>
+        ))}
+      </div>
+      {entwurf && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => void fahrzeugUmschalten()} disabled={arbeitet} className={'chip ' + (fahrzeugZeile ? 'chip-on' : '')}>
+            Lieferwagen 1 h
+          </button>
+          <button type="button" onClick={() => void etappeUmschalten()} disabled={arbeitet} className={'chip ' + (etappeZeile ? 'chip-on' : '')}>
+            Etappenzuschlag
+          </button>
+          <button type="button" onClick={() => void mieteUmschalten()} disabled={arbeitet} className={'chip ' + (mieteZeile ? 'chip-on' : '')}>
+            Materialmiete 9 %
+          </button>
+        </div>
+      )}
+      {rundung !== 0 && (
+        <div className="mt-3 flex items-baseline justify-between text-sm text-ink3">
+          <span>Rundung auf 5 Rappen</span>
+          <span className="whitespace-nowrap font-mono tabular-nums">{formatChf(rundung)}</span>
+        </div>
+      )}
+      <div className="mt-4 flex items-baseline justify-between border-t border-line pt-3">
+        <span className="text-[15px] font-semibold">Total</span>
+        <span className="whitespace-nowrap text-[22px] font-semibold tracking-tight tabular-nums">
+          {formatChf(total)}
+        </span>
+      </div>
+      <p className="mt-1 text-[11px] text-ink3">
+        Vorgerechnet als Entscheidungshilfe — der verbindliche Beleg ist das Dokument im Anhang.
+        {entwurf && ' Mit − / + nur die Stunden stehen lassen, die wirklich Zusatzarbeit waren. Betrag antippen, um ihn selbst zu ändern.'}
+      </p>
+    </>
+  );
+
+  // Leistungsbeschrieb: der Text, den der Bauführer in SORBA tippt — vorgeschlagen, nie ungeprüft
+  const textRechts = rapport.beschrieb && <span className="shrink-0 text-[11px] text-ink3">{rapport.beschrieb_quelle === 'ki' ? 'Vorschlag, geprüft' : 'von Hand'}</span>;
+  const textInhalt = (
+    <div className="space-y-2">
+      <textarea
+        value={beschrieb}
+        onChange={(e) => setBeschrieb(e.target.value)}
+        rows={4}
+        aria-label="Was gemacht wurde"
+        placeholder="z. B. Gerüst an der Westfassade auf Wunsch der Bauleitung versetzt, 3 Mann, 1 h."
+        className="field min-h-[6rem] text-sm"
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn-ghost disabled:opacity-60" disabled={beschriebLaeuft} onClick={() => void beschriebVorschlagen()}>
+          {beschriebLaeuft ? 'Schreibt …' : 'Text vorschlagen'}
+        </button>
+        <button type="button" className="btn-ghost" disabled={beschrieb.trim() === (rapport.beschrieb ?? '')} onClick={() => void beschriebSpeichern(beschriebInfo.startsWith('Vorschlag aus') ? 'ki' : 'hand')}>
+          Speichern
+        </button>
+        {/* Kopieren ist kein dritter grauer Knopf mehr, sondern ein leiser Text-Knopf am Rand */}
+        <button type="button" className="tippflaeche tbtn ml-auto disabled:opacity-40" disabled={!beschrieb.trim()} onClick={beschriebKopieren}>
+          {beschriebKopiert ? 'Kopiert ✓' : 'Text kopieren'}
+        </button>
+      </div>
+      {beschriebInfo && <p className={'text-xs ' + (beschriebInfo.includes('fehlgeschlagen') || beschriebInfo.includes('nicht möglich') ? 'font-semibold text-accent-deep' : 'text-ink2')}>{beschriebInfo}</p>}
+      <p className="text-[11px] text-ink3">
+        Grundlage: {rapport.tagesmeldung?.transkript ? 'Sprachnotiz des Teams, Positionen' : herkunft.vomBuero ? 'Angaben des Büros, Positionen' : 'nur die Positionen — keine Sprachnotiz vorhanden'}{rapport.zusatzauftrag ? ', Zusatzauftrag' : ''}.
+        Die KI schreibt nur den Text. Zahlen kommen aus den Positionen, entscheiden tust du.
+      </p>
+    </div>
+  );
+
+  const bilderKnopf = (
+    <label className="btn-ghost shrink-0 cursor-pointer">
+      {fotoLaedt ? 'lädt …' : <><ImagePlus size={15} aria-hidden="true" /> Bilder nachreichen</>}
+      <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => void fotosNachreichen(e)} />
+    </label>
+  );
+  const bilderInhalt = rapport.foto?.length > 0
+    ? <FotoGalerie pfade={rapport.foto.map((f) => f.pfad)} />
+    : <p className="text-xs text-ink3">{rapport.tagesmeldung?.foto?.length ? 'Die Bilder des Teams stehen beim Ursprung.' : 'Noch keine Bilder — der Kunde will sehen, was gemacht wurde.'}</p>;
+
+  /** Verlauf als ruhige Zeitleiste: Punkt und feine Linie, Zeit klein darunter */
+  const verlaufZeilen: { key: string; text: ReactNode; zeit: string; punkt: string; extra?: ReactNode }[] = [];
+  if (rapport.versendet_am && !logs.some((l) => l.ereignis === 'gesendet')) {
+    verlaufZeilen.push({ key: 'verschickt', text: 'verschickt', zeit: zeitstempel(rapport.versendet_am), punkt: 'bg-line-strong' });
+  }
+  // Gleiche Ereignisse direkt hintereinander (z. B. der Kunde lädt die Seite dreimal) = eine Zeile mit Anzahl.
+  // Gespeichert bleibt jedes einzelne — nur die Anzeige fasst zusammen.
+  for (const { l, anzahl } of verlaufZusammengefasst(logs)) {
+    verlaufZeilen.push({
+      key: l.id,
+      text: <>{l.ereignis === 'erinnert' && l.detail?.nachfrage ? 'Nachfrage gesendet' : (EREIGNIS_LABEL[l.ereignis] ?? l.ereignis)}{anzahl > 1 && <span className="text-ink3"> · {anzahl}×</span>}</>,
+      zeit: zeitstempel(l.zeitpunkt),
+      punkt: l.ereignis === 'bestaetigt' ? 'bg-good' : l.ereignis === 'rueckfrage' ? 'bg-amber' : 'bg-line-strong',
+      extra: (
+        <>
+          {l.ereignis === 'erinnert' && l.detail?.neue_frist && <p className="mt-0.5 text-xs text-ink3">neue Frist bis {lang(ausIso(l.detail.neue_frist))}</p>}
+          {l.ereignis === 'rueckfrage' && l.detail?.kommentar && <p className="mt-0.5 text-xs italic text-ink2">«{l.detail.kommentar}»</p>}
+          {l.ereignis === 'bestaetigt' && l.detail?.unterschrieben_von && <p className="mt-0.5 text-xs text-ink2">unterschrieben von {l.detail.unterschrieben_von}</p>}
+          {l.ereignis === 'bestaetigt' && l.detail?.pdf_fehler && <p className="mt-0.5 text-xs text-amber-deep">Unterschriebenes PDF nicht erstellt — «PDF mit Unterschrift» drücken</p>}
+        </>
+      ),
+    });
+  }
+  const verlaufInhalt = verlaufZeilen.length === 0
+    ? <p className="text-sm text-ink3">Noch keine Ereignisse.</p>
+    : (
+      <ol>
+        {verlaufZeilen.map((z, i) => (
+          <li key={z.key} className="relative flex gap-3 pb-3 last:pb-0">
+            {i < verlaufZeilen.length - 1 && <span aria-hidden className="absolute bottom-0 left-[3.5px] top-4 w-px bg-line-strong/70" />}
+            <span aria-hidden className={'mt-[7px] h-2 w-2 shrink-0 rounded-full ' + z.punkt} />
+            <div className="min-w-0 flex-1 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <span>{z.text}</span>
+                <span className="text-xs tabular-nums text-ink3">{z.zeit}</span>
+              </div>
+              {z.extra}
+            </div>
+          </li>
+        ))}
+      </ol>
+    );
+
+  // Ursprung: woher die Zahlen kommen — Tagesmeldung des Teams und die Bestellung des Kunden
+  const ursprungInhalt = (
+    <div className="space-y-3">
+      {herkunft.vomBuero && (() => {
+        // Leute aus den Positionen (es gibt keine Meldung): jede Personen-Zeile «Name · X h»
+        const leute = positionen.filter((p) => !['etappe', 'materialmiete', 'lieferwagen_35'].includes(p.tarif_code));
+        const min = leute.reduce((s, p) => s + Math.round((p.menge_hundertstel * 60) / 100), 0);
+        return (
+          <div className="space-y-1.5 text-sm">
+            <p><strong>Vom Büro erfasst</strong>{herkunft.arbeitstag && <span className="text-ink2">{` · Arbeit vom ${tagKurz(herkunft.arbeitstag)}`}</span>}</p>
+            <p className="text-ink2">
+              {leute.length > 0
+                ? `Keine Meldung des Teams — Leute und Stunden hat das Büro eingetragen: ${leute.length} ${leute.length === 1 ? 'Person' : 'Leute'}, zusammen ${stunden(min)} h.`
+                : 'Keine Meldung des Teams — Leute und Stunden hat das Büro eingetragen.'}
+            </p>
+            <p className="text-xs text-ink3">Diese Stunden gehen nur an den Kunden, nicht in den Lohn. Der Vermerk ist intern und steht nicht auf dem PDF.</p>
+          </div>
+        );
+      })()}
+      {rapport.tagesmeldung && (() => {
+        const m = rapport.tagesmeldung;
+        const meldungTotal = m.zeiteintrag.reduce((s, z) => s + z.normal_min + z.ueber_min, 0);
+        return (
+          <div className="space-y-1.5 text-sm">
+            <p>
+              <strong>Tagesmeldung {tagKurz(m.datum)}</strong>
+              {m.team && <> · {m.team.bezeichnung}{m.team.chefmonteur ? ` (${m.team.chefmonteur.name})` : ''}</>}
+            </p>
+            <p className="text-ink2">
+              Team meldet: <strong>{ABWEICHUNG_TEXT[m.abweichung_typ ?? ''] ?? 'Überstunden'}</strong>
+              {m.wer_hats_gewollt && <> · {WER_TEXT[m.wer_hats_gewollt] ?? m.wer_hats_gewollt}</>}
+            </p>
+            {m.zeiteintrag.length > 0 && (
+              <p className="text-ink2">
+                {m.zeiteintrag.map((z) => `${z.mitarbeiter?.name ?? '?'} ${stunden(z.normal_min + z.ueber_min)} h`).join(' · ')}
+                <span className="text-ink3"> · zusammen {stunden(meldungTotal)} h</span>
+              </p>
+            )}
+            {m.foto?.length > 0 && (
+              <div>
+                <p className="mb-1 text-[11px] text-ink3">Fotos vom Team · {m.foto.length}</p>
+                <FotoGalerie pfade={m.foto.map((f) => f.pfad)} />
+              </div>
+            )}
+            {m.transkript && (
+              <div className="rounded-mittel bg-ground px-3 py-2 text-ink2">
+                <p className="italic">«{m.transkript}»</p>
+                {m.transkript_quelle && (
+                  <details className="mt-1 text-xs text-ink3">
+                    <summary className="cursor-pointer">{(m.transkript_sprache ?? 'de') === 'de' ? 'So wurde es gesprochen · Text ist bereinigt' : `Original (${{ sq: 'Albanisch', pt: 'Portugiesisch', it: 'Italienisch', fr: 'Französisch', es: 'Spanisch', ar: 'Arabisch', pl: 'Polnisch', en: 'Englisch' }[m.transkript_sprache ?? ''] ?? 'andere Sprache'}) · automatisch übersetzt`}</summary>
+                    <p className="mt-1 italic" dir="auto">{m.transkript_quelle}</p>
+                  </details>
+                )}
+              </div>
+            )}
+            {!m.transkript && m.audio_pfad && (
+              <p className="flex flex-wrap items-center gap-2 text-xs text-ink3">
+                {transkriptLaeuft ? 'Text wird erstellt …' : 'Noch kein Text zur Sprachnotiz.'}
+                {!transkriptLaeuft && <button type="button" className="btn-ghost px-2 py-0.5 text-xs" onClick={() => void transkribieren(m.id)}>Text erstellen</button>}
+              </p>
+            )}
+            {m.audio_pfad && (
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => void sprachnotizAnhoeren(m.audio_pfad!)} className="btn-ghost">▶ Sprachnotiz{m.audio_sekunden ? ` · ${m.audio_sekunden} Sek.` : ''}</button>
+                {audioUrl && <audio controls autoPlay src={audioUrl} className="h-8 flex-1" />}
+              </div>
+            )}
+            {m.team && (
+              <Link to={`/cockpit?woche=${m.datum}&tag=${m.datum}&team=${m.team.id}&meldung=${m.id}&rapport=${rapport.id}`} className="inline-block link">
+                Diese Woche in der Wochenübersicht anschauen ›
+              </Link>
+            )}
+          </div>
+        );
+      })()}
+      {rapport.zusatzauftrag && (
+        <div className={'text-sm ' + (rapport.tagesmeldung || herkunft.vomBuero ? 'border-t border-line pt-2.5' : '')}>
+          <p>
+            <strong>Bestellt von {rapport.zusatzauftrag.besteller_name}</strong> {KANAL_TEXT[rapport.zusatzauftrag.kanal] ?? rapport.zusatzauftrag.kanal}
+            {' '}am {tagKurz(rapport.zusatzauftrag.bestellt_am)}
+          </p>
+          <p className="text-ink2">
+            {taetigkeitText(rapport.zusatzauftrag.taetigkeit)}
+            {rapport.zusatzauftrag.geplant_fuer && <> · geplant für {terminText(rapport.zusatzauftrag.geplant_fuer, rapport.zusatzauftrag.geplant_bis)}</>}
+            {rapport.zusatzauftrag.notiz && <> · {rapport.zusatzauftrag.notiz}</>}
+          </p>
+          <Link to="/zusatzauftrag" className="tippflaeche mt-1 inline-block text-xs link">Zu den Zusatzaufträgen ›</Link>
+        </div>
+      )}
+      {!rapport.tagesmeldung && !herkunft.vomBuero && (
+        <p className="text-xs text-ink3">Zu diesem Rapport ist keine Tagesmeldung verknüpft (älterer Rapport).</p>
+      )}
+    </div>
+  );
+
+  const tarifHinweisZeile = entwurf && tarifWarnung && (
+    <p className={'mb-4 rounded-xl px-4 py-3 text-sm ' + (tarifWarnung.art === 'abgelaufen' ? 'bg-accent-soft text-accent-deep' : 'bg-amber-soft text-ink')} role="status">
+      {tarifWarnung.text}
+    </p>
+  );
+
+  // =========================================================================================================
+  // Fassung B «Kopf mit Status + zwei Spalten»
+  // =========================================================================================================
+  if (fassung === 'b') {
+    const statusLeiste = entwurf ? (
+      <section className="card space-y-4" aria-labelledby="stand-titel">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)_auto] lg:items-end lg:gap-6">
+          <div className="lg:pb-1">{standTitel}</div>
+          {empfaengerFeld}
+          {sendenKnopf('lg:w-auto! lg:px-8')}
+        </div>
+        {fehlerZeile}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-3">
+          <span className="flex items-center gap-3">{pdfKnopf}{pdfFertig}</span>
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="text-sm text-ink3">Eigenes Dokument statt PDF</span>
+            <div className="min-w-[9rem]">{anhangFeld}</div>
+          </div>
+          <div className="lg:ml-auto">{verwerfenTeil}</div>
+        </div>
+        <div className="space-y-0.5">{empfaengerHinweis}{betreffHinweis}</div>
+      </section>
+    ) : (
+      <section className={'card relative space-y-3 overflow-hidden' + (stand.frist ? ' pl-6' : '')} aria-labelledby="stand-titel">
+        {fristStrich}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
+          <div className="min-w-0 flex-1">{standTitel}</div>
+          {unterschrift && rapport.status === 'bestaetigt' && (
+            <div className="lg:w-72">{unterschriftBild('h-14')}</div>
+          )}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            {nachfrageMoeglich && nachfrageKnopf('lg:w-auto! lg:px-6')}
+            {unterschriftPdf}
+            {kundenlinkKnopf}
+            {whatsapp}
+          </div>
+        </div>
+        {nachfrageHinweis}
+        {nachfrageMeldung}
+        {pdfFertig && <p>{pdfFertig}</p>}
+        {fehlerZeile}
+      </section>
+    );
+
+    // Rechte Spalte: die letzte Karte wächst, damit beide Spalten gleich hoch enden
+    const rechts: { key: string; titel: string; zusatz?: string; rechts?: ReactNode; inhalt: ReactNode }[] = [
+      { key: 'bilder', titel: 'Bilder zum Rapport', rechts: bilderKnopf, inhalt: bilderInhalt },
+    ];
+    if (!entwurf) rechts.push({ key: 'verlauf', titel: 'Verlauf', inhalt: verlaufInhalt });
+    if (hatUrsprung) rechts.push({ key: 'ursprung', titel: 'Ursprung', zusatz: 'Meldung und Bestellung', inhalt: ursprungInhalt });
+
+    return (
+      <Shell zurueck breitAmPc krume={rapport.nummer ?? 'Regierapport'}>
+        {tarifHinweisZeile}
+        <div className="space-y-6">
+          {kopf(false)}
+          {rueckfrageKarte}
+          {statusLeiste}
+          <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
+            <div className="flex min-w-0 flex-col gap-6">
+              <section className="card">
+                {ueberschrift('Was gemacht wurde', 'Text für Rapport und Kunde', textRechts)}
+                {textInhalt}
+              </section>
+              <section className="card lg:flex-1">
+                {ueberschrift('Positionen', 'SGUV 2026/27')}
+                {positionenInhalt}
+              </section>
+            </div>
+            <div className="flex min-w-0 flex-col gap-6">
+              {rechts.map((k, i) => (
+                <section key={k.key} className={'card' + (i === rechts.length - 1 ? ' lg:flex-1' : '')}>
+                  {ueberschrift(k.titel, k.zusatz, k.rechts)}
+                  {k.inhalt}
+                </section>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
+
+  // =========================================================================================================
+  // Fassung A «Dokument + Seitenleiste» (Standard)
+  // =========================================================================================================
+  const statusKarte = entwurf ? (
+    <section className="card space-y-4" aria-labelledby="stand-titel">
+      {standTitel}
+      <div className="space-y-1">{empfaengerFeld}{empfaengerHinweis}</div>
+      {sendenKnopf()}
+      {fehlerZeile}
+      {betreffHinweis}
+      <div className="space-y-2 border-t border-line pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm text-ink2">PDF, das mitgeht</span>
+          <span className="flex items-center gap-3">{pdfFertig}{pdfKnopf}</span>
+        </div>
+        <div>
+          <p className="lbl">Eigenes Dokument statt PDF (optional)</p>
+          {anhangFeld}
+        </div>
+      </div>
+      {verwerfenTeil && <div className="border-t border-line pt-3">{verwerfenTeil}</div>}
+    </section>
+  ) : (
+    <section className={'card relative space-y-4 overflow-hidden' + (stand.frist ? ' pl-6' : '')} aria-labelledby="stand-titel">
+      {fristStrich}
+      {standTitel}
+      {unterschriftBild('h-24')}
+      {nachfrageMoeglich && nachfrageKnopf('')}
+      {unterschriftPdf}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        {kundenlinkKnopf}
+        {whatsapp}
+      </div>
+      {nachfrageHinweis}
+      {nachfrageMeldung}
+      {pdfFertig && <p>{pdfFertig}</p>}
+      {fehlerZeile}
+    </section>
+  );
+
+  const abschnitt = 'px-5 py-5 lg:px-7 lg:py-6';
+  return (
+    <Shell zurueck lesebreiteAmPc krume={rapport.nummer ?? 'Regierapport'}>
+      {tarifHinweisZeile}
+      <div className="space-y-6">
+        {kopf(true)}
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_400px]">
+          {/* Links der Rapport, wie er gelesen wird: was gemacht wurde, was es kostet, die Bilder */}
+          <div className="min-w-0 space-y-6">
+            {rueckfrageKarte}
+            <article className="card !p-0" aria-label="Regierapport">
+              <section className={abschnitt}>
+                {ueberschrift('Was gemacht wurde', 'Text für Rapport und Kunde', textRechts)}
+                {textInhalt}
+              </section>
+              <section className={'border-t border-line ' + abschnitt}>
+                {ueberschrift('Positionen', 'SGUV 2026/27')}
+                {positionenInhalt}
+              </section>
+              <section className={'border-t border-line ' + abschnitt}>
+                {ueberschrift('Bilder zum Rapport', undefined, bilderKnopf)}
+                {bilderInhalt}
+              </section>
+            </article>
+          </div>
+          {/* Rechts schmal und mitlaufend: Stand und Hauptaktion, Verlauf, Ursprung */}
+          <aside ref={mitlaufen.ref} style={{ top: mitlaufen.oben }} className="min-w-0 space-y-4 lg:sticky">
+            {statusKarte}
+            {!entwurf && (
+              <section className="card">
+                <p className="lbl">Verlauf</p>
+                {verlaufInhalt}
+              </section>
+            )}
+            {hatUrsprung && (
+              <section className="card">
+                <p className="lbl">Ursprung · Meldung und Bestellung</p>
+                {ursprungInhalt}
+              </section>
+            )}
+          </aside>
         </div>
       </div>
     </Shell>
   );
+}
+
+/**
+ * Seitenleiste mitlaufen lassen (T-51): passt sie in den Bildschirm, klebt sie oben (24 px); ist sie länger, klebt sie
+ * mit ihrem unteren Rand — so ist nie ein Teil unerreichbar (bei `top-6` allein verschwand das Ende einer langen Spalte).
+ */
+function useMitlaufen() {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  const [oben, setOben] = useState(24);
+  useEffect(() => {
+    if (!el) return;
+    const rechnen = () => setOben(Math.min(24, window.innerHeight - el.offsetHeight - 24));
+    rechnen();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(rechnen);
+    ro?.observe(el);
+    window.addEventListener('resize', rechnen);
+    return () => { ro?.disconnect(); window.removeEventListener('resize', rechnen); };
+  }, [el]);
+  return { ref: setEl, oben };
 }

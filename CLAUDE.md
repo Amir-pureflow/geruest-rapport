@@ -711,6 +711,19 @@ sortiert Tailwind v4 vor sm…2xl, dann gewinnt `xl:`) der Inhalt um:
   Abwesenheiten Formular 600 px + Liste, Material-Favoriten ab xl in Spalten (2, ab 3xl 3). Demo bleibt eine Lesespalte (`max-w-3xl`).
 - RegieVorschau (`/regie/neu`) bleibt `schmal`: kurze Vorschau, mit bestehendem Rapport leitet sie ins Detail weiter.
 
+## Regierapport-Detail: zwei Fassungen zur Wahl (T-51, Amir 06.12.2026, offen)
+
+Amir: Detailseite am PC «irgendwie komisch, nicht so clean, unübersichtlich». Umschaltstelle **`REGIE_FASSUNG_STANDARD`**
+in `src/lib/regie_fassung.ts` (Standard `a`); zum Vergleichen `?fassung=a|b` an der Adresse. Nach Amirs Wahl die andere
+Fassung, die Datei und den Adress-Schalter wieder entfernen. Bilder: `Render-Cache/Rapporto Pruefung/T-51/`.
+- **A «Dokument + Seitenleiste»** (Shell `lesebreiteAmPc`: ab lg höchstens 1320 px Inhalt, mittig): links ein Dokument
+  (Was gemacht wurde → Positionen mit Total → Bilder), rechts 340/380/400 px mitlaufend (`useMitlaufen`: klebt oben, ist
+  die Spalte länger als der Bildschirm, mit dem unteren Rand) — Stand + Hauptknopf, Verlauf als Zeitleiste, Ursprung.
+- **B «Kopf mit Status + zwei Spalten»** (`breitAmPc`): Stand und Hauptaktion als Leiste unter dem Titel, darunter
+  links Text + Positionen, rechts Bilder, Verlauf, Ursprung; die letzte Karte je Spalte wächst (gleich hoch).
+- Beide: ein «Kundenlink kopieren» (Text-Link in der Stand-Karte/-Leiste, vorher doppelt), «Text kopieren» als leiser
+  Text-Knopf, Fehler stehen in der Stand-Karte. Rückfrage-Karte bleibt zuoberst im Inhalt.
+
 ## Regie-Mails: Postfach statt Spam (20.10.2026)
 
 Amir: «Sie dürfen nicht im Spam landen.» Regeln in `supabase/functions/regierapport-senden`:
