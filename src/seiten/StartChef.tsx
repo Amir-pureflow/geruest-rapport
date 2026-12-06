@@ -228,7 +228,7 @@ function LeuteZeile({ leute, tagWort, onFehlt, onZurueck }: {
               : <><b className="font-semibold">{frage.name}</b> fehlt {tagWort ?? 'heute'}?</>}
           </span>
           <span className="flex shrink-0 gap-1.5">
-            <button type="button" disabled={laeuft} onClick={() => void los()} className="rounded-full bg-ink px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+            <button type="button" disabled={laeuft} onClick={() => void los()} className="rounded-full bg-gradient-to-br from-[#ff6d4c] via-accent to-[#9c1409] text-white shadow-[0_10px_22px_-10px_rgb(224_48_30/0.7)] px-3.5 py-1.5 text-xs font-semibold disabled:opacity-50">
               {laeuft ? '…' : frage.art === 'fehlt' ? 'Zurücknehmen' : 'Fehlt melden'}
             </button>
             <button type="button" onClick={() => setFrage(null)} className="btn-ghost px-3 py-1.5 text-xs">Abbrechen</button>

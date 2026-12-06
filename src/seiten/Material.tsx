@@ -933,7 +933,7 @@ function ListeEditor({ teamId, liste, favoriten, vorrat, onFertig }: {
         <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); hinzufuegen(neu, neuMenge); }}>
           <input value={neuMenge} onChange={(e) => setNeuMenge(e.target.value)} maxLength={MAX_MENGE} placeholder="Menge" aria-label="Menge" className="field w-20 shrink-0 px-2 text-center font-mono tabular-nums" />
           <input ref={neuRef} value={neu} onChange={(e) => setNeu(e.target.value)} maxLength={MAX_BEZEICHNUNG} placeholder="Was braucht ihr?" aria-label="Neue Position" dir="auto" className="field min-w-0 flex-1" />
-          <button type="submit" disabled={!neu.trim()} className="grid h-11 w-11 shrink-0 place-items-center rounded-mittel bg-ink text-white disabled:opacity-30" aria-label="Hinzufügen"><Plus size={18} aria-hidden="true" /></button>
+          <button type="submit" disabled={!neu.trim()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#ff6d4c] via-accent to-[#9c1409] text-white shadow-[0_10px_22px_-10px_rgb(224_48_30/0.7)] disabled:opacity-40" aria-label="Hinzufügen"><Plus size={18} aria-hidden="true" /></button>
         </form>
       </section>
 

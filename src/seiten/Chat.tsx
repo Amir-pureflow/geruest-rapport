@@ -978,7 +978,7 @@ function InfoInhalt({ id, g, eingeplant }: { id: string; g: Gespraech; eingeplan
               <input className="field py-2 text-[13px]" value={a.titel} maxLength={120} onChange={(e) => a.setTitel(e.target.value)} autoFocus />
             </label>
             <div className="flex gap-1.5">
-              <button type="button" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-mittel bg-ink px-3 py-2 text-[12.5px] font-semibold text-white disabled:opacity-50" disabled={a.laeuft || !a.titel.trim()} onClick={() => void a.ablegen()}>
+              <button type="button" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-br from-[#ff6d4c] via-accent to-[#9c1409] text-white shadow-[0_10px_22px_-10px_rgb(224_48_30/0.7)] px-3 py-2 text-[12.5px] font-semibold disabled:opacity-50" disabled={a.laeuft || !a.titel.trim()} onClick={() => void a.ablegen()}>
                 <Upload size={14} aria-hidden="true" /> {a.laeuft ? 'Wird abgelegt …' : `Ablegen (${groesseText(a.datei.size)})`}
               </button>
               <button type="button" className="rounded-mittel px-3 py-2 text-[12.5px] font-medium text-ink2 hover:bg-surface-2" onClick={a.abbrechen}>Abbrechen</button>

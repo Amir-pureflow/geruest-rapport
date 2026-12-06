@@ -2222,12 +2222,12 @@ function EinsatzDialog({
             )
           ) : <span />}
           <span className="flex items-center gap-2">
-            <button type="button" className="h-11 rounded-gross px-4 text-sm font-semibold text-ink2 hover:bg-surface-2" onClick={onSchliessen}>Abbrechen</button>
+            <button type="button" className="btn-ghost" onClick={onSchliessen}>Abbrechen</button>
             <button
               type="button"
               disabled={!gueltig || speichert}
               onClick={() => void speichern()}
-              className="inline-flex h-11 items-center gap-1.5 rounded-gross bg-ink px-5 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_rgb(17_17_19/0.6)] transition hover:bg-ink/90 disabled:opacity-40"
+              className="inline-flex h-11 items-center gap-1.5 rounded-full bg-gradient-to-br from-[#ff6d4c] via-accent to-[#9c1409] text-white shadow-[0_10px_22px_-10px_rgb(224_48_30/0.7)] px-5 text-sm font-semibold transition hover:brightness-105 disabled:opacity-50"
             >
               {speichert ? 'Speichert …' : folgende ? 'Alle folgenden speichern' : bestehend ? 'Speichern' : neueSerie && serienTageGeplant.length > 0 ? `${serienTageGeplant.length} ${serienTageGeplant.length === 1 ? 'Einsatz' : 'Einsätze'} einplanen` : 'Einplanen'}
             </button>
