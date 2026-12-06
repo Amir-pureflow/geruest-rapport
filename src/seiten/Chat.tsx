@@ -9,7 +9,7 @@
  *
  * Büro am Bildschirm (ab 1024 px, T-22 — Amir 04.12.2026: «sieht nicht clean aus und wie Handyformat», Konzept B):
  * eine Seite über die ganze Breite — links die Liste, in der Mitte das Gespräch mit festem Kopf und fester Eingabe,
- * ab 1280 px rechts die Infospalte (Eingeplant, Unterlagen, Fotos, Ort); darunter «Infos» als Schublade und die
+ * ab 1280 px rechts die Infospalte (Teams auf der Baustelle mit ihren Leuten — T-52 —, Unterlagen, Fotos, Ort); darunter «Infos» als Schublade und die
  * Unterlagen als Reiter. `/chat` öffnet dort gleich die oberste aktive Baustelle (ersetzt den Verlauf, «Zurück» verlässt
  * den Chat). Handy und Chefmonteur: wie bisher erst Liste, dann Gespräch.
  *
@@ -27,19 +27,18 @@ import {
 } from 'lucide-react';
 import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
-import { useAnsicht, type Ansicht } from '../lib/ansicht';
+import { seitenFuer, useAnsicht, type Ansicht } from '../lib/ansicht';
 import { zugang } from '../lib/zugang';
 import { fotoVerkleinern } from '../lib/foto';
-import { addTage, iso } from '../lib/datum';
 import { chatDateiLesen, chatNochmals, enqueueChat, flushNachSupabase, wartendeChat, warteschlangeBeobachten, type ChatPayload } from '../lib/db';
 import { posteingangLaden } from '../lib/posteingang';
 import { vorratLesen, vorratSchreiben } from '../lib/vorrat';
 import {
-  absenderText, bildLinks, chatPfad, dateiPruefen, eingeplantLaden, eingeplantText, endung, filterZahlen, fotosAus, gekuerzt,
-  gelesenSetzen, groesseText, heuteChip, tagText, istBild, istEigene, kuerzelVon, listeGruppieren, listenZeit, nachTagen,
+  absenderText, bildLinks, chatPfad, dateiPruefen, endung, filterZahlen, fotosAus, gekuerzt,
+  chatTeamsAus, gelesenSetzen, listenTeamsLaden, groesseText, heuteChip, teamNamenText, teamsLaden, teamText, tagText, istBild, istEigene, kuerzelVon, listeGruppieren, listenZeit, nachTagen,
   nachrichtenLaden, SCHNELL_ANTWORTEN, SCHNELL_ANTWORTEN_BUERO, spaeterGesendet, titelAusName, tonVon, uebersichtLaden,
   uhr, unterlageAblegen, unterlageAusblenden, unterlagenLaden, useChatLive, vorschauText, zurueckziehbar, zurueckziehen,
-  zusammenfuehren, MAX_BYTES, type ChatNachricht, type ChatZeile, type Eingeplant, type Ich, type ListenFilter, type Unterlage,
+  zusammenfuehren, MAX_BYTES, type ChatNachricht, type ChatZeile, type BaustellenTeam, type Ich, type ListenFilter, type Unterlage,
 } from '../lib/chat';
 
 // Kartenausschnitt nur am Bildschirm und erst, wenn er gebraucht wird (MapLibre ist gross)
@@ -162,13 +161,24 @@ function useChatListe(ich: Ich | null) {
     return () => { weg = true; clearTimeout(t); };
   }, [q, ich?.seite]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Büro: je Baustelle das Team, das am ehesten dazugehört (T-52) — «#901675 · Team 1 · Büro: Danke»
+  const [teams, setTeams] = useState<Record<string, string>>(() => (ich?.seite === 'buero' ? vorratLesen<Record<string, string>>('chatliste:teams') ?? {} : {}));
+  const ids = (liste ?? []).map((z) => z.baustelle_id).join(',');
+  const mitChat = (liste ?? []).filter((z) => z.nachrichten > 0).map((z) => z.baustelle_id).join(',');
+  useEffect(() => {
+    if (ich?.seite !== 'buero' || !ids) return;
+    let aktiv = true;
+    void listenTeamsLaden(ids.split(','), mitChat ? mitChat.split(',') : []).then((t) => { if (aktiv && t) setTeams(t); });
+    return () => { aktiv = false; };
+  }, [ids, mitChat, ich?.seite]);
+
   const zusaetzlich = weitere.filter((b) => !(liste ?? []).some((z) => z.baustelle_id === b.id));
-  return { liste, offline, fehler, suche, setSuche, q, zusaetzlich, laden };
+  return { liste, offline, fehler, suche, setSuche, q, zusaetzlich, laden, teams };
 }
 type ListeStand = ReturnType<typeof useChatListe>;
 
 /** Eine Zeile mit Gespräch: Kürzel, Name, Zeit, Konto-Nr. · Absender: Vorschau, Ungelesen; gewählt mit rotem Strich. */
-function ZeileAktiv({ z, jetzt, an, ersetzen }: { z: ChatZeile; jetzt: Date; an: boolean; ersetzen: boolean }) {
+function ZeileAktiv({ z, jetzt, an, ersetzen, team }: { z: ChatZeile; jetzt: Date; an: boolean; ersetzen: boolean; team?: string }) {
   const vorschau = vorschauText(z.letzte_art, z.letzte_art === 'foto' ? null : z.letzte_text, z.letzte_text);
   return (
     <li>
@@ -188,6 +198,7 @@ function ZeileAktiv({ z, jetzt, an, ersetzen }: { z: ChatZeile; jetzt: Date; an:
           <span className="mt-[3px] flex items-center gap-1.5">
             <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink3">
               <span className="knr text-[12px]" data-bleibt-deutsch>{z.konto_nr}</span>
+              {team && <> · <span className="text-ink2" data-bleibt-deutsch>{team}</span></>}
               {/* letzte_zurueck: nur aus altem Vorrat/vor 0073 — dann keine Vorschau statt «zurückgezogen» (T-50) */}
               {!z.letzte_zurueck && <> · <span data-bleibt-deutsch>{z.letzte_von ? `${z.letzte_von}: ` : ''}{vorschau}</span></>}
             </span>
@@ -200,7 +211,7 @@ function ZeileAktiv({ z, jetzt, an, ersetzen }: { z: ChatZeile; jetzt: Date; an:
 }
 
 /** Noch kein Gespräch: leise, nur Name und Konto-Nr. (heute eingeplant und Unterlagen als kleine Zeichen) */
-function ZeileLeise({ z, an, ersetzen }: { z: ChatZeile; an: boolean; ersetzen: boolean }) {
+function ZeileLeise({ z, an, ersetzen, team }: { z: ChatZeile; an: boolean; ersetzen: boolean; team?: string }) {
   return (
     <li>
       <Link
@@ -214,7 +225,7 @@ function ZeileLeise({ z, an, ersetzen }: { z: ChatZeile; an: boolean; ersetzen: 
         <Kuerzel text={kuerzelVon(z.bezeichnung, z.konto_nr)} schluessel={z.baustelle_id} leise />
         <span className="min-w-0 flex-1 leading-[1.5]" data-bleibt-deutsch>
           <span className="block truncate text-[13.5px] font-medium text-ink2">{z.bezeichnung ?? z.adresse ?? 'Baustelle'}</span>
-          <span className="mt-[3px] block text-[12.5px]"><span className="knr text-[12px]">{z.konto_nr}</span></span>
+          <span className="mt-[3px] block truncate text-[12.5px] text-ink3"><span className="knr text-[12px]">{z.konto_nr}</span>{team && <> · <span className="text-ink2">{team}</span></>}</span>
         </span>
       </Link>
     </li>
@@ -276,10 +287,10 @@ function ListenInhalt({ l, ich, filter, aktivId, pc }: { l: ListeStand; ich: Ich
   }
   return (
     <div className={pc ? '' : 'space-y-5'}>
-      {aktiv.length > 0 && gruppe('Aktiv', aktiv.map((z) => <ZeileAktiv key={z.baustelle_id} z={z} jetzt={jetzt} an={z.baustelle_id === aktivId} ersetzen={pc} />))}
+      {aktiv.length > 0 && gruppe('Aktiv', aktiv.map((z) => <ZeileAktiv key={z.baustelle_id} z={z} jetzt={jetzt} an={z.baustelle_id === aktivId} ersetzen={pc} team={l.teams[z.baustelle_id]} />))}
       {ohne.length > 0 && gruppe(
         'Noch kein Gespräch',
-        kurz.zeigen.map((z) => <ZeileLeise key={z.baustelle_id} z={z} an={z.baustelle_id === aktivId} ersetzen={pc} />),
+        kurz.zeigen.map((z) => <ZeileLeise key={z.baustelle_id} z={z} an={z.baustelle_id === aktivId} ersetzen={pc} team={l.teams[z.baustelle_id]} />),
         (kurz.weitere > 0 || (offen && !l.q && ohne.length > max + 1)) && (
           <button type="button" onClick={() => setOffen((o) => !o)} className={'tippflaeche block text-left text-[12px] leading-[1.5] text-ink3 hover:text-ink ' + (pc ? 'px-[18px] pb-[14px] pt-1' : 'mt-1.5 px-1 py-1')}>
             {kurz.weitere > 0 ? `+ ${kurz.weitere} weitere Baustellen` : 'Weniger zeigen'}
@@ -908,7 +919,9 @@ function Unterlagen({ baustelle, buero, liste, links, offline, onNeu }: {
 
 // ── Infospalte (Bildschirm) ──────────────────────────────────────────────────────────────────
 
-function InfoInhalt({ id, g, eingeplant }: { id: string; g: Gespraech; eingeplant: Eingeplant[] | null }) {
+function InfoInhalt({ id, g, teams }: { id: string; g: Gespraech; teams: BaustellenTeam[] | null }) {
+  const ansicht = useAnsicht();
+  const planung = !!ansicht && seitenFuer(ansicht).includes('planung');
   const a = useAblegen(id, () => void g.laden());
   const [alteZeigen, setAlteZeigen] = useState(false);
   const [alleFotos, setAlleFotos] = useState(false);
@@ -943,20 +956,28 @@ function InfoInhalt({ id, g, eingeplant }: { id: string; g: Gespraech; eingeplan
   return (
     <div className="flex flex-col gap-[18px]">
       <section>
-        <Titelchen className="mb-2">Eingeplant</Titelchen>
-        {eingeplant === null ? <p className={leer}>Lädt …</p>
-          : eingeplant.length === 0 ? <p className={leer}>Heute und morgen ist niemand eingeplant.</p>
-          : (
+        <Titelchen className="mb-2">Teams auf der Baustelle</Titelchen>
+        {teams === null ? <p className={leer}>Lädt …</p>
+          : teams.length === 0 ? (
+            <p className={leer}>
+              Noch kein Team auf dieser Baustelle.
+              {planung && <> <Link to="/planung" className="font-medium text-ink2 underline-offset-2 hover:text-ink hover:underline">In der Planung einteilen ›</Link></>}
+            </p>
+          ) : (
             <ul className="flex flex-col gap-1.5">
-              {eingeplant.map((e) => (
-                <li key={e.team_id} className={karte}>
-                  <Kuerzel text={kuerzelVon(e.team)} schluessel={e.team_id} klein />
-                  <span className="min-w-0 leading-[1.5]">
-                    <span className="block truncate text-[13px] font-semibold text-ink">{e.team}</span>
-                    <span className="block truncate text-[11.5px] text-ink3">{eingeplantText(e)}</span>
-                  </span>
-                </li>
-              ))}
+              {teams.map((t) => {
+                const namen = teamNamenText(t);
+                return (
+                  <li key={t.team_id} className={karte}>
+                    <Kuerzel text={kuerzelVon(t.team)} schluessel={t.team_id} klein />
+                    <span className="min-w-0 leading-[1.5]">
+                      <span className="block truncate text-[13px] font-semibold text-ink">{t.team}</span>
+                      <span className="block truncate text-[11.5px] text-ink3">{teamText(t)}</span>
+                      {namen && <span className="mt-0.5 block text-[11.5px] leading-[1.45] text-ink2" data-bleibt-deutsch>{namen}</span>}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           )}
       </section>
@@ -1093,13 +1114,19 @@ function GespraechBildschirm({ id, xl, onGelesen }: { id: string; xl: boolean; o
   const ich: Ich = { seite: 'buero' };
   const g = useGespraech(id, ich, ansicht, onGelesen);
   const [params, setParams] = useSearchParams();
-  const [eingeplant, setEingeplant] = useState<Eingeplant[] | null>(() => vorratLesen<Eingeplant[]>(`eingeplant:${id}`));
+  const [teams, setTeams] = useState<BaustellenTeam[] | null>(() => vorratLesen<BaustellenTeam[]>(`teams:${id}`));
   const [infoOffen, setInfoOffen] = useState(false);
 
+  // Teams, die hier geschrieben haben, zählen auch (T-52) — neu laden, wenn ein weiteres Team dazukommt
+  const chatTeams = useMemo(() => chatTeamsAus(g.alle), [g.alle]);
+  const chatSchluessel = chatTeams.map((x) => x.team_id).sort().join(',');
+  const chatTeamsRef = useRef(chatTeams);
+  useEffect(() => { chatTeamsRef.current = chatTeams; }, [chatTeams]);
   useEffect(() => {
-    const h = new Date();
-    void eingeplantLaden(id, iso(h), iso(addTage(h, 1))).then((e) => setEingeplant(e ?? []));
-  }, [id]);
+    let aktiv = true;
+    void teamsLaden(id, chatTeamsRef.current).then((t) => { if (aktiv) setTeams(t ?? []); });
+    return () => { aktiv = false; };
+  }, [id, chatSchluessel]);
   useEffect(() => {
     if (!infoOffen) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setInfoOffen(false); };
@@ -1111,7 +1138,7 @@ function GespraechBildschirm({ id, xl, onGelesen }: { id: string; xl: boolean; o
   // Ab 1280 px stehen die Unterlagen rechts — der Reiter fällt weg
   const tab: 'nachrichten' | 'unterlagen' = !xl && params.get('tab') === 'unterlagen' ? 'unterlagen' : 'nachrichten';
   const sichtbareUnterlagen = (g.unterlagen ?? []).filter((u) => !u.ausgeblendet_am).length;
-  const chip = heuteChip(eingeplant ?? []);
+  const chip = heuteChip(teams ?? []);
   const titel = titelVon(g.kopf);
   const adresse = adresseVon(g.kopf);
 
@@ -1127,7 +1154,7 @@ function GespraechBildschirm({ id, xl, onGelesen }: { id: string; xl: boolean; o
             {adresse && <p className="mt-px truncate text-[12.5px] leading-[1.5] text-ink3">{adresse}</p>}
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            {/* Unter 1280 px steht «Eingeplant» in der Schublade «Infos» — der Platz gehört dem Namen der Baustelle */}
+            {/* Unter 1280 px stehen die Teams in der Schublade «Infos» — der Platz gehört dem Namen der Baustelle */}
             {chip && xl && (
               <span className="inline-flex max-w-[260px] items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-[10px] py-[5px] text-[12px] leading-[1.5] text-ink2" title={chip}>
                 <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-good" aria-hidden="true" />
@@ -1180,7 +1207,7 @@ function GespraechBildschirm({ id, xl, onGelesen }: { id: string; xl: boolean; o
 
       {xl && (
         <aside className="min-h-0 overflow-y-auto border-l border-line bg-surface px-[18px] py-5 [scrollbar-width:thin]" aria-label="Infos zur Baustelle">
-          <InfoInhalt id={id} g={g} eingeplant={eingeplant} />
+          <InfoInhalt id={id} g={g} teams={teams} />
         </aside>
       )}
 
@@ -1194,7 +1221,7 @@ function GespraechBildschirm({ id, xl, onGelesen }: { id: string; xl: boolean; o
                 <X size={17} aria-hidden="true" />
               </button>
             </div>
-            <InfoInhalt id={id} g={g} eingeplant={eingeplant} />
+            <InfoInhalt id={id} g={g} teams={teams} />
           </div>
         </div>
       )}

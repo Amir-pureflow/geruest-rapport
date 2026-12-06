@@ -558,6 +558,16 @@ nimmt keine neue Nachricht/Unterlage/Datei an (`RPC10`, auch in der Demo-Firma).
 - **Demo** (`demo_chat.ts`): mit Schalter drei Gespräche auf heute eingeplanten Baustellen (eine Nachricht vom Team ist
   für das Büro neu) und ein gezeichneter Gerüstplan als PDF (ohne Bibliothek). Absender und Zeit darf nur die Demo-Firma
   setzen; «Alles leeren» ruft `chat_demo_leeren()` (Dateien bleiben im Speicher, an keiner Zeile, niemand liest sie).
+- **Teams auf der Baustelle (T-52, Amir 06.12.2026: «welches Team und wer im Team ist»):** oberster Abschnitt der
+  Infospalte (Büro am PC, ab 1280 px rechts, darunter in der Schublade «Infos»). Dieselbe Karte wie vorher «Eingeplant»
+  (Kürzel, Teamname, «Heute und morgen · 3 Leute»), darunter die Namen «Francesco Gallo (Chef) · Kevin Keller · …».
+  Reihenfolge je Team einmal: heute/morgen eingeplant, sonst nächster Einsatz («ab Fr 11.12.»), letzter («zuletzt Mi
+  2.12.»), beides aus `jahresplan` ±30 Tage, sonst «schreibt im Chat» (Team-Nachrichten im Verlauf). Leute wie die
+  Planung: `besetzung()` aus `team_mitglied` (fest) und `einsatz_person` des Tages (heute, morgen, Beginn bzw. Ende des
+  Einsatzes); «n Leute» zählt die Namen. Ohne Team: Satz + «In der Planung einteilen ›» (nur wer die Planung hat).
+  Liste links (Büro): nach der Konto-Nr. das erste Team derselben Reihenfolge, bei mehreren «Team 1 +1»
+  (`listenTeamsLaden`, clientseitig, `chat_uebersicht` unverändert). Keine Migration. Teamgerät/Chefmonteur sehen die
+  Infospalte nicht (unverändert). `teamsAus`, `leuteEinsetzen`, `teamText`, `teamNamenText`, `listenTeamsAus` in `chat.ts`.
 - Seiten: `src/seiten/Chat.tsx` (`/chat`, `/chat/:id`), `src/lib/chat.ts`, `src/ui/ChatKarte.tsx`. Edge Function
   `push-senden` unverändert (nimmt `ziel` und `bezug_id` schon mit).
 
