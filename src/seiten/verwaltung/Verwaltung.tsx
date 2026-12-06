@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Shell } from '../../ui/Shell';
+import { Wisch } from '../../ui/Wisch';
 import { Mitarbeiter } from './Mitarbeiter';
 import { Teams } from './Teams';
 import { Abwesenheiten } from './Abwesenheiten';
@@ -51,15 +52,15 @@ export function Verwaltung() {
           <h1 className="font-display text-2xl font-semibold">Verwaltung</h1>
           <p className="mt-1 text-sm text-ink3">Mitarbeitende, Teams, Abwesenheiten, Kunden und Baustellen — das, was die App braucht, bevor sie mit echten Leuten läuft.</p>
         </header>
-        <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
-          <div className="inline-flex schiene" role="tablist">
+        <Wisch className="-mx-1" innen="px-1">
+          <div className="inline-flex schiene schiene-wisch" role="tablist">
           {tabs.map(([t, label]) => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => wechseln(t)} className={'text-sm ' + (tab === t ? 'schiene-an' : '')}>
               {label}
             </button>
           ))}
           </div>
-        </div>
+        </Wisch>
         {tab === 'mitarbeiter' && <Mitarbeiter />}
         {tab === 'teams' && <Teams />}
         {tab === 'abwesenheiten' && <Abwesenheiten />}

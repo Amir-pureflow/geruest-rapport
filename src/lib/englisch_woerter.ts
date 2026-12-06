@@ -7,6 +7,7 @@
  */
 const TAGE: Record<string, string> = { Mo: 'Mon', Di: 'Tue', Mi: 'Wed', Do: 'Thu', Fr: 'Fri', Sa: 'Sat', So: 'Sun' };
 const TAGE_LANG: Record<string, string> = { Montag: 'Monday', Dienstag: 'Tuesday', Mittwoch: 'Wednesday', Donnerstag: 'Thursday', Freitag: 'Friday', Samstag: 'Saturday', Sonntag: 'Sunday' };
+const MONAT_LANG: Record<string, string> = { Januar: 'January', Februar: 'February', März: 'March', April: 'April', Mai: 'May', Juni: 'June', Juli: 'July', August: 'August', September: 'September', Oktober: 'October', November: 'November', Dezember: 'December' };
 const MONATE: Record<string, string> = { Jan: 'Jan', Feb: 'Feb', Mär: 'Mar', Apr: 'Apr', Mai: 'May', Jun: 'Jun', Jul: 'Jul', Aug: 'Aug', Sep: 'Sep', Okt: 'Oct', Nov: 'Nov', Dez: 'Dec' };
 
 export const WOERTER = new Map<string, string>(Object.entries({
@@ -147,7 +148,7 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Schutznetz an der Strassenseite ergänzt, die Polizei hat das verlangt.': 'Added the safety net on the street side — the police required it.',
   'Gerüst auf der Nordseite um ein Feld verlängert, die Bauleitung wollte das heute noch. Eine Stunde länger geblieben.': 'Extended the scaffold on the north side by one bay — site management wanted it today. Stayed an hour longer.',
   // ── Planung, Teamgerät-Start ──
-  '1 Woche': '1 week', '2 Wochen': '2 weeks', '4 Wochen': '4 weeks', 'Aktueller Plan': 'Current plan', 'Arbeitstag': 'working day', 'Arbeitstage': 'working days',
+  '1 Woche': '1 week', '2 Wochen': '2 weeks', '4 Wochen': '4 weeks', 'Aktueller Plan': 'Current plan', 'Aktuell': 'Current', 'Gewesen': 'Actual', 'Arbeitstag': 'working day', 'Arbeitstage': 'working days',
   'Baustelle und Leute für diesen Tag': 'Site and people for this day', 'Bis Freitag': 'Until Friday', 'bis Freitag': 'until Friday',
   'Der Einsatz bleibt an den anderen Tagen, wie er ist — nur': 'The assignment stays as it is on the other days — only',
   'geht das Team auf die gewählte Baustelle (Notfall, kurzfristig).': 'does the team go to the chosen site (emergency, short notice).',
@@ -200,6 +201,10 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Konto-Nr.': 'Account no.', 'Adresse': 'Address', 'Firma': 'Company', 'Bauleitung': 'Site management', 'E-Mail': 'Email',
   'einzeln': 'single', 'verschickt': 'sent', 'Frist abgelaufen': 'Deadline passed', 'Ohne Migration 0050 keine Adresse.': 'No address without migration 0050.',
   'kein Kunde': 'no client', 'keine Mail': 'no email', 'Sammel': 'Collective',
+  // Kennzahl-Karten in Regierapporte und Auswertung (T-35); «offen», «bereit», «Frist!», «Beim Kunden», «Bestätigt» stehen schon oben
+  'Frist heute': 'Due today', 'Frist verstrichen': 'Overdue', 'nur diese': 'only these', 'alle zeigen': 'show all', 'Entwürfe': 'Drafts', 'Rückfrage': 'Query', 'Regie total': 'Extra work total',
+  'noch nicht verschickt': 'not sent yet', 'verschickt, wartet auf Bestätigung': 'sent, waiting for confirmation',
+  'vom Kunden bestätigt': 'confirmed by the client', 'warten auf die Unterschrift': 'waiting for the signature', 'bereit zum Verrechnen': 'ready to bill',
   // Sprachnotiz-Text im Video (die App übersetzt ins Deutsche; die Demo zeigt ihn auf Englisch)
   'Wir haben das Gerüst auf die Nordseite versetzt. Etwa eine Stunde mehr.': 'We moved the scaffold to the north side. About one hour more.',
 }));
@@ -335,6 +340,17 @@ export const MUSTER: [RegExp, string | ((...m: string[]) => string)][] = [
   [/^· (?:(Mo|Di|Mi|Do|Fr|Sa|So) )?(\d{1,2}:\d{2})$/, (_, t, z) => `· ${t ? `${TAGE[t]} ` : ''}${z}`],
   [/^(\d+) Listen?$/, (_, n) => `${n} list${n === '1' ? '' : 's'}`],
   [/^· (\d+) überfällig$/, '· $1 overdue'],
+  // Kennzahl-Karten in Regierapporte und Auswertung (T-35): «1 überfällig», «2 Rückfragen», «im Dezember 2026», «Vormonat Fr. 3'571.20»,
+  // Gruppenzeile «3 Rapporte · bereit zum Verrechnen»
+  [/^(\d+) überfällig$/, '$1 overdue'],
+  [/^(\d+) Rapporte? · (\d+) überfällig(?: · (\d+) Rückfragen?)?$/, (_, n, u, r) => `${n} report${n === '1' ? '' : 's'} · ${u} overdue${r ? ` · ${r} quer${r === '1' ? 'y' : 'ies'}` : ''}`],
+  [/^(\d+) Rapporte? · (\d+) Rückfragen?$/, (_, n, r) => `${n} report${n === '1' ? '' : 's'} · ${r} quer${r === '1' ? 'y' : 'ies'}`],
+  [/^Frist verstrichen · (.+)$/, 'Overdue · $1'],
+  [/^noch (\d+) Tage?$/, (_, n) => `${n} day${n === '1' ? '' : 's'} left`],
+  [/^(\d+) Rückfragen?$/, (_, n) => `${n} quer${n === '1' ? 'y' : 'ies'}`],
+  [/^im (Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember) (\d{4})$/, (_, m, j) => `in ${MONAT_LANG[m]} ${j}`],
+  [/^Vormonat\sFr\.\s(.+)$/, 'previous month CHF $1'],
+  [/^(\d+) Rapporte? · (noch nicht verschickt|bereit zum Verrechnen)$/, (_, n, t) => `${n} report${n === '1' ? '' : 's'} · ${t === 'bereit zum Verrechnen' ? 'ready to bill' : 'not sent yet'}`],
   [/^Alles bereit · (.+)$/, 'All ready · $1'],
   [/^Erledigt (?:(Mo|Di|Mi|Do|Fr|Sa|So) )?(\d{1,2}:\d{2})$/, (_, t, z) => `Done ${t ? `${TAGE[t]} ` : ''}${z}`],
   [/^· bestellt (?:(Mo|Di|Mi|Do|Fr|Sa|So) )?(\d{1,2}:\d{2})$/, (_, t, z) => `· ordered ${t ? `${TAGE[t]} ` : ''}${z}`],

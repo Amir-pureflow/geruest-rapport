@@ -376,6 +376,8 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Ja': 'Po',
   'Nein': 'Jo',
   'Ändern': 'Ndrysho',
+  // Planung am Handy, kurze Namen im Umschalter (T-45)
+  'Aktuell': 'Aktual', 'Gewesen': 'Ka qenë',
   'Liste ändern': 'Ndrysho listën',
   'Neue Liste': 'Listë e re',
   'Für wann?': 'Për kur?',
@@ -497,6 +499,15 @@ const LEITSTAND_PILLEN: Record<string, string> = {
   'Frist!': 'Afati!',
 };
 for (const [de, sq] of Object.entries(LEITSTAND_PILLEN)) if (!WOERTER.has(de)) WOERTER.set(de, sq);
+
+/** Kennzahl-Karten in Regierapporte und Auswertung (T-35): Pillen und Handlung. Nur ergänzt, was fehlt. */
+const KENNZAHL_REGIE: Record<string, string> = {
+  'bereit': 'gati',
+  'Rückfrage': 'Pyetje',
+  'nur diese': 'vetëm këto',
+  'alle zeigen': 'shfaq të gjitha',
+};
+for (const [de, sq] of Object.entries(KENNZAHL_REGIE)) if (!WOERTER.has(de)) WOERTER.set(de, sq);
 
 export const MUSTER: Muster[] = [
   // Baustellen-Chat (T-19): Posteingang, Karte, Liste — Baustelle und Text bleiben, wie sie dastehen

@@ -19,7 +19,9 @@ import {
 import { stunden } from '../../lib/datum';
 import { ARBEITSTAG_BEREICH, uhrzeit } from '../../lib/zeiten';
 import { FEIERABEND_BEREICH } from '../../lib/standort';
-import { Schalter, Segment } from '../../ui/Segment';
+import { Segment } from '../../ui/Segment';
+import { Schalter, WahlKreis } from '../../ui/Schalter';
+import { Meldung } from '../../ui/Meldung';
 import { Auswahl } from '../../ui/Auswahl';
 import { istDemoFirma } from '../../lib/demo';
 import { englischGewaehlt, englischSetzen } from '../../lib/englisch';
@@ -104,7 +106,8 @@ function NormaltagKarte() {
         <button type="button" disabled={speichert || min === gespeichert} onClick={() => void speichern()} className="cta w-auto px-5 py-2.5 text-sm disabled:opacity-50">
           {speichert ? 'Speichert …' : 'Arbeitstag speichern'}
         </button>
-        {meldung && <span className={'text-sm font-semibold ' + (meldung.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>{meldung.text}</span>}
+        {meldung?.art === 'fehler' && <span className="text-sm font-semibold text-accent-deep">{meldung.text}</span>}
+        <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
         <span className="text-[11px] text-ink3">Gilt ab sofort für neue Meldungen und Korrekturen. Bereits gemeldete Tage bleiben, wie sie sind.</span>
       </div>
       {ausDatenbank === false && (
@@ -181,11 +184,12 @@ function MarkierenKarte() {
         )}
       </p>
 
-      {(meldung || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : meldung?.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>
+      {(meldung?.art === 'fehler' || speichert) && (
+        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
           {speichert ? 'Speichert …' : meldung?.text}
         </p>
       )}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
         <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0028 fehlt) — bis dahin wird jede Überstunde gelb.
@@ -262,11 +266,12 @@ function NotizKarte() {
         )}
       </p>
 
-      {(meldung || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : meldung?.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>
+      {(meldung?.art === 'fehler' || speichert) && (
+        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
           {speichert ? 'Speichert …' : meldung?.text}
         </p>
       )}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
         <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0046 fehlt) — bis dahin gilt 9.0 h.
@@ -367,11 +372,12 @@ function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
         Bei zwei Baustellen am Tag wählt das Team den Wechsel um {uhrzeit(a.mittagVon)} oder {uhrzeit(a.mittagBis)}.
       </p>
 
-      {(meldung || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : meldung?.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>
+      {(meldung?.art === 'fehler' || speichert) && (
+        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
           {speichert ? 'Speichert …' : meldung?.text}
         </p>
       )}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
         <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0047 fehlt) — bis dahin gilt Arbeitsbeginn 7:00, Mittag 12:00–13:00.
@@ -437,11 +443,12 @@ function StandortKarte() {
           />
         </div>
       </div>
-      {(meldung || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : meldung?.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>
+      {(meldung?.art === 'fehler' || speichert) && (
+        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
           {speichert ? 'Speichert …' : meldung?.text}
         </p>
       )}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
         <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt den Live-Standort noch nicht (Migration 0067 fehlt) — bis dahin wird nichts geteilt.
@@ -545,11 +552,12 @@ function ZnueniKarte() {
         )}
       </p>
 
-      {(meldung || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : meldung?.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>
+      {(meldung?.art === 'fehler' || speichert) && (
+        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
           {speichert ? 'Speichert …' : meldung?.text}
         </p>
       )}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       {ausDatenbank === false && (
         <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
           Die Datenbank kennt diese Einstellung noch nicht (Migration 0036 fehlt) — bis dahin gilt 9:00–9:30, abgezogen nur auf Knopfdruck.
@@ -609,11 +617,12 @@ function LieferwagenKarte() {
           aendern={(v) => void waehlen(v)}
         />
       )}
-      {(meldung || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : meldung?.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>
+      {(meldung?.art === 'fehler' || speichert) && (
+        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
           {speichert ? 'Speichert …' : meldung?.text}
         </p>
       )}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
     </section>
   );
 }
@@ -676,7 +685,8 @@ function WerkhofKarte() {
           )}
         </>
       )}
-      {meldung && <p className={'text-sm font-semibold ' + (meldung.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>{meldung.text}</p>}
+      {meldung?.art === 'fehler' && <p className="text-sm font-semibold text-accent-deep">{meldung.text}</p>}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
     </section>
   );
 }
@@ -734,9 +744,8 @@ function BriefkopfKarte() {
         <button type="button" disabled={speichert} onClick={() => void speichern()} className="cta w-auto px-5 py-2.5 text-sm disabled:opacity-60">
           {speichert ? 'Speichert …' : 'Briefkopf speichern'}
         </button>
-        {meldung && (
-          <span className={'text-sm font-semibold ' + (meldung.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>{meldung.text}</span>
-        )}
+        {meldung?.art === 'fehler' && <span className="text-sm font-semibold text-accent-deep">{meldung.text}</span>}
+        <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
       </div>
     </section>
   );
@@ -843,7 +852,7 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
                 </div>
                 {waehlbar ? (
                   <Schalter an={an} aendern={(neu) => void umlegen(f, neu)} text={speichert === f ? '…' : an ? 'ein' : 'aus'}
-                    label={ZUSATZ_TEXTE[f].titel} gesperrt={speichert !== null} />
+                    label={ZUSATZ_TEXTE[f].titel} gesperrt={speichert !== null} klein className="shrink-0" />
                 ) : (
                   <span className="shrink-0 rounded-full bg-good-soft px-2.5 py-1 text-[11px] font-semibold text-good-deep">eingeschaltet</span>
                 )}
@@ -853,7 +862,8 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
         </ul>
       )}
 
-      {meldung && <p className={'text-sm font-semibold ' + (meldung.art === 'ok' ? 'text-good-deep' : 'text-accent-deep')}>{meldung.text}</p>}
+      {meldung?.art === 'fehler' && <p className="text-sm font-semibold text-accent-deep">{meldung.text}</p>}
+      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
     </section>
   );
 }
@@ -876,8 +886,8 @@ function SpracheKarte() {
           const aktiv = en === o.wert;
           return (
             <button key={o.label} type="button" onClick={() => { if (!aktiv) englischSetzen(o.wert); }} aria-pressed={aktiv}
-              className={'rounded-[12px] border p-3 text-left transition ' + (aktiv ? 'border-accent/40 bg-accent-soft' : 'border-line bg-surface hover:bg-ground')}>
-              <span className={'block text-sm font-semibold ' + (aktiv ? 'text-accent-deep' : '')}>{aktiv ? '✓ ' : ''}{o.label}</span>
+              className={'wahl-karte ' + (aktiv ? 'wahl-karte-an' : '')}>
+              <span className="flex items-center gap-2 text-sm font-semibold"><WahlKreis an={aktiv} klein />{o.label}</span>
               <span className="mt-1 block text-xs leading-snug text-ink2">{o.text}</span>
             </button>
           );
@@ -954,10 +964,10 @@ export function Einstellungen() {
                   disabled={speichert !== null}
                   onClick={() => void setzen(w.feld, o.wert as never)}
                   aria-pressed={aktiv}
-                  className={'rounded-[12px] border p-3 text-left transition disabled:opacity-60 ' + (aktiv ? 'border-accent/40 bg-accent-soft' : 'border-line bg-surface hover:bg-ground')}
+                  className={'wahl-karte disabled:opacity-60 ' + (aktiv ? 'wahl-karte-an' : '')}
                 >
-                  <span className={'block text-sm font-semibold ' + (aktiv ? 'text-accent-deep' : '')}>
-                    {aktiv ? '✓ ' : ''}{o.label}
+                  <span className="flex items-center gap-2 text-sm font-semibold">
+                    <WahlKreis an={aktiv} klein />{o.label}
                   </span>
                   <span className="mt-1 block text-xs leading-snug text-ink2">{o.text}</span>
                 </button>

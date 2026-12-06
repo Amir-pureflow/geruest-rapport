@@ -884,3 +884,239 @@
   content: ''; display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 999px; background: var(--color-accent);
   margin-left: 7px;
 }
+
+/* ── T-45: moderne Bedienelemente in Rot (06.12.2026) ───────────────────────────────────────────────────────────────
+   Amir hatte den Stil T-34–T-37 live gesehen und zurücknehmen lassen («warum ist alles schwarz? … wie davor, dieses
+   Rot»). Zurück kommen nur die BEDIENELEMENTE aus T-34/T-36 — mit dem Firmenrot (`accent`) als Akzent. Grund, Karten,
+   Navigation, Links, Logo, Kennzahlen und `.cta*` bleiben, wie sie oben stehen. */
+
+/* Rundungen in drei Stufen (aus T-36), nur für die Bedienelemente unten: klein = Teile im Schalter, Knöpfchen;
+   mittel = Spur, Auswahlkarten, Meldung; gross = Flächen */
+@theme {
+  --radius-klein: 8px;
+  --radius-mittel: 12px;
+  --radius-gross: 16px;
+}
+
+/* Umschalter/Segment (`schiene`): graue Spur, die Wahl als weisses Feld mit roter Schrift und feinem roten Ring —
+   ersetzt «Reiter mit rotem Strich» (T-28). Nie breiter als der Platz: zu viele Teile brechen um (aus T-36/E-40). */
+.schiene {
+  flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-mittel);
+  background: #efede8;
+  box-shadow: none;
+}
+.schiene > button {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: var(--radius-klein);
+  color: var(--color-ink2);
+  transition: color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+.schiene > button:hover:not(:disabled) {
+  color: var(--color-ink);
+}
+.schiene > button.schiene-an,
+.schiene > button.schiene-an:hover {
+  background: #ffffff;
+  color: var(--color-accent-deep);
+  font-weight: 500;
+  /* Halbfett ohne Sprung: gleiche Schriftstärke, nur ein Hauch Kontur — die Breite bleibt */
+  -webkit-text-stroke: 0.35px currentColor;
+  box-shadow: 0 1px 2px rgb(20 20 19 / 0.1), 0 0 0 1px rgb(224 48 30 / 0.28);
+}
+.schiene > button.schiene-an::after {
+  content: none;
+}
+.schiene > button:focus-visible {
+  border-radius: var(--radius-klein);
+}
+.schiene .zahl {
+  background: rgb(20 20 19 / 0.06);
+  color: var(--color-ink2);
+}
+.schiene.schiene-klein > button {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+}
+/* Über der Karte: weisse Kapsel, die Wahl leise grau mit roter Schrift */
+.schiene.schiene-weiss {
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-mittel);
+}
+.schiene.schiene-weiss > button {
+  height: 30px;
+  padding: 0 10px;
+}
+.schiene.schiene-weiss > button.schiene-an {
+  background: #efede8;
+  box-shadow: none;
+}
+/* Am Handy mindestens 44 px hoch (Handschuhe) — steht nach allen Varianten, damit es gewinnt */
+@media (max-width: 639px) {
+  .schiene > button,
+  .schiene.schiene-klein > button,
+  .schiene.schiene-weiss > button {
+    height: 44px;
+  }
+}
+/* Reiter-Reihe (Verwaltung): nie umbrechen — `Wisch` scrollt waagrecht, die Seite nicht */
+.schiene.schiene-wisch { flex-wrap: nowrap; max-width: none; }
+.schiene.schiene-wisch > button { flex: 0 0 auto; white-space: nowrap; }
+/* Am Handy über die ganze Breite, Teile gleich breit (Heute/Gestern/Vorgestern) */
+@media (max-width: 639px) {
+  .schiene-handy-voll > .schiene { display: flex; width: 100%; }
+  .schiene-handy-voll > .schiene > button { flex: 1 1 0; }
+}
+
+/* In der Komponenten-Schicht, damit Tailwind-Klassen am Element (h-4, px-3.5, items-start …) gewinnen */
+@layer components {
+  /* Schrittnummer (ui/Schritt.tsx): Umriss-Kreis, erledigt rot gefüllt */
+  .nr {
+    display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 999px;
+    border: 1px solid var(--color-line-strong); background: #fff; color: var(--color-ink2);
+    font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+  .nr-fertig { border-color: var(--color-accent); background: var(--color-accent); color: #fff; }
+
+  /* Gewählte Auswahlkarte (eine Zeile mit «Ändern»): weiss, roter Rand, rotes Häkchen vorne — keine rosa Fläche */
+  .wahl {
+    display: flex; width: 100%; min-width: 0; max-width: 100%; align-items: center; justify-content: space-between;
+    gap: 0.75rem; border: 1px solid var(--color-line-strong); border-radius: var(--radius-mittel); background: #fff;
+    padding: 0.6875rem 0.75rem 0.6875rem 0.875rem; text-align: left; box-shadow: 0 1px 2px rgb(20 20 19 / 0.04);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .wahl:hover { border-color: #c9c5be; }
+  .wahl-an, .wahl-an:hover { border-color: var(--color-accent); box-shadow: inset 0 0 0 0.5px var(--color-accent), 0 1px 2px rgb(20 20 19 / 0.04); }
+  /* Auswahlkarte mit Text (Einstellungen, Meldungen im Regierapport): nicht gewählt leerer Kreis, gewählt roter Rand */
+  .wahl-karte {
+    display: block; min-width: 0; max-width: 100%; border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-mittel); background: #fff; padding: 0.75rem; text-align: left;
+    box-shadow: 0 1px 2px rgb(20 20 19 / 0.04); transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  button.wahl-karte:hover:not(:disabled) { border-color: #c9c5be; }
+  .wahl-karte-an, button.wahl-karte-an:hover:not(:disabled) {
+    border-color: var(--color-accent); box-shadow: inset 0 0 0 0.5px var(--color-accent), 0 1px 2px rgb(20 20 19 / 0.04);
+  }
+  .hak {
+    display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 999px;
+    background: var(--color-accent); color: #fff;
+  }
+  .hak-leer {
+    display: block; flex: none; width: 18px; height: 18px; border-radius: 999px;
+    border: 1.5px solid var(--color-line-strong); background: #fff;
+  }
+  /* «Ändern» in der Auswahlkarte: kleiner Zweitknopf */
+  .aendern {
+    display: inline-flex; flex: none; align-items: center; height: 30px; padding: 0 0.75rem;
+    border: 1px solid var(--color-line-strong); border-radius: var(--radius-klein); background: #fff;
+    font-size: 0.8125rem; font-weight: 500; color: var(--color-ink);
+  }
+  .wahl:hover .aendern { border-color: #c9c5be; }
+
+  /* Umschalter (ui/Schalter.tsx): graue Spur, ein = rot */
+  .schalter {
+    display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.25rem; text-align: left;
+    font-weight: 500; color: var(--color-ink2); border-radius: var(--radius-klein); transition: color 150ms ease;
+  }
+  .schalter:hover:not(:disabled) { color: var(--color-ink); }
+  .schalter:disabled { opacity: 0.55; cursor: not-allowed; }
+  .schalter-spur {
+    position: relative; flex: none; width: 34px; height: 20px; border-radius: 999px;
+    background: #d9d6cf; transition: background-color 160ms ease;
+  }
+  .schalter-knopf {
+    position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 999px; background: #fff;
+    box-shadow: 0 1px 2px rgb(17 17 19 / 0.25); transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .schalter-an { background: var(--color-accent); }
+  .schalter-an .schalter-knopf { transform: translateX(14px); }
+
+  /* Häkchen-Kästchen (ui/Schalter.tsx `Haken`): weiss mit feiner Linie, gewählt rot mit weissem Haken */
+  .haken-zeile {
+    display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.25rem; text-align: left;
+    color: var(--color-ink); border-radius: var(--radius-klein);
+  }
+  .haken-zeile:disabled { opacity: 0.55; cursor: not-allowed; }
+  .haken {
+    display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 5px;
+    border: 1px solid var(--color-line-strong); background: #fff; color: #fff;
+    box-shadow: 0 1px 2px rgb(20 20 19 / 0.05); transition: background-color 120ms ease, border-color 120ms ease;
+  }
+  .haken-zeile:hover:not(:disabled) .haken { border-color: #b7b2a8; }
+  .haken-an, .haken-zeile:hover:not(:disabled) .haken-an { background: var(--color-accent); border-color: var(--color-accent); }
+
+  /* Rückmeldung (ui/Meldung.tsx): weisser Toast unten, feine Linie, kleines Status-Symbol */
+  .meldung {
+    pointer-events: auto; display: flex; align-items: center; gap: 10px; width: 100%; max-width: 420px;
+    padding: 10px 8px 10px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-mittel);
+    background: #fff; color: var(--color-ink); font-size: 13.5px; font-weight: 500; line-height: 1.4;
+    box-shadow: 0 1px 2px rgb(20 20 19 / 0.05), 0 12px 32px -12px rgb(17 17 19 / 0.25);
+    animation: meldung-rein 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .meldung-symbol { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 999px; color: #fff; }
+  .meldung-ok { background: var(--color-good); }
+  .meldung-fehler { background: var(--color-accent); }
+  .meldung-info { background: var(--color-ink2); }
+  .meldung-zu {
+    display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--radius-klein);
+    color: var(--color-ink3);
+  }
+  .meldung-zu:hover { background: var(--color-surface-2); color: var(--color-ink); }
+}
+@keyframes meldung-rein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .meldung { animation: none; } }
+.meldung-bereich {
+  position: fixed; z-index: 80; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+}
+#meldung-alarm.meldung-bereich { bottom: calc(68px + env(safe-area-inset-bottom)); }
+@media (min-width: 640px) {
+  .meldung-bereich { left: auto; right: 24px; bottom: 24px; align-items: flex-end; }
+  #meldung-alarm.meldung-bereich { bottom: 84px; }
+}
+
+/* z-Stufen (aus T-36/E-46) — wer liegt über wem:
+   Inhalt, der scrollt ........ 0–10  (klebende Spalten/Köpfe in Tabellen z-10/z-20 nur innerhalb ihrer Reihe;
+                                      Wisch ist `isolate`, seine Pfeile (z 2) bleiben in der Reihe)
+   App-Kopf (.appbar) ......... 20    klebt oben, über allem, was scrollt
+   Seitenleiste / Ausklapp-Menüs 30   (Auswahl, Konto-Menü)
+   Dialoge (ui/Dialog) ........ 50
+   Datumsblatt, Einführung .... 69–70
+   Meldungen (.meldung-bereich) 80    immer zuoberst
+   Neue Elemente mit eigenem z-index unterhalb von 20 halten oder `isolate` um die Gruppe legen. */
+
+/* Wischbare Reihe (ui/Wisch.tsx): weicher Rand, wo es weitergeht, und ein kleiner Pfeil */
+.wisch-rechts { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+/* Links beginnt die Maske erst nach einer festen Spalte (`--wl`, z. B. die Team-Spalte der Planung) */
+.wisch-links { -webkit-mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px)); mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px)); }
+.wisch-beide { -webkit-mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px), #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 var(--wl, 0px), transparent var(--wl, 0px), #000 calc(var(--wl, 0px) + 48px), #000 calc(100% - 48px), transparent); }
+.wisch-pfeil {
+  position: absolute; z-index: 2; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
+  width: 28px; height: 28px; border-radius: 999px; background: #fff; color: var(--color-ink2);
+  box-shadow: 0 0 0 1px var(--color-line), 0 2px 6px -2px rgb(17 17 19 / 0.2);
+}
+.wisch-pfeil:hover { color: var(--color-accent-deep); }
+
+/* Tippflächen am Handy mindestens 44 px (aus T-36): echte Höhe für Chips, Zweitknöpfe, Pillen, Blätter-Leiste und
+   Schalter; kleine Text-Knöpfe bekommen eine unsichtbar grössere Fläche ohne Sprung. Gilt nicht für den Hauptknopf. */
+@media (max-width: 639px) {
+  .chip, .btn-ghost, .pille, .schalter, .haken-zeile { min-height: 44px; }
+  .aendern { height: 36px; }
+  .leiste-pfeil { width: 44px; height: 44px; }
+  .leiste-heute { height: 44px; }
+  .aendern, .tippflaeche { position: relative; }
+  .aendern::after, .tippflaeche::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+  :is(button, a):is(.h-7, .h-8, .h-9, .h-10):not(.cta) { height: 44px; }
+  :is(button, a).grid:is(.w-7, .w-8, .w-9, .w-10) { width: 44px; }
+  .tipp44 { min-height: 44px; }
+  /* Kartenzoom ± 44 px statt 29 px (maplibre-gl.css kommt später, darum !important) */
+  .maplibregl-ctrl.maplibregl-ctrl-group button { width: 44px !important; height: 44px !important; }
+}

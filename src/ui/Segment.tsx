@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { Schalter as SchalterNeu } from './Schalter';
 
 /**
- * Segment-Umschalter (06.10.2026; seit 04.12.2026 «Reiter mit rotem Strich», Konzept C, T-28 — Klasse `schiene` in
- * index.css): kein Kasten, nur Text; die Wahl schwarz mit rotem Strich auf einer feinen Grundlinie — dieselbe Form wie in
- * Planung und Verwaltung. Ersetzt lose Chips überall dort, wo genau eine von wenigen Optionen gilt.
- * `flach`: ohne eigene Grundlinie, wenn die Gruppe direkt auf einer Trennlinie steht.
+ * Segment-Umschalter (06.10.2026; seit 06.12.2026 modern in Rot, T-45 — Klasse `schiene` in index.css): graue Spur,
+ * die Wahl als weisses Feld mit roter Schrift — dieselbe Form wie in Planung und Verwaltung. Ersetzt lose Chips überall
+ * dort, wo genau eine von wenigen Optionen gilt. `flach`: bleibt für alte Aufrufe, sieht heute gleich aus.
  */
 export function Segment<T extends string | number>({
   optionen,
@@ -14,16 +14,21 @@ export function Segment<T extends string | number>({
   label,
   gross = false,
   flach = false,
+  klein = false,
 }: {
-  optionen: { wert: T; text: ReactNode }[];
+  /** `gesperrt`: Teil nicht wählbar; `titel`: Hinweis beim Darüberfahren */
+  optionen: { wert: T; text: ReactNode; gesperrt?: boolean; titel?: string }[];
   wert: T;
   aendern: (w: T) => void;
   label: string;
   gross?: boolean;
   flach?: boolean;
+  /** Niedriger und kleinere Schrift — Filter über Listen (am Handy trotzdem 44 px) */
+  klein?: boolean;
 }) {
+  // Nie breiter als der Platz (T-45 aus T-36): zu viele Teile brechen um, statt seitlich zu scrollen
   return (
-    <div className={'inline-flex max-w-full overflow-x-auto schiene' + (flach ? ' schiene-flach' : '')} role="group" aria-label={label}>
+    <div className={'inline-flex max-w-full schiene' + (flach ? ' schiene-flach' : '') + (klein ? ' schiene-klein' : '')} role="group" aria-label={label}>
       {optionen.map((o) => {
         const an = wert === o.wert;
         return (
@@ -31,8 +36,10 @@ export function Segment<T extends string | number>({
             key={String(o.wert)}
             type="button"
             aria-pressed={an}
+            disabled={o.gesperrt}
+            title={o.titel}
             onClick={() => aendern(o.wert)}
-            className={(gross ? 'text-[15px] ' : 'text-[13.5px] ') + (an ? 'schiene-an' : '')}
+            className={(gross ? 'text-[15px] ' : klein ? 'text-xs ' : 'text-[13.5px] ') + (an ? 'schiene-an' : '')}
           >
             {o.text}
           </button>
@@ -49,24 +56,9 @@ export function SegmentZahl({ n, an }: { n: number; an: boolean }) {
   );
 }
 
-/** Ein/Aus-Schalter mit Text — statt einer nackten Checkbox. */
-export function Schalter({ an, aendern, text, label, gesperrt = false }: {
-  an: boolean;
-  aendern: (an: boolean) => void;
-  text: string;
-  /** Name für Bildschirmleser, wenn `text` allein nicht sagt, was geschaltet wird (z. B. nur «ein»/«aus») */
-  label?: string;
-  /** Während des Speicherns nicht antippbar */
-  gesperrt?: boolean;
-}) {
-  return (
-    <button type="button" role="switch" aria-checked={an} aria-label={label} disabled={gesperrt} onClick={() => aendern(!an)} className="inline-flex items-center gap-2 rounded-full py-1 pr-1 text-xs font-semibold text-ink2 transition hover:text-ink disabled:opacity-60">
-      <span className={'relative h-5 w-9 flex-none rounded-full transition-colors ' + (an ? 'bg-good' : 'bg-ink/15')} aria-hidden="true">
-        <span className={'absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-[0_1px_3px_rgb(17_17_19/0.3)] transition-[left] ' + (an ? 'left-[18px]' : 'left-0.5')} />
-      </span>
-      {text}
-    </button>
-  );
+/** Ein/Aus-Schalter mit Text — seit T-45 der Baustein aus `ui/Schalter` (ein = rot), hier klein für alte Aufrufe. */
+export function Schalter(p: Parameters<typeof SchalterNeu>[0]) {
+  return <SchalterNeu klein {...p} />;
 }
 
 /**
