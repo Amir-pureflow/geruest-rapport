@@ -359,7 +359,6 @@ export function Shell({
   vollbild = false,
   breitAbPc = false,
   breitAmPc = false,
-  lesebreiteAmPc = false,
   board = false,
 }: {
   children: ReactNode;
@@ -372,9 +371,6 @@ export function Shell({
   breitAbPc?: boolean;
   /** Handy und iPad wie Standard, am PC (ab lg) die ganze Breite neben der Seitenleiste, ab 2xl höchstens 1760 px (T-49). */
   breitAmPc?: boolean;
-  /** Handy und iPad wie Standard, am PC (ab lg) breit, aber höchstens 1320 px Inhalt, mittig (T-51, Regierapport-Detail
-   *  «Dokument + Seitenleiste»: Lesebreite statt Streckung, Pfad und Inhalt bleiben bündig). */
-  lesebreiteAmPc?: boolean;
   /**
    * Kommissionier-Board (Material, T-29): am PC (ab lg) die ganze Breite — auch für den Lageristen, der sonst die
    * Handy-Spalte hat (die Spalten je Tag brauchen Platz). Handy und iPad bleiben eine Spalte (Tagesplan).
@@ -471,7 +467,6 @@ export function Shell({
                 : schmal ? 'md:max-w-2xl md:px-8 md:py-8 lg:px-12 lg:py-12'
                 : breit ? 'md:max-w-none md:px-8 md:py-8 lg:px-10 lg:py-10 2xl:max-w-[1760px]'
                 : breitAmPc ? 'md:max-w-3xl md:px-8 md:py-8 lg:max-w-none lg:px-10 lg:py-9 2xl:max-w-[1760px]'
-                : lesebreiteAmPc ? 'md:max-w-3xl md:px-8 md:py-8 lg:max-w-[1400px] lg:px-10 lg:py-9'
                 : breitAbPc ? 'md:max-w-3xl md:px-8 md:py-8 lg:max-w-[1204px] lg:px-10 lg:py-9'
                 : board ? 'md:max-w-3xl md:px-8 md:py-8 lg:max-w-none lg:px-10 lg:py-9 2xl:max-w-[1760px]'
                 : 'md:max-w-3xl md:px-8 md:py-8 lg:max-w-5xl lg:px-12 lg:py-12')

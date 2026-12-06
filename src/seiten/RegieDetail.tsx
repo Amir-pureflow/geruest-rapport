@@ -55,22 +55,6 @@ interface Rapport {
   zusatzauftrag: { besteller_name: string; kanal: string; taetigkeit: string; geplant_fuer: string | null; geplant_bis?: string | null; bestellt_am: string; notiz: string | null } | null;
 }
 
-/** Status als feines Etikett: weiss, Haarlinie, farbiger Punkt (04.12.2026, Amir: «cleaner») */
-const STATUS_PUNKT: Record<string, string> = {
-  entwurf: 'bg-ink3',
-  versendet: 'bg-amber',
-  rueckfrage: 'bg-amber',
-  frist_abgelaufen: 'bg-accent',
-  bestaetigt: 'bg-good',
-};
-const STATUS_TEXT: Record<string, string> = {
-  entwurf: 'Entwurf',
-  versendet: 'versendet',
-  bestaetigt: 'bestätigt',
-  rueckfrage: 'Rückfrage',
-  frist_abgelaufen: 'Frist abgelaufen',
-};
-
 const ABWEICHUNG_TEXT: Record<string, string> = { zusaetzlich: 'zusätzliche Arbeit', warten: 'Wartezeit', kaputt: 'etwas kaputt', laenger: 'länger gearbeitet' };
 const WER_TEXT: Record<string, string> = { kunde: 'der Kunde wollte es', chef: 'der Chef wollte es', niemand: 'niemand hat es verlangt' };
 const KANAL_TEXT: Record<string, string> = { telefon: 'per Telefon', mail: 'per Mail', vor_ort: 'vor Ort' };
@@ -577,9 +561,6 @@ export function RegieDetail() {
       });
   }
 
-  // T-51: Seitenleiste mitlaufen lassen — Hook vor dem frühen Ausstieg
-  const mitlaufen = useMitlaufen();
-
   if (!rapport || zustand !== 'bereit') {
     return (
       <Shell zurueck schmal>
@@ -610,7 +591,7 @@ export function RegieDetail() {
   const rueckfrageOffen = !!rf && rapport.status !== 'bestaetigt' && !(letzteSendung && letzteSendung.zeitpunkt > rf.zeitpunkt);
   const hatUrsprung = !!(rapport.tagesmeldung || rapport.zusatzauftrag || herkunft.vomBuero);
 
-  /** Was die Status-Karte oben rechts sagt */
+  /** Was die Status-Leiste unter dem Titel sagt */
   const stand: { punkt: string; titel: string; satz: string; frist: boolean } = entwurf
     ? { punkt: 'bg-ink3', titel: rapport.versendet_am ? 'Zurück auf Entwurf' : 'Entwurf · noch nicht versendet', satz: 'Prüfen, dann an die Bauleitung senden. Die Mail nimmt automatisch ein PDF des Rapports mit.', frist: false }
     : rapport.status === 'bestaetigt'
@@ -639,7 +620,7 @@ export function RegieDetail() {
   );
   const whatsapp = nachfrageMoeglich && <a href={waLink} target="_blank" rel="noopener" className="tippflaeche text-sm link">Per WhatsApp</a>;
   const nachfrageKnopf = (
-    <button type="button" className="cta cta-accent" disabled={nachfrageLaeuft} onClick={() => void nachfragen()}>
+    <button type="button" className="cta cta-accent lg:w-auto! lg:px-6" disabled={nachfrageLaeuft} onClick={() => void nachfragen()}>
       {nachfrageLaeuft ? 'Sendet …' : 'Nochmals nachfragen'}
     </button>
   );
@@ -650,7 +631,7 @@ export function RegieDetail() {
   const unterschriftBild = rapport.status === 'bestaetigt' && unterschrift && (
     <div className="rounded-mittel border border-line bg-surface px-4 pb-3 pt-2" aria-label="Unterschrift der Bauleitung">
       {unterschrift.url
-        ? <img src={unterschrift.url} alt={`Unterschrift von ${unterschrift.von}`} className="mx-auto block h-24 w-auto max-w-full object-contain" />
+        ? <img src={unterschrift.url} alt={`Unterschrift von ${unterschrift.von}`} className="mx-auto block h-14 w-auto max-w-full object-contain" />
         : <p className="py-6 text-center text-xs text-ink3">Bild lädt nicht — PDF ansehen.</p>}
       <div className="mt-1 border-t border-line-strong pt-2">
         <p className="text-sm font-semibold">{unterschrift.von}</p>
@@ -690,7 +671,7 @@ export function RegieDetail() {
   );
   const empfaengerHinweis = <p className="text-[11px] text-ink3">Erlaubt: die hinterlegte Bauleitung, weitere Adressen des Kunden (Verwaltung → Kunden) und Adressen derselben Firma.</p>;
   const sendenKnopf = (
-    <button type="button" onClick={() => void senden()} disabled={sendet} className="cta cta-accent">
+    <button type="button" onClick={() => void senden()} disabled={sendet} className="cta cta-accent lg:w-auto! lg:px-8">
       {sendet ? 'Sendet …' : 'Regierapport senden'}
     </button>
   );
@@ -743,10 +724,6 @@ export function RegieDetail() {
           )}
         </p>
       </div>
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink2 shadow-[0_1px_1px_rgb(17_17_19/.03)]">
-        <span aria-hidden className={'h-1.5 w-1.5 rounded-full ' + (STATUS_PUNKT[rapport.status] ?? 'bg-ink3')} />
-        {STATUS_TEXT[rapport.status] ?? rapport.status}
-      </span>
     </header>
   );
 
@@ -1043,36 +1020,39 @@ export function RegieDetail() {
     </p>
   );
 
-  // ---- Aufbau (T-51, Amir wählte Fassung A «Dokument + Seitenleiste») ------------------------------------------
-  const statusKarte = entwurf ? (
+  // ---- Aufbau (T-51, Amir wählte «Kopf mit Status + zwei Spalten») ----------------------------------------------
+  const statusLeiste = entwurf ? (
     <section className="card space-y-4" aria-labelledby="stand-titel">
-      {standTitel}
-      <div className="space-y-1">{empfaengerFeld}{empfaengerHinweis}</div>
-      {sendenKnopf}
-      {fehlerZeile}
-      {betreffHinweis}
-      <div className="space-y-2 border-t border-line pt-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm text-ink2">PDF, das mitgeht</span>
-          <span className="flex items-center gap-3">{pdfFertig}{pdfKnopf}</span>
-        </div>
-        <div>
-          <p className="lbl">Eigenes Dokument statt PDF (optional)</p>
-          {anhangFeld}
-        </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)_auto] lg:items-end lg:gap-6">
+        <div className="lg:pb-1">{standTitel}</div>
+        {empfaengerFeld}
+        {sendenKnopf}
       </div>
-      {verwerfenTeil && <div className="border-t border-line pt-3">{verwerfenTeil}</div>}
+      {fehlerZeile}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-3">
+        <span className="flex items-center gap-3">{pdfKnopf}{pdfFertig}</span>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="text-sm text-ink3">Eigenes Dokument statt PDF</span>
+          <div className="min-w-[9rem]">{anhangFeld}</div>
+        </div>
+        <div className="lg:ml-auto">{verwerfenTeil}</div>
+      </div>
+      <div className="space-y-0.5">{empfaengerHinweis}{betreffHinweis}</div>
     </section>
   ) : (
-    <section className={'card relative space-y-4 overflow-hidden' + (stand.frist ? ' pl-6' : '')} aria-labelledby="stand-titel">
+    <section className={'card relative space-y-3 overflow-hidden' + (stand.frist ? ' pl-6' : '')} aria-labelledby="stand-titel">
       {fristStrich}
-      {standTitel}
-      {unterschriftBild}
-      {nachfrageMoeglich && nachfrageKnopf}
-      {unterschriftPdf}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-        {kundenlinkKnopf}
-        {whatsapp}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
+        <div className="min-w-0 flex-1">{standTitel}</div>
+        {unterschrift && rapport.status === 'bestaetigt' && (
+          <div className="lg:w-72">{unterschriftBild}</div>
+        )}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {nachfrageMoeglich && nachfrageKnopf}
+          {unterschriftPdf}
+          {kundenlinkKnopf}
+          {whatsapp}
+        </div>
       </div>
       {nachfrageHinweis}
       {nachfrageMeldung}
@@ -1081,68 +1061,41 @@ export function RegieDetail() {
     </section>
   );
 
-  const abschnitt = 'px-5 py-5 lg:px-7 lg:py-6';
+  // Rechte Spalte: die letzte Karte wächst, damit beide Spalten gleich hoch enden
+  const rechts: { key: string; titel: string; zusatz?: string; rechts?: ReactNode; inhalt: ReactNode }[] = [
+    { key: 'bilder', titel: 'Bilder zum Rapport', rechts: bilderKnopf, inhalt: bilderInhalt },
+  ];
+  if (!entwurf) rechts.push({ key: 'verlauf', titel: 'Verlauf', inhalt: verlaufInhalt });
+  if (hatUrsprung) rechts.push({ key: 'ursprung', titel: 'Ursprung', zusatz: 'Meldung und Bestellung', inhalt: ursprungInhalt });
+
   return (
-    <Shell zurueck lesebreiteAmPc krume={rapport.nummer ?? 'Regierapport'}>
+    <Shell zurueck breitAmPc krume={rapport.nummer ?? 'Regierapport'}>
       {tarifHinweisZeile}
       <div className="space-y-6">
         {kopf}
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start xl:grid-cols-[minmax(0,1fr)_380px] xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_400px]">
-          {/* Links der Rapport, wie er gelesen wird: was gemacht wurde, was es kostet, die Bilder */}
-          <div className="min-w-0 space-y-6">
-            {rueckfrageKarte}
-            <article className="card !p-0" aria-label="Regierapport">
-              <section className={abschnitt}>
-                {ueberschrift('Was gemacht wurde', 'Text für Rapport und Kunde', textRechts)}
-                {textInhalt}
-              </section>
-              <section className={'border-t border-line ' + abschnitt}>
-                {ueberschrift('Positionen', 'SGUV 2026/27')}
-                {positionenInhalt}
-              </section>
-              <section className={'border-t border-line ' + abschnitt}>
-                {ueberschrift('Bilder zum Rapport', undefined, bilderKnopf)}
-                {bilderInhalt}
-              </section>
-            </article>
+        {rueckfrageKarte}
+        {statusLeiste}
+        <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
+          <div className="flex min-w-0 flex-col gap-6">
+            <section className="card">
+              {ueberschrift('Was gemacht wurde', 'Text für Rapport und Kunde', textRechts)}
+              {textInhalt}
+            </section>
+            <section className="card lg:flex-1">
+              {ueberschrift('Positionen', 'SGUV 2026/27')}
+              {positionenInhalt}
+            </section>
           </div>
-          {/* Rechts schmal und mitlaufend: Stand und Hauptaktion, Verlauf, Ursprung */}
-          <aside ref={mitlaufen.ref} style={{ top: mitlaufen.oben }} className="min-w-0 space-y-4 lg:sticky">
-            {statusKarte}
-            {!entwurf && (
-              <section className="card">
-                <p className="lbl">Verlauf</p>
-                {verlaufInhalt}
+          <div className="flex min-w-0 flex-col gap-6">
+            {rechts.map((k, i) => (
+              <section key={k.key} className={'card' + (i === rechts.length - 1 ? ' lg:flex-1' : '')}>
+                {ueberschrift(k.titel, k.zusatz, k.rechts)}
+                {k.inhalt}
               </section>
-            )}
-            {hatUrsprung && (
-              <section className="card">
-                <p className="lbl">Ursprung · Meldung und Bestellung</p>
-                {ursprungInhalt}
-              </section>
-            )}
-          </aside>
+            ))}
+          </div>
         </div>
       </div>
     </Shell>
   );
-}
-
-/**
- * Seitenleiste mitlaufen lassen (T-51): passt sie in den Bildschirm, klebt sie oben (24 px); ist sie länger, klebt sie
- * mit ihrem unteren Rand — so ist nie ein Teil unerreichbar (bei `top-6` allein verschwand das Ende einer langen Spalte).
- */
-function useMitlaufen() {
-  const [el, setEl] = useState<HTMLElement | null>(null);
-  const [oben, setOben] = useState(24);
-  useEffect(() => {
-    if (!el) return;
-    const rechnen = () => setOben(Math.min(24, window.innerHeight - el.offsetHeight - 24));
-    rechnen();
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(rechnen);
-    ro?.observe(el);
-    window.addEventListener('resize', rechnen);
-    return () => { ro?.disconnect(); window.removeEventListener('resize', rechnen); };
-  }, [el]);
-  return { ref: setEl, oben };
 }
