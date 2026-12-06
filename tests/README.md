@@ -30,7 +30,7 @@ npx vitest run --config tests/vitest.config.ts
 # Läuft die Function-Laufzeit für eine andere Arbeitskopie: eigene Laufzeit + RAPPORTO_FN_URL=http://127.0.0.1:<port>
 
 # 2) Browser: App gegen die lokale Datenbank starten (drittes Fenster) …
-VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_ANON_KEY=<ANON aus tests/umgebung/.env.test> npx vite --port 3000 --strictPort --host 127.0.0.1
+VITE_SUPABASE_URL=http://127.0.0.1:64321 VITE_SUPABASE_ANON_KEY=<ANON aus tests/umgebung/.env.test> npx vite --port 3000 --strictPort --host 127.0.0.1
 # … dann
 node tests/lokal/testdaten.mjs && python tests/browser/rundgang.py
 node tests/lokal/testdaten.mjs && python tests/browser/ablaeufe.py

@@ -97,6 +97,7 @@ import { seitenFuer, useAnsicht, type Ansicht as AnsichtKey } from './lib/ansich
 import { einstellungen, einstellungenLaden } from './lib/einstellungen';
 import { englischAnwenden } from './lib/englisch';
 import { albanischAnwenden } from './lib/albanisch';
+import { hintergrundAnwenden } from './lib/hintergrund';
 import { meldungsBereicheAnlegen } from './ui/Meldung';
 import { abmelden, angemeldet, geraetAufraeumen, personLaden, ungesendet, zugangAusSitzung, zugangPruefen } from './lib/konto';
 import { eingabeOffen, formularBeruehrt, formularVerlassen, jetztEinspielen, letzteEingabe, type Anlass } from './lib/aktualisierung';
@@ -109,6 +110,9 @@ import { eingabeOffen, formularBeruehrt, formularVerlassen, jetztEinspielen, let
 // Seit Migration 0019 ist die Anmeldung Pflicht: eine Datenbank für alle Firmen, und die Datenbank
 // zeigt nur die Zeilen der angemeldeten Firma. Ohne Anmeldung gibt es keine einzige Zeile — darum
 // gibt es auch keine anonyme Sitzung mehr.
+
+// Klassischer Hintergrund (T-40, 0072) schon vor dem ersten Bild — aus dem Stand im Gerät, ohne Aufblitzen des grauen Grunds
+hintergrundAnwenden();
 
 if (supabase) {
   const client = supabase;
@@ -270,6 +274,8 @@ function App() {
       if (ok) await zugangAusSitzung().catch(() => undefined);
       const laden = (async () => {
         if (ok) await einstellungenLaden().catch(() => undefined);
+        // Klassischer Hintergrund (T-40, 0072): jetzt nach dem frischen Stand der Firma
+        hintergrundAnwenden();
         // Englische Oberfläche: erst jetzt steht fest, ob es die Demo-Firma ist (lib/englisch.ts)
         englischAnwenden();
         // Baustelle auf Albanisch: Ansicht steht jetzt fest (persönlicher Zugang) — lib/albanisch.ts
