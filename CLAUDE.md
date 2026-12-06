@@ -623,6 +623,11 @@ Infokarte beim Überfahren/Tastatur; rechts Marke «N offen» / «N Notiz(en)» 
 der Zeile der blassrote Knopf «N freigeben» (Touch `(hover:none)`: Knopf immer sichtbar). Sammelleiste oben «N Tage ohne
 Hinweis warten auf dich · M Tag(e) mit Notiz bleibt/bleiben offen» + roter Knopf «Alle N freigeben» — der schwarze Knopf
 unten ist weg. Texte: `zeilenMarke()`, `sammelLeiste()`, `zellStand()`. Freigabe-Logik unverändert aus `lib/freigabe.ts`.
+**Wenig Teams (T-48, 06.12.2026):** Hat nur **ein** Team Tage ohne Hinweis, gibt es keinen Zeilenknopf (er meinte
+dieselben Tage wie der Sammelknopf) und keinen Hinweis «Zeile überfahren zum Freigeben»; der Sammelknopf heisst dann
+«N Tage freigeben» statt «Alle N freigeben» (`zeilenKnoepfe()`, `sammelLeiste(l)` mit `zeilen`). Bei höchstens zwei
+Zeilen (`wenigTeams()`) rückt die Karte «Regie und Zusatz»/«Einsatz» ab xl unter die Tabelle (Abschnitte nebeneinander),
+rechts bleibt nur «Braucht dich»; unter xl wie bisher. Ab drei Teams unverändert.
 
 ## Regierapport ohne Regie-Meldung (T-31, 0071, 05.12.2026)
 
