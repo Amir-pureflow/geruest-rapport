@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Meldung } from '../ui/Meldung';
+import { Wisch } from '../ui/Wisch';
 import { gemerkt, merken } from '../lib/merker';
 import * as Doppelt from '../lib/doppelt';
 import { useSearchParams } from 'react-router-dom';
@@ -317,12 +319,6 @@ export function Planung() {
   useEffect(() => { void laden(); }, [laden]);
   // Mehrere Leute planen gleichzeitig — wieder sichtbar oder alle 5 Minuten still neu laden
   useAuffrischen(() => laden(true));
-
-  useEffect(() => {
-    if (!rueckmeldung) return;
-    const t = setTimeout(() => setRueckmeldung(null), 3500);
-    return () => clearTimeout(t);
-  }, [rueckmeldung]);
 
   // Feste Mitglieder je Team, Chefmonteur zuerst, dann alphabetisch
   const basis = useMemo(() => {
@@ -667,17 +663,21 @@ export function Planung() {
               {mitVergangenheit && (
                 <>
                   <span className="pl-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink3">Ansicht</span>
-                  <div className="flex max-w-full overflow-x-auto schiene" role="group" aria-label="Ansicht">
+                  {/* Am Handy kurze Namen über die ganze Breite (T-45 aus T-36: «Geplant am … | Wirk…» brach als Liste um) */}
+                  <div className="schiene-handy-voll w-full sm:w-auto">
+                  <div className="flex max-w-full schiene" role="group" aria-label="Ansicht">
                     {([
-                      { wert: 'plan', text: 'Aktueller Plan' },
-                      { wert: 'montag', text: `Geplant am Mo ${kurz(start)}` },
-                      { wert: 'ist', text: 'Wirklich gewesen' },
+                      { wert: 'plan', text: 'Aktueller Plan', kurz: 'Aktuell' },
+                      { wert: 'montag', text: `Geplant am Mo ${kurz(start)}`, kurz: `Mo ${kurz(start)}` },
+                      { wert: 'ist', text: 'Wirklich gewesen', kurz: 'Gewesen' },
                     ] as const).map((o) => (
-                      <button key={o.wert} type="button" aria-pressed={ansicht === o.wert} onClick={() => setAnsicht(o.wert)}
+                      <button key={o.wert} type="button" aria-pressed={ansicht === o.wert} onClick={() => setAnsicht(o.wert)} aria-label={o.text} title={o.text}
                         className={'text-[13px] ' + (ansicht === o.wert ? 'schiene-an' : '')}>
-                        {o.text}
+                        <span className="sm:hidden" aria-hidden="true">{o.kurz}</span>
+                        <span className="max-sm:hidden" aria-hidden="true">{o.text}</span>
                       </button>
                     ))}
+                  </div>
                   </div>
                   <span className="text-xs text-ink3">
                     {ansicht === 'plan' && (status === 'entwurf' ? 'Jederzeit änderbar, bis die Woche vorbei ist.' : 'Der Plan, wie er jetzt steht — mit allen Änderungen.')}
@@ -702,7 +702,8 @@ export function Planung() {
         </section>
 
         {fehler && <p className="rounded-[12px] border border-accent/40 bg-accent-soft px-4 py-3 text-sm text-accent-deep">{fehler}</p>}
-        {rueckmeldung && <p className="rounded-[12px] border border-good/30 bg-good-soft px-4 py-2.5 text-sm font-medium text-good-deep" role="status">{rueckmeldung}</p>}
+        {/* Rückmeldung als Toast unten (T-45 aus T-36) — vorher ein grünes Band, das den Plan nach unten schob */}
+        <Meldung text={rueckmeldung} weg={() => setRueckmeldung(null)} />
 
         {/* «Zu lösen» nur, wenn es Konflikte gibt */}
         {!laedt && !lesend && teams.length > 0 && endeIso >= heuteIso && (konfliktBloecke.length > 0 || plaene.some((p) => p.bis >= heuteIso)) && (
@@ -755,7 +756,9 @@ export function Planung() {
         )}
 
         <section className="card overflow-hidden p-0 max-[699px]:hidden">
-          <div className="overflow-x-auto">
+          {/* Wischbar mit weichem Rand und Pfeil rechts der Team-Spalte; der heutige Tag kommt beim Öffnen ins Bild
+              (T-45 aus T-36/E-45: bei 1024 fehlten Sa/So ohne Hinweis) */}
+          <Wisch className={TEAM_SPALTE_KLASSE} links="var(--team)" ziel="[data-heute]" schluessel={`${iso(start)}-${anzahlTage}-${laedt}`}>
             <div className={TEAM_SPALTE_KLASSE} style={{ minWidth: minBreite }}>
               {/* Kopf: Wochentag klein in Versalien, Datum darunter, heute als rote Pille, Wochenende grau */}
               <div className="grid border-b border-line" style={{ gridTemplateColumns: zeilenRaster }}>
@@ -767,7 +770,7 @@ export function Planung() {
                     const we = istFrei(d);
                     const fei = feiertag(iso(d));
                     return (
-                      <span key={iso(d)} className={'flex flex-col items-center gap-1 pb-3 pt-4 ' + tagHintergrund(d, i)}>
+                      <span key={iso(d)} data-heute={istHeute || undefined} className={'flex flex-col items-center gap-1 pb-3 pt-4 ' + tagHintergrund(d, i)}>
                         <span className={'text-[10px] font-semibold uppercase tracking-[0.1em] ' + (markiert ? 'text-steel' : istHeute ? 'text-accent' : we ? 'text-ink3/60' : 'text-ink3')}>
                           {WOCHENTAGE[(d.getDay() + 6) % 7]}{anzahlTage === 14 && (d.getDay() === 1) && <span className="ml-1 font-medium normal-case tracking-normal text-ink3/70">KW {kw(d)}</span>}
                         </span>
@@ -966,7 +969,7 @@ export function Planung() {
                 );
               })}
             </div>
-          </div>
+          </Wisch>
         </section>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-ink3">
