@@ -22,9 +22,20 @@ export function hintergrundAlt(an: boolean, pfad: string): boolean {
   return an && !istKundenlink(pfad);
 }
 
+type Wurzel = { classList: { toggle(k: string, an?: boolean): boolean } };
+const html = (): Wurzel | undefined => (typeof document === 'undefined' ? undefined : document.documentElement);
+
+/**
+ * Klasse wegnehmen — beim Abmelden (`geraetAufraeumen`), damit die nächste Firma am selben Gerät den Hintergrund der
+ * vorigen nicht kurz sieht.
+ */
+export function hintergrundEntfernen(wurzel: Wurzel | undefined = html()): void {
+  wurzel?.classList.toggle(HINTERGRUND_KLASSE, false);
+}
+
 /** Klasse an `<html>` setzen oder entfernen — nach dem Stand der Firma (`funktion('hintergrund')`). */
 export function hintergrundAnwenden(
-  wurzel: { classList: { toggle(k: string, an?: boolean): boolean } } | undefined = typeof document === 'undefined' ? undefined : document.documentElement,
+  wurzel: Wurzel | undefined = html(),
   pfad: string = typeof location === 'undefined' ? '/' : location.pathname,
 ): boolean {
   const an = hintergrundAlt(funktion('hintergrund'), pfad);

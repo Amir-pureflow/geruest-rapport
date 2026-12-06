@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({ an: false }));
 vi.mock('./einstellungen', () => ({ funktion: (f: string) => f === 'hintergrund' && h.an }));
 
-import { HINTERGRUND_KLASSE, hintergrundAlt, hintergrundAnwenden, istKundenlink } from './hintergrund';
+import { HINTERGRUND_KLASSE, hintergrundAlt, hintergrundAnwenden, hintergrundEntfernen, istKundenlink } from './hintergrund';
 
 /** Ersatz für document.documentElement — nur classList. */
 function wurzel() {
@@ -67,5 +67,13 @@ describe('Klassischer Hintergrund', () => {
 
   it('Klassenname passt zu index.css', () => {
     expect(HINTERGRUND_KLASSE).toBe('hintergrund-alt');
+  });
+
+  it('Abmelden: Klasse wird entfernt, auch wenn der Schalter noch im Speicher stand', () => {
+    const w = wurzel();
+    h.an = true;
+    hintergrundAnwenden(w, '/');
+    hintergrundEntfernen(w);
+    expect(w.klassen.has(HINTERGRUND_KLASSE)).toBe(false);
   });
 });
