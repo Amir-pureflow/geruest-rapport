@@ -20,7 +20,7 @@ export function FotoGalerie({ pfade, klein = false }: { pfade: string[]; klein?:
   return (
     <div className="flex flex-wrap gap-1.5">
       {urls.map((u) => (
-        <a key={u.pfad} href={u.url} target="_blank" rel="noreferrer" className={groesse + ' block overflow-hidden rounded-[8px] border border-line bg-ground'}>
+        <a key={u.pfad} href={u.url} target="_blank" rel="noreferrer" className={groesse + ' block overflow-hidden rounded-klein border border-line bg-ground'}>
           <img src={u.url} alt="Foto von der Baustelle" className="h-full w-full object-cover" loading="lazy" />
         </a>
       ))}

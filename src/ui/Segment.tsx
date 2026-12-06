@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { Schalter as SchalterNeu } from './Schalter';
 
 /**
- * Segment-Umschalter (06.10.2026; seit 06.12.2026 modern in Rot, T-45 — Klasse `schiene` in index.css): graue Spur,
- * die Wahl als weisses Feld mit roter Schrift — dieselbe Form wie in Planung und Verwaltung. Ersetzt lose Chips überall
- * dort, wo genau eine von wenigen Optionen gilt. `flach`: bleibt für alte Aufrufe, sieht heute gleich aus.
+ * Segment-Umschalter (06.10.2026; seit 05.12.2026 Konzept A «grauer Schalter», T-34 — Klasse `schiene` in index.css):
+ * graue Spur, die Wahl als weisses Feld — dieselbe Form wie in Planung und Verwaltung. Ersetzt lose Chips überall dort,
+ * wo genau eine von wenigen Optionen gilt. `flach`: bleibt für alte Aufrufe, sieht heute gleich aus.
  */
 export function Segment<T extends string | number>({
   optionen,
@@ -16,7 +15,7 @@ export function Segment<T extends string | number>({
   flach = false,
   klein = false,
 }: {
-  /** `gesperrt`: Teil nicht wählbar; `titel`: Hinweis beim Darüberfahren */
+  /** `gesperrt`: Teil nicht wählbar (z. B. Rolle, die man nicht vergeben darf); `titel`: Hinweis beim Darüberfahren */
   optionen: { wert: T; text: ReactNode; gesperrt?: boolean; titel?: string }[];
   wert: T;
   aendern: (w: T) => void;
@@ -26,7 +25,6 @@ export function Segment<T extends string | number>({
   /** Niedriger und kleinere Schrift — Filter über Listen (am Handy trotzdem 44 px) */
   klein?: boolean;
 }) {
-  // Nie breiter als der Platz (T-45 aus T-36): zu viele Teile brechen um, statt seitlich zu scrollen
   return (
     <div className={'inline-flex max-w-full schiene' + (flach ? ' schiene-flach' : '') + (klein ? ' schiene-klein' : '')} role="group" aria-label={label}>
       {optionen.map((o) => {
@@ -49,16 +47,11 @@ export function Segment<T extends string | number>({
   );
 }
 
-/** Zahl in einer Segment-Option («Lohnstunden 70») — rot-hell, wenn gewählt, sonst leise grau. */
+/** Zahl in einer Segment-Option («Lohnstunden 70») — leise grau, gewählt etwas dunkler (Konzept A: kein Rot). */
 export function SegmentZahl({ n, an }: { n: number; an: boolean }) {
   return (
-    <span className={'rounded-full px-[7px] py-px text-[11px] font-semibold tabular-nums ' + (an ? 'bg-accent-soft text-accent-deep' : 'bg-surface-2 text-ink3')}>{n}</span>
+    <span className={'rounded-full px-[7px] py-px text-[11px] font-semibold tabular-nums ' + (an ? 'bg-surface-3 text-ink' : 'bg-ink/[0.06] text-ink2')}>{n}</span>
   );
-}
-
-/** Ein/Aus-Schalter mit Text — seit T-45 der Baustein aus `ui/Schalter` (ein = rot), hier klein für alte Aufrufe. */
-export function Schalter(p: Parameters<typeof SchalterNeu>[0]) {
-  return <SchalterNeu klein {...p} />;
 }
 
 /**

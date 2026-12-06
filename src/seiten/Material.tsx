@@ -10,6 +10,7 @@
  * wird (Mail, WhatsApp), bleibt deutsch — es geht ans Lager bzw. an den Lieferanten.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Wisch } from '../ui/Wisch';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, Clock, Mail, MapPin, MessageCircle, MessageSquareText, Package, Plus, RotateCcw, Share2, Trash2, X } from 'lucide-react';
 import { Shell } from '../ui/Shell';
@@ -172,7 +173,7 @@ function LagerSeite({ titel }: { titel: string }) {
         </div>
       </header>
 
-      {fehler && <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="alert">{fehler}</p>}
+      {fehler && <p className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="alert">{fehler}</p>}
       {stand_ && <p className="text-[11px] text-amber-deep">{stand_}</p>}
 
       {listen === null ? (
@@ -294,7 +295,7 @@ function TeamZeichen({ name, gross = false }: { name: string; gross?: boolean })
 
 function Bemerkung({ text, className = '' }: { text: string; className?: string }) {
   return (
-    <p className={'flex items-start gap-2 rounded-[10px] bg-amber-soft px-3 py-2 text-[13px] leading-[1.45] text-[#6f4a06] ' + className}>
+    <p className={'flex items-start gap-2 rounded-mittel bg-amber-soft px-3 py-2 text-[13px] leading-[1.45] text-[#6f4a06] ' + className}>
       <MessageSquareText size={15} className="mt-px shrink-0 text-amber-deep" aria-hidden="true" />
       <span className="min-w-0 break-words" dir="auto">{text}</span>
     </p>
@@ -408,7 +409,7 @@ function Zeilen({ liste: l, onHaken, gross = false }: {
 function Haken({ an, gross = false, leer = false }: { an: boolean; gross?: boolean; leer?: boolean }) {
   return (
     <span className={'grid shrink-0 place-items-center border transition-colors '
-      + (gross ? 'h-[26px] w-[26px] rounded-[8px] ' : 'h-5 w-5 rounded-[6px] ')
+      + (gross ? 'h-[26px] w-[26px] rounded-klein ' : 'h-5 w-5 rounded-[6px] ')
       + (an ? 'border-good bg-good text-white' : leer ? 'border-line bg-surface' : 'border-line-strong bg-surface')} aria-hidden="true">
       {an && <Check size={gross ? 16 : 13} strokeWidth={3} />}
     </span>
@@ -435,11 +436,11 @@ function TeilenKnoepfe({ liste }: { liste: Materialliste }) {
   return (
     <span className="relative">
       <button type="button" onClick={() => setOffen((o) => !o)} aria-expanded={offen} aria-label="Liste teilen" title="Teilen — Mail oder WhatsApp"
-        className="grid h-8 w-8 place-items-center rounded-[10px] text-ink3 transition-colors hover:bg-surface-2 hover:text-ink">
+        className="grid h-8 w-8 place-items-center rounded-mittel text-ink3 transition-colors hover:bg-surface-2 hover:text-ink">
         <Share2 size={15} aria-hidden="true" />
       </button>
       {offen && (
-        <span className="absolute right-0 top-9 z-10 flex w-44 flex-col overflow-hidden rounded-[12px] border border-line bg-surface py-1 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.25)]" role="menu">
+        <span className="absolute right-0 top-9 z-10 flex w-44 flex-col overflow-hidden rounded-mittel border border-line bg-surface py-1 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.25)]" role="menu">
           <a role="menuitem" href={mailLink(liste)} onClick={() => setOffen(false)} className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-surface-2"><Mail size={15} className="text-ink3" aria-hidden="true" /><span>Per Mail</span></a>
           <a role="menuitem" href={whatsappLink(liste)} target="_blank" rel="noreferrer" onClick={() => setOffen(false)} className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-surface-2"><MessageCircle size={15} className="text-ink3" aria-hidden="true" /><span>Per WhatsApp</span></a>
           {kannTeilen && <button type="button" role="menuitem" onClick={() => void systemTeilen()} className="flex items-center gap-2 px-3 py-2 text-left text-sm hover:bg-surface-2"><Share2 size={15} className="text-ink3" aria-hidden="true" /><span>Andere App …</span></button>}
@@ -481,23 +482,26 @@ function Tagesplan({ listen, reiter, heute, onHaken }: { listen: Materialliste[]
       </div>
 
       {tage.length > 1 && (
-        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:-mx-8 md:px-8" role="group" aria-label="Tage mit Listen">
+        /* Einheitliche Auswahl (T-36/E-45): graue Tage, der gewählte weiss — vorher schwarz gefüllt; wischbar mit Randhinweis */
+        <Wisch className="-mx-5 md:-mx-8" innen="px-5 pb-1 md:px-8">
+        <div className="flex w-max gap-2" role="group" aria-label="Tage mit Listen">
           {tage.map((x) => {
             const an = x.tag === tag;
             return (
               <button key={x.tag} type="button" aria-pressed={an} onClick={() => setWahl(x.tag)}
-                className={'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold tabular-nums shadow-[0_1px_2px_rgb(17_17_19/0.05)] transition-colors '
-                  + (an ? 'border-ink bg-ink text-white' : x.ueberfaellig ? 'border-amber/45 bg-amber-soft text-amber-deep' : 'border-ink/10 bg-surface text-ink2')}>
+                className={'tipp44 inline-flex shrink-0 items-center gap-1.5 rounded-mittel border px-3 py-1.5 text-[13px] font-semibold tabular-nums transition-colors '
+                  + (an ? 'fett-ohne-sprung border-line-strong bg-white text-ink shadow-[0_1px_2px_rgb(20_20_19/0.1)]' : x.ueberfaellig ? 'border-amber/45 bg-amber-soft text-amber-deep' : 'border-transparent bg-surface-3 text-ink2 hover:text-ink')}>
                 <span>{tagKurz(x.tag)}</span>
-                <span className={'rounded-full px-1.5 text-[11px] ' + (an ? 'bg-white/20 text-white' : x.ueberfaellig ? 'bg-amber/20 text-amber-deep' : 'bg-surface-2 text-ink3')}>{x.anzahl}</span>
+                <span className={'rounded-full px-1.5 text-[11px] ' + (an ? 'bg-surface-3 text-ink' : x.ueberfaellig ? 'bg-amber/20 text-amber-deep' : 'bg-white/70 text-ink3')}>{x.anzahl}</span>
               </button>
             );
           })}
         </div>
+        </Wisch>
       )}
 
       {tage[i]?.ueberfaellig && (
-        <p className="flex items-center gap-2 rounded-[12px] bg-amber-soft px-3.5 py-2.5 text-[13px] font-semibold text-amber-deep">
+        <p className="flex items-center gap-2 rounded-mittel bg-amber-soft px-3.5 py-2.5 text-[13px] font-semibold text-amber-deep">
           <AlertTriangle size={15} aria-hidden="true" /><span>Überfällig — dieser Tag ist vorbei.</span>
         </p>
       )}
@@ -558,7 +562,7 @@ function TeamListe({ liste: l, heute, onHaken }: { liste: Materialliste; heute: 
       </div>
       <div className="sticky bottom-3 z-10 px-3 pb-3 pt-3 md:px-5">
         {s === 'erledigt' ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-good-soft px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-gross bg-good-soft px-4 py-2.5">
             <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-good-deep">
               <Check size={16} strokeWidth={2.4} aria-hidden="true" /><span>{`Erledigt ${bestellZeit(l.erledigt_am, heute)}`}</span>
             </span>
@@ -670,12 +674,12 @@ function ChefMaterial() {
         </header>
 
         {verworfen.map((w) => (
-          <section key={w.client_uuid} className="space-y-2 rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="alert">
+          <section key={w.client_uuid} className="space-y-2 rounded-mittel border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep" role="alert">
             <p>{w.fehlerText ?? 'Eine Änderung kam nicht durch.'}</p>
             <button type="button" className="btn-ghost text-xs" onClick={() => void materialVergessen(w.client_uuid).then(laden)}>Verstanden</button>
           </section>
         ))}
-        {fehler && <p className="rounded-[12px] border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep">{fehler}</p>}
+        {fehler && <p className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-3 text-sm text-amber-deep">{fehler}</p>}
 
         <button type="button" onClick={() => setBearbeiten('neu')} className="cta flex items-center justify-center gap-2 py-4 text-[17px]">
           <Plus size={20} strokeWidth={2.2} aria-hidden="true" /><span>Material bestellen</span>
@@ -867,7 +871,7 @@ function ListeEditor({ teamId, liste, favoriten, vorrat, onFertig }: {
             </button>
           ))}
           {!suchen ? (
-            <button type="button" onClick={() => setSuchen(true)} className="text-left text-xs font-semibold text-steel">Andere Baustelle ›</button>
+            <button type="button" onClick={() => setSuchen(true)} className="text-left text-xs link">Andere Baustelle ›</button>
           ) : (
             <div className="space-y-1.5">
               <input value={suche} onChange={(e) => setSuche(e.target.value)} inputMode="search" autoFocus className="field" placeholder="Konto-Nr. oder Name" aria-label="Baustelle suchen" />
@@ -918,7 +922,7 @@ function ListeEditor({ teamId, liste, favoriten, vorrat, onFertig }: {
                   <input value={p.bezeichnung} maxLength={MAX_BEZEICHNUNG} aria-label="Bezeichnung" dir="auto"
                     onChange={(e) => setPositionen((a) => a.map((x) => (x.id === p.id ? { ...x, bezeichnung: e.target.value } : x)))}
                     className="field min-w-0 flex-1 px-2 py-1.5 text-[15px]" />
-                  <button type="button" onClick={() => setPositionen((a) => a.filter((x) => x.id !== p.id))} className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-ink3 hover:bg-surface-2 hover:text-ink" aria-label={`${p.bezeichnung} entfernen`}>
+                  <button type="button" onClick={() => setPositionen((a) => a.filter((x) => x.id !== p.id))} className="grid h-9 w-9 shrink-0 place-items-center rounded-mittel text-ink3 hover:bg-surface-2 hover:text-ink" aria-label={`${p.bezeichnung} entfernen`}>
                     <X size={16} aria-hidden="true" />
                   </button>
                 </>
@@ -929,7 +933,7 @@ function ListeEditor({ teamId, liste, favoriten, vorrat, onFertig }: {
         <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); hinzufuegen(neu, neuMenge); }}>
           <input value={neuMenge} onChange={(e) => setNeuMenge(e.target.value)} maxLength={MAX_MENGE} placeholder="Menge" aria-label="Menge" className="field w-20 shrink-0 px-2 text-center font-mono tabular-nums" />
           <input ref={neuRef} value={neu} onChange={(e) => setNeu(e.target.value)} maxLength={MAX_BEZEICHNUNG} placeholder="Was braucht ihr?" aria-label="Neue Position" dir="auto" className="field min-w-0 flex-1" />
-          <button type="submit" disabled={!neu.trim()} className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-ink text-white disabled:opacity-30" aria-label="Hinzufügen"><Plus size={18} aria-hidden="true" /></button>
+          <button type="submit" disabled={!neu.trim()} className="grid h-11 w-11 shrink-0 place-items-center rounded-mittel bg-ink text-white disabled:opacity-30" aria-label="Hinzufügen"><Plus size={18} aria-hidden="true" /></button>
         </form>
       </section>
 

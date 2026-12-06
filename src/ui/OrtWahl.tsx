@@ -124,11 +124,11 @@ export function OrtWahl({ lat, lon, naehe, vonHand, onSpeichern }: {
     else if (marke.current) { marke.current.remove(); marke.current = null; }
   }
 
-  if (ohneWebgl) return <p className="rounded-[12px] border border-line bg-white px-3 py-2.5 text-xs text-ink3">Die Karte braucht WebGL — auf diesem Gerät ausgeschaltet.</p>;
+  if (ohneWebgl) return <p className="rounded-mittel border border-line bg-white px-3 py-2.5 text-xs text-ink3">Die Karte braucht WebGL — auf diesem Gerät ausgeschaltet.</p>;
 
   return (
     <div className="space-y-2">
-      <div className="relative h-64 overflow-hidden rounded-[12px] border border-line bg-[#fcfcfc] sm:h-72">
+      <div className="relative h-64 overflow-hidden rounded-mittel border border-line bg-[#fcfcfc] sm:h-72">
         {!bereit && <p className="absolute inset-0 flex items-center justify-center text-sm text-ink3" aria-live="polite">Karte lädt …</p>}
         <div ref={box} className={'h-full w-full cursor-crosshair transition-opacity duration-300 ' + (bereit ? 'opacity-100' : 'opacity-0')} role="region" aria-label="Ort der Baustelle auf der Karte" />
         {!gespeichert && !neu && bereit && (
@@ -144,7 +144,7 @@ export function OrtWahl({ lat, lon, naehe, vonHand, onSpeichern }: {
         </div>
       </div>
       {neu ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-amber-soft px-3 py-2" role="status">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-mittel bg-amber-soft px-3 py-2" role="status">
           <span className="text-sm text-amber-deep">{gespeichert ? 'Punkt verschoben' : 'Punkt gesetzt'} — speichern?</span>
           <span className="flex shrink-0 gap-1.5">
             <button type="button" disabled={laeuft} onClick={() => void speichern()} className="rounded-full bg-ink px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{laeuft ? 'Speichert …' : 'Punkt speichern'}</button>

@@ -35,13 +35,12 @@ function KachelWert({ wert }: { wert: string }) {
  * Die Farbe sagt, was die Zahl bedeutet (grün gut, gelb wartet, blau unterwegs, rot dringend);
  * die Zahl selbst bleibt dunkel — der Chip und die Fläche tragen die Bedeutung.
  */
-// Überwiegend weiss, die Farbe läuft nur sanft in die untere Ecke (Vorbild-Detail, 05.10.2026)
 const KACHEL_STIL: Record<KachelFarbe, { karte: string; chip: string }> = {
-  neutral: { karte: 'bg-gradient-to-br from-white via-white to-[#f1ede5]', chip: 'bg-ink2' },
-  gruen: { karte: 'bg-gradient-to-br from-white via-white to-[#d4f0e0]', chip: 'bg-good' },
-  gelb: { karte: 'bg-gradient-to-br from-white via-white to-[#fbe6ae]', chip: 'bg-amber' },
-  blau: { karte: 'bg-gradient-to-br from-white via-white to-[#d6e6f8]', chip: 'bg-steel' },
-  rot: { karte: 'bg-gradient-to-br from-white via-white to-[#f9d8d1]', chip: 'bg-accent' },
+  neutral: { karte: 'bg-white', chip: 'bg-ink2' },
+  gruen: { karte: 'bg-white', chip: 'bg-good' },
+  gelb: { karte: 'bg-white', chip: 'bg-amber' },
+  blau: { karte: 'bg-white', chip: 'bg-steel' },
+  rot: { karte: 'bg-white', chip: 'bg-accent' },
 };
 
 /** Farbe des Fortschrittsbalkens — dieselbe Familie wie Zahl und Text der Kachel. */
@@ -99,11 +98,11 @@ export function Kachel({
   const f = KACHEL_STIL[gewaehlt];
   const anteil = fortschritt && fortschritt.bis > 0 ? fortschritt.von / fortschritt.bis : 0;
   return (
-    <Link to={zu} className={'card group flex h-full flex-col justify-between gap-3.5 rounded-[20px] border-2 border-white/70 shadow-[0_1px_2px_rgb(17_17_19/0.04),0_16px_36px_-18px_rgb(17_17_19/0.22)] ' + f.karte}>
+    <Link to={zu} className={'card group flex h-full flex-col justify-between gap-3.5 ' + f.karte}>
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2.5">
           {Icon && (
-            <span className={'grid h-9 w-9 flex-none place-items-center rounded-[12px] text-white shadow-[0_4px_10px_-4px_rgb(17_17_19/0.35)] ' + f.chip} aria-hidden="true">
+            <span className={'grid h-9 w-9 flex-none place-items-center rounded-mittel text-white ' + f.chip} aria-hidden="true">
               <Icon size={18} strokeWidth={2.2} />
             </span>
           )}
@@ -152,15 +151,16 @@ export function ZahlKarte({
 }) {
   const f = KACHEL_STIL[farbe];
   return (
-    <div className={'card flex flex-col justify-between gap-3.5 rounded-[20px] border-2 border-white/70 shadow-[0_1px_2px_rgb(17_17_19/0.04),0_16px_36px_-18px_rgb(17_17_19/0.22)] ' + f.karte}>
-      <span className="flex min-w-0 items-center gap-2.5">
+    <div className={'@container card flex flex-col justify-between gap-3.5 ' + f.karte}>
+      {/* Schmale Karte (Export bei 1024, Handy): Symbol über dem Titel, damit «Überstunden» ganz bleibt — vorher
+          trennte die Silbentrennung «Überstun-den» (T-36). Breit genug: nebeneinander wie die Kacheln. */}
+      <span className="flex min-w-0 flex-col items-start gap-2 @[11.5rem]:flex-row @[11.5rem]:items-center @[11.5rem]:gap-2.5">
         {Icon && (
-          <span className={'grid h-9 w-9 flex-none place-items-center rounded-[12px] text-white shadow-[0_4px_10px_-4px_rgb(17_17_19/0.35)] ' + f.chip} aria-hidden="true">
+          <span className={'grid h-9 w-9 flex-none place-items-center rounded-mittel text-white ' + f.chip} aria-hidden="true">
             <Icon size={18} strokeWidth={2.2} />
           </span>
         )}
-        {/* Trennen statt abschneiden: auf 360 px stand «Überst…» (Prüfung 28.11.2026) */}
-        <span className="min-w-0 hyphens-auto break-words text-sm font-semibold leading-tight text-ink">{titel}</span>
+        <span className="min-w-0 max-w-full break-words text-sm font-semibold leading-tight text-ink">{titel}</span>
       </span>
       <span className="block">
         <KachelWert wert={wert} />
@@ -187,9 +187,9 @@ export function KennzahlPille({
 }) {
   const f = KACHEL_STIL[farbe];
   return (
-    <span className={'inline-flex items-center gap-2.5 rounded-[16px] border border-white/80 py-1.5 pl-1.5 pr-4 shadow-[0_1px_2px_rgb(17_17_19/0.05),0_10px_24px_-16px_rgb(17_17_19/0.3)] ' + f.karte}>
+    <span className={'inline-flex items-center gap-2.5 rounded-mittel border border-line py-1.5 pl-1.5 pr-4 ' + f.karte}>
       {Icon && (
-        <span className={'grid h-8 w-8 flex-none place-items-center rounded-[11px] text-white shadow-[0_4px_10px_-4px_rgb(17_17_19/0.35)] ' + f.chip} aria-hidden="true">
+        <span className={'grid h-8 w-8 flex-none place-items-center rounded-mittel text-white ' + f.chip} aria-hidden="true">
           <Icon size={16} strokeWidth={2.3} />
         </span>
       )}

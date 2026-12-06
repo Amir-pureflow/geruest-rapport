@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Shell } from '../../ui/Shell';
+import { useEffect, useRef, useState } from 'react';
 import { Wisch } from '../../ui/Wisch';
+import { Shell } from '../../ui/Shell';
 import { Mitarbeiter } from './Mitarbeiter';
 import { Teams } from './Teams';
 import { Abwesenheiten } from './Abwesenheiten';
@@ -39,6 +39,10 @@ export function Verwaltung() {
     return tabs.some(([x]) => x === t) ? t : 'mitarbeiter';
   });
 
+  // Am Handy ist die Reiter-Reihe wischbar — der gewählte Reiter soll sichtbar sein (z. B. nach #einstellungen)
+  const aktiv = useRef<HTMLButtonElement>(null);
+  useEffect(() => { aktiv.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }, [tab]);
+
   function wechseln(t: Tab) {
     setTab(t);
     history.replaceState(null, '', '#' + t);
@@ -52,10 +56,12 @@ export function Verwaltung() {
           <h1 className="font-display text-2xl font-semibold">Verwaltung</h1>
           <p className="mt-1 text-sm text-ink3">Mitarbeitende, Teams, Abwesenheiten, Kunden und Baustellen — das, was die App braucht, bevor sie mit echten Leuten läuft.</p>
         </header>
+        {/* Eine waagrecht wischbare Reihe statt drei Zeilen am Handy; scrollt nur in sich, nie die Seite */}
+        {/* Weicher Rand und Pfeil, solange rechts noch Reiter kommen (T-36: «Demo» stand bei 1024 halb da) */}
         <Wisch className="-mx-1" innen="px-1">
           <div className="inline-flex schiene schiene-wisch" role="tablist">
           {tabs.map(([t, label]) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => wechseln(t)} className={'text-sm ' + (tab === t ? 'schiene-an' : '')}>
+            <button key={t} ref={tab === t ? aktiv : undefined} type="button" role="tab" aria-selected={tab === t} onClick={() => wechseln(t)} className={'text-sm ' + (tab === t ? 'schiene-an' : '')}>
               {label}
             </button>
           ))}

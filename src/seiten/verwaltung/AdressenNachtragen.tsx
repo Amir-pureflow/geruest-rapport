@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Haken } from '../../ui/Schalter';
 import { Check, MapPinOff, Search } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { adresseSuchen, suchText, trefferBewerten, trefferSortieren, type Lage, type Sicherheit, type Treffer } from '../../lib/adresse';
@@ -142,7 +143,7 @@ export function AdressenNachtragen({ baustellen, naehe, onGespeichert, onOeffnen
   return (
     <section className="card space-y-3 p-4">
       <div className="flex flex-wrap items-start gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-amber-soft text-amber-deep"><MapPinOff size={17} aria-hidden="true" /></span>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-mittel bg-amber-soft text-amber-deep"><MapPinOff size={17} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink">
             {phase === 'fertig' ? 'Adressen aus den Bezeichnungen' : `${baustellen.length} ${baustellen.length === 1 ? 'Baustelle' : 'Baustellen'} ohne Ort`}
@@ -183,10 +184,7 @@ export function AdressenNachtragen({ baustellen, naehe, onGespeichert, onOeffnen
 
           {ansicht === 'sicher' && offenSicher.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-xs text-ink2">
-                <input type="checkbox" checked={gewaehlt === offenSicher.length} onChange={(ev) => setAus(ev.target.checked ? new Set() : new Set(offenSicher.map((e) => e.b.id)))} className="h-4 w-4 accent-[var(--color-ink)]" />
-                alle auswählen
-              </label>
+              <Haken an={gewaehlt === offenSicher.length} aendern={(an) => setAus(an ? new Set() : new Set(offenSicher.map((e) => e.b.id)))} text="alle auswählen" className="text-xs text-ink2" />
               <button type="button" disabled={speichert || gewaehlt === 0} onClick={() => void sichereUebernehmen()} className="cta w-auto px-4 py-2 text-sm">
                 {speichert ? 'Speichert …' : `${gewaehlt} ${gewaehlt === 1 ? 'Adresse' : 'Adressen'} übernehmen`}
               </button>
@@ -194,14 +192,13 @@ export function AdressenNachtragen({ baustellen, naehe, onGespeichert, onOeffnen
           )}
           {meldung && <p className={'text-xs ' + (meldung.ok ? 'font-medium text-good-deep' : 'font-semibold text-accent-deep')} role="status">{meldung.text}</p>}
 
-          <ul className="max-h-[440px] divide-y divide-line overflow-y-auto rounded-[12px] border border-line bg-white">
+          <ul className="max-h-[440px] divide-y divide-line overflow-y-auto rounded-mittel border border-line bg-white">
             {sichtbar.length === 0 && <li className="px-3 py-3 text-sm text-ink3">Keine in dieser Gruppe.</li>}
             {sichtbar.map((e) => (
               <li key={e.b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
                 {ansicht === 'sicher' && e.stand === 'offen' && (
-                  <input type="checkbox" aria-label={`${e.b.bezeichnung ?? e.b.konto_nr} übernehmen`} checked={!aus.has(e.b.id)}
-                    onChange={() => setAus((s) => { const n = new Set(s); if (n.has(e.b.id)) n.delete(e.b.id); else n.add(e.b.id); return n; })}
-                    className="h-4 w-4 shrink-0 accent-[var(--color-ink)]" />
+                  <Haken label={`${e.b.bezeichnung ?? e.b.konto_nr} übernehmen`} an={!aus.has(e.b.id)} className="shrink-0"
+                    aendern={() => setAus((s) => { const n = new Set(s); if (n.has(e.b.id)) n.delete(e.b.id); else n.add(e.b.id); return n; })} />
                 )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-ink">{e.b.bezeichnung || e.b.konto_nr} <span className="knr ml-1 align-middle text-[10px]">{e.b.konto_nr}</span></span>
@@ -222,7 +219,7 @@ export function AdressenNachtragen({ baustellen, naehe, onGespeichert, onOeffnen
                         {zeile(t)}
                       </button>
                     ))}
-                    <button type="button" onClick={() => onOeffnen(e.b.id)} className="px-1 text-[11px] font-semibold text-steel hover:underline">selbst suchen</button>
+                    <button type="button" onClick={() => onOeffnen(e.b.id)} className="px-1 text-[11px] link">selbst suchen</button>
                     <button type="button" onClick={() => stand(e.b.id, 'weg')} className="px-1 text-[11px] font-semibold text-ink3 hover:text-ink">überspringen</button>
                   </span>
                 )}

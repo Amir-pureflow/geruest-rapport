@@ -376,8 +376,6 @@ export const WOERTER = new Map<string, string>(Object.entries({
   'Ja': 'Po',
   'Nein': 'Jo',
   'Ändern': 'Ndrysho',
-  // Planung am Handy, kurze Namen im Umschalter (T-45)
-  'Aktuell': 'Aktual', 'Gewesen': 'Ka qenë',
   'Liste ändern': 'Ndrysho listën',
   'Neue Liste': 'Listë e re',
   'Für wann?': 'Për kur?',
