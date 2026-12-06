@@ -49,7 +49,7 @@ export function Verwaltung() {
   }
 
   return (
-    <Shell zurueck breitAbPc>
+    <Shell zurueck breitAmPc>
       <div className="space-y-5">
         <header>
           <p className="lbl mb-0.5">Planung &amp; Daten</p>

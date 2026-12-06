@@ -344,8 +344,9 @@ function Brotkrumen({ pathname, krume }: { pathname: string; krume?: string }) {
 
 /**
  * App-Rahmen. `schmal`: Formulare und Detailseiten bleiben auch am PC eine Lesespalte. `breit`: die ganze Breite neben der
- * Seitenleiste (Planung — Mehmeti 11.10.2026: «ein bisschen breiter»). `mittel`: breit, aber auf grossen Bildschirmen
- * höchstens 1200 px (Tagesübersicht — Amir 11.11.2026: «bisschen zu breit»). `krume`: Name der Detailseite im Pfad oben.
+ * Seitenleiste (Planung — Mehmeti 11.10.2026: «ein bisschen breiter»; seit T-49 auch die Tagesübersicht, vorher `mittel`
+ * mit höchstens 1200 px). `breitAmPc`: Handy und iPad wie Standard, am PC dieselbe Breite wie `breit` (T-49, Amir 06.12.2026:
+ * jede Büroseite am PC breit — Übersicht, Verwaltung, Regierapport, Auswertung). `krume`: Name der Detailseite im Pfad oben.
  * `vollbild`: Büro am PC (ab lg) ohne Rand und ohne Pfad — die Seite füllt alles neben der Seitenleiste selbst aus
  * (Baustellen-Chat, T-22: Liste, Gespräch und Infos nebeneinander; Amir 04.12.2026: «sieht aus wie Handyformat»).
  */
@@ -355,9 +356,9 @@ export function Shell({
   krume,
   schmal = false,
   breit = false,
-  mittel = false,
   vollbild = false,
   breitAbPc = false,
+  breitAmPc = false,
   board = false,
 }: {
   children: ReactNode;
@@ -365,10 +366,11 @@ export function Shell({
   zurueck?: boolean;
   schmal?: boolean;
   breit?: boolean;
-  mittel?: boolean;
   vollbild?: boolean;
   /** Handy und iPad wie Standard, am PC (ab lg) breit bis 1204 px mit 40 px Rand — Zusatzaufträge als Tabelle (T-26, Konzept B). */
   breitAbPc?: boolean;
+  /** Handy und iPad wie Standard, am PC (ab lg) die ganze Breite neben der Seitenleiste, ab 2xl höchstens 1760 px (T-49). */
+  breitAmPc?: boolean;
   /**
    * Kommissionier-Board (Material, T-29): am PC (ab lg) die ganze Breite — auch für den Lageristen, der sonst die
    * Handy-Spalte hat (die Spalten je Tag brauchen Platz). Handy und iPad bleiben eine Spalte (Tagesplan).
@@ -464,7 +466,7 @@ export function Shell({
               ? (vollbild ? 'md:max-w-3xl md:px-8 md:py-8 lg:max-w-none lg:p-0'
                 : schmal ? 'md:max-w-2xl md:px-8 md:py-8 lg:px-12 lg:py-12'
                 : breit ? 'md:max-w-none md:px-8 md:py-8 lg:px-10 lg:py-10 2xl:max-w-[1760px]'
-                : mittel ? 'md:max-w-none md:px-8 md:py-8 lg:px-10 lg:py-10 xl:max-w-[1200px]'
+                : breitAmPc ? 'md:max-w-3xl md:px-8 md:py-8 lg:max-w-none lg:px-10 lg:py-9 2xl:max-w-[1760px]'
                 : breitAbPc ? 'md:max-w-3xl md:px-8 md:py-8 lg:max-w-[1204px] lg:px-10 lg:py-9'
                 : board ? 'md:max-w-3xl md:px-8 md:py-8 lg:max-w-none lg:px-10 lg:py-9 2xl:max-w-[1760px]'
                 : 'md:max-w-3xl md:px-8 md:py-8 lg:max-w-5xl lg:px-12 lg:py-12')

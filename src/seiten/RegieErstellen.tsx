@@ -215,7 +215,7 @@ export function RegieErstellen() {
   const schnellTage = [0, 1, 2].map((n) => iso(addTage(ausIso(heuteIso), -n)));
 
   return (
-    <Shell zurueck krume="Regierapport erstellen">
+    <Shell zurueck breitAmPc krume="Regierapport erstellen">
       {tarifWarnung && (
         <p className={'mb-4 rounded-xl px-4 py-3 text-sm ' + (tarifWarnung.art === 'abgelaufen' ? 'bg-accent-soft text-accent-deep' : 'bg-amber-soft text-ink')} role="status">
           {tarifWarnung.text}

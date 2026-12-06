@@ -169,7 +169,7 @@ export function Tag() {
   const kopf = 'hidden border-b border-line bg-[#fbfaf8] px-[22px] py-[13px] text-[11.5px] font-bold uppercase tracking-[0.08em] text-ink3 2xl:block';
 
   return (
-    <Shell zurueck mittel>
+    <Shell zurueck breit>
       <div className="space-y-5">
         <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <div>
@@ -189,7 +189,7 @@ export function Tag() {
           <>
             {/* Fortschritt: ein Balken je Team, in derselben Reihenfolge wie die Liste */}
             <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
-              <div className="w-full max-w-[520px] flex-1 basis-[320px]">
+              <div className="w-full max-w-[520px] flex-1 basis-[320px] 2xl:max-w-none">
                 <div className="mb-[7px] flex justify-between gap-4 text-[13px] text-ink2">
                   <span><b className="font-semibold text-ink">{gemeldet.length} von {teams.length} {teams.length === 1 ? 'Team' : 'Teams'}</b> {gemeldet.length === 1 ? 'hat' : 'haben'} gemeldet</span>
                   <span className="text-ink3">{wochenende ? 'Wochenende' : tagIso === heuteIso && offen.length > 0 ? 'Die Teams melden am Abend' : ''}</span>
@@ -208,7 +208,8 @@ export function Tag() {
             </div>
 
             <div className="overflow-hidden rounded-[22px] bg-white shadow-[0_0_0_1px_var(--color-line),0_18px_40px_-30px_rgb(40_30_20/0.4)]">
-              <div className="2xl:grid 2xl:grid-cols-[210px_minmax(0,1.1fr)_minmax(0,1fr)_180px_90px]">
+              {/* Ab 1760 px (T-49, volle Breite): breitere Spalten — die Namen der Leute stehen dann in einer Reihe statt in zweien */}
+              <div className="2xl:grid 2xl:grid-cols-[210px_minmax(0,1.1fr)_minmax(0,1fr)_180px_90px] 3xl:grid-cols-[240px_minmax(0,1fr)_minmax(0,1fr)_200px_110px]">
                 <div className={kopf}>Team</div>
                 <div className={kopf}>Baustelle</div>
                 <div className={kopf}>Leute</div>
@@ -302,7 +303,7 @@ export function Tag() {
                                   <div className="min-w-0 flex-1">
                                     <p className="mb-0.5 text-[11.5px] text-ink3">{abwText(a.typ)} · {stunden(a.min)} h{a.wer ? ` · ${WER[a.wer] ?? a.wer}` : ''}</p>
                                     {a.transkript
-                                      ? <p className="italic text-ink2">«{a.transkript}»</p>
+                                      ? <p className="max-w-[90ch] italic text-ink2">«{a.transkript}»</p>
                                       : a.audio_sekunden ? <p className="text-xs text-ink3">Sprachnotiz {a.audio_sekunden} Sek. — Text wird erstellt</p> : null}
                                     {fremd && <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-ink3"><Languages size={12} aria-hidden="true" />aus dem {SPRACHE_ADJ[m!.transkript_sprache!] ?? 'Original'} übersetzt</p>}
                                   </div>
