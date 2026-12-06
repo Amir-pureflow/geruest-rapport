@@ -482,7 +482,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
                   <tr id={`auftrag-${a.id}`}
                     // Amir 06.12.2026: ein Klick irgendwo auf die Zeile klappt auf/zu — Knöpfe und Links in der Zeile tun weiter ihr Eigenes
                     onClick={(ev) => { if ((ev.target as HTMLElement).closest('a,button,input,select,textarea,label')) return; if (window.getSelection()?.toString()) return; setOffenId(auf ? null : a.id); }}
-                    className={'cursor-pointer transition-colors hover:bg-[#fbfaf7] ' + (auf ? 'bg-[#fbfaf7] ' : 'border-b border-line last:border-0 ')
+                    className={'cursor-pointer transition-[background-color] hover:bg-[#fbfaf7] ' + (auf ? 'bg-[#fbfaf7] ' : 'border-b border-line last:border-0 ')
                       + (l.hervor === a.id ? 'shadow-[inset_3px_0_0_var(--color-steel)] ' : '')}>
                     <td className={TD}>
                       <div className="line-clamp-2 font-semibold leading-snug" title={a.notiz ?? undefined}>{auftragTitel(a.notiz, a.taetigkeit)}</div>
