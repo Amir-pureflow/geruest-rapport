@@ -247,9 +247,18 @@ export function Mitarbeiter() {
                 </td>
                 <td className="hidden px-4 py-2.5 text-ink2 md:table-cell lg:hidden xl:table-cell">{funktionText(p.funktion)}</td>
                 <td className="hidden px-4 py-2.5 sm:table-cell">
-                  {p.typ === 'temporaer'
-                    ? <span className="rounded-full bg-amber-soft px-2.5 py-0.5 text-[11px] font-semibold text-amber-deep">temporär{p.temporaerbuero ? ` · ${p.temporaerbuero}` : ''}</span>
-                    : <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[11px] font-semibold text-ink2">{p.typ === 'extern' ? `extern${p.subunternehmer_firma ? ` · ${p.subunternehmer_firma}` : ''}` : 'fest'}</span>}
+                  {/* Schlicht statt Pillen: Punkt + Wort, Büro/Firma klein darunter */}
+                  {p.typ !== 'temporaer' && p.typ !== 'extern'
+                    ? <span className="text-ink2">Fest</span>
+                    : <span className="block leading-tight">
+                        <span className="inline-flex items-center gap-1.5 text-ink">
+                          <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${p.typ === 'temporaer' ? 'bg-amber' : 'bg-steel'}`} />
+                          {p.typ === 'temporaer' ? 'Temporär' : 'Extern'}
+                        </span>
+                        {(p.typ === 'temporaer' ? p.temporaerbuero : p.subunternehmer_firma) && (
+                          <span className="mt-0.5 block truncate pl-3 text-[11px] text-ink3"><Daten>{p.typ === 'temporaer' ? p.temporaerbuero : p.subunternehmer_firma}</Daten></span>
+                        )}
+                      </span>}
                 </td>
                 <td className="hidden px-4 py-2.5 text-ink2 min-[1400px]:table-cell">{teamVon.get(p.id) ?? <span className="text-xs text-ink3">—</span>}</td>
                 <td className="hidden px-4 py-2.5 text-ink2 xl:table-cell">{SPRACHEN.find(([k]) => k === p.sprache)?.[1]}</td>
