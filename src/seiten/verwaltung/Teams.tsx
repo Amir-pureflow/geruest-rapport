@@ -10,6 +10,7 @@ import { PersonWahl } from '../../ui/PersonWahl';
 import { teamEntfernen, teamInaktivPruefen, teamPruefen } from '../../lib/entfernen';
 import { LoeschLeiste, Papierkorb, useLoeschFrage } from '../../ui/LoeschFrage';
 import { FUNKTION_BUERO } from '../../lib/benutzername';
+import { Daten } from '../../ui/Daten';
 
 interface Team { id: string; bezeichnung: string; fahrzeug: string | null; chefmonteur_id: string | null; aktiv: boolean }
 interface Person { id: string; name: string; typ: string; funktion: string }
@@ -140,13 +141,13 @@ export function Teams() {
       <div key={t.id} className="relative rounded-gross border border-ink/[0.06] bg-white shadow-[0_1px_2px_rgb(17_17_19/0.04),0_10px_28px_-18px_rgb(17_17_19/0.28)] transition hover:-translate-y-px hover:shadow-[0_1px_2px_rgb(17_17_19/0.05),0_16px_32px_-16px_rgb(17_17_19/0.35)]">
         <button type="button" onClick={() => { setFehler(''); setHinweis(''); setGewaehlt(t.id); }} className="block w-full rounded-gross p-4 text-left">
           <span className="flex items-center justify-between gap-2 pr-8">
-            <span className="font-display text-[16px] font-semibold text-ink">{t.bezeichnung}</span>
+            <span className="font-display text-[16px] font-semibold text-ink"><Daten>{t.bezeichnung}</Daten></span>
             <span className={'rounded-full px-2.5 py-0.5 text-[11px] font-semibold ' + (t.aktiv ? 'bg-surface-2 text-ink2' : 'bg-ink/10 text-ink3')}>{t.aktiv ? `${leute.length} Personen` : 'inaktiv'}</span>
           </span>
           <span className="mt-3 flex items-center gap-2.5">
             {chef ? <Avatar name={chef.name} gross /> : <span className="grid h-9 w-9 place-items-center rounded-full border border-dashed border-line-strong text-ink3">?</span>}
             <span className="min-w-0">
-              <span className="block truncate text-sm font-medium text-ink">{chef?.name ?? 'kein Chefmonteur'}</span>
+              <span className="block truncate text-sm font-medium text-ink"><Daten>{chef?.name ?? 'kein Chefmonteur'}</Daten></span>
               <span className="block text-[11px] text-ink3">Chefmonteur</span>
             </span>
           </span>
@@ -231,7 +232,7 @@ export function Teams() {
                     <div key={m.mitarbeiter_id} className="flex items-center justify-between gap-2 px-3 py-2.5 text-sm">
                       <span className="flex min-w-0 items-center gap-2.5">
                         <Avatar name={m.mitarbeiter.name} />
-                        <span className="truncate">{m.mitarbeiter.name}{m.mitarbeiter.typ === 'temporaer' && <span className="ml-1.5 rounded-full bg-amber-soft px-1.5 py-0.5 text-[10px] font-semibold text-amber-deep">temp</span>}</span>
+                        <span className="truncate"><Daten>{m.mitarbeiter.name}</Daten>{m.mitarbeiter.typ === 'temporaer' && <span className="ml-1.5 rounded-full bg-amber-soft px-1.5 py-0.5 text-[10px] font-semibold text-amber-deep">temp</span>}</span>
                       </span>
                       <span className="flex shrink-0 items-center gap-1">
                         <button type="button" onClick={() => void aendern({ chefmonteur_id: m.mitarbeiter_id })} aria-pressed={chef} title={chef ? 'Chefmonteur' : 'Zum Chefmonteur machen'}

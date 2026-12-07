@@ -8,6 +8,7 @@ import { ausIso, lang } from '../lib/datum';
 import { kundenAntwort } from '../lib/kundenlink';
 import { Unterschrift } from '../ui/Unterschrift';
 import { NAME_MAX, fehltNoch, nameBereinigen, namePruefen, zeitCh } from '../lib/unterschrift';
+import { Daten } from '../ui/Daten';
 
 /**
  * Kundenlink — kein Login, kein Konto, kein App-Rahmen.
@@ -155,7 +156,7 @@ export function Bestaetigung() {
             <header>
               <p className="lbl mb-1">Regierapport</p>
               {/* text-balance (21.10.2026): sonst stand die Hausnummer allein auf der zweiten Zeile («…Lorrainestrasse» / «18») */}
-              <h1 translate="no" className="font-display text-2xl font-semibold text-balance">{daten.bezeichnung ?? '—'}</h1>
+              <h1 data-daten="" className="font-display text-2xl font-semibold text-balance">{daten.bezeichnung ?? '—'}</h1>
               <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink3">
                 {daten.konto_nr && <span className="knr">{daten.konto_nr}</span>}
                 {daten.betrag_rappen != null && (
@@ -171,7 +172,7 @@ export function Bestaetigung() {
             {daten.beschrieb && (
               <section className="card">
                 <p className="lbl">Was gemacht wurde</p>
-                <p translate="no" className="whitespace-pre-line text-sm text-ink2">{daten.beschrieb}</p>
+                <p data-daten="" className="whitespace-pre-line text-sm text-ink2">{daten.beschrieb}</p>
               </section>
             )}
 
@@ -181,7 +182,7 @@ export function Bestaetigung() {
                 <div className="divide-y divide-line">
                   {daten.positionen.map((p, i) => (
                     <div key={i} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-                      <span>{p.bezeichnung}</span>
+                      <span><Daten>{p.bezeichnung}</Daten></span>
                       <span className="font-mono tabular-nums">{formatChf(p.betrag_rappen)}</span>
                     </div>
                   ))}

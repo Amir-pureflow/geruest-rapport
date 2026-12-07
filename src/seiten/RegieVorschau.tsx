@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase';
 import { formatChf, rundTotal, tarifHinweis } from '../lib/tarif';
 import { ausIso, iso, lang } from '../lib/datum';
 import { positionenAusEintraegen, regierapportAnlegen, summe, vorhandenerRapport, type RegiePosition } from '../lib/regie';
+import { Daten } from '../ui/Daten';
 
 interface Meldung {
   id: string;
@@ -90,7 +91,7 @@ export function RegieVorschau() {
       <div className="space-y-5">
         <header>
           <p className="lbl mb-1">Regierapport · Vorschau</p>
-          <h1 className="font-display text-2xl font-semibold">{meldung?.baustelle?.bezeichnung ?? (zustand === 'laedt' ? 'Lädt …' : '—')}</h1>
+          <h1 className="font-display text-2xl font-semibold"><Daten>{meldung?.baustelle?.bezeichnung ?? (zustand === 'laedt' ? 'Lädt …' : '—')}</Daten></h1>
           {meldung?.baustelle && <p className="mt-1 text-sm text-ink3"><span className="knr">{meldung.baustelle.konto_nr}</span> · noch nicht gespeichert</p>}
         </header>
 
@@ -103,13 +104,13 @@ export function RegieVorschau() {
               <p className="lbl mb-0">Grundlage</p>
               <p>
                 <strong>Tagesmeldung {tagKurz(meldung.datum)}</strong>
-                {meldung.team && <> · {meldung.team.bezeichnung}{meldung.team.chefmonteur ? ` (${meldung.team.chefmonteur.name})` : ''}</>}
+                {meldung.team && <> · <Daten>{meldung.team.bezeichnung}</Daten><Daten>{meldung.team.chefmonteur ? ` (${meldung.team.chefmonteur.name})` : ''}</Daten></>}
               </p>
               <p className="text-ink2">
                 Team meldet: <strong>{nurUeber || !meldung.abweichung_typ ? 'Überstunden (nur die Mehrzeit wird vorgerechnet)' : ABWEICHUNG_TEXT[meldung.abweichung_typ ?? ''] ?? '—'}</strong>
                 {meldung.wer_hats_gewollt && <> · {WER_TEXT[meldung.wer_hats_gewollt] ?? meldung.wer_hats_gewollt}</>}
               </p>
-              {meldung.transkript && <p className="rounded-mittel bg-ground px-3 py-2 italic text-ink2">«{meldung.transkript}»</p>}
+              {meldung.transkript && <p className="rounded-mittel bg-ground px-3 py-2 italic text-ink2">«<Daten>{meldung.transkript}</Daten>»</p>}
               {meldung.foto.length > 0 && <FotoGalerie pfade={meldung.foto.map((f) => f.pfad)} klein />}
             </section>
 
@@ -118,7 +119,7 @@ export function RegieVorschau() {
               <div className="divide-y divide-line">
                 {positionen.map((p, i) => (
                   <div key={i} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-                    <span>{p.bezeichnung}</span>
+                    <span><Daten>{p.bezeichnung}</Daten></span>
                     <span className="font-mono tabular-nums">{formatChf(p.betrag_rappen)}</span>
                   </div>
                 ))}

@@ -156,7 +156,7 @@ describe('Texte', () => {
   });
 
   // Skeptiker E-47: Daten dürfen sich nie ändern — weder im PDF/Mail noch im Browser
-  const DATEN = ['Bauhof Franken GmbH', 'Regiebau AG', 'Treffpunkt Fr. 7 Uhr', 'Fr. 4.12.2026', 'Termin Fr. 4.12.2026 um 7 Uhr', 'Regiebau-Müller', 'Fr. 7', 'Rappen & Co', 'Unterfranken'];
+  const DATEN = ['Fr. 12.30 Uhr', 'Fr. 4.12.', 'Treffpunkt Fr. 7.30h', 'Fr. 12.30–14.00', 'Theater Regie GmbH', 'Regie AG', 'Regie & Co', 'Bauhof Franken GmbH', 'Regiebau AG', 'Treffpunkt Fr. 7 Uhr', 'Fr. 4.12.2026', 'Termin Fr. 4.12.2026 um 7 Uhr', 'Regiebau-Müller', 'Fr. 7', 'Rappen & Co', 'Unterfranken'];
   it.each(DATEN)('DE: Daten «%s» bleiben unverändert', (s) => {
     expect(landText(s, 'DE')).toBe(s);
     expect(landUebersetzen(s)).toBeNull();
@@ -169,6 +169,9 @@ describe('Texte', () => {
     expect(landText("Offen: Fr. 2'799.43", 'DE')).toBe('Offen: 2.799,43 €');
     expect(landText('über Fr. 476.00.', 'DE')).toBe('über 476,00 €.');
     expect(landText('Rundung auf 5 Rappen', 'DE')).toBe('Rundung auf den Cent');
+    expect(landText('Die Regie am Fr. 4.12. stimmt nicht', 'DE')).toBe('Die Stundenlohnarbeiten am Fr. 4.12. stimmt nicht');
+    expect(landText('Total Fr. 12.30.', 'DE')).toBe('Total 12,30 €.'); // 30 ist kein Monat → Betrag
+    expect(landText("Total Fr. 1'204.10.", 'DE')).toBe('Total 1.204,10 €.');
   });
 
   it('Vorlage mit Daten (Mail): nur der Vorlagentext wird umgeschrieben', () => {

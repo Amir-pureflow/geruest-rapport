@@ -23,6 +23,7 @@ import {
 } from '../lib/db';
 import { baustellenSuchen } from '../lib/suche';
 import { ZusatzauftragPc } from './ZusatzauftragPc';
+import { Daten } from '../ui/Daten';
 
 /**
  * Stufe 1 — der Geldwert: Die Kundenbestellung wird eingetippt,
@@ -760,7 +761,7 @@ export function Zusatzauftrag() {
     const { n, unterschrieben } = merkmale(a);
     return unterschrieben && n?.unterschrieben_am && (
       <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-good-deep">
-        <span><Check size={13} strokeWidth={3} className="-mt-0.5 mr-1 inline" aria-hidden="true" />Unterschrieben von <strong className="font-semibold">{n.unterschrieben_von}</strong> · {zeitCh(n.unterschrieben_am)} Uhr</span>
+        <span><Check size={13} strokeWidth={3} className="-mt-0.5 mr-1 inline" aria-hidden="true" />Unterschrieben von <strong className="font-semibold"><Daten>{n.unterschrieben_von}</Daten></strong> · {zeitCh(n.unterschrieben_am)} Uhr</span>
         {n.pdf_pfad && <button type="button" onClick={() => void pdfOeffnen(n.pdf_pfad as string)} className="link">PDF ›</button>}
       </p>
     );
@@ -837,8 +838,8 @@ export function Zusatzauftrag() {
                   <span className="flex min-w-0 items-center gap-3">
                     <span className="hak" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
                     <span className="min-w-0">
-                      <span className="block truncate font-display text-[15px] font-semibold">{gewaehlt.bezeichnung}</span>
-                      <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-ink3"><span className="knr">{gewaehlt.konto_nr}</span><span className="min-w-0 truncate">{gewaehlt.kunde?.name}</span></span>
+                      <span className="block truncate font-display text-[15px] font-semibold"><Daten>{gewaehlt.bezeichnung}</Daten></span>
+                      <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-ink3"><span className="knr">{gewaehlt.konto_nr}</span><span className="min-w-0 truncate"><Daten>{gewaehlt.kunde?.name}</Daten></span></span>
                     </span>
                   </span>
                   <span className="aendern">Ändern</span>
@@ -852,7 +853,7 @@ export function Zusatzauftrag() {
                       {treffer.map((b) => (
                         <button key={b.id} type="button" onClick={() => setGewaehlt(b)} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm hover:bg-ground">
                           <span className="knr">{b.konto_nr}</span>
-                          <span className="truncate font-medium">{b.bezeichnung}</span>
+                          <span className="truncate font-medium"><Daten>{b.bezeichnung}</Daten></span>
                         </button>
                       ))}
                     </div>
@@ -869,7 +870,7 @@ export function Zusatzauftrag() {
                   className={'chip mb-2 px-3 py-1 text-xs ' + (besteller.trim() === gewaehlt.kunde.ansprechperson.trim() ? 'chip-on' : '')}
                   title={gewaehlt.kunde.email ?? undefined}
                 >
-                  Bauleitung: {gewaehlt.kunde.ansprechperson}
+                  Bauleitung: <Daten>{gewaehlt.kunde.ansprechperson}</Daten>
                 </button>
               )}
               <input id="besteller" value={besteller} onChange={(e) => setBesteller(e.target.value)} placeholder="z. B. M. Huber, Bauleitung" className="field" />
@@ -1000,7 +1001,7 @@ export function Zusatzauftrag() {
               return (
                 <div key={e.client_uuid} className="rounded-gross border border-dashed border-amber/50 bg-white p-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-[15px] font-semibold">{b?.bezeichnung ?? b?.konto_nr ?? 'Baustelle'}</span>
+                    <span className="font-display text-[15px] font-semibold"><Daten>{b?.bezeichnung ?? b?.konto_nr ?? 'Baustelle'}</Daten></span>
                     <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-deep"><CloudOff size={13} aria-hidden="true" />wartet auf Netz</span>
                   </div>
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink2">
@@ -1030,7 +1031,7 @@ export function Zusatzauftrag() {
                     <DatumKachel iso={a.geplant_fuer} heuteIso={heuteIso} warn={a.ohne_meldung} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-3">
-                        <h3 className="min-w-0 truncate font-display text-[15px] font-semibold">{a.baustelle_bezeichnung ?? a.konto_nr}</h3>
+                        <h3 className="min-w-0 truncate font-display text-[15px] font-semibold"><Daten>{a.baustelle_bezeichnung ?? a.konto_nr}</Daten></h3>
                         <span className={'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ' + (STAND_STIL[a.stand] ?? 'bg-ground text-ink3')}>
                           <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
                           {standText}
@@ -1043,12 +1044,12 @@ export function Zusatzauftrag() {
                         {istZeitraum(a.geplant_fuer, a.geplant_bis) && (
                           <span className="inline-flex items-center gap-1 font-semibold text-ink"><CalendarRange size={12} className="text-ink3" aria-hidden="true" />{terminText(a.geplant_fuer, a.geplant_bis)}</span>
                         )}
-                        {a.notiz && !a.nachtrag_stand && <span className="text-ink3">«{a.notiz}»</span>}
+                        {a.notiz && !a.nachtrag_stand && <span className="text-ink3">«<Daten>{a.notiz}</Daten>»</span>}
                         {a.nachtrag_stand && (
                           <span className="inline-flex items-center gap-1 font-semibold text-steel"><FileSignature size={12} aria-hidden="true" />Nachtrag</span>
                         )}
                       </p>
-                      {a.notiz && a.nachtrag_stand && <p className="mt-1.5 whitespace-pre-line text-[13px] leading-snug text-ink2">{a.notiz}</p>}
+                      {a.notiz && a.nachtrag_stand && <p className="mt-1.5 whitespace-pre-line text-[13px] leading-snug text-ink2"><Daten>{a.notiz}</Daten></p>}
                       {/* Ohne Regie ist der Auftrag eine Notiz — kein Fortschritt über Rapport und Kunde */}
                       {regie && a.stand !== 'erledigt_ohne_regie' && !vorUnterschrift && <Fortschritt stand={a.stand} />}
                       {vorUnterschrift && <NachtragStand a={a} n={n} />}
@@ -1097,7 +1098,7 @@ export function NachtragStand({ a, n }: { a: Auftrag; n: NachtragInfo | undefine
   }
   return (
     <p className="mt-2.5 text-xs text-ink2">
-      Gesendet {zeitCh(n.versendet_am)} Uhr{n.kunde_email ? ` an ${n.kunde_email}` : ''} ·{' '}
+      Gesendet {zeitCh(n.versendet_am)} Uhr<Daten>{n.kunde_email ? ` an ${n.kunde_email}` : ''}</Daten> ·{' '}
       {n.angesehen_am ? <>vom Kunden geöffnet {zeitCh(n.angesehen_am)} Uhr</> : <span className="text-ink3">noch nicht geöffnet</span>}
     </p>
   );

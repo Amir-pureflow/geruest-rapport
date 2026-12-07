@@ -14,6 +14,7 @@ import { Auswahl } from '../../ui/Auswahl';
 import { Pille, Segment } from '../../ui/Segment';
 import { alle } from '../../lib/abfrage';
 import { zuletztText } from '../../lib/zuletzt';
+import { Daten } from '../../ui/Daten';
 
 interface Person {
   id?: string;
@@ -239,7 +240,7 @@ export function Mitarbeiter() {
                   <span className="flex items-center gap-3">
                     <Avatar name={p.name} />
                     <span className="min-w-0">
-                      <span className="block truncate font-medium text-ink">{p.name}</span>
+                      <span className="block truncate font-medium text-ink"><Daten>{p.name}</Daten></span>
                       <span className="block truncate text-[11px] text-ink3 md:hidden lg:block xl:hidden">{funktionText(p.funktion)}</span>
                     </span>
                   </span>

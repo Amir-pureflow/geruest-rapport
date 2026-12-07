@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { alphabetisch, favoritenLaden, favoritenSortieren, textBereinigen, verschieben, MAX_FAVORIT, type Favorit } from '../../lib/material';
+import { Daten } from '../../ui/Daten';
 
 const meldung = (e: { code?: string; message: string }) =>
   e.code === '23505' ? 'Diesen Favoriten gibt es schon.' : e.code === '42501' ? 'Favoriten pflegt das Büro.' : e.message;
@@ -97,7 +98,7 @@ export function MaterialFavoriten() {
                     <button type="submit" className="btn-ghost text-xs font-semibold">Speichern</button>
                   </form>
                 ) : (
-                  <button type="button" onClick={() => setBearbeitet({ id: f.id, text: f.bezeichnung })} className="min-w-0 flex-1 truncate py-1.5 text-left text-[15px]" title="Umbenennen">{f.bezeichnung}</button>
+                  <button type="button" onClick={() => setBearbeitet({ id: f.id, text: f.bezeichnung })} className="min-w-0 flex-1 truncate py-1.5 text-left text-[15px]" title="Umbenennen"><Daten>{f.bezeichnung}</Daten></button>
                 )}
                 <span className="flex shrink-0 items-center">
                   <button type="button" disabled={laeuft || i === 0} onClick={() => void nummerieren(verschieben(liste, f.id, -1))} className="grid h-8 w-8 place-items-center rounded-klein text-ink3 hover:bg-surface-2 hover:text-ink disabled:opacity-30" aria-label={`${f.bezeichnung} nach oben`}><ArrowUp size={15} aria-hidden="true" /></button>

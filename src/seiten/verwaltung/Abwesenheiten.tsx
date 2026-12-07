@@ -17,6 +17,7 @@ import { PersonWahl } from '../../ui/PersonWahl';
 import { ArtPille } from '../../ui/ArtPille';
 import { LoeschLeiste, Papierkorb, type Frage } from '../../ui/LoeschFrage';
 import { MONATE } from '../../ui/Karten';
+import { Daten } from '../../ui/Daten';
 
 /**
  * Abwesenheiten (Migration 0036, Arbnor 10.10.2026): Ferien, Krankheit, Unfall, Todesfall usw. je Person eintragen.
@@ -318,7 +319,7 @@ export function Abwesenheiten() {
             <p className="flex items-center gap-2 font-semibold text-amber-deep"><TriangleAlert size={15} aria-hidden="true" /> Betrifft die Planung</p>
             {planFrage.einteilungen.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-ink2">{einteilungText(planFrage.einteilungen, name)}</span>
+                <span className="text-ink2"><Daten>{einteilungText(planFrage.einteilungen, name)}</Daten></span>
                 <span className="flex shrink-0 gap-1.5">
                   <button type="button" disabled={loeschtEinteilung} onClick={() => void einteilungenLoeschen()} className="cta whitespace-nowrap px-3.5 py-1.5 text-xs disabled:opacity-50">
                     {loeschtEinteilung ? 'Löscht …' : planFrage.einteilungen.length === 1 ? 'Einteilung löschen' : 'Einteilungen löschen'}

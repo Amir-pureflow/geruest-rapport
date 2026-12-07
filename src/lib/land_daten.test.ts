@@ -1,62 +1,83 @@
 /**
- * Deutschland-Fassung (T-54), Einwände E-47/E-49 — Prüfungen am Quelltext, weil es hier kein DOM und kein Deno gibt:
- *  - Daten (Baustellen-, Kundennamen, Beschrieb, Kommentar) stehen im Browser in `translate="no"` und werden vom
- *    Übersetzer übersprungen;
+ * Deutschland-Fassung (T-54), Einwände E-47/E-49/E-50 — Prüfungen am Quelltext, weil es hier kein Deno gibt:
+ *  - jeder Freitext und Name (Transkript, Kommentar, Notiz, Hinweis, Beschrieb, Bezeichnung, Kunde, Name, Adresse …)
+ *    auf allen Seiten steht in `<Daten>` bzw. einem markierten Element — der Übersetzer lässt ihn bei DE stehen;
  *  - PDF und Mail schicken keine Kundendaten mehr durch landText;
  *  - der Kundenlink bekommt das Land auch bei 410/409.
  */
+import ts from 'typescript';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { DATEN_SELEKTOR } from './uebersetzer';
+import { BLEIBT_SELEKTOR, DATEN_SELEKTOR } from './uebersetzer';
+import { ungeschuetzt } from './daten_pruefung';
+import { landSetzen, landText } from './land';
+import { Daten } from '../ui/Daten';
 import uebersetzerQ from './uebersetzer.ts?raw';
-import regieListeQ from '../seiten/RegieListe.tsx?raw';
-import regieDetailQ from '../seiten/RegieDetail.tsx?raw';
-import bestaetigungQ from '../seiten/Bestaetigung.tsx?raw';
-import auswertungQ from '../seiten/Auswertung.tsx?raw';
+import landQ from './land.ts?raw';
 import pdfQ from '../../supabase/functions/_shared/rapport_pdf.ts?raw';
 import sendenQ from '../../supabase/functions/regierapport-senden/index.ts?raw';
 import bestaetigungFnQ from '../../supabase/functions/bestaetigung/index.ts?raw';
+import bestaetigungQ from '../seiten/Bestaetigung.tsx?raw';
 
 // Quelltext über Vites «?raw» (in src gibt es keine Node-Typen für fs)
 const QUELLEN: Record<string, string> = {
   'src/lib/uebersetzer.ts': uebersetzerQ,
-  'src/seiten/RegieListe.tsx': regieListeQ,
-  'src/seiten/RegieDetail.tsx': regieDetailQ,
+  'src/lib/land.ts': landQ,
   'src/seiten/Bestaetigung.tsx': bestaetigungQ,
-  'src/seiten/Auswertung.tsx': auswertungQ,
   'supabase/functions/_shared/rapport_pdf.ts': pdfQ,
   'supabase/functions/regierapport-senden/index.ts': sendenQ,
   'supabase/functions/bestaetigung/index.ts': bestaetigungFnQ,
 };
 const lies = (p: string): string => QUELLEN[p];
+/** Alle Seiten und Bausteine */
+const ALLE = import.meta.glob<string>(['../**/*.tsx', '!../**/*.test.tsx'], { query: '?raw', import: 'default', eager: true });
 
-describe('Browser: Daten bleiben stehen (E-47)', () => {
-  it('der Übersetzer überspringt translate="no", data-daten und data-bleibt-deutsch', () => {
-    expect(DATEN_SELEKTOR).toContain('[translate="no"]');
+describe('Browser: Freitexte und Namen bleiben stehen (E-47, E-50)', () => {
+  it('der Übersetzer der Deutschland-Fassung überspringt data-daten; die Sprachen bleiben wie bisher', () => {
     expect(DATEN_SELEKTOR).toContain('[data-daten]');
     expect(DATEN_SELEKTOR).toContain('[data-bleibt-deutsch]');
-    const u = lies('src/lib/uebersetzer.ts');
-    expect(u.match(/closest\(DATEN_SELEKTOR\)/g)?.length).toBe(2);
+    expect(BLEIBT_SELEKTOR).toBe('[data-bleibt-deutsch]');
+    expect(lies('src/lib/uebersetzer.ts').match(/closest\(ausnahmen\)/g)?.length).toBe(2);
+    expect(lies('src/lib/land.ts')).toMatch(/'de',\s*DATEN_SELEKTOR,/);
   });
 
-  it.each([
-    ['src/seiten/RegieListe.tsx', ['{z.baustelle?.bezeichnung', '{r.kommentar}']],
-    ['src/seiten/RegieDetail.tsx', ['{rapport.baustelle?.bezeichnung', '{rf.detail.kommentar}', '{m.transkript}']],
-    ['src/seiten/Bestaetigung.tsx', ['{daten.bezeichnung', '{daten.beschrieb}']],
-    ['src/seiten/Auswertung.tsx', ['{z.bezeichnung}', '{k.kunde}']],
-  ] as const)('%s: Namen und Freitext in translate="no"', (datei, stellen) => {
-    const zeilen = lies(datei).split('\n');
-    for (const s of stellen) {
-      // Jede Stelle, an der der Wert als Text auf der Seite landet (nicht `${…}` in Code, nicht `title={…}`): das
-      // Element auf derselben oder der Zeile davor trägt translate="no"
-      const nackt = s.slice(1);
-      const treffer = zeilen
-        .map((z, i) => ({ z, i }))
-        .filter(({ z }) => z.split(s).length > 1 && z.split(s).slice(0, -1).some((vor) => !/[$=]$/.test(vor)));
-      expect(treffer.length, s).toBeGreaterThan(0);
-      for (const { z, i } of treffer) {
-        expect(z.includes('translate="no"') || zeilen[i - 1].includes('translate="no"'), `${datei}:${i + 1} ${nackt}`).toBe(true);
-      }
-    }
+  it('alle Seiten: kein Freitext / Name ausserhalb von <Daten> (Prüfung über den Syntaxbaum, nicht über Variablennamen)', () => {
+    expect(Object.keys(ALLE).length).toBeGreaterThan(40);
+    const offen = Object.entries(ALLE).flatMap(([datei, q]) => ungeschuetzt(ts, datei, q).map((f) => `${datei}:${f.zeile} ${f.text}`));
+    expect(offen).toEqual([]);
+  });
+
+  it('die Prüfung findet ungeschützte Stellen wirklich (auch Varianten, die der Skeptiker nannte)', () => {
+    const q = `export function X({ rf, l, a, m, t, p, kunde }: any) {
+      return <div>
+        <p>«{rf.kommentar}»</p>
+        {l.detail?.kommentar && <p>{l.detail.kommentar}</p>}
+        <p>{a.transkript}</p><p>{m.notiz}</p><p>{t.hinweis}</p><p>{p.baustelle?.bezeichnung ?? 'Baustelle'}</p>
+        <p>{kunde}</p><p>{p.name.split(' ')[0]}</p><p>{[a.strasse, a.ort].join(', ')}</p>
+        <p>{formatChf(summe(p.kunde))}</p><p>{SPRACHE[a.transkript_sprache]}</p><p>{hinweis}</p>
+        <Daten>{a.notiz}</Daten><p data-daten="">{a.transkript}</p><p data-bleibt-deutsch>{a.nachricht}</p>
+      </div>;
+    }`;
+    const f = ungeschuetzt(ts, 'x.tsx', q).map((x) => x.text);
+    expect(f).toEqual(['{rf.kommentar}', '{l.detail.kommentar}', '{a.transkript}', '{m.notiz}', '{t.hinweis}', "{p.baustelle?.bezeichnung ?? 'Baustelle'}", '{kunde}', "{p.name.split(' ')[0]}", "{[a.strasse, a.ort].join(', ')}"]);
+  });
+
+  it('<Daten>: bei CH nur der Inhalt (kein zusätzliches Element), bei DE ein span mit data-daten', () => {
+    landSetzen('CH');
+    expect(renderToStaticMarkup(createElement('p', null, createElement(Daten, null, 'Theater Regie GmbH')))).toBe('<p>Theater Regie GmbH</p>');
+    landSetzen('DE');
+    expect(renderToStaticMarkup(createElement('p', null, createElement(Daten, null, 'Theater Regie GmbH')))).toBe('<p><span data-daten="">Theater Regie GmbH</span></p>');
+    landSetzen('CH');
+  });
+
+  it('die drei Beispiele des Skeptikers: Datum, Uhrzeit, Firmenname werden nie zu Beträgen/Begriffen', () => {
+    expect(landText('Fr. 12.30 Uhr', 'DE')).toBe('Fr. 12.30 Uhr');
+    expect(landText('Theater Regie GmbH', 'DE')).toBe('Theater Regie GmbH');
+    // «Regie» allein ist in einem Satz ein gewöhnliches Wort der Oberfläche — darum steht jeder Freitext in <Daten>
+    // (Prüfung oben über alle Seiten); das Datum bleibt aber in jedem Fall ein Datum
+    expect(landText('Die Regie am Fr. 4.12. stimmt nicht', 'DE')).toBe('Die Stundenlohnarbeiten am Fr. 4.12. stimmt nicht');
+    expect(renderToStaticMarkup(createElement('p', null, '«', createElement(Daten, null, 'Die Regie am Fr. 4.12. stimmt nicht'), '»'))).toBe('<p>«Die Regie am Fr. 4.12. stimmt nicht»</p>');
   });
 });
 

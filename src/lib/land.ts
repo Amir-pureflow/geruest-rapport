@@ -13,7 +13,7 @@
  *    Beobachter im Hintergrund. Texte, die nicht im DOM landen (Teilen, CSV, Dateinamen), gehen über `t()`.
  */
 import { landAus, landText, begriffe, geld, geldKnapp, geldTeile, zahlKnapp, rundTotal as rundTotalLand, type Begriffe, type Land } from '../../supabase/functions/_shared/land';
-import { uebersetzerBauen } from './uebersetzer';
+import { DATEN_SELEKTOR, uebersetzerBauen } from './uebersetzer';
 
 export * from '../../supabase/functions/_shared/land';
 
@@ -26,7 +26,17 @@ export function aktuellesLand(): Land {
 
 /** Land setzen — nur der Stand im Speicher; die Oberfläche folgt mit `landAnzeigeAnwenden()`. */
 export function landSetzen(land: unknown): void {
-  aktuell = landAus(land);
+  const neu = landAus(land);
+  if (neu === aktuell) return;
+  aktuell = neu;
+  for (const f of abonnenten) f();
+}
+
+const abonnenten = new Set<() => void>();
+/** Für `<Daten>` (useSyncExternalStore): neu zeichnen, wenn das Land wechselt. */
+export function landAbonnieren(f: () => void): () => void {
+  abonnenten.add(f);
+  return () => abonnenten.delete(f);
 }
 
 /** Die Begriffe des aktuellen Landes («Regierapport» / «Stundenlohnzettel»). */
@@ -68,6 +78,7 @@ export function rundTotalJetzt(rappen: number): number {
 const uebersetzer = uebersetzerBauen(
   { woerter: new Map(), muster: [[/^[\s\S]+$/, (m: string) => landText(m, 'DE')]] },
   'de',
+  DATEN_SELEKTOR,
 );
 
 /** Was der Übersetzer im DOM aus einem Textknoten macht (null = bleibt). Für Tests. */

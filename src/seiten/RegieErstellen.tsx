@@ -33,6 +33,7 @@ import {
   NEU_MIN, SCHRITT_MIN, TAGE_ZURUECK, anteilText, meldungKurz, minutenBegrenzen, personenAusMeldung, positionenAusPersonen,
   doppeltePruefen, rapportOhneMeldungAnlegen, regieFehlerText, stundenAendern, stundenLesen, summeMin, tagErlaubt, tarifText, type MeldungFuerRegie, type PersonZeile, type RapportAmTag,
 } from '../lib/regie_erstellen';
+import { Daten } from '../ui/Daten';
 
 interface Baustelle { id: string; konto_nr: string; bezeichnung: string | null; status: string | null; plz: string | null }
 interface Person { id: string; name: string; funktion: string }
@@ -236,7 +237,7 @@ export function RegieErstellen() {
                   <span className="flex min-w-0 items-center gap-3">
                     <span className="hak" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
                     <span className="min-w-0">
-                      <span className="block truncate font-display text-[15px] font-semibold">{gewaehlt.bezeichnung ?? 'Baustelle'}</span>
+                      <span className="block truncate font-display text-[15px] font-semibold"><Daten>{gewaehlt.bezeichnung ?? 'Baustelle'}</Daten></span>
                       <span className="mt-0.5 flex items-center gap-2 text-xs text-ink3"><span className="knr">{gewaehlt.konto_nr}</span>{gewaehlt.status === 'abgeschlossen' ? 'abgeschlossen' : ''}</span>
                     </span>
                   </span>
@@ -251,7 +252,7 @@ export function RegieErstellen() {
                       {treffer.map((b) => (
                         <button key={b.id} type="button" onClick={() => setzen(b.id, tag)} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm hover:bg-ground">
                           <span className="knr">{b.konto_nr}</span>
-                          <span className="truncate font-medium">{b.bezeichnung}</span>
+                          <span className="truncate font-medium"><Daten>{b.bezeichnung}</Daten></span>
                         </button>
                       ))}
                     </div>
@@ -296,7 +297,7 @@ export function RegieErstellen() {
                             {k.ueber_min > 0 && <span className="text-amber-deep">{` · davon ${stunden(k.ueber_min)} h Überstunden`}</span>}
                             </span>
                           </p>
-                          <p className="mt-0.5 break-words text-xs text-ink3">{m.zeiteintrag.map((e) => e.mitarbeiter?.name ?? '?').join(', ')}</p>
+                          <p className="mt-0.5 break-words text-xs text-ink3"><Daten>{m.zeiteintrag.map((e) => e.mitarbeiter?.name ?? '?').join(', ')}</Daten></p>
                           <div className="mt-2.5 flex flex-wrap items-center gap-2">
                             {rapport ? (
                               <Link to={`/regie/${rapport.id}`} className="btn-ghost">
@@ -339,7 +340,7 @@ export function RegieErstellen() {
                   <div className="space-y-2">
                     {planTeams.filter((t) => t.leute.some((p) => !zeilen.some((z) => z.schluessel === p.id))).map((t) => (
                       <button key={t.id} type="button" onClick={() => teamDazu(t)} className="pille mr-2">
-                        <Users size={13} aria-hidden="true" /> {`${t.bezeichnung} war eingeplant — ${t.leute.length} ${t.leute.length === 1 ? 'Person' : 'Leute'} dazu`}
+                        <Users size={13} aria-hidden="true" /> <Daten>{`${t.bezeichnung} war eingeplant — ${t.leute.length} ${t.leute.length === 1 ? 'Person' : 'Leute'} dazu`}</Daten>
                       </button>
                     ))}
                     <PersonWahl leute={verfuegbar} wert={neuPerson} aendern={personDazu} platzhalter="+ Person dazunehmen …" />
@@ -351,7 +352,7 @@ export function RegieErstellen() {
                     {zeilen.map((z) => (
                       <div key={z.schluessel} className={'flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-2 ' + (z.min === 0 ? 'opacity-60' : '')}>
                         <span className="min-w-[10rem] flex-1">
-                          <span className="block break-words text-sm font-medium">{z.name}</span>
+                          <span className="block break-words text-sm font-medium"><Daten>{z.name}</Daten></span>
                           <span className="block break-words text-[11px] text-ink3">
                             {z.gemeldet_min !== undefined ? `${tarifText(z.funktion)} · gemeldet ${stunden(z.gemeldet_min)} h` : tarifText(z.funktion)}
                           </span>
@@ -405,7 +406,7 @@ export function RegieErstellen() {
                   </label>
                   {fotos.map((f, i) => (
                     <span key={i} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-xs text-ink2">
-                      {f.name.length > 22 ? f.name.slice(0, 20) + '…' : f.name}
+                      <Daten>{f.name.length > 22 ? f.name.slice(0, 20) + '…' : f.name}</Daten>
                       <button type="button" aria-label={`${f.name} entfernen`} onClick={() => setFotos((a) => a.filter((_, j) => j !== i))} className="text-ink3 hover:text-ink"><X size={12} /></button>
                     </span>
                   ))}
@@ -419,14 +420,14 @@ export function RegieErstellen() {
             <div className="min-w-0 space-y-3 lg:sticky lg:top-6 lg:col-span-5">
               <section className="card">
                 <p className="lbl">So wird der Rapport · SGUV 2026/27</p>
-                <p className="mb-2 text-xs text-ink3"><span data-kein-englisch>{gewaehlt.bezeichnung}</span>{` · ${lang(ausIso(tag))}`}{quelle.art === 'selbst' ? ' · vom Büro erfasst' : ` · ${meldungKurz(quelle.meldung).team}`}</p>
+                <p className="mb-2 text-xs text-ink3"><span data-kein-englisch><Daten>{gewaehlt.bezeichnung}</Daten></span>{` · ${lang(ausIso(tag))}`}{quelle.art === 'selbst' ? ' · vom Büro erfasst' : ` · ${meldungKurz(quelle.meldung).team}`}</p>
                 {leer ? (
                   <p className="text-sm text-ink3">Noch keine Stunden.</p>
                 ) : (
                   <div className="divide-y divide-line">
                     {positionen.map((p, i) => (
                       <div key={i} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-                        <span className="min-w-0 break-words">{p.bezeichnung}</span>
+                        <span className="min-w-0 break-words"><Daten>{p.bezeichnung}</Daten></span>
                         <span className="font-mono tabular-nums">{formatChf(p.betrag_rappen)}</span>
                       </div>
                     ))}

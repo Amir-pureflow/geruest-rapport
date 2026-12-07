@@ -167,16 +167,21 @@ export function zahlKnapp(rappen: number, land: Land): string {
 //    `[translate="no"]`, `[data-daten]` und `[data-bleibt-deutsch]` stehen (uebersetzer.ts).
 // Vor jedem Begriff steht «Anfang oder kein Buchstabe» als eigene Gruppe statt eines Lookbehind (ältere iPads).
 
-type Ersatz = string | ((...m: string[]) => string);
+type Ersatz = string | ((...m: never[]) => string);
 const BUCHSTABE = 'A-Za-zÄÖÜäöüß';
 const VOR = `(^|[^${BUCHSTABE}])`;
 const NACH = `(?![${BUCHSTABE}])`;
 const wort = (w: string, flags = 'g') => new RegExp(VOR + w + NACH, flags);
 
 /** Fr. 1'234.50 · -Fr. 5.00 · Fr. 1'200 · Fr. 108.– → deutsches Zahlenformat mit €. */
-function frankenZuEuro(m: string, vor: string, minus: string, ganz: string, rp: string | undefined, strich: string | undefined): string {
+function frankenZuEuro(m: string, vor: string, minus: string, ganz: string, rp: string | undefined, strich: string | undefined, stelle: number, ganzerText: string): string {
   // Ohne Hochkomma, Rappen oder «.–» ist es kein Betrag aus der App («Fr. 7 Uhr» = Freitag) — bleibt
   if (!ganz.includes("'") && !rp && !strich) return m;
+  const danach = ganzerText.slice(stelle + m.length);
+  // Uhrzeit: «Fr. 12.30 Uhr», «Fr. 7.30h», «Fr. 12.30–14.00» (E-50)
+  if (/^\s*(Uhr\b|h\b|[–-]\s*\d)/.test(danach)) return m;
+  // Datum ohne Jahr: «Fr. 4.12.» — Tag bis 31, Monat bis 12, danach ein Punkt (E-50)
+  if (rp && !ganz.includes("'") && /^\./.test(danach) && Number(ganz) >= 1 && Number(ganz) <= 31 && Number(rp) >= 1 && Number(rp) <= 12) return m;
   const g = Number(ganz.replace(/'/g, ''));
   const z = tausender(g, '.');
   return `${vor}${minus}${rp ? `${z},${rp}` : z} €`;
@@ -209,7 +214,8 @@ export const ERSETZUNGEN_DE: readonly [RegExp, Ersatz][] = [
   [new RegExp(`${VOR}Regie(${REGIE_ZUSAMMEN})${NACH}`, 'g'), '$1Stundenlohn$2'],
   [new RegExp(`(-)Regie(${REGIE_ZUSAMMEN})${NACH}`, 'g'), '$1Stundenlohn$2'],
   // Regie allein
-  [wort('Regie'), '$1Stundenlohnarbeiten'],
+  // … aber nicht in Firmennamen («Theater Regie GmbH», E-50)
+  [new RegExp(`${VOR}Regie${NACH}(?!\\s+(?:GmbH|AG|SA|Sàrl|KG|OHG|GbR|e\\.K\\.|&|und Partner))`, 'g'), '$1Stundenlohnarbeiten'],
   // Geld: «Fr.» nur vor einem Betrag mit Hochkomma oder Rappen; danach darf keine weitere Zahl folgen (Datum)
   [/(^|[^A-Za-zÄÖÜäöüß])(-?)Fr\.\s?(\d{1,3}(?:'\d{3})+|\d+)(?:\.(\d{2})|(\.[–-]))?(?![\d'])(?!\.\d)/g, frankenZuEuro],
   [wort('CHF'), '$1EUR'],

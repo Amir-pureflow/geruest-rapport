@@ -18,6 +18,7 @@ import { NEU_ZEIGEN, ansehenZiel, gruppeVon, neuGesehen, neuGesehenSetzen, vonSe
 import { useNeuKarten } from './neuKarten';
 import { NeuBildAnzeige } from './NeuBilder';
 import { Marke } from './Shell';
+import { Daten } from './Daten';
 
 const FOKUSSIERBAR = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -216,7 +217,7 @@ export function NeuEinfuehrung() {
               <Einpassen><NeuBildAnzeige bild={karte.bild} /></Einpassen>
             </div>
             <div className="min-h-[214px] pb-2 pt-5 sm:pt-7">
-              <p className="text-[12.5px] font-semibold text-accent-deep">{karte.ort}</p>
+              <p className="text-[12.5px] font-semibold text-accent-deep"><Daten>{karte.ort}</Daten></p>
               <h2 id="neu-titel" className="mt-1.5 text-[22px] font-semibold leading-[1.18] tracking-[-0.02em] text-ink sm:text-[24px]">{karte.titel}</h2>
               <p id="neu-text" className="mt-2.5 text-[15px] leading-[1.55] text-ink2">{karte.text}</p>
               {ziel && (

@@ -33,6 +33,7 @@ import { istDemoFirma } from '../lib/demo';
 import type { TeamPunkt } from '../ui/Landkarte';
 import { FUNKTION_BUERO } from '../lib/benutzername';
 import { uhrzeit } from '../lib/zeiten';
+import { Daten } from '../ui/Daten';
 
 // Die Landkarte (MapLibre) nur hier laden — die anderen Seiten (und das Teamgerät beim Start) brauchen sie nicht
 // Gleich beim Öffnen der Seite holen, parallel zu den Daten — und die Verbindung zu swisstopo schon aufbauen
@@ -241,13 +242,13 @@ export function Karte() {
                 <div className="mx-[14px] my-1.5 space-y-1.5 rounded-gross border border-dashed border-amber/50 bg-amber-soft/40 p-3">
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-deep"><MapPinOff size={13} aria-hidden="true" /> Ohne geprüften Ort · {ohneOrt.length} — nicht auf der Karte</p>
                   {ohneOrt.map((p) => (
-                    <p key={p.baustelle.id} className="truncate text-xs text-ink2"><span className="font-semibold">{p.teams.map((t) => t.team).join(', ')}</span> · {p.baustelle.bezeichnung || p.baustelle.konto_nr}</p>
+                    <p key={p.baustelle.id} className="truncate text-xs text-ink2"><span className="font-semibold">{p.teams.map((t) => t.team).join(', ')}</span> · <Daten>{p.baustelle.bezeichnung || p.baustelle.konto_nr}</Daten></p>
                   ))}
                   <Link to="/verwaltung#baustellen" className="inline-block pt-0.5 text-xs link">Orte prüfen →</Link>
                 </div>
               )}
             </div>
-            {daten?.werkhof && <p className="flex items-center gap-1.5 border-t border-line px-[18px] py-2.5 text-[11px] text-ink3"><span className="inline-block h-2.5 w-2.5 rounded-[3px] bg-ink" aria-hidden="true" /> Werkhof{daten.werkhof.adresse ? ` · ${daten.werkhof.adresse}` : ''}</p>}
+            {daten?.werkhof && <p className="flex items-center gap-1.5 border-t border-line px-[18px] py-2.5 text-[11px] text-ink3"><span className="inline-block h-2.5 w-2.5 rounded-[3px] bg-ink" aria-hidden="true" /> Werkhof<Daten>{daten.werkhof.adresse ? ` · ${daten.werkhof.adresse}` : ''}</Daten></p>}
           </section>
 
           {/* Karte — am Handy oben */}
@@ -263,7 +264,7 @@ export function Karte() {
                   <p key={w.teamId} className="truncate">
                     <b className="font-semibold text-ink">{w.team}:</b>{' '}
                     {w.halte.map((h, i) => (
-                      <span key={h.punkt.baustelle.id}>{i > 0 && ' → '}{h.beginn_min !== null && <b className="font-semibold tabular-nums text-accent-deep">{uhrzeit(h.beginn_min)} </b>}{h.punkt.baustelle.bezeichnung || h.punkt.baustelle.konto_nr}{i === 0 && h.treffpunkt === 'werkhof' && ' (ab Werkhof)'}</span>
+                      <span key={h.punkt.baustelle.id}>{i > 0 && ' → '}{h.beginn_min !== null && <b className="font-semibold tabular-nums text-accent-deep">{uhrzeit(h.beginn_min)} </b>}<Daten>{h.punkt.baustelle.bezeichnung || h.punkt.baustelle.konto_nr}</Daten>{i === 0 && h.treffpunkt === 'werkhof' && ' (ab Werkhof)'}</span>
                     ))}
                   </p>
                 ))}
@@ -309,7 +310,7 @@ function TeamKarteZeile({ k, an, status, firmaBeginn, onWahl }: { k: TeamKarte; 
         </span>
         <span className="mt-1 block truncate text-[12.5px] text-ink2">
           {t.stopps && t.stopps > 1 && t.reihe && <span className="mr-1.5 inline-grid h-4 min-w-4 place-items-center rounded-[5px] bg-accent px-1 align-[1px] text-[10px] font-bold text-white">{t.reihe}</span>}
-          {b.bezeichnung || adresseText(b) || 'Baustelle'} <span className="knr !text-[12px] !font-normal">{b.konto_nr}</span>
+          <Daten>{b.bezeichnung || adresseText(b) || 'Baustelle'}</Daten> <span className="knr !text-[12px] !font-normal">{b.konto_nr}</span>
         </span>
         <span className="mt-2 flex items-center gap-1.5 text-[11.5px] text-ink3">
           {status && (
@@ -341,7 +342,7 @@ function TeamBlase({ punkt, tag }: { punkt: KartenPunkt; tag: string }) {
             : null;
   return (
     <div className="max-h-[min(340px,42vh)] w-[290px] max-w-[calc(100vw-80px)] overflow-y-auto text-left">
-      <p className="pr-6 text-[12px] leading-snug text-ink3"><span className="font-mono">{punkt.baustelle.konto_nr}</span> · {punkt.baustelle.bezeichnung || 'Baustelle'}</p>
+      <p className="pr-6 text-[12px] leading-snug text-ink3"><span className="font-mono">{punkt.baustelle.konto_nr}</span> · <Daten>{punkt.baustelle.bezeichnung || 'Baustelle'}</Daten></p>
       <div className="mt-1 divide-y divide-line">
         {punkt.teams.map((t) => {
           const da = (t.personen ?? []).filter((p) => p.art === 'da' || p.art === 'dazu').length;
@@ -359,7 +360,7 @@ function TeamBlase({ punkt, tag }: { punkt: KartenPunkt; tag: string }) {
                   {t.treffpunkt && <span className="inline-flex items-center gap-1"><Flag size={12} className="text-ink3" aria-hidden="true" />{t.treffpunkt === 'werkhof' ? 'Werkhof' : 'Baustelle'}</span>}
                 </p>
               )}
-              {t.hinweis && <p className="flex items-start gap-1.5 rounded-klein bg-steel-soft px-2 py-1 text-[12px] text-ink"><MessageSquareText size={12} className="mt-0.5 shrink-0 text-steel" aria-hidden="true" />{t.hinweis}</p>}
+              {t.hinweis && <p className="flex items-start gap-1.5 rounded-klein bg-steel-soft px-2 py-1 text-[12px] text-ink"><MessageSquareText size={12} className="mt-0.5 shrink-0 text-steel" aria-hidden="true" /><Daten>{t.hinweis}</Daten></p>}
               {(t.personen ?? []).length > 0 ? (
                 <ul className="space-y-1">
                   {(t.personen ?? []).map((p) => {
@@ -368,7 +369,7 @@ function TeamBlase({ punkt, tag }: { punkt: KartenPunkt; tag: string }) {
                     return (
                       <li key={p.id + p.art} className="flex items-center gap-2">
                         <Avatar name={p.name} />
-                        <span className={'min-w-0 flex-1 truncate text-[13.5px] ' + (weg ? 'text-ink3' : 'text-ink')}>{p.name}</span>
+                        <span className={'min-w-0 flex-1 truncate text-[13.5px] ' + (weg ? 'text-ink3' : 'text-ink')}><Daten>{p.name}</Daten></span>
                         {m && <span className={'shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ' + m.klasse}>{m.text}</span>}
                       </li>
                     );

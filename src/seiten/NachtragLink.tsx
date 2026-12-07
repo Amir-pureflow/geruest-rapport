@@ -7,6 +7,7 @@ import { terminText } from '../lib/termin';
 import { nachtragAntwort, type NachtragAktion } from '../lib/nachtraglink';
 import { Unterschrift } from '../ui/Unterschrift';
 import { NAME_MAX, fehltNoch, nameBereinigen, namePruefen, zeitCh } from '../lib/unterschrift';
+import { Daten } from '../ui/Daten';
 
 /**
  * Kundenlink zum Nachtrag (/n/:token, T-9) — kein Login, kein Konto, kein App-Rahmen. Gleiches Aussehen wie der
@@ -138,10 +139,10 @@ export function NachtragLink() {
           <>
             <header>
               <p className="lbl mb-1">Nachtrag{daten.firma ? ` · ${daten.firma}` : ''}</p>
-              <h1 className="font-display text-2xl font-semibold text-balance">{daten.baustelle ?? '—'}</h1>
+              <h1 className="font-display text-2xl font-semibold text-balance"><Daten>{daten.baustelle ?? '—'}</Daten></h1>
               <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink3">
                 {daten.konto_nr && <span className="knr">{daten.konto_nr}</span>}
-                {daten.adresse && <span className="whitespace-pre-line">{daten.adresse.replace(/\n/g, ', ')}</span>}
+                {daten.adresse && <span className="whitespace-pre-line"><Daten>{daten.adresse.replace(/\n/g, ', ')}</Daten></span>}
               </p>
               {daten.besteller_name && (
                 <p className="mt-2 text-sm text-ink2">

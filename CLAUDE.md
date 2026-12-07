@@ -283,15 +283,20 @@ im DOM ist bei CH nie eingeschaltet.
   `bestaetigung`), `t()` für Texte ausserhalb des DOM (Teilen, CSV, Dateinamen) und `landAnzeigeAnwenden()`: bei DE
   schreibt ein Übersetzer (uebersetzer.ts, wie Albanisch) alle sichtbaren Texte um. Neue Texte brauchen darum nichts
   Besonderes — nur keine eigenen `if (land === 'DE')`. Geld nur über `formatChf()` (folgt dem Land) bzw. `geldTeileJetzt()`.
-- **Daten werden nie umgeschrieben (Skeptiker E-47):** «Bauhof Franken GmbH», «Regiebau AG», «Treffpunkt Fr. 7 Uhr»,
-  «Fr. 4.12.2026» bleiben. Darum: nur ganze Wörter und eine feste Liste bekannter Zusammensetzungen
-  (`REGIE_ZUSAMMEN`/`REGIE_BINDESTRICH` in land.ts — neue Zusammensetzung in der Oberfläche → dort eintragen);
-  «Fr.» nur vor einem Betrag mit Hochkomma, Rappen oder «.–» und ohne weitere Zahl danach; «Franken»/«Rappen» nur in
-  «in Franken»/«auf 5 Rappen». Im Browser überspringt der Übersetzer `translate="no"`, `data-daten` und
-  `data-bleibt-deutsch` (`DATEN_SELEKTOR`) — **Namen von Kunden, Baustellen, Personen, Beschriebe, Kommentare,
-  Transkripte in neuen Seiten mit `translate="no"` auszeichnen.** PDF: `t()` schreibt Text unverändert, Begriffe aus
-  `begriffe(land)`, nur Vorlagensätze über `v()`. Mail: `landVorlage(land)` — Daten als `D(x)` bzw. im HTML `D(h(x))`,
-  `L()` schreibt nur den Rest um. Teilen-Text (WhatsApp) mit `b().regierapport`, nicht über `t()`.
+- **Daten werden nie umgeschrieben (Skeptiker E-47/E-50):** «Bauhof Franken GmbH», «Regiebau AG», «Theater Regie
+  GmbH», «Treffpunkt Fr. 7 Uhr», «Fr. 4.12.», «Fr. 12.30 Uhr» bleiben. Darum: nur ganze Wörter und eine feste Liste
+  bekannter Zusammensetzungen (`REGIE_ZUSAMMEN`/`REGIE_BINDESTRICH` in land.ts — neue Zusammensetzung in der
+  Oberfläche → dort eintragen); «Regie» nicht vor GmbH/AG/&…; «Fr.» nur vor einem Betrag mit Hochkomma, Rappen oder
+  «.–», nie vor «Uhr»/«h»/Zeitspanne und nie als Datum ohne Jahr («Fr. 4.12.»); «Franken»/«Rappen» nur in «in
+  Franken»/«auf 5 Rappen». **Im Browser jeden Freitext und Namen in `<Daten>` (src/ui/Daten.tsx) packen** —
+  Transkript, Kommentar, Notiz, `x.hinweis`, Beschrieb, Bezeichnung, Kunde, Name, Adresse, Treffpunkt. `<Daten>` gibt
+  bei CH nur den Inhalt zurück (bestehende Firmen: gleiches DOM), bei DE `<span data-daten>`, den der Übersetzer der
+  Deutschland-Fassung überspringt (`DATEN_SELEKTOR`; Albanisch/Englisch weiter nur `data-bleibt-deutsch`).
+  `land_daten.test.ts` prüft mit `daten_pruefung.ts` über den Syntaxbaum **alle** .tsx in src — eine neue Seite mit
+  einem ungeschützten `{p.name}` macht den Test rot. Zeilen aus Hilfen (Posteingang) mit `data-daten` am Element.
+  PDF: `t()` schreibt Text unverändert, Begriffe aus `begriffe(land)`, nur Vorlagensätze über `v()`. Mail:
+  `landVorlage(land)` — Daten als `D(x)` bzw. im HTML `D(h(x))`, `L()` schreibt nur den Rest um. Teilen-Text
+  (WhatsApp) mit `b().regierapport`, nicht über `t()`.
 - **Ersetzt bei DE:** Regierapport(e/s/en) → Stundenlohnzettel(s/n) · Regiearbeit(en) → Stundenlohnarbeit(en) ·
   Regie → Stundenlohnarbeiten («War das Regie?» → «Waren das Stundenlohnarbeiten?») · Regie-X/RegieX → Stundenlohn-X
   (nur bekannte, nie «Regierung»/«Regiebau») · «Fr. 1'234.50» → «1.234,50 €» · CHF → EUR · «in Franken» → «in Euro» ·
@@ -1198,6 +1203,7 @@ src/seiten/verwaltung/MaterialFavoriten.tsx  Favoriten der Schnellwahl: hinzufü
 src/lib/ansicht.ts                Ansicht lesen/setzen, Seiten je Ansicht (seitenFuer — hängt an den Schaltern)
 src/lib/einstellungen.ts          Schalter der angemeldeten Firma: lesen, zwischenspeichern, setzen; Zusatzfunktionen `funktion()` (+ Tests)
 src/lib/land.ts                   Deutschland-Fassung (T-54): aktuelles Land, t(), Übersetzer im DOM bei DE; Kern in supabase/functions/_shared/land.ts (+ Tests)
+src/ui/Daten.tsx                  <Daten> um Freitexte/Namen (T-54/E-50): bei DE nie umschreiben; Prüfung aller Seiten in src/lib/daten_pruefung.ts
 src/lib/konto.ts                  Anmelden, abmelden, «ist jemand angemeldet», personLaden (persönlicher Zugang → feste Ansicht)
 src/seiten/Anmelden.tsx           Anmeldung der Firma — die erste Seite
 src/seiten/verwaltung/Konto.tsx   Im Mitarbeiter-Dialog: Benutzerkonto anlegen, Passwort neu, löschen (RPCs aus 0034)

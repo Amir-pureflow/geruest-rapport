@@ -21,6 +21,7 @@ import type { TeamStand } from '../lib/kennzahlen';
 import { Kennzahl, LEISTE_KZ } from '../ui/Kennzahl';
 import { KARTE, LBL, LNK, TITEL } from '../ui/leitstil';
 import type { BrauchtDich, RegieKachel, ZusatzUebersicht } from '../lib/zusatzuebersicht';
+import { Daten } from '../ui/Daten';
 
 const WOCHENTAG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const MONAT = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -458,7 +459,7 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
             const rechts = e.rechts ?? (!frei && gemeldet > 0 ? fehltPille : null);
             return (
               <li key={e.id} className={'py-2.5 last:pb-0 ' + (i > 0 ? 'border-t border-line' : 'pt-1.5')}>
-                <b className={'block text-[13.5px] font-semibold leading-[1.4] [overflow-wrap:anywhere] ' + (e.ort ? 'text-ink' : 'font-medium text-ink3')}>{e.ort ?? 'nicht eingeplant'}</b>
+                <b className={'block text-[13.5px] font-semibold leading-[1.4] [overflow-wrap:anywhere] ' + (e.ort ? 'text-ink' : 'font-medium text-ink3')}><Daten>{e.ort ?? 'nicht eingeplant'}</Daten></b>
                 <span className="mt-px flex items-center justify-between gap-3 text-[12.5px] text-ink3">
                   <span className="min-w-0 [overflow-wrap:anywhere]">{e.chef ? `${e.team} · ${e.chef}` : e.team}</span>
                   {rechts}

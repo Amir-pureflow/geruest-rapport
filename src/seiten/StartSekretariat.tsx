@@ -31,6 +31,7 @@ import { supabase } from '../lib/supabase';
 import { alle } from '../lib/abfrage';
 import { useAuffrischen, useNeuesteAnfrage } from '../lib/auffrischen';
 import { addTage, iso, kurz, kw, montag, stunden } from '../lib/datum';
+import { Daten } from '../ui/Daten';
 
 interface Zeile {
   normal_min: number;
@@ -272,7 +273,7 @@ export function StartSekretariat() {
                   <tr key={p.id} className="border-b border-[#f1efea] last:border-0">
                     <td className={TD}>
                       <span className="flex items-center gap-1.5 lg:min-w-0">
-                        <span className="whitespace-nowrap font-semibold text-ink lg:min-w-0 lg:truncate" title={p.name}>{p.name}</span>
+                        <span className="whitespace-nowrap font-semibold text-ink lg:min-w-0 lg:truncate" title={p.name}><Daten>{p.name}</Daten></span>
                         {p.typ === 'temporaer' && <span className="flex-none whitespace-nowrap rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] text-ink3">temp{p.buero ? ` · ${p.buero}` : ''}</span>}
                       </span>
                     </td>

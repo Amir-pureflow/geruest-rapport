@@ -19,6 +19,7 @@ import {
   benutzername, kontoAdresse, passwortVorschlag, rolleVorschlag, darfVergeben, KONTO_ROLLEN, kontoRollen, type KontoRolle,
 } from '../../lib/benutzername';
 import { funktion } from '../../lib/einstellungen';
+import { Daten } from '../../ui/Daten';
 
 export interface KontoInfo { mitarbeiter_id: string; email: string; ansicht: KontoRolle; letzte_anmeldung: string | null; ich: boolean }
 
@@ -185,7 +186,7 @@ export function Konto({ personId, name, funktion, domain, konto, onGeaendert }: 
           <div className="space-y-3">
             <div>
               <span className="lbl">E-Mail zum Anmelden</span>
-              <p className="break-words py-1 font-mono text-sm font-semibold">{vorschlag ? adresse : '—'}</p>
+              <p className="break-words py-1 font-mono text-sm font-semibold"><Daten>{vorschlag ? adresse : '—'}</Daten></p>
             </div>
             <label className="block sm:max-w-xs">
               <span className="lbl">Passwort</span>

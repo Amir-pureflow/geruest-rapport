@@ -26,6 +26,7 @@ import { Auswahl } from '../../ui/Auswahl';
 import { istDemoFirma } from '../../lib/demo';
 import { englischGewaehlt, englischSetzen } from '../../lib/englisch';
 import { b, begriffe, mwstSatzText, type Land } from '../../lib/land';
+import { Daten } from '../../ui/Daten';
 
 /** Häufige Normaltage im Bau: 8.0 · 8.2 · 8.4 (42-h-Woche) · 8.5 · 9.0 h. */
 const NORMALTAG_VORSCHLAEGE = [480, 492, 504, 510, 540];
@@ -677,7 +678,7 @@ function WerkhofKarte() {
       ) : wert && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-mittel border border-line bg-white px-3 py-2.5">
-            <span className={'text-sm ' + (wert.adresse ? 'font-medium text-ink' : 'text-ink3')}>{wert.adresse ?? 'Noch nicht erfasst'}</span>
+            <span className={'text-sm ' + (wert.adresse ? 'font-medium text-ink' : 'text-ink3')}><Daten>{wert.adresse ?? 'Noch nicht erfasst'}</Daten></span>
             <button type="button" onClick={() => setOffen(!offen)} className="btn-ghost py-1.5 text-xs">{offen ? 'Schliessen' : wert.adresse ? 'Ändern' : 'Adresse suchen'}</button>
           </div>
           {offen && (
@@ -1003,7 +1004,7 @@ export function Einstellungen() {
     // drei Spalten, aufgefüllt von oben nach unten (CSS-Spalten): die Karten sind verschieden hoch, im Raster blieben Lücken.
     <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0 3xl:block 3xl:columns-3 3xl:gap-4 3xl:[&>*]:mb-4 3xl:[&>*]:break-inside-avoid">
       <p className="text-sm text-ink2 lg:col-span-2 3xl:[column-span:all]">
-        Gilt für {firma?.name ?? 'diese Firma'} und für alle ihre Geräte. Andere Firmen arbeiten in derselben App, sehen aber
+        Gilt für <Daten>{firma?.name ?? 'diese Firma'}</Daten> und für alle ihre Geräte. Andere Firmen arbeiten in derselben App, sehen aber
         weder diese Einstellungen noch diese Daten.
       </p>
       {ohneDatenbank && !fehler && (

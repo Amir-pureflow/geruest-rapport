@@ -9,6 +9,7 @@ import { Shell } from '../ui/Shell';
 import { formatChf } from '../lib/tarif';
 import { supabase } from '../lib/supabase';
 import { ausIso, kurz } from '../lib/datum';
+import { Daten } from '../ui/Daten';
 
 interface Rapport {
   id: string; nummer: string | null; status: string; betrag_rappen: number | null; link_token: string;
@@ -61,7 +62,7 @@ export function StartKunde() {
         {liste.filter((r) => !!r.link_token).map((r) => (
           <Link key={r.id} to={`/b/${r.link_token}`} className="card block space-y-1">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="font-display font-semibold">{r.baustelle?.bezeichnung ?? 'Baustelle'}</span>
+              <span className="font-display font-semibold"><Daten>{r.baustelle?.bezeichnung ?? 'Baustelle'}</Daten></span>
               <span className="font-mono text-sm tabular-nums">{formatChf(r.betrag_rappen ?? 0)}</span>
             </div>
             <p className="text-xs text-ink3">

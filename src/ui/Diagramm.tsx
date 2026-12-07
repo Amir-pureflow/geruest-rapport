@@ -31,6 +31,7 @@ import { addTage, ausIso, iso, stunden } from '../lib/datum';
 import { formatChf } from '../lib/tarif';
 import { geldKnappJetzt, zahlKnappJetzt } from '../lib/land';
 import type { NaechsterSchritt, StufeKey, Stufen } from '../lib/zusatzuebersicht';
+import { Daten } from './Daten';
 
 export const DATENFARBE = {
   normal: '#3f3f46',
@@ -438,7 +439,7 @@ export function Fristen({
         <li key={e.id}>
           <Link to={`/regie/${e.id}`} className="flex items-center justify-between gap-3 py-2 transition hover:bg-ground/70">
             <span className="min-w-0">
-              <span className="block truncate text-[14px] font-semibold text-ink">{e.bezeichnung}</span>
+              <span className="block truncate text-[14px] font-semibold text-ink"><Daten>{e.bezeichnung}</Daten></span>
               <span className="font-mono text-[11px] text-ink3">{e.kontoNr}</span>
             </span>
             <span className="shrink-0 text-right">

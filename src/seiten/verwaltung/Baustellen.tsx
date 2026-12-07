@@ -16,6 +16,7 @@ import { LoeschLeiste, useLoeschFrage } from '../../ui/LoeschFrage';
 import { baustelleEntfernen, baustellePruefen } from '../../lib/entfernen';
 import { AdressenNachtragen } from './AdressenNachtragen';
 import { PC, useBreite } from '../../lib/breite';
+import { Daten } from '../../ui/Daten';
 
 // Karte mit verschiebbarem Punkt (Schritt 7) — nachgeladen, die Kartenbibliothek ist gross
 const OrtWahl = lazy(() => import('../../ui/OrtWahl').then((m) => ({ default: m.OrtWahl })));
@@ -69,7 +70,7 @@ function AdresseFeld({ b, speichern, naehe, sofortSuchen = false }: {
           <MapPin size={16} className={'mt-0.5 shrink-0 ' + (geprueft ? 'text-good' : 'text-ink3')} aria-hidden="true" />
           <span className="min-w-0">
             {b.strasse || b.ort ? (
-              <span className="block text-sm font-medium text-ink">{[b.strasse, [b.plz, b.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')}</span>
+              <span className="block text-sm font-medium text-ink"><Daten>{[b.strasse, [b.plz, b.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')}</Daten></span>
             ) : (
               <span className="block text-sm text-ink3">{geprueft ? 'Keine Adresse — nur der Punkt auf der Karte.' : 'Noch keine Adresse — «Adresse prüfen» sucht mit der Bezeichnung.'}</span>
             )}
@@ -300,12 +301,12 @@ export function Baustellen() {
     );
     return pc ? (
       <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start gap-6 bg-surface-2 px-5 py-4">
-        <div>{adresse || <p className="text-sm text-ink3">Ohne Migration 0050 keine Adresse.</p>}</div>
+        <div><Daten>{adresse || <p className="text-sm text-ink3">Ohne Migration 0050 keine Adresse.</p>}</Daten></div>
         <div className="space-y-2">{rest}</div>
       </div>
     ) : (
       <div className="space-y-2 bg-surface-2 px-3 py-3">
-        {adresse}
+        <Daten>{adresse}</Daten>
         {rest}
       </div>
     );
@@ -364,15 +365,15 @@ export function Baustellen() {
                   <tr id={'bs-' + b.id} onClick={() => zeileKlick(b)} className={'scroll-mt-20 cursor-pointer transition hover:bg-ground/70 ' + (offen === b.id ? 'bg-surface-2' : '')}>
                     <td className="px-4 py-2.5"><span className="knr">{b.konto_nr}</span></td>
                     <td className="px-4 py-2.5">
-                      <button type="button" onClick={(ev) => { ev.stopPropagation(); zeileKlick(b); }} aria-expanded={offen === b.id} className="block w-full truncate text-left font-medium text-ink">{b.bezeichnung}</button>
+                      <button type="button" onClick={(ev) => { ev.stopPropagation(); zeileKlick(b); }} aria-expanded={offen === b.id} className="block w-full truncate text-left font-medium text-ink"><Daten>{b.bezeichnung}</Daten></button>
                     </td>
                     <td className="hidden px-4 py-2.5 xl:table-cell">
                       <span className="flex min-w-0 items-center gap-1.5 text-ink2">
                         {hatKoordinaten(b) && <MapPin size={13} className="shrink-0 text-good" aria-label="Ort geprüft" />}
-                        <span className="truncate">{[b.strasse, [b.plz, b.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ') || <span className="text-ink3">—</span>}</span>
+                        <span className="truncate"><Daten>{[b.strasse, [b.plz, b.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ') || <span className="text-ink3">—</span>}</Daten></span>
                       </span>
                     </td>
-                    <td className="truncate px-4 py-2.5 text-ink2">{kunden.find((k) => k.id === b.kunde_id)?.name ?? <span className="text-ink3">kein Kunde</span>}</td>
+                    <td className="truncate px-4 py-2.5 text-ink2"><Daten>{kunden.find((k) => k.id === b.kunde_id)?.name ?? <span className="text-ink3">kein Kunde</span>}</Daten></td>
                     <td className="px-4 py-2.5"><span className={'rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold ' + STATUS[b.status][1]}>{STATUS[b.status][0]}</span></td>
                   </tr>
                   {offen === b.id && (
@@ -391,12 +392,12 @@ export function Baustellen() {
           <div key={b.id} id={'bs-' + b.id} className="scroll-mt-20">
             <button type="button" onClick={() => { setOffen(offen === b.id ? null : b.id); loeschFrage.abbrechen(); setHinweis(''); }} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-ground">
               <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{b.bezeichnung}</span>
+                <span className="block truncate text-sm font-medium"><Daten>{b.bezeichnung}</Daten></span>
                 <span className="mt-0.5 flex items-center gap-2 text-[11px] text-ink3">
                   <span className="knr">{b.konto_nr}</span>
                   {hatKoordinaten(b) && <MapPin size={12} className="text-good" aria-label="Ort geprüft" />}
                   {b.plz && <span className="font-mono">{b.plz}</span>}
-                  <span>{kunden.find((k) => k.id === b.kunde_id)?.name ?? 'kein Kunde'}</span>
+                  <span><Daten>{kunden.find((k) => k.id === b.kunde_id)?.name ?? 'kein Kunde'}</Daten></span>
                 </span>
               </span>
               <span className={'rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold ' + STATUS[b.status][1]}>{STATUS[b.status][0]}</span>
