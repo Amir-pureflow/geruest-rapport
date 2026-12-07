@@ -10,6 +10,7 @@
  * der verbindliche Regierapport entsteht in SORBA (Bauplan §1).
  */
 import tarife from '../../fixtures/tarife_sguv_2026.json';
+import { aktuellesLand, geld, rundTotal as rundTotalLand } from './land';
 
 export interface Position {
   code: string;
@@ -81,7 +82,16 @@ export function rund5(rappen: number): number {
  * auf 5 Rappen.
  */
 export function totalAnzeige(summeZeilen: number, kopf: number | null | undefined): number {
-  return kopf != null && Math.abs(kopf - summeZeilen) <= 2 ? kopf : rund5(summeZeilen);
+  return kopf != null && Math.abs(kopf - summeZeilen) <= 2 ? kopf : rundTotal(summeZeilen);
+}
+
+/**
+ * Total runden nach dem Land der Firma (T-54): CH auf 5 Rappen (`rund5`), DE auf den Cent (die Summe bleibt). Gleiche
+ * Regel wie `regie_runden` in der Datenbank (0075) und `rundTotal` in _shared/land.ts.
+ */
+export function rundTotal(rappen: number): number {
+  mussInt(rappen, 'rappen');
+  return rundTotalLand(rappen, aktuellesLand());
 }
 
 export function rechneRegie(
@@ -99,19 +109,17 @@ export function rechneRegie(
     positionen: mitBetrag,
     zwischenRappen,
     materialmieteRappen,
-    totalRappen: rund5(zwischenRappen + materialmieteRappen),
+    totalRappen: rundTotal(zwischenRappen + materialmieteRappen),
   };
 }
 
-/** 95593 => "Fr. 955.93" · 1150000 => "Fr. 11'500.00" (Schweizer Tausender). */
+/**
+ * 95593 => "Fr. 955.93" · 1150000 => "Fr. 11'500.00" (Schweizer Tausender). Seit T-54 nach dem Land der Firma: bei DE
+ * "955,93 €" / "11.500,00 €" (lib/land.ts). Der Name bleibt, damit nicht jede Seite umgeschrieben werden muss.
+ */
 export function formatChf(rappen: number): string {
   mussInt(rappen, 'rappen');
-  const negativ = rappen < 0;
-  const abs = Math.abs(rappen);
-  const franken = Math.floor(abs / 100);
-  const rest = abs % 100;
-  const frankenStr = franken.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'");
-  return `${negativ ? '-' : ''}Fr. ${frankenStr}.${rest.toString().padStart(2, '0')}`;
+  return geld(rappen, aktuellesLand());
 }
 
 /** Tarif-Nachschlag nach Code (Personal + Fahrzeuge). */

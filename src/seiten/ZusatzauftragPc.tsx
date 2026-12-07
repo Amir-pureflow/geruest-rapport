@@ -12,6 +12,7 @@ import {
   ERLEDIGT_ANZAHL, Fortschritt, KANAELE, KANAL_ICON, NachtragStand, TAETIGKEIT_ICON,
   type Auftrag, type Baustelle, type LokalPayload, type NachtragInfo, type Rueckmeldung,
 } from './Zusatzauftrag';
+import { Daten } from '../ui/Daten';
 
 /**
  * Zusatzaufträge am PC (T-26, Konzept B «Tabelle», 04.12.2026 von Amir gewählt): Kopf mit Offen/Erledigt rechts,
@@ -238,7 +239,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
               <button type="button" onClick={() => { f.setGewaehlt(null); f.setSuche(''); }} title="Andere Baustelle wählen"
                 className="field flex items-center gap-2 text-left">
                 <span className="hak h-4 w-4" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>
-                <span className="min-w-0 flex-1 truncate font-medium text-ink">{f.gewaehlt.bezeichnung ?? f.gewaehlt.konto_nr}</span>
+                <span className="min-w-0 flex-1 truncate font-medium text-ink"><Daten>{f.gewaehlt.bezeichnung ?? f.gewaehlt.konto_nr}</Daten></span>
                 <span className="knr shrink-0">{f.gewaehlt.konto_nr}</span>
                 <X size={14} className="shrink-0 text-ink3" aria-label="ändern" />
               </button>
@@ -267,7 +268,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
                         onMouseDown={(e) => e.preventDefault()} onClick={() => waehleBaustelle(b)} onMouseEnter={() => setBsAktiv(i)}
                         className={'flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left text-sm ' + (i === bsAktiv ? 'bg-ground' : '')}>
                         <span className="knr">{b.konto_nr}</span>
-                        <span className="truncate font-medium">{b.bezeichnung}</span>
+                        <span className="truncate font-medium"><Daten>{b.bezeichnung}</Daten></span>
                       </li>
                     ))}
                   </ul>
@@ -429,11 +430,11 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
                 <tr key={e.client_uuid} className="border-b border-line bg-amber-soft/30 last:border-0">
                   <td className={TD}>
                     <div className="font-semibold leading-snug">{auftragTitel(null, p.taetigkeit ?? 'anderes')}</div>
-                    {!xl && <div className="mt-1 truncate text-[12.5px] text-ink2">{b?.bezeichnung ?? 'Baustelle'} {b && <span className="knr">{b.konto_nr}</span>}</div>}
+                    {!xl && <div className="mt-1 truncate text-[12.5px] text-ink2"><Daten>{b?.bezeichnung ?? 'Baustelle'}</Daten> {b && <span className="knr">{b.konto_nr}</span>}</div>}
                   </td>
                   {xl && (
                     <td className={TD}>
-                      <div>{b?.bezeichnung ?? 'Baustelle'}</div>
+                      <div><Daten>{b?.bezeichnung ?? 'Baustelle'}</Daten></div>
                       {b && <div className="knr">{b.konto_nr}</div>}
                     </td>
                   )}
@@ -470,7 +471,7 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
               const unterschrift = unterschrieben && n?.unterschrieben_von ? (
                 <span className="inline-flex flex-col items-start">
                   <span className="inline-flex max-w-full items-center gap-1 whitespace-nowrap text-[13px] text-good-deep" title={`Unterschrieben von ${n.unterschrieben_von}`}>
-                    <Check size={13} strokeWidth={2.6} className="shrink-0" aria-hidden="true" /><span className="truncate">{kurzName(n.unterschrieben_von)}</span>
+                    <Check size={13} strokeWidth={2.6} className="shrink-0" aria-hidden="true" /><span className="truncate"><Daten>{kurzName(n.unterschrieben_von)}</Daten></span>
                   </span>
                   {n.pdf_pfad && (
                     <button type="button" onClick={() => void l.pdfOeffnen(n.pdf_pfad as string)} className="mt-0.5 text-[12.5px] font-semibold text-[#2f62c9] hover:underline">PDF ›</button>
@@ -485,13 +486,13 @@ export function ZusatzauftragPc({ regie, mitNachtrag, nachtragJetzt, formular: f
                     className={'cursor-pointer transition-[background-color] hover:bg-[#fbfaf7] ' + (auf ? 'bg-[#fbfaf7] ' : 'border-b border-line last:border-0 ')
                       + (l.hervor === a.id ? 'shadow-[inset_3px_0_0_var(--color-steel)] ' : '')}>
                     <td className={TD}>
-                      <div className="line-clamp-2 font-semibold leading-snug" title={a.notiz ?? undefined}>{auftragTitel(a.notiz, a.taetigkeit)}</div>
+                      <div className="line-clamp-2 font-semibold leading-snug" title={a.notiz ?? undefined}><Daten>{auftragTitel(a.notiz, a.taetigkeit)}</Daten></div>
                       {unter && <div className="mt-[3px] text-[12.5px] text-ink3">{unter}</div>}
-                      {!xl && <div className="mt-1 truncate text-[12.5px] text-ink2">{baustelle} <span className="knr">{a.konto_nr}</span></div>}
+                      {!xl && <div className="mt-1 truncate text-[12.5px] text-ink2"><Daten>{baustelle}</Daten> <span className="knr">{a.konto_nr}</span></div>}
                     </td>
                     {xl && (
                       <td className={TD}>
-                        <div className="leading-snug">{baustelle}</div>
+                        <div className="leading-snug"><Daten>{baustelle}</Daten></div>
                         <div className="knr mt-0.5">{a.konto_nr}</div>
                       </td>
                     )}
@@ -576,14 +577,14 @@ function AuftragMehr({ a, regie, vorUnterschrift, n, heuteIso, t }: {
           {a.notiz && (
             <>
               <p className="text-[11px] font-bold uppercase tracking-[0.07em] text-ink3">{a.nachtrag_stand ? 'Text für den Kunden' : 'Notiz'}</p>
-              <p className="mt-1 whitespace-pre-line text-[13.5px] leading-snug text-ink">{a.notiz}</p>
+              <p className="mt-1 whitespace-pre-line text-[13.5px] leading-snug text-ink"><Daten>{a.notiz}</Daten></p>
             </>
           )}
           <dl className={'grid grid-cols-[110px_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px] ' + (a.notiz ? 'mt-3' : '')}>
             <dt className="text-ink3">Wer verlangt</dt>
             <dd className="inline-flex min-w-0 items-center gap-1.5 text-ink"><KanalIcon size={13} className="shrink-0 text-ink3" aria-hidden="true" /><span className="truncate">{a.besteller_name} · {kanalText}</span></dd>
             <dt className="text-ink3">Baustelle</dt>
-            <dd className="min-w-0 text-ink">{a.baustelle_bezeichnung ?? a.konto_nr} <span className="knr">{a.konto_nr}</span>{a.kunde_name ? <span className="text-ink3"> · {a.kunde_name}</span> : null}</dd>
+            <dd className="min-w-0 text-ink"><Daten>{a.baustelle_bezeichnung ?? a.konto_nr}</Daten> <span className="knr">{a.konto_nr}</span>{a.kunde_name ? <span className="text-ink3"> · <Daten>{a.kunde_name}</Daten></span> : null}</dd>
             <dt className="text-ink3">Tätigkeit</dt>
             <dd className="text-ink">{TAETIGKEIT_LABEL[a.taetigkeit] ?? a.taetigkeit}{a.nachtrag_stand ? <span className="ml-2 inline-flex items-center gap-1 font-semibold text-steel"><FileSignature size={12} aria-hidden="true" />Nachtrag</span> : null}</dd>
             <dt className="text-ink3">{a.nachtrag_stand ? 'Gewünscht' : 'Termin'}</dt>

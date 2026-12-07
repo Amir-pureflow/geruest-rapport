@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { MapPin, Search } from 'lucide-react';
 import { adresseSuchen, hausnummerFehlt, trefferSortieren, type Treffer } from '../lib/adresse';
+import { Daten } from './Daten';
 
 /**
  * Adresssuche des Bundes (geo.admin.ch) mit Trefferliste — für Baustellen und den Werkhof (24.10.2026).
@@ -56,7 +57,7 @@ export function AdressSuche({ start, plz, naehe, onWaehlen, fuss }: {
             <li key={`${t.lat},${t.lon}`}>
               <button type="button" onClick={() => onWaehlen(t)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-ground">
                 <MapPin size={14} className="shrink-0 text-accent" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate"><b className="font-semibold text-ink">{t.strasse}</b><span className="text-ink2">, {t.plz} {t.ort}</span></span>
+                <span className="min-w-0 flex-1 truncate"><b className="font-semibold text-ink"><Daten>{t.strasse}</Daten></b><span className="text-ink2">, {t.plz} <Daten>{t.ort}</Daten></span></span>
                 <span className="link shrink-0 text-xs">übernehmen</span>
               </button>
             </li>

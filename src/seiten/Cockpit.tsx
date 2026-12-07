@@ -18,6 +18,7 @@ import { positionenAusEintraegen, summe as positionenSumme } from '../lib/regie'
 import { initialen, teamFarbe, teamKuerzel } from '../lib/teamStil';
 import { gemerkt, merken } from '../lib/merker';
 import { OHNE_TEAM, hinweisKontext, laengerOhneKunde, leereTage, ohneHinweis, ohneHinweisTage, rpcFehlt, teamTage, teamVon, ueberGelb as ueberGelbK, zeitFreigeben, type TeamTag, type ZellStatus } from '../lib/freigabe';
+import { Daten } from '../ui/Daten';
 
 /**
  * Phase 3 — Wochenübersicht des Bauführers.
@@ -819,15 +820,15 @@ export function Cockpit() {
                     <div className="flex items-center justify-between gap-3 2xl:contents">
                       <span className="flex min-w-0 items-center gap-2.5 2xl:col-start-1 2xl:row-start-1">
                         {/* Runder Pastell-Kreis mit den Initialen des Chefmonteurs (10.11.2026, Konzept A) — ohne Chefmonteur die Teamnummer */}
-                        <span className={'grid h-9 w-9 shrink-0 place-items-center rounded-full font-display text-[13px] font-bold ' + teamFarbe(z.team.id)} aria-hidden="true">{initialen(z.team.chefmonteur?.name) ?? teamKuerzel(z.team.bezeichnung)}</span>
+                        <span className={'grid h-9 w-9 shrink-0 place-items-center rounded-full font-display text-[13px] font-bold ' + teamFarbe(z.team.id)} aria-hidden="true"><Daten>{initialen(z.team.chefmonteur?.name) ?? teamKuerzel(z.team.bezeichnung)}</Daten></span>
                         <span className="min-w-0">
                           <span className="block truncate font-display text-[14px] font-semibold leading-tight">
-                            {z.team.bezeichnung}
+                            <Daten>{z.team.bezeichnung}</Daten>
                             {!z.team.aktiv && <span className="ml-1.5 rounded-full bg-ink/10 px-1.5 py-0.5 align-middle font-sans text-[10px] font-semibold text-ink3">inaktiv</span>}
                           </span>
                           {/* Wochentotal beim Namen, nicht rechts — rechtsbündig wurde es als Sonntagswert gelesen (04.10.2026) */}
                           <span className="block truncate text-xs text-ink3">
-                            {z.team.chefmonteur ? kurzName(z.team.chefmonteur.name) : 'kein Chefmonteur'}
+                            <Daten>{z.team.chefmonteur ? kurzName(z.team.chefmonteur.name) : 'kein Chefmonteur'}</Daten>
                             {z.leute > 0 && <span className="hidden sm:inline"> · {z.leute} {z.leute === 1 ? 'Person' : 'Leute'}</span>}
                             {/* Am Handy steht das Wochentotal beim Namen; am PC in der eigenen Spalte «Woche» */}
                             {z.totalMin > 0 && <span className="2xl:hidden"> · <span className="font-mono font-semibold tabular-nums text-ink">{stunden(z.totalMin)} h</span></span>}
@@ -921,7 +922,7 @@ export function Cockpit() {
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <p className="text-sm">
                             <span className="font-semibold">{tagName(tag.datum)}</span>
-                            {baustellen.map((b) => <span key={b.konto_nr} className="ml-2 text-ink2"><span className="knr">{b.konto_nr}</span> {b.bezeichnung ?? ''}</span>)}
+                            {baustellen.map((b) => <span key={b.konto_nr} className="ml-2 text-ink2"><span className="knr">{b.konto_nr}</span> <Daten>{b.bezeichnung ?? ''}</Daten></span>)}
                           </p>
                           <p className="font-mono text-xs tabular-nums text-ink3">{stunden(tag.min)} h · {personenN} Pers.</p>
                         </div>
@@ -951,7 +952,7 @@ export function Cockpit() {
                                     <span className="min-w-0 text-sm">
                                       {i === 0 && (
                                         <span className="block truncate font-medium">
-                                          {person.name}
+                                          <Daten>{person.name}</Daten>
                                           {person.typ === 'temporaer' && <span className="ml-1 text-[10px] text-ink3">temp</span>}
                                         </span>
                                       )}
@@ -1011,7 +1012,7 @@ export function Cockpit() {
                             <span className="absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full bg-steel" aria-hidden="true" />
                             <div className="flex items-baseline justify-between gap-3">
                               <p className="text-[13px] text-ink2">
-                                <span className="font-semibold text-ink">{detail.find((e) => e.id === korrektur.id)?.mitarbeiter.name}</span>
+                                <span className="font-semibold text-ink"><Daten>{detail.find((e) => e.id === korrektur.id)?.mitarbeiter.name}</Daten></span>
                                 <span className="ml-2 font-mono tabular-nums text-ink3">{stunden(korrektur.alt)} → <span className="font-semibold text-ink">{stunden(korrektur.total)} h</span></span>
                                 <span className="ml-2 text-ink3">· Warum?</span>
                               </p>
@@ -1047,15 +1048,15 @@ export function Cockpit() {
                           <div key={meldung.id} className="rounded-mittel border border-line bg-ground p-3">
                             <p className="font-display text-[14px] font-semibold">
                               Bemerkung zum Tag
-                              {mehrereBaustellen && <span className="font-body text-xs font-normal text-ink3"> · {meldung.baustelle?.bezeichnung ?? '—'}</span>}
+                              {mehrereBaustellen && <span className="font-body text-xs font-normal text-ink3"> · <Daten>{meldung.baustelle?.bezeichnung ?? '—'}</Daten></span>}
                             </p>
                             {meldung.transkript ? (
                               <div className="mt-1.5 rounded-mittel bg-surface px-3 py-2 text-sm text-ink2">
-                                <p className="italic">«{meldung.transkript}»</p>
+                                <p className="italic">«<Daten>{meldung.transkript}</Daten>»</p>
                                 {meldung.transkript_quelle && (meldung.transkript_sprache ?? 'de') !== 'de' && (
                                   <details className="mt-1 text-xs text-ink3">
                                     <summary className="cursor-pointer">Original auf {SPRACHE[meldung.transkript_sprache ?? ''] ?? 'anderer Sprache'} · automatisch übersetzt</summary>
-                                    <p className="mt-1 italic" dir="auto">{meldung.transkript_quelle}</p>
+                                    <p className="mt-1 italic" dir="auto"><Daten>{meldung.transkript_quelle}</Daten></p>
                                   </details>
                                 )}
                               </div>
@@ -1088,7 +1089,7 @@ export function Cockpit() {
                                   : info ? 'Länger gearbeitet'
                                   : geprueft ? (regie ? 'Regieverdacht geprüft ✓' : 'Überstunden geprüft ✓')
                                   : regie ? 'Regieverdacht' : `über ${gelbAbText()} h — Notiz lesen`}
-                                {mehrereBaustellen && <span className="font-body text-xs font-normal text-ink3"> · {meldung.baustelle?.bezeichnung ?? '—'}</span>}
+                                {mehrereBaustellen && <span className="font-body text-xs font-normal text-ink3"> · <Daten>{meldung.baustelle?.bezeichnung ?? '—'}</Daten></span>}
                               </span>
                             </div>
                             <ul className="mt-1 space-y-0.5 text-xs text-ink2">
@@ -1101,11 +1102,11 @@ export function Cockpit() {
                             )}
                             {meldung.transkript && (
                               <div className="mt-2 rounded-mittel bg-ground px-3 py-2 text-sm text-ink2">
-                                <p className="italic">«{meldung.transkript}»</p>
+                                <p className="italic">«<Daten>{meldung.transkript}</Daten>»</p>
                                 {meldung.transkript_quelle && (
                                   <details className="mt-1 text-xs text-ink3">
                                     <summary className="cursor-pointer">{(meldung.transkript_sprache ?? 'de') === 'de' ? 'So wurde es gesprochen · Text ist bereinigt' : `Original auf ${SPRACHE[meldung.transkript_sprache ?? ''] ?? 'anderer Sprache'} · automatisch übersetzt`}</summary>
-                                    <p className="mt-1 italic" dir="auto">{meldung.transkript_quelle}</p>
+                                    <p className="mt-1 italic" dir="auto"><Daten>{meldung.transkript_quelle}</Daten></p>
                                   </details>
                                 )}
                               </div>
@@ -1141,7 +1142,7 @@ export function Cockpit() {
                                 </>
                               )}
                               {regie && info && <span className="text-xs text-ink3"> · geht in den Lohn, nicht an den Kunden</span>}
-                              <span className="text-xs text-ink3"> · {liste.map((e) => `${e.mitarbeiter.name.split(' ').pop()} ${stunden(meldung.normalfall ? e.ueber_min : e.normal_min + e.ueber_min)}`).join(' · ')}</span>
+                              <span className="text-xs text-ink3"> · <Daten>{liste.map((e) => `${e.mitarbeiter.name.split(' ').pop()} ${stunden(meldung.normalfall ? e.ueber_min : e.normal_min + e.ueber_min)}`).join(' · ')}</Daten></span>
                             </p>
                             {/* Ohne Regie entscheidet der Bauführer in SORBA (20.09.) — die App zeigt nur, was das Team gemeldet hat. */}
                             {regie && (
@@ -1187,7 +1188,7 @@ export function Cockpit() {
                             <summary className="cursor-pointer font-semibold uppercase tracking-wide">Verlauf</summary>
                             {detail.flatMap((e) => (e.freigabe_log ?? []).map((l) => ({ ...l, wer_name: e.mitarbeiter.name }))).sort((a, b) => a.wann.localeCompare(b.wann)).map((l, i) => (
                               <p key={i} className="mt-0.5">
-                                {ch(new Date(l.wann))} {new Date(l.wann).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })} · {l.wer_name}: {l.feld === 'status' ? 'freigegeben' : l.feld === 'zeiten' ? `${FELD.zeiten} ${l.alt ?? '–'} → ${l.neu ?? '–'}` : `${FELD[l.feld] ?? l.feld} ${stunden(Number(l.alt))} → ${stunden(Number(l.neu))} h`}{l.begruendung ? ` · ${l.begruendung}` : ''}
+                                {ch(new Date(l.wann))} {new Date(l.wann).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })} · <Daten>{l.wer_name}</Daten>: {l.feld === 'status' ? 'freigegeben' : l.feld === 'zeiten' ? `${FELD.zeiten} ${l.alt ?? '–'} → ${l.neu ?? '–'}` : `${FELD[l.feld] ?? l.feld} ${stunden(Number(l.alt))} → ${stunden(Number(l.neu))} h`}{l.begruendung ? ` · ${l.begruendung}` : ''}
                               </p>
                             ))}
                           </details>

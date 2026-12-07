@@ -35,6 +35,7 @@ import {
   type LohnPerson,
   type LohnZeile,
 } from '../lib/lohn';
+import { Daten } from '../ui/Daten';
 
 /**
  * Phase 5 — Übergabe. SORBA hat keinen Import (Arbnor, 27.08.):
@@ -509,7 +510,7 @@ export function Export() {
                   {lohn.map((l) => (
                     <tr key={l.person.id} className="border-t border-line transition-colors hover:bg-surface-2/40">
                       <td className="whitespace-nowrap py-2.5 pl-5 pr-3">
-                        <span className="font-medium text-ink">{l.person.name}</span>
+                        <span className="font-medium text-ink"><Daten>{l.person.name}</Daten></span>
                         {firmaVon(l.person) && <span className="ml-2 rounded-full bg-steel-soft px-2 py-0.5 text-[11px] font-semibold text-steel">{firmaVon(l.person)}</span>}
                       </td>
                       {werte(l).map((t, i) => {
@@ -549,7 +550,7 @@ export function Export() {
                 <tbody>
                   {ueberListe.map((u) => (
                     <tr key={u.person.id} className="border-t border-line transition-colors hover:bg-surface-2/40">
-                      <td className="whitespace-nowrap py-2.5 pl-5 pr-3 font-medium text-ink">{u.person.name}</td>
+                      <td className="whitespace-nowrap py-2.5 pl-5 pr-3 font-medium text-ink"><Daten>{u.person.name}</Daten></td>
                       <td className={'px-3 py-2.5 text-right tabular-nums ' + (u.zeitraum_min ? 'font-semibold text-amber-deep' : 'text-ink/20')}>{u.zeitraum_min ? stunden(u.zeitraum_min) : '·'}</td>
                       <td className="py-2.5 pl-3 pr-5">
                         <span className="flex items-center gap-3">
@@ -590,7 +591,7 @@ export function Export() {
                 <tbody>
                   {abwPersonen.map((p) => (
                     <tr key={p.person.id} className="border-t border-line transition-colors hover:bg-surface-2/40">
-                      <td className="whitespace-nowrap py-2.5 pl-5 pr-3 font-medium text-ink">{p.person.name}</td>
+                      <td className="whitespace-nowrap py-2.5 pl-5 pr-3 font-medium text-ink"><Daten>{p.person.name}</Daten></td>
                       {abwArten.map((a) => <td key={a} className={'px-3 py-2.5 text-right tabular-nums ' + (p.je[a] ? 'text-ink2' : 'text-ink/20')}>{p.je[a] !== undefined ? stunden(p.je[a]) : '·'}</td>)}
                       <td className="px-3 py-2.5 text-right tabular-nums text-ink2">{p.tage}</td>
                       <td className="py-2.5 pl-3 pr-5 text-right font-semibold tabular-nums text-ink">{stunden(p.total)}</td>
@@ -652,13 +653,13 @@ export function Export() {
                 <thead className="bg-surface-2/60">
                   <tr>
                     <th className={kopfZelle + ' sticky left-0 bg-[#f7f6f3] pl-5 text-left'}>Baustelle</th>
-                    {raster.personen.map((p) => <th key={p.id} className="px-1.5 py-2.5 text-right text-[10px] font-semibold text-ink3">{p.name.split(' ').map((s, i, a) => (i < a.length - 1 ? s[0] + '.' : s)).join(' ')}</th>)}
+                    {raster.personen.map((p) => <th key={p.id} className="px-1.5 py-2.5 text-right text-[10px] font-semibold text-ink3"><Daten>{p.name.split(' ').map((s, i, a) => (i < a.length - 1 ? s[0] + '.' : s)).join(' ')}</Daten></th>)}
                   </tr>
                 </thead>
                 <tbody>
                   {raster.vorgaenge.map((v) => (
                     <tr key={v.konto + v.regie} className={'border-t border-line ' + (v.regie ? 'bg-accent-soft' : 'hover:bg-surface-2/40')}>
-                      <td className={'sticky left-0 whitespace-nowrap py-2 pl-5 pr-3 ' + (v.regie ? 'bg-accent-soft' : 'bg-white')}><span className="knr mr-1.5">{v.konto}</span>{v.bezeichnung}{v.regie && <span className="ml-1.5 text-[10px] font-semibold text-accent-deep">ZUSATZARBEIT</span>}</td>
+                      <td className={'sticky left-0 whitespace-nowrap py-2 pl-5 pr-3 ' + (v.regie ? 'bg-accent-soft' : 'bg-white')}><span className="knr mr-1.5">{v.konto}</span><Daten>{v.bezeichnung}</Daten>{v.regie && <span className="ml-1.5 text-[10px] font-semibold text-accent-deep">ZUSATZARBEIT</span>}</td>
                       {raster.personen.map((p) => <td key={p.id} className="px-1.5 py-2 text-right tabular-nums text-ink2">{v.min.has(p.id) ? stunden(v.min.get(p.id)!) : ''}</td>)}
                     </tr>
                   ))}
@@ -693,7 +694,7 @@ function GruppenKarten({ blaetter, ohne, icon: Icon, gesperrt, excel, ohneTitel,
         <div className="rounded-gross border border-amber/40 bg-amber-soft/60 p-4 sm:col-span-2">
           <p className="text-sm font-semibold text-amber-deep">{ohneTitel}</p>
           <p className="mt-0.5 text-xs text-ink2">
-            {ohne.personen.map((p) => `${p.name} ${stunden(p.total_min)} h`).join(' · ')} — die Stunden stehen im Lohn-Blatt. {ohneText}{' '}
+            <Daten>{ohne.personen.map((p) => `${p.name} ${stunden(p.total_min)} h`).join(' · ')}</Daten> — die Stunden stehen im Lohn-Blatt. {ohneText}{' '}
             <Link to="/verwaltung" className="link">Zur Verwaltung ›</Link>
           </p>
         </div>
@@ -712,7 +713,7 @@ function GruppenKarten({ blaetter, ohne, icon: Icon, gesperrt, excel, ohneTitel,
           </div>
           <ul className="mt-3 flex-1 space-y-1 text-[13px]">
             {b.personen.map((p) => (
-              <li key={p.name} className="flex justify-between gap-3 text-ink2"><span className="truncate">{p.name}</span><span className="tabular-nums text-ink">{stunden(p.total_min)}</span></li>
+              <li key={p.name} className="flex justify-between gap-3 text-ink2"><span className="truncate"><Daten>{p.name}</Daten></span><span className="tabular-nums text-ink">{stunden(p.total_min)}</span></li>
             ))}
           </ul>
           <button type="button" onClick={() => excel(b.buero)} disabled={gesperrt} className="btn-ghost mt-3 self-start disabled:opacity-50">

@@ -9,10 +9,11 @@ import { Shell } from '../ui/Shell';
 import { supabase } from '../lib/supabase';
 import { alleOderFehler } from '../lib/abfrage';
 import { formatChf } from '../lib/tarif';
+import { aktuellesLand, b } from '../lib/land';
 import { Banknote, CircleCheck, Download, PencilLine, Send } from 'lucide-react';
 import { MONATE } from '../ui/Karten';
 import { Kennzahl, LEISTE_KZ, type KennzahlDaten, type KennzahlTon } from '../ui/Kennzahl';
-import { franken } from '../lib/leitstand';
+import { geldTeileJetzt } from '../lib/land';
 import { auswertungsMonat, fristVerstrichen, type RapportStand } from '../lib/regie_liste';
 import { iso } from '../lib/datum';
 import { Segment } from '../ui/Segment';
@@ -113,9 +114,8 @@ export function Auswertung() {
   /** Eine Kennzahl-Karte: «Fr.» klein davor, Rappen klein danach; unten der Weg zu den Regierapporten */
   function karte(titel: string, rappen: number, ton: KennzahlTon, pille: [string, KennzahlTon] | null, kontext: string,
     zusatz: KennzahlDaten['zusatz'] = null): KennzahlDaten {
-    const b = franken(rappen);
     return {
-      titel, wert: { vor: 'Fr.', zahl: (rappen < 0 ? '-' : '') + b.franken, nach: `.${b.rappen}` }, kontext, zusatz, ton,
+      titel, wert: geldTeileJetzt(rappen), kontext, zusatz, ton,
       pille: pille?.[0] ?? null, pilleTon: pille?.[1] ?? null, aktion: 'Regierapporte', aktionFarbe: 'grau', zustand: 'ok',
     };
   }
@@ -137,13 +137,16 @@ export function Auswertung() {
   const gruendeMonat = gruende.filter((g) => g.monat === monat);
 
   function csv() {
-    const kopf = ['Konto-Nr', 'Baustelle', 'Kunde', 'Rapporte', 'Entwurf CHF', 'Beim Kunden CHF', 'Bestätigt CHF', 'Total CHF'];
-    const zeilenCsv = proBaustelle.map((z) => [z.konto_nr, z.bezeichnung, z.kunde, z.anzahl, z.entwurf / 100, z.kunde_r / 100, z.bestaetigt / 100, (z.entwurf + z.kunde_r + z.bestaetigt) / 100]);
+    // Land der Firma (T-54): Währung im Kopf (CHF/EUR), bei DE Dezimalkomma — sonst liest ein deutsches Excel 1234.5 falsch
+    const w = b().waehrungCode;
+    const zahl = (rappen: number) => (aktuellesLand() === 'DE' ? (rappen / 100).toFixed(2).replace('.', ',') : rappen / 100);
+    const kopf = ['Konto-Nr', 'Baustelle', 'Kunde', 'Rapporte', `Entwurf ${w}`, `Beim Kunden ${w}`, `Bestätigt ${w}`, `Total ${w}`];
+    const zeilenCsv = proBaustelle.map((z) => [z.konto_nr, z.bezeichnung, z.kunde, z.anzahl, zahl(z.entwurf), zahl(z.kunde_r), zahl(z.bestaetigt), zahl(z.entwurf + z.kunde_r + z.bestaetigt)]);
     const text = [kopf, ...zeilenCsv].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
     const url = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `regie-${monat.slice(0, 7)}.csv`;
+    a.download = `${aktuellesLand() === 'DE' ? 'stundenlohn' : 'regie'}-${monat.slice(0, 7)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -210,8 +213,8 @@ export function Auswertung() {
                       <div key={z.konto_nr} className="grid gap-x-4 gap-y-1.5 px-4 py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] sm:items-center lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto]">
                         <div className="min-w-0">
                           {/* Am PC unter 1280 px (hier steht die Liste statt der Tabelle) bricht der Name um statt gekürzt zu werden (E-37) */}
-                          <p className="truncate text-sm font-medium lg:whitespace-normal"><span className="knr">{z.konto_nr}</span> <span className="ml-1">{z.bezeichnung}</span></p>
-                          <p className="truncate text-xs text-ink3">{z.kunde} · {z.anzahl} {z.anzahl === 1 ? 'Rapport' : 'Rapporte'}</p>
+                          <p className="truncate text-sm font-medium lg:whitespace-normal"><span className="knr">{z.konto_nr}</span> <span data-daten="" className="ml-1">{z.bezeichnung}</span></p>
+                          <p className="truncate text-xs text-ink3"><span data-daten="">{z.kunde}</span> · {z.anzahl} {z.anzahl === 1 ? 'Rapport' : 'Rapporte'}</p>
                         </div>
                         <div className="min-w-0">
                           {/* Ein Balken je Baustelle: wie viel davon schon bestätigt, beim Kunden oder noch Entwurf ist */}
@@ -242,7 +245,7 @@ export function Auswertung() {
                   <div className="divide-y divide-line">
                     {proKunde.map((k) => (
                       <div key={k.kunde} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
-                        <span className="min-w-0 truncate">{k.kunde} <span className="text-xs text-ink3">· {k.anzahl} {k.anzahl === 1 ? 'Rapport' : 'Rapporte'}</span></span>
+                        <span className="min-w-0 truncate"><span data-daten="">{k.kunde}</span> <span className="text-xs text-ink3">· {k.anzahl} {k.anzahl === 1 ? 'Rapport' : 'Rapporte'}</span></span>
                         <span className="shrink-0 font-mono tabular-nums">{formatChf(k.total)}{k.bestaetigt > 0 && <span className="ml-2 text-xs text-good-deep">{Math.round((k.bestaetigt / k.total) * 100)} % bestätigt</span>}</span>
                       </div>
                     ))}
@@ -316,15 +319,15 @@ function BaustellenTabelle({ zeilen, breit }: { zeilen: ProBaustelle[]; breit: b
             <tr key={z.konto_nr} className="border-b border-[#f1efea] last:border-0">
               <td className={TD}>
                 {/* Konto-Nr. unter dem Namen: so bleibt der ganze Platz für die Bezeichnung (E-34) */}
-                <span className="block truncate font-semibold" title={z.bezeichnung}>{z.bezeichnung}</span>
+                <span data-daten="" className="block truncate font-semibold" title={z.bezeichnung}>{z.bezeichnung}</span>
                 <span className="mt-0.5 flex min-w-0 items-center gap-3 text-[12.5px] text-ink3">
-                  <span className="min-w-0 truncate"><span className="knr">{z.konto_nr}</span>{breit ? '' : ` · ${z.kunde}`}</span>
+                  <span className="min-w-0 truncate"><span className="knr">{z.konto_nr}</span>{breit ? '' : <> · <span data-daten="">{z.kunde}</span></>}</span>
                   {breit && (
                     <Balken teile={teile} total={t} />
                   )}
                 </span>
               </td>
-              {breit && <td className={TD + ' truncate text-ink2'} title={z.kunde}>{z.kunde}</td>}
+              {breit && <td data-daten="" className={TD + ' truncate text-ink2'} title={z.kunde}>{z.kunde}</td>}
               <td className={TD + ' text-right font-mono tabular-nums text-ink2'}>{z.anzahl}</td>
               <td className={GELD}>{geld(z.entwurf, 'text-amber-deep')}</td>
               <td className={GELD}>{geld(z.kunde_r, 'text-steel')}</td>

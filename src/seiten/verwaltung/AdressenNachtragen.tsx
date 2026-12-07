@@ -4,6 +4,7 @@ import { Check, MapPinOff, Search } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { adresseSuchen, suchText, trefferBewerten, trefferSortieren, type Lage, type Sicherheit, type Treffer } from '../../lib/adresse';
 import { Segment, SegmentZahl } from '../../ui/Segment';
+import { Daten } from '../../ui/Daten';
 
 /** Was die Sammel-Zuordnung von einer Baustelle braucht */
 export interface OhneOrt extends Lage { id: string; konto_nr: string; bezeichnung: string | null; plz: string | null }
@@ -201,7 +202,7 @@ export function AdressenNachtragen({ baustellen, naehe, onGespeichert, onOeffnen
                     aendern={() => setAus((s) => { const n = new Set(s); if (n.has(e.b.id)) n.delete(e.b.id); else n.add(e.b.id); return n; })} />
                 )}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-ink">{e.b.bezeichnung || e.b.konto_nr} <span className="knr ml-1 align-middle text-[10px]">{e.b.konto_nr}</span></span>
+                  <span className="block truncate text-sm font-medium text-ink"><Daten>{e.b.bezeichnung || e.b.konto_nr}</Daten> <span className="knr ml-1 align-middle text-[10px]">{e.b.konto_nr}</span></span>
                   {e.stand === 'gespeichert' && e.treffer ? (
                     <span className="flex items-center gap-1 text-xs font-medium text-good-deep"><Check size={12} strokeWidth={3} aria-hidden="true" />{zeile(e.treffer)}</span>
                   ) : e.stufe === 'sicher' && e.treffer ? (

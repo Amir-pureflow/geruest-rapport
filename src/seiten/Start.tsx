@@ -20,11 +20,13 @@ import { regieZustand, type BrauchtDich, type RegieKachel, type ZusatzUebersicht
 import { useAnsicht } from '../lib/ansicht';
 import { einstellungen, funktion, gelbePersonen } from '../lib/einstellungen';
 import { formatChf } from '../lib/tarif';
+import { b } from '../lib/land';
 import { StartChef } from './StartChef';
 import { StartMonteur } from './StartMonteur';
 import { StartSekretariat } from './StartSekretariat';
 import { StartKunde } from './StartKunde';
 import { StartLager } from './Material';
+import { Daten } from '../ui/Daten';
 
 /** Was der Bauführer auf einen Blick braucht: wer hat gemeldet, was wartet auf Freigabe, wo sind Überstunden zu lesen. */
 interface Kennzahlen {
@@ -426,7 +428,7 @@ function StartBauf() {
                     <Kachel
                       zu="/regie"
                       icon={Mail}
-                      titel="Regie"
+                      titel={b().regieKurz}
                       wert={rz ? formatChf(rz.kachel.rappen) : '–'}
                       label={rz ? `${rz.kachel.anzahl} ${rz.kachel.anzahl === 1 ? 'Rapport' : 'Rapporte'} beim Kunden` : 'Konnte nicht laden'}
                       hinweis={rz && rz.kachel.fristAbgelaufen > 0 ? `${rz.kachel.fristAbgelaufen} ${rz.kachel.fristAbgelaufen === 1 ? 'Frist' : 'Fristen'} abgelaufen` : undefined}
@@ -554,7 +556,7 @@ function FreierTagKarte({ frei }: { frei: FreierTag }) {
                     {avatar(teams[0].teamId, teams[0].chef, teams[0].team)}
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-ink">{teams[0].team}</p>
-                      <p className="truncate text-[12.5px] text-ink2" title={teams[0].baustelle ?? undefined}>{teams[0].baustelle ?? 'Baustelle'}</p>
+                      <p className="truncate text-[12.5px] text-ink2" title={teams[0].baustelle ?? undefined}><Daten>{teams[0].baustelle ?? 'Baustelle'}</Daten></p>
                     </div>
                   </div>
                 ) : (
@@ -572,7 +574,7 @@ function FreierTagKarte({ frei }: { frei: FreierTag }) {
                         </Link>
                       )}
                     </div>
-                    <p className="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-ink2">{baustellen.map((e) => kurzOrt(e.baustelle)).join(' · ')}</p>
+                    <p className="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-ink2"><Daten>{baustellen.map((e) => kurzOrt(e.baustelle)).join(' · ')}</Daten></p>
                   </div>
                 )}
               </li>

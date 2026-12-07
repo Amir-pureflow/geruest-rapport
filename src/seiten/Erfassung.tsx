@@ -24,6 +24,7 @@ import { ArtPille } from '../ui/ArtPille';
 import { ZeitFeld } from '../ui/ZeitFeld';
 import { planHinweise, type VerlaufZeile } from '../lib/planung';
 import { useOnline } from '../lib/online';
+import { Daten } from '../ui/Daten';
 
 /**
  * Phase 2 — das Teamgerät. Ein Chefmonteur meldet für sein Team.
@@ -380,7 +381,7 @@ function SprachWahl({ sprache, setzen }: { sprache: string; setzen: (code: strin
   if (!offen) {
     return (
       <button type="button" onClick={() => setOffen(true)} className="link mt-2 text-xs">
-        Sprache ändern — {(PRUEF_TEXTE[sprache] ?? PRUEF_TEXTE.de).name} ▾
+        Sprache ändern — <Daten>{(PRUEF_TEXTE[sprache] ?? PRUEF_TEXTE.de).name}</Daten> ▾
       </button>
     );
   }
@@ -388,7 +389,7 @@ function SprachWahl({ sprache, setzen }: { sprache: string; setzen: (code: strin
     <span className="mt-2 flex flex-wrap justify-center gap-1.5">
       {Object.entries(PRUEF_TEXTE).map(([code, t]) => (
         <button key={code} type="button" onClick={() => { setzen(code); setOffen(false); }} className={'chip px-2.5 py-1.5 text-xs ' + (code === sprache ? 'chip-on' : '')}>
-          {t.name}
+          <Daten>{t.name}</Daten>
         </button>
       ))}
     </span>
@@ -423,7 +424,7 @@ function TranskriptPruefung({
     const t = PRUEF_TEXTE[vorschau.sprache] ?? PRUEF_TEXTE.de;
     return (
       <div className="space-y-2 rounded-mittel bg-surface p-3 text-left">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-ink3">{t.name}</p>
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-ink3"><Daten>{t.name}</Daten></p>
         <p className="text-sm font-semibold text-ink" dir="auto">{t.frage}</p>
         <textarea value={vorschau.text} onChange={(e) => aendern(e.target.value)} rows={3} dir="auto" className="field text-base" />
         {vorschau.grund && <p className="text-xs font-semibold text-amber-deep">{vorschau.grund}</p>}
@@ -1675,14 +1676,14 @@ export function Erfassung() {
           <div className="grid grid-cols-2 gap-2">
             {teamAuswahl.erste.map((t) => (
               <button key={t.id} type="button" onClick={() => teamWaehlen(t.id)} className={'py-4 text-base ' + (t.id === teamId ? 'chip chip-on' : 'chip')}>
-                {t.bezeichnung}{t.id === teamId ? ' · zuletzt' : ''}
+                <Daten>{t.bezeichnung}</Daten>{t.id === teamId ? ' · zuletzt' : ''}
               </button>
             ))}
           </div>
           {weitereTeams > 0 && (
             <div className="grid grid-cols-2 gap-2">
               {teamAuswahl.rest.slice(0, weitereTeams).map((t) => (
-                <button key={t.id} type="button" onClick={() => teamWaehlen(t.id)} className="chip py-4 text-base">{t.bezeichnung}</button>
+                <button key={t.id} type="button" onClick={() => teamWaehlen(t.id)} className="chip py-4 text-base"><Daten>{t.bezeichnung}</Daten></button>
               ))}
             </div>
           )}
@@ -1742,7 +1743,7 @@ export function Erfassung() {
                   <div key={x.id} className="flex items-center justify-between gap-2 px-3 py-2">
                     <button type="button" onClick={() => setAbLeute((alt) => { const n = new Set(alt); if (n.has(x.id)) n.delete(x.id); else n.add(x.id); return n; })} className="flex min-w-0 items-center gap-2 text-left">
                       <span className={'grid h-9 w-9 flex-none place-items-center rounded-mittel border ' + (dabeiAb ? 'border-good bg-good text-white' : 'border-line-strong bg-surface text-transparent')}><Check size={18} strokeWidth={2.6} /></span>
-                      <span className={'truncate ' + (dabeiAb ? '' : 'text-ink3')}>{x.name}{x.typ === 'temporaer' && <span className="ml-1 text-[10px] text-ink3">temp</span>}</span>
+                      <span className={'truncate ' + (dabeiAb ? '' : 'text-ink3')}><Daten>{x.name}</Daten>{x.typ === 'temporaer' && <span className="ml-1 text-[10px] text-ink3">temp</span>}</span>
                     </button>
                     {dabeiAb ? (
                       <span className="flex flex-none items-center gap-1">
@@ -1816,12 +1817,12 @@ export function Erfassung() {
           {fertig?.notizUuid && <TranskriptLive clientUuid={fertig.notizUuid} stand={stand} />}
 
           <section className="card">
-            <p className="lbl mb-1">{istHeute ? 'Das steht jetzt für heute' : `Das steht jetzt für ${lang(datum)}`} · {team?.bezeichnung ?? 'Team'}</p>
+            <p className="lbl mb-1">{istHeute ? 'Das steht jetzt für heute' : `Das steht jetzt für ${lang(datum)}`} · <Daten>{team?.bezeichnung ?? 'Team'}</Daten></p>
             <ul className="divide-y divide-line text-sm">
               {heuteGemeldet.map((m, i) => (
                 <li key={i} className="flex items-start justify-between gap-2 py-1.5">
                   <span className="min-w-0">
-                    <span className="flex items-center gap-1.5">{m.normalfall ? <CheckCircle2 size={16} className="shrink-0 text-good" /> : <Flag size={16} className="shrink-0 text-amber-deep" />} <span>{anzeigeName(m.bezeichnung)}</span>{!m.normalfall && <span className="ml-1 text-xs text-amber-deep">{m.abweichung_typ ? AB_KURZ[m.abweichung_typ] : 'Abweichung'}</span>}</span>
+                    <span className="flex items-center gap-1.5">{m.normalfall ? <CheckCircle2 size={16} className="shrink-0 text-good" /> : <Flag size={16} className="shrink-0 text-amber-deep" />} <span><Daten>{anzeigeName(m.bezeichnung)}</Daten></span>{!m.normalfall && <span className="ml-1 text-xs text-amber-deep">{m.abweichung_typ ? AB_KURZ[m.abweichung_typ] : 'Abweichung'}</span>}</span>
                     <span className={'block text-[11px] ' + (m.haengt ? 'font-semibold text-amber-deep' : 'text-ink3')}>{m.haengt ? 'kommt nicht durch — siehe Startseite' : m.lokal ? 'wartet auf Netz' : 'gesendet'}</span>
                   </span>
                   <span className="shrink-0 text-right font-mono tabular-nums">
@@ -1860,7 +1861,7 @@ export function Erfassung() {
               {istHeute ? lang(datum) : <span className="font-semibold text-accent-deep">Nachtrag — nicht heute</span>}
               {' · '}
               <button type="button" onClick={() => setSchritt('team')} className="tippflaeche link">
-                {team?.bezeichnung ?? 'Team'}{kennzeichen(team?.fahrzeug) ? ` · ${kennzeichen(team?.fahrzeug)}` : ''} · ändern
+                <Daten>{team?.bezeichnung ?? 'Team'}</Daten>{kennzeichen(team?.fahrzeug) ? ` · ${kennzeichen(team?.fahrzeug)}` : ''} · ändern
               </button>
             </p>
           </div>
@@ -1905,7 +1906,7 @@ export function Erfassung() {
                 <li key={i} className="flex items-start justify-between gap-2">
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5">
-                      {m.normalfall ? <CheckCircle2 size={16} className="shrink-0 text-good" /> : <Flag size={16} className="shrink-0 text-amber-deep" />} <span>{anzeigeName(m.bezeichnung)}</span>
+                      {m.normalfall ? <CheckCircle2 size={16} className="shrink-0 text-good" /> : <Flag size={16} className="shrink-0 text-amber-deep" />} <span><Daten>{anzeigeName(m.bezeichnung)}</Daten></span>
                       {!m.normalfall && <span className="ml-1 text-xs text-amber-deep">{m.abweichung_typ ? AB_KURZ[m.abweichung_typ] : 'Abweichung'}</span>}
                     </span>
                     <span className={'block text-[11px] ' + (m.haengt ? 'font-semibold text-amber-deep' : 'text-ink3')}>
@@ -1986,7 +1987,7 @@ export function Erfassung() {
               )}
               {(wahlZweite ? kacheln.concat(alleGeplanten).filter((b, i, a) => b.id !== baustelle?.id && a.findIndex((x) => x.id === b.id) === i).slice(0, 6) : alleGeplanten.filter((b) => !kacheln.some((k) => k.id === b.id)).slice(0, 5)).map((b) => (
                 <button key={b.id} type="button" onClick={() => andereWaehlen(b)} className="flex w-full items-center justify-between rounded-lg px-2 py-2 text-left text-sm hover:bg-ground">
-                  <span>{anzeigeName(b.bezeichnung)}</span><span className="knr">{b.konto_nr}</span>
+                  <span><Daten>{anzeigeName(b.bezeichnung)}</Daten></span><span className="knr">{b.konto_nr}</span>
                 </button>
               ))}
               {/* Ziffernblock statt Tastatur (Regel 2): Konto-Nr. tippen, ab 3 Ziffern kommen bis zu 5 Treffer */}
@@ -2021,7 +2022,7 @@ export function Erfassung() {
                   <div className="mt-2 grid gap-2">
                     {suchTreffer.map((b) => (
                       <button key={b.id} type="button" onClick={() => andereWaehlen(b)} className={'chip flex items-center justify-between py-2.5 text-left ' + (baustelle?.id === b.id ? 'chip-on' : '')}>
-                        <span className="text-sm font-semibold">{b.bezeichnung ? anzeigeName(b.bezeichnung) : 'Baustelle'}</span><span className="knr">{b.konto_nr}</span>
+                        <span className="text-sm font-semibold"><Daten>{b.bezeichnung ? anzeigeName(b.bezeichnung) : 'Baustelle'}</Daten></span><span className="knr">{b.konto_nr}</span>
                       </button>
                     ))}
                   </div>
@@ -2041,7 +2042,7 @@ export function Erfassung() {
                         <div className="mt-2 max-h-80 divide-y divide-line overflow-y-auto rounded-mittel border border-line bg-surface">
                           {liste.map((b) => (
                             <button key={b.id} type="button" onClick={() => andereWaehlen(b)} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-ground">
-                              <span className="min-w-0 truncate text-sm">{b.bezeichnung ? anzeigeName(b.bezeichnung) : 'Baustelle'}</span>
+                              <span className="min-w-0 truncate text-sm"><Daten>{b.bezeichnung ? anzeigeName(b.bezeichnung) : 'Baustelle'}</Daten></span>
                               <span className="knr shrink-0">{b.konto_nr}</span>
                             </button>
                           ))}
@@ -2160,7 +2161,7 @@ export function Erfassung() {
                     </button>
                     <Avatar name={p.name} gross />
                     <span className="min-w-0 flex-1">
-                      <span className={'block truncate text-[15px] font-semibold ' + (a.dabei ? 'text-ink' : 'text-ink3 line-through')}>{p.name}</span>
+                      <span className={'block truncate text-[15px] font-semibold ' + (a.dabei ? 'text-ink' : 'text-ink3 line-through')}><Daten>{p.name}</Daten></span>
                       {(unten || (a.dabei && eigen)) && (
                         <span className="block truncate text-[12.5px] text-ink3">
                           {unten}{a.dabei && eigen && <span className="font-semibold text-amber-deep">{unten ? ' · ' : ''}eigene Zeit</span>}
@@ -2225,7 +2226,7 @@ export function Erfassung() {
                   <p className="lbl">Zuletzt dabei</p>
                   <div className="flex flex-wrap gap-1.5">
                     {zuletztGaesteFrei.map((p) => (
-                      <button key={p.id} type="button" onClick={() => gastHinzufuegen(p)} className="chip px-3 py-2 text-sm">{p.name}</button>
+                      <button key={p.id} type="button" onClick={() => gastHinzufuegen(p)} className="chip px-3 py-2 text-sm"><Daten>{p.name}</Daten></button>
                     ))}
                   </div>
                 </div>
@@ -2252,7 +2253,7 @@ export function Erfassung() {
                   <div className="grid gap-2">
                     {gastTreffer.map((p) => (
                       <button key={p.id} type="button" onClick={() => gastHinzufuegen(p)} className="chip flex items-center justify-between py-2.5 text-left">
-                        <span className="text-sm font-semibold">{p.name}</span>
+                        <span className="text-sm font-semibold"><Daten>{p.name}</Daten></span>
                         <span className="text-[10px] text-ink3">{p.typ === 'temporaer' ? 'temp' : p.funktion}</span>
                       </button>
                     ))}

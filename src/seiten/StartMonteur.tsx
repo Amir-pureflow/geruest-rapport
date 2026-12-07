@@ -12,6 +12,7 @@ import { festeAnsicht } from '../lib/ansicht';
 import { artText } from '../lib/abwesenheit';
 import { istDemoFirma } from '../lib/demo';
 import { ArtPille } from '../ui/ArtPille';
+import { Daten } from '../ui/Daten';
 
 const MONTEUR_KEY = 'monteur-id';
 /** Zuletzt gewählte Teams auf diesem Gerät — gleiche Liste wie Erfassung/Chefmonteur; auf dem eigenen Handy meist leer. */
@@ -172,7 +173,7 @@ export function StartMonteur() {
 
   if (!personId) {
     const teamKnopf = (t: Team) => (
-      <button key={t.id} type="button" onClick={() => setTeamId(t.id)} className={'chip py-3 text-base ' + (t.id === teamId ? 'chip-on' : '')}>{t.bezeichnung}</button>
+      <button key={t.id} type="button" onClick={() => setTeamId(t.id)} className={'chip py-3 text-base ' + (t.id === teamId ? 'chip-on' : '')}><Daten>{t.bezeichnung}</Daten></button>
     );
     return (
       <Shell>
@@ -189,7 +190,7 @@ export function StartMonteur() {
               <p className="lbl mb-0">Name</p>
               <div className="grid gap-2">
                 {leute.map((p) => (
-                  <button key={p.id} type="button" onClick={() => waehlen(p)} className="chip py-3 text-left text-base">{p.name}{p.typ === 'temporaer' ? <span className="ml-1 text-[11px] text-ink3">temp</span> : null}</button>
+                  <button key={p.id} type="button" onClick={() => waehlen(p)} className="chip py-3 text-left text-base"><Daten>{p.name}</Daten>{p.typ === 'temporaer' ? <span className="ml-1 text-[11px] text-ink3">temp</span> : null}</button>
                 ))}
                 {leute.length === 0 && <p className="text-sm text-ink3">{leuteLaden ? 'Lädt …' : 'Niemand in diesem Team.'}</p>}
               </div>
@@ -227,7 +228,7 @@ export function StartMonteur() {
         <header className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="lbl mb-0.5">Meine Woche</p>
-            <h1 className="truncate font-display text-2xl font-semibold">{person?.name ?? '…'}</h1>
+            <h1 className="truncate font-display text-2xl font-semibold"><Daten>{person?.name ?? '…'}</Daten></h1>
           </div>
           {/* Persönlicher Zugang (0033): die Person kommt aus der Anmeldung, «Nicht ich» heisst dann abmelden */}
           {!festeAnsicht() && <button type="button" className="btn-ghost shrink-0 text-xs" onClick={() => { localStorage.removeItem(MONTEUR_KEY); setPerson(null); setPersonId(null); setTeamId(null); }}>Nicht ich</button>}
@@ -306,7 +307,7 @@ export function StartMonteur() {
                         return (
                           <div key={e.id} className="space-y-1">
                             <p className="text-sm font-medium leading-snug">
-                              {e.tagesmeldung.baustelle?.bezeichnung ?? 'Baustelle'}
+                              <Daten>{e.tagesmeldung.baustelle?.bezeichnung ?? 'Baustelle'}</Daten>
                               {e.tagesmeldung.baustelle && <span className="knr ml-1.5 align-middle">{e.tagesmeldung.baustelle.konto_nr}</span>}
                             </p>
                             <p className="text-xs text-ink3">

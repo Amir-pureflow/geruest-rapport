@@ -32,6 +32,7 @@ import {
   tagTitel, tagWahl, teilenText, textBereinigen, whatsappLink, zurueckziehbar, zusammenfassung, MAX_BEMERKUNG, MAX_BEZEICHNUNG,
   MAX_MENGE, type BoardSpalte, type Favorit, type ListeFassung, type MaterialBaustelle, type Materialliste,
 } from '../lib/material';
+import { Daten } from '../ui/Daten';
 
 /** Dieselben Schlüssel wie StartChef.tsx / Erfassung.tsx. */
 const TEAM_KEY = 'teamgeraet-team-id';
@@ -288,7 +289,7 @@ function TeamZeichen({ name, gross = false }: { name: string; gross?: boolean })
   return (
     <span className={'grid shrink-0 place-items-center rounded-lg font-bold text-white ' + (gross ? 'h-7 w-7 text-[11.5px]' : 'h-[26px] w-[26px] text-[11px]')}
       style={{ background: teamTon(name) }} aria-hidden="true">
-      {teamKurz(name)}
+      <Daten>{teamKurz(name)}</Daten>
     </span>
   );
 }

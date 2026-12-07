@@ -5,6 +5,7 @@
  * Der Stand kommt aus lib/freigabe.ts — dieselbe Regel wie in der Wochenübersicht, darum gibt «N freigeben» hier genau
  * die Tage frei, die dort «ohne Hinweis» sind. Reine Funktionen; geladen wird in kennzahlen.ts (`freigabeWoche`).
  */
+import { geldTeileJetzt } from './land';
 import { addTage, iso } from './datum';
 import { hinweisKontext, leereTage, ohneHinweis, teamTage, teamVon, OHNE_TEAM, type FreigabeEintrag, type TeamTag, type ZellStatus } from './freigabe';
 
@@ -249,12 +250,11 @@ export function kennzahlKarten(e: KartenEingabe): KennzahlKarte[] {
         ton: null, pille: null, aktion: null, aktionFarbe: 'grau', zu: e.zu.regie, zustand: e.regieFehler ? 'fehler' : 'laedt',
       });
     } else {
-      const b = franken(r.rappen);
       const rap = r.anzahl === 0 ? 'keine Rapporte beim Kunden' : `${r.anzahl} ${r.anzahl === 1 ? 'Rapport' : 'Rapporte'}`;
       const frist = r.fristAbgelaufen;
       karten.push({
         id: 'regie', titel: 'Regie beim Kunden',
-        wert: { vor: 'Fr.', zahl: b.franken, nach: `.${b.rappen}` },
+        wert: geldTeileJetzt(r.rappen),
         kontext: frist > 0 || r.anzahl === 0 ? rap : r.anzahl === 1 ? '1 Rapport, in der Frist' : `${rap}, alle in der Frist`,
         zusatz: frist > 0 ? { text: `${frist} ${frist === 1 ? 'Frist' : 'Fristen'} abgelaufen`, leise: false } : null,
         // Rot nur bei abgelaufener Frist; sonst grün — «in der Frist», ohne Rapporte beim Kunden «erledigt»

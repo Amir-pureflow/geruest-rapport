@@ -79,8 +79,9 @@ function Zeile({ e, an, zweiSpalten, heuteIso, jetzt, onWahl }: { e: Eintrag; an
             })() : t.titel}
           </span>
           {zeile && (
-            // Chat: Nachricht bleibt wie geschrieben (auch in der albanischen Oberfläche)
-            <span className="mt-0.5 block truncate text-[12.5px] leading-[1.45] text-ink3" {...(e.art === 'chat' ? { 'data-bleibt-deutsch': '' } : {})}>{zeile}</span>
+            // Chat: Nachricht bleibt wie geschrieben (auch in der albanischen Oberfläche). Die Zeile darunter trägt
+            // Baustelle, Kommentar des Kunden, Namen — Daten, bei DE nie umschreiben (T-54/E-50)
+            <span className="mt-0.5 block truncate text-[12.5px] leading-[1.45] text-ink3" {...(e.art === 'chat' ? { 'data-bleibt-deutsch': '' } : { 'data-daten': '' })}>{zeile}</span>
           )}
           {zeigtErledigt(e) && (
             <span className="mt-1 inline-flex items-center gap-1 text-[11.5px] text-good-deep"><CheckCircle2 size={12} aria-hidden="true" /> erledigt</span>
@@ -103,7 +104,7 @@ function Vorschau({ e, heuteIso, jetzt, onZiel, erledigenGeht }: { e: Eintrag | 
   }
   const t = eintragText(e, heuteIso);
   const v = vorschau(e, t);
-  const bleibt = e.art === 'chat' ? { 'data-bleibt-deutsch': '' } : {};
+  const bleibt = e.art === 'chat' ? { 'data-bleibt-deutsch': '' } : { 'data-daten': '' };
   return (
     <>
       <div className="flex items-center gap-3">

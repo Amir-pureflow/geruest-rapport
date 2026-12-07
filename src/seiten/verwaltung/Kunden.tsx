@@ -6,6 +6,7 @@ import { gemerkt, merken } from '../../lib/merker';
 import { alle } from '../../lib/abfrage';
 import { einstellungen } from '../../lib/einstellungen';
 import { PC, useBreite } from '../../lib/breite';
+import { Daten } from '../../ui/Daten';
 
 // Die Spalten praeferenz, anzeige_noetig, frist_tage, weitere_emails gehören zur Regie. Ohne den Schalter
 // `MODUS_ERFASSUNG = regie` sind ihre Eingabefelder weg und die Standardwerte werden mitgespeichert;
@@ -154,12 +155,12 @@ export function Kunden() {
               {sichtbar.map((k) => (
                 <tr key={k.id} onClick={() => setBearbeitet({ ...k })} className="cursor-pointer transition hover:bg-ground/70">
                   <td className="px-4 py-2.5">
-                    <button type="button" onClick={(ev) => { ev.stopPropagation(); setBearbeitet({ ...k }); }} className="block w-full truncate text-left font-medium text-ink">{k.name}</button>
+                    <button type="button" onClick={(ev) => { ev.stopPropagation(); setBearbeitet({ ...k }); }} className="block w-full truncate text-left font-medium text-ink"><Daten>{k.name}</Daten></button>
                   </td>
-                  <td className="truncate px-4 py-2.5 text-ink2">{k.ansprechperson || <span className="text-ink3">—</span>}</td>
+                  <td className="truncate px-4 py-2.5 text-ink2"><Daten>{k.ansprechperson || <span className="text-ink3">—</span>}</Daten></td>
                   <td className="truncate px-4 py-2.5 font-mono text-xs text-ink2" title={k.email ?? undefined}>{k.email || <span className="font-sans text-ink3">keine Mail</span>}</td>
                   <td className="hidden whitespace-nowrap px-4 py-2.5 tabular-nums text-ink2 xl:table-cell">{k.telefon || <span className="text-ink3">—</span>}</td>
-                  {mitAdresse && <td className="hidden truncate px-4 py-2.5 text-ink2 min-[1400px]:table-cell" title={k.adresse ?? undefined}>{k.adresse ? k.adresse.split(/\s*\n\s*/).join(', ') : <span className="text-ink3">—</span>}</td>}
+                  {mitAdresse && <td className="hidden truncate px-4 py-2.5 text-ink2 min-[1400px]:table-cell" title={k.adresse ?? undefined}><Daten>{k.adresse ? k.adresse.split(/\s*\n\s*/).join(', ') : <span className="text-ink3">—</span>}</Daten></td>}
                   {regie && (
                     <td className="px-4 py-2.5 text-xs text-ink2">
                       {k.praeferenz === 'sammel' ? <span className="rounded bg-steel-soft px-1.5 py-0.5 font-semibold text-steel">Sammel</span> : 'einzeln'}
@@ -178,8 +179,8 @@ export function Kunden() {
         {sichtbar.map((k) => (
           <button key={k.id} type="button" onClick={() => setBearbeitet({ ...k })} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-ground">
             <span className="min-w-0">
-              <span className="block truncate text-sm font-medium">{k.name}</span>
-              <span className="block truncate text-[11px] text-ink3">{k.ansprechperson ?? '–'} · {k.email ?? 'keine Mail'}</span>
+              <span className="block truncate text-sm font-medium"><Daten>{k.name}</Daten></span>
+              <span className="block truncate text-[11px] text-ink3"><Daten>{k.ansprechperson ?? '–'}</Daten> · {k.email ?? 'keine Mail'}</span>
             </span>
             <span className="flex flex-none items-center gap-2 font-mono text-[11px] text-ink3">
               {regie && k.praeferenz === 'sammel' && <span className="rounded bg-steel-soft px-1 text-steel">Sammel</span>}

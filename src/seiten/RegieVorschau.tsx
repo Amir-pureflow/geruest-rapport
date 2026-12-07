@@ -8,9 +8,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Shell } from '../ui/Shell';
 import { FotoGalerie } from '../ui/FotoGalerie';
 import { supabase } from '../lib/supabase';
-import { formatChf, rund5, tarifHinweis } from '../lib/tarif';
+import { formatChf, rundTotal, tarifHinweis } from '../lib/tarif';
 import { ausIso, iso, lang } from '../lib/datum';
 import { positionenAusEintraegen, regierapportAnlegen, summe, vorhandenerRapport, type RegiePosition } from '../lib/regie';
+import { Daten } from '../ui/Daten';
 
 interface Meldung {
   id: string;
@@ -90,7 +91,7 @@ export function RegieVorschau() {
       <div className="space-y-5">
         <header>
           <p className="lbl mb-1">Regierapport · Vorschau</p>
-          <h1 className="font-display text-2xl font-semibold">{meldung?.baustelle?.bezeichnung ?? (zustand === 'laedt' ? 'Lädt …' : '—')}</h1>
+          <h1 className="font-display text-2xl font-semibold"><Daten>{meldung?.baustelle?.bezeichnung ?? (zustand === 'laedt' ? 'Lädt …' : '—')}</Daten></h1>
           {meldung?.baustelle && <p className="mt-1 text-sm text-ink3"><span className="knr">{meldung.baustelle.konto_nr}</span> · noch nicht gespeichert</p>}
         </header>
 
@@ -103,13 +104,13 @@ export function RegieVorschau() {
               <p className="lbl mb-0">Grundlage</p>
               <p>
                 <strong>Tagesmeldung {tagKurz(meldung.datum)}</strong>
-                {meldung.team && <> · {meldung.team.bezeichnung}{meldung.team.chefmonteur ? ` (${meldung.team.chefmonteur.name})` : ''}</>}
+                {meldung.team && <> · <Daten>{meldung.team.bezeichnung}</Daten><Daten>{meldung.team.chefmonteur ? ` (${meldung.team.chefmonteur.name})` : ''}</Daten></>}
               </p>
               <p className="text-ink2">
                 Team meldet: <strong>{nurUeber || !meldung.abweichung_typ ? 'Überstunden (nur die Mehrzeit wird vorgerechnet)' : ABWEICHUNG_TEXT[meldung.abweichung_typ ?? ''] ?? '—'}</strong>
                 {meldung.wer_hats_gewollt && <> · {WER_TEXT[meldung.wer_hats_gewollt] ?? meldung.wer_hats_gewollt}</>}
               </p>
-              {meldung.transkript && <p className="rounded-mittel bg-ground px-3 py-2 italic text-ink2">«{meldung.transkript}»</p>}
+              {meldung.transkript && <p className="rounded-mittel bg-ground px-3 py-2 italic text-ink2">«<Daten>{meldung.transkript}</Daten>»</p>}
               {meldung.foto.length > 0 && <FotoGalerie pfade={meldung.foto.map((f) => f.pfad)} klein />}
             </section>
 
@@ -118,22 +119,22 @@ export function RegieVorschau() {
               <div className="divide-y divide-line">
                 {positionen.map((p, i) => (
                   <div key={i} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-                    <span>{p.bezeichnung}</span>
+                    <span><Daten>{p.bezeichnung}</Daten></span>
                     <span className="font-mono tabular-nums">{formatChf(p.betrag_rappen)}</span>
                   </div>
                 ))}
               </div>
               {/* Total auf 5 Rappen wie im Entwurf, im PDF und in der Datenbank (rund5 / regie_rund5, 0056) — vorher stand hier
                   die ungerundete Summe und der gespeicherte Entwurf zeigte danach einen anderen Betrag */}
-              {rund5(summe(positionen)) !== summe(positionen) && (
+              {rundTotal(summe(positionen)) !== summe(positionen) && (
                 <div className="mt-2 flex items-center justify-between text-sm text-ink3">
                   <span>Rundung auf 5 Rappen</span>
-                  <span className="font-mono tabular-nums">{formatChf(rund5(summe(positionen)) - summe(positionen))}</span>
+                  <span className="font-mono tabular-nums">{formatChf(rundTotal(summe(positionen)) - summe(positionen))}</span>
                 </div>
               )}
               <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
                 <span className="font-display font-semibold">Total</span>
-                <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums tracking-[-0.01em] text-ink">{formatChf(rund5(summe(positionen)))}</span>
+                <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums tracking-[-0.01em] text-ink">{formatChf(rundTotal(summe(positionen)))}</span>
               </div>
               <p className="mt-1 text-[11px] text-ink3">
                 Lieferwagen, Etappenzuschlag und Materialmiete kommen im Entwurf dazu, Stunden lassen sich dort anpassen.

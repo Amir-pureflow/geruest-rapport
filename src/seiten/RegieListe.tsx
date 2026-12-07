@@ -14,8 +14,9 @@ import { formatChf, tarifHinweis } from '../lib/tarif';
 import { baustellenSuchen } from '../lib/suche';
 import { GRUPPE_VON, erstelltVersand, fristSpalte, fristTeile, kurz, zeile2, type Gruppe } from '../lib/regie_liste';
 import { PC, SEHR_BREIT, XL, useBreite } from '../lib/breite';
-import { franken } from '../lib/leitstand';
+import { geldTeileJetzt } from '../lib/land';
 import { Kennzahl, LEISTE_KZ, type KennzahlDaten, type KennzahlTon } from '../ui/Kennzahl';
+import { Daten } from '../ui/Daten';
 
 interface Zeile {
   id: string;
@@ -88,7 +89,7 @@ function BaustellenWahl({ baustellen, wert, setzen, links = false }: { baustelle
         <button type="button" onClick={() => setOffen((o) => !o)} aria-expanded={offen} aria-haspopup="listbox"
           className={'btn-ghost max-w-[300px] justify-start pl-3 pr-2.5 ' + (offen ? 'btn-ghost-offen' : '')}>
           <MapPin size={15} aria-hidden="true" />
-          <span className="truncate">{gewaehlt ? <><span className="font-mono">{gewaehlt.konto_nr}</span> {gewaehlt.bezeichnung}</> : 'Alle Baustellen'}</span>
+          <span className="truncate">{gewaehlt ? <><span className="font-mono">{gewaehlt.konto_nr}</span> <Daten>{gewaehlt.bezeichnung}</Daten></> : 'Alle Baustellen'}</span>
           <ChevronDown size={14} className={'transition-transform ' + (offen ? 'rotate-180' : '')} aria-hidden="true" />
         </button>
         {wert && (
@@ -112,7 +113,7 @@ function BaustellenWahl({ baustellen, wert, setzen, links = false }: { baustelle
                 <button key={b.konto_nr} type="button" onClick={() => { setzen(b.konto_nr); setOffen(false); }} className={'flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-ground ' + (aktiv ? 'bg-accent-soft/60' : '')}>
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="knr">{b.konto_nr}</span>
-                    <span className={'truncate ' + (aktiv ? 'font-medium text-ink' : 'text-ink2')}>{b.bezeichnung || 'Baustelle'}</span>
+                    <span className={'truncate ' + (aktiv ? 'font-medium text-ink' : 'text-ink2')}><Daten>{b.bezeichnung || 'Baustelle'}</Daten></span>
                   </span>
                   <span className="flex shrink-0 items-center gap-2 text-xs text-ink3">
                     {b.n}
@@ -285,7 +286,7 @@ export function RegieListe() {
         )}
         {!pc && baustelleFilter && (
           <p className="-mt-3 text-xs text-ink3">
-            Nur <span className="knr">{baustelleFilter}</span> {baustellen.find((b) => b.konto_nr === baustelleFilter)?.bezeichnung} · {gefiltert.length} {gefiltert.length === 1 ? 'Rapport' : 'Rapporte'} · {formatChf(summe(gefiltert))}
+            Nur <span className="knr">{baustelleFilter}</span> <Daten>{baustellen.find((b) => b.konto_nr === baustelleFilter)?.bezeichnung}</Daten> · {gefiltert.length} {gefiltert.length === 1 ? 'Rapport' : 'Rapporte'} · {formatChf(summe(gefiltert))}
           </p>
         )}
 
@@ -326,10 +327,10 @@ export function RegieListe() {
                 return (
                   <Link key={rf.regierapport_id} to={`/regie/${z.id}`} className="block rounded-[12px] bg-surface px-3.5 py-2.5 transition-colors hover:bg-ground">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                      <span className="text-sm font-semibold">{z.baustelle?.bezeichnung ?? 'Baustelle'} <span className="font-mono text-xs font-normal text-ink3">{z.nummer ?? ''}</span></span>
+                      <span className="text-sm font-semibold"><span data-daten="">{z.baustelle?.bezeichnung ?? 'Baustelle'}</span> <span className="font-mono text-xs font-normal text-ink3">{z.nummer ?? ''}</span></span>
                       <span className="text-xs text-ink3">{kurz(rf.zeitpunkt)} · {z.status === 'entwurf' ? 'zurück auf Entwurf — nochmals senden' : 'wartet auf deine Antwort'}</span>
                     </div>
-                    {rf.kommentar && <p className="mt-1 text-sm italic text-ink2">«{rf.kommentar}»</p>}
+                    {rf.kommentar && <p className="mt-1 text-sm italic text-ink2">«<Daten>{rf.kommentar}</Daten>»</p>}
                   </Link>
                 );
               })}
@@ -360,7 +361,7 @@ export function RegieListe() {
                         return (
                           <Link key={z.id} to={`/regie/${z.id}`} className={'block px-4 py-2.5 transition-colors hover:bg-ground ' + (v.warn === 'rot' ? 'bg-accent-soft/60 hover:bg-accent-soft' : v.warn === 'gelb' ? 'bg-amber-soft/50 hover:bg-amber-soft' : '')}>
                             <div className="flex items-start justify-between gap-3">
-                              <p className="min-w-0 truncate text-[14px] font-semibold leading-tight">{z.baustelle?.bezeichnung ?? 'Baustelle'}</p>
+                              <p data-daten="" className="min-w-0 truncate text-[14px] font-semibold leading-tight">{z.baustelle?.bezeichnung ?? 'Baustelle'}</p>
                               <span className="shrink-0 font-mono text-[14px] font-semibold tabular-nums">{z.betrag_rappen != null ? formatChf(z.betrag_rappen) : '—'}</span>
                             </div>
                             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-ink3">
@@ -425,14 +426,14 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
   const STRICH: Record<Gruppe, string> = { entwurf: 'bg-amber', kunde: 'bg-steel', bestaetigt: 'bg-good' };
   /** Kennzahl-Karte je Stand: Quadrat in der Farbe des Standes, Pille nur mit Aussage — «Frist!» rot nur bei verstrichener Frist */
   function standKarte(g: Gruppe, liste: Zeile[], an: boolean): KennzahlDaten {
-    const b = franken(summe(liste));
+
     const n = liste.length;
     const pille: [string, KennzahlTon] | null = g === 'entwurf' ? (n > 0 ? ['offen', 'bernstein'] : null)
       : g === 'kunde' ? (ueberfaellig > 0 ? ['Frist!', 'rot'] : rueckfragen > 0 ? ['Rückfrage', 'bernstein'] : null)
         : n > 0 ? ['bereit', 'gruen'] : null;
     return {
       titel: GRUPPEN.find((x) => x.key === g)?.titel ?? '',
-      wert: { vor: 'Fr.', zahl: b.franken, nach: `.${b.rappen}` },
+      wert: geldTeileJetzt(summe(liste)),
       kontext: unterKarte(g),
       zusatz: null,
       ton: g === 'entwurf' ? 'bernstein' : g === 'kunde' ? 'blau' : 'gruen',
@@ -471,12 +472,12 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
                   {/* Ab 1280 px eine Zeile, der Kommentar behält mindestens 220 px; darunter steht er in einer eigenen Zeile
                       (bis zwei Zeilen) — vorher verschwand er bei 1024 ganz (Skeptiker E-35) */}
                   <span className="flex min-w-0 items-baseline gap-3">
-                    <span className="min-w-0 truncate text-sm font-semibold">{z.baustelle?.bezeichnung ?? 'Baustelle'}</span>
+                    <span data-daten="" className="min-w-0 truncate text-sm font-semibold">{z.baustelle?.bezeichnung ?? 'Baustelle'}</span>
                     {z.nummer && <span className="shrink-0 font-mono text-xs text-ink3">{z.nummer}</span>}
-                    {xl && r.kommentar && <span className="min-w-[220px] flex-1 truncate text-sm italic text-ink2" title={r.kommentar}>«{r.kommentar}»</span>}
+                    {xl && r.kommentar && <span data-daten="" className="min-w-[220px] flex-1 truncate text-sm italic text-ink2" title={r.kommentar}>«{r.kommentar}»</span>}
                     <span className={'shrink-0 text-xs text-ink3' + (xl && r.kommentar ? '' : ' ml-auto')}>{kurz(r.zeitpunkt)} · {z.status === 'entwurf' ? 'zurück auf Entwurf — nochmals senden' : 'wartet auf deine Antwort'} ›</span>
                   </span>
-                  {!xl && r.kommentar && <span className="mt-0.5 line-clamp-2 text-sm italic text-ink2" title={r.kommentar}>«{r.kommentar}»</span>}
+                  {!xl && r.kommentar && <span data-daten="" className="mt-0.5 line-clamp-2 text-sm italic text-ink2" title={r.kommentar}>«{r.kommentar}»</span>}
                 </Link>
               );
             })}
@@ -532,15 +533,15 @@ function RegieTabelle({ proGruppe, rueckfragenOffen, zeilen, heuteIso, gekuerzt,
                         <td className={TD + (v.warn === 'rot' && !mitNummer ? RAND_ROT : '')}>
                           {/* Konto-Nr. (und unter 1400 px die Nummer, unter 1280 px der Kunde) unter dem Namen — so bleibt der
                               Platz für die Bezeichnung (E-34) */}
-                          <Link to={`/regie/${z.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-semibold text-ink" title={z.baustelle?.bezeichnung ?? undefined}>
+                          <Link to={`/regie/${z.id}`} onClick={(e) => e.stopPropagation()} data-daten="" className="block truncate font-semibold text-ink" title={z.baustelle?.bezeichnung ?? undefined}>
                             {z.baustelle?.bezeichnung ?? 'Baustelle'}
                           </Link>
                           <span className="mt-0.5 block truncate text-[12.5px] text-ink3">
                             {z.baustelle && <span className="knr">{z.baustelle.konto_nr}</span>}
-                            {[!mitNummer ? z.nummer : null, !xl ? kunde : null].filter(Boolean).map((t) => ` · ${t}`).join('')}
+                            <Daten>{[!mitNummer ? z.nummer : null, !xl ? kunde : null].filter(Boolean).map((t) => ` · ${t}`).join('')}</Daten>
                           </span>
                         </td>
-                        {xl && <td className={TD + ' truncate text-ink2'} title={kunde ?? undefined}>{kunde ?? <span className="text-ink3">—</span>}</td>}
+                        {xl && <td className={TD + ' truncate text-ink2'} title={kunde ?? undefined}><Daten>{kunde ?? <span className="text-ink3">—</span>}</Daten></td>}
                         {xl && <td className={TD + ' whitespace-nowrap text-[13px] tabular-nums text-ink3'}>{erstelltVersand(z)}</td>}
                         <td className={TD + ' text-[13px]'}>
                           {v.warn ? (

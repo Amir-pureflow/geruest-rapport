@@ -17,6 +17,7 @@ import { supabase } from '../lib/supabase';
 import { addTage, iso, kurz, lang, stunden, WOCHENTAGE } from '../lib/datum';
 import { einstellungen, gelbePersonen } from '../lib/einstellungen';
 import { initialen, teamFarbe, teamKuerzel } from '../lib/teamStil';
+import { Daten } from '../ui/Daten';
 
 interface Team { id: string; bezeichnung: string; fahrzeug: string | null; chefmonteur: { name: string } | null }
 interface Meldung {
@@ -234,10 +235,10 @@ export function Tag() {
                     <div key={t.id} className={'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-4 md:gap-x-6 md:px-6 md:py-5 2xl:contents' + (letzte ? '' : ' border-b border-line') + (hinweis ? ' shadow-[inset_4px_0_0_var(--color-amber)] 2xl:shadow-none' : '')}>
                       {/* Team */}
                       <Link to={wochenLink(t.id)} onClick={() => zurWoche(t.id)} className={'tippflaeche order-1 flex min-w-0 items-center gap-3 2xl:order-none ' + zelle + ' ' + (abw.length ? '' : strich) + balken}>
-                        <span className={'grid h-10 w-10 shrink-0 place-items-center rounded-full font-display text-sm font-bold ' + teamFarbe(t.id) + (da ? '' : ' opacity-55')} aria-hidden="true">{initialen(t.chefmonteur?.name) ?? teamKuerzel(t.bezeichnung)}</span>
+                        <span className={'grid h-10 w-10 shrink-0 place-items-center rounded-full font-display text-sm font-bold ' + teamFarbe(t.id) + (da ? '' : ' opacity-55')} aria-hidden="true"><Daten>{initialen(t.chefmonteur?.name) ?? teamKuerzel(t.bezeichnung)}</Daten></span>
                         <span className="min-w-0">
-                          <span className={'block font-display text-[15px] font-bold ' + (da ? '' : 'text-[#b3ada3]')}>{t.bezeichnung}</span>
-                          <span className="block truncate text-[12.5px] text-ink3">{t.chefmonteur?.name ? kurzName(t.chefmonteur.name) : 'kein Chefmonteur'}{da && <span className="2xl:hidden">{` · ${leute.length} ${leute.length === 1 ? 'Person' : 'Leute'}`}</span>}</span>
+                          <span className={'block font-display text-[15px] font-bold ' + (da ? '' : 'text-[#b3ada3]')}><Daten>{t.bezeichnung}</Daten></span>
+                          <span className="block truncate text-[12.5px] text-ink3"><Daten>{t.chefmonteur?.name ? kurzName(t.chefmonteur.name) : 'kein Chefmonteur'}</Daten>{da && <span className="2xl:hidden">{` · ${leute.length} ${leute.length === 1 ? 'Person' : 'Leute'}`}</span>}</span>
                         </span>
                       </Link>
 
@@ -247,7 +248,7 @@ export function Tag() {
                           <div key={b.schluessel} className="w-full min-w-0">
                             <div className="flex min-w-0 items-baseline gap-2">
                               {b.konto_nr && <span className="knr">{b.konto_nr}</span>}
-                              <span className="line-clamp-2 text-sm font-semibold leading-snug" title={b.bezeichnung || undefined}>{b.bezeichnung || 'ohne Baustelle'}</span>
+                              <span className="line-clamp-2 text-sm font-semibold leading-snug" title={b.bezeichnung || undefined}><Daten>{b.bezeichnung || 'ohne Baustelle'}</Daten></span>
                             </div>
                             {(b.fotos > 0 || b.abweichungen.length > 0) && (
                               <div className="mt-1 flex flex-wrap items-center gap-x-2.5 text-xs text-ink3">
@@ -258,7 +259,7 @@ export function Tag() {
                           </div>
                         )) : bs ? (
                           // Ohne Plan-Eintrag bleibt die Zelle leer — «nichts im Jahresplan» verwirrte Firmen ohne Planung (05.10.2026)
-                          <div className="flex w-full min-w-0 items-center gap-2"><span className="knr">{bs.konto_nr}</span><span className="truncate text-sm font-medium text-ink3">{bs.bezeichnung ?? ''} · laut Plan</span></div>
+                          <div className="flex w-full min-w-0 items-center gap-2"><span className="knr">{bs.konto_nr}</span><span className="truncate text-sm font-medium text-ink3"><Daten>{bs.bezeichnung ?? ''}</Daten> · laut Plan</span></div>
                         ) : <span className="text-[#c9c4bb]">—</span>}
                       </div>
 
@@ -268,7 +269,7 @@ export function Tag() {
                           const ue = gelb.has(p.id);
                           return (
                             <span key={p.id} className={'inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-[3px] text-[12.5px] text-ink2 ring-1 ring-inset ' + (ue ? 'ring-amber/45' : 'ring-line')}>
-                                                            {kurzName(p.name)} <b className={'font-semibold tabular-nums ' + (ue ? 'text-amber-deep' : 'text-ink')}>{stunden(p.min)}</b>
+                                                            <Daten>{kurzName(p.name)}</Daten> <b className={'font-semibold tabular-nums ' + (ue ? 'text-amber-deep' : 'text-ink')}>{stunden(p.min)}</b>
                             </span>
                           );
                         }) : <span className="text-[#c9c4bb]">—</span>}
@@ -303,7 +304,7 @@ export function Tag() {
                                   <div className="min-w-0 flex-1">
                                     <p className="mb-0.5 text-[11.5px] text-ink3">{abwText(a.typ)} · {stunden(a.min)} h{a.wer ? ` · ${WER[a.wer] ?? a.wer}` : ''}</p>
                                     {a.transkript
-                                      ? <p className="max-w-[90ch] italic text-ink2">«{a.transkript}»</p>
+                                      ? <p className="max-w-[90ch] italic text-ink2">«<Daten>{a.transkript}</Daten>»</p>
                                       : a.audio_sekunden ? <p className="text-xs text-ink3">Sprachnotiz {a.audio_sekunden} Sek. — Text wird erstellt</p> : null}
                                     {fremd && <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-ink3"><Languages size={12} aria-hidden="true" />aus dem {SPRACHE_ADJ[m!.transkript_sprache!] ?? 'Original'} übersetzt</p>}
                                   </div>

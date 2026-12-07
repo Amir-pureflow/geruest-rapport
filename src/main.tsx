@@ -98,6 +98,7 @@ import { einstellungen, einstellungenLaden } from './lib/einstellungen';
 import { englischAnwenden } from './lib/englisch';
 import { albanischAnwenden } from './lib/albanisch';
 import { hintergrundAnwenden } from './lib/hintergrund';
+import { landAnzeigeAnwenden } from './lib/land';
 import { meldungsBereicheAnlegen } from './ui/Meldung';
 import { abmelden, angemeldet, geraetAufraeumen, personLaden, ungesendet, zugangAusSitzung, zugangPruefen } from './lib/konto';
 import { eingabeOffen, formularBeruehrt, formularVerlassen, jetztEinspielen, letzteEingabe, type Anlass } from './lib/aktualisierung';
@@ -113,6 +114,9 @@ import { eingabeOffen, formularBeruehrt, formularVerlassen, jetztEinspielen, let
 
 // Klassischer Hintergrund (T-40, 0072) schon vor dem ersten Bild — aus dem Stand im Gerät, ohne Aufblitzen des grauen Grunds
 hintergrundAnwenden();
+// Deutschland-Fassung (T-54, 0075): Begriffe und Beträge aus dem Stand im Gerät — bei CH bleibt alles aus. Der Kundenlink
+// /b/ setzt das Land selbst aus der Antwort des Servers (Bestaetigung.tsx), nicht aus dem Gerät.
+if (!kundenlink()) landAnzeigeAnwenden();
 
 if (supabase) {
   const client = supabase;
@@ -276,6 +280,8 @@ function App() {
         if (ok) await einstellungenLaden().catch(() => undefined);
         // Klassischer Hintergrund (T-40, 0072): jetzt nach dem frischen Stand der Firma
         hintergrundAnwenden();
+        // Deutschland-Fassung (T-54): jetzt nach dem frischen Land der Firma (nicht auf den Kundenlinks)
+        if (!kundenlink()) landAnzeigeAnwenden();
         // Englische Oberfläche: erst jetzt steht fest, ob es die Demo-Firma ist (lib/englisch.ts)
         englischAnwenden();
         // Baustelle auf Albanisch: Ansicht steht jetzt fest (persönlicher Zugang) — lib/albanisch.ts

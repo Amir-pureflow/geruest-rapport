@@ -11,6 +11,7 @@ import { useNeuKarten } from './neuKarten';
 import { neuZeigen } from '../lib/neu';
 import { StandortTeilen } from './StandortTeilen';
 import { Wisch } from './Wisch';
+import { Daten } from './Daten';
 
 /**
  * Bildmarke: Gerüst als Netz — zwei Stiele, zwei Lagen, eine Strebe, und an den Knoten leuchtende Punkte
@@ -99,10 +100,10 @@ function Konto({ ansicht, platz = 'kopf', schmal = false }: { ansicht: Ansicht; 
         }
       >
         <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-surface-3 text-[11px] font-semibold tracking-tight text-ink2">
-          {kuerzel(name)}
+          <Daten>{kuerzel(name)}</Daten>
         </span>
         <span className={'hidden min-w-0 text-left ' + (schmal ? '' : 'sm:block')}>
-          <span className="block truncate text-[12.5px] font-medium leading-tight text-ink">{name}</span>
+          <span className="block truncate text-[12.5px] font-medium leading-tight text-ink"><Daten>{name}</Daten></span>
           <span className="block truncate text-[11px] leading-tight text-ink3">{ANSICHT_LABEL[ansicht]}</span>
         </span>
         {!schmal && <ChevronDown size={14} className={'shrink-0 text-ink3 transition-transform ' + (offen ? 'rotate-180' : '')} aria-hidden="true" />}
@@ -117,7 +118,7 @@ function Konto({ ansicht, platz = 'kopf', schmal = false }: { ansicht: Ansicht; 
           }
         >
           <div className="px-2.5 pb-1.5 pt-1">
-            <p className="truncate text-[13px] font-semibold text-ink">{name}</p>
+            <p className="truncate text-[13px] font-semibold text-ink"><Daten>{name}</Daten></p>
             <p className="text-[11px] text-ink3">angemeldet als {ANSICHT_LABEL[ansicht]}</p>
           </div>
           <div className="my-1 border-t border-line" />

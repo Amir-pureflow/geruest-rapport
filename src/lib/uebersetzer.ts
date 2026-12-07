@@ -5,7 +5,7 @@
  * darf beim Sprachwechsel nicht verloren gehen).
  *
  * Nie übersetzt: Eingaben (input, textarea), aria-label (Tests und Vorlesen suchen Knöpfe daran) und alles in einem
- * Element mit `data-bleibt-deutsch` — Baustelle, Adresse, Treffpunkt, Hinweis des Büros (Erin 19.11.2026: «die Adresse
+ * Element mit `data-bleibt-deutsch` (bei der Deutschland-Fassung zusätzlich `data-daten`, siehe `<Daten>`) — Baustelle, Adresse, Treffpunkt, Hinweis des Büros (Erin 19.11.2026: «die Adresse
  * bleibt einfach so, und der Treffpunkt auch»).
  */
 
@@ -29,9 +29,14 @@ export function textUebersetzen(text: string, wb: Woerterbuch): string | null {
 }
 
 const NICHT = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CODE', 'PRE']);
+/** Was die Sprachen (Albanisch, Englisch) stehen lassen — unverändert seit 19.11.2026. */
+export const BLEIBT_SELEKTOR = '[data-bleibt-deutsch]';
+/** Was die Deutschland-Fassung zusätzlich stehen lässt (T-54, E-47/E-50): `<Daten>` (span data-daten) — Namen von
+ *  Kunden, Baustellen, Teams, Personen, Transkripte, Kommentare, Notizen, Hinweise, Adressen. */
+export const DATEN_SELEKTOR = '[data-bleibt-deutsch],[data-daten],[translate="no"]';
 const ATTRIBUTE = ['placeholder', 'title'] as const;
 
-export function uebersetzerBauen(wb: Woerterbuch, sprache: string) {
+export function uebersetzerBauen(wb: Woerterbuch, sprache: string, ausnahmen: string = BLEIBT_SELEKTOR) {
   /** Original je Textknoten — für «aus» und damit ein schon übersetzter Text nicht nochmals durchläuft. */
   const original = new WeakMap<Text, string>();
   const zuletzt = new WeakMap<Text, string>();
@@ -44,7 +49,7 @@ export function uebersetzerBauen(wb: Woerterbuch, sprache: string) {
 
   function textKnoten(n: Text) {
     const p = n.parentElement;
-    if (!p || NICHT.has(p.tagName) || p.closest('[data-bleibt-deutsch]')) return;
+    if (!p || NICHT.has(p.tagName) || p.closest(ausnahmen)) return;
     const jetzt = n.nodeValue ?? '';
     // Unsere eigene Änderung kommt als Mutation zurück — nicht nochmals anfassen
     if (zuletzt.get(n) === jetzt) return;
@@ -57,7 +62,7 @@ export function uebersetzerBauen(wb: Woerterbuch, sprache: string) {
   }
 
   function element(el: Element) {
-    if (el.closest('[data-bleibt-deutsch]')) return;
+    if (el.closest(ausnahmen)) return;
     for (const a of ATTRIBUTE) {
       const v = el.getAttribute(a);
       if (!v) continue;

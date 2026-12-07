@@ -24,6 +24,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { rapportPdfErzeugen } from '../_shared/rapport_pdf.ts';
 import { chf } from '../_shared/tarifklassen.ts';
+import { landDerFirma, landVorlage } from '../_shared/land.ts';
 import { aufrufer, html as h, istServer, pfadPasst, zuerichDatum } from '../_shared/zugang.ts';
 
 const cors = {
@@ -153,18 +154,24 @@ Deno.serve(async (req) => {
     const basis = String(k.APP_URL ?? '').replace(/\/$/, '');
     if (!basis) return antwort(500, { fehler: 'APP_URL fehlt in konfiguration' });
 
+    // Land der Firma (0075, T-54): bei DE «Stundenlohnzettel», «1.234,50 €», «innerhalb von». Nur der Vorlagentext wird
+    // umgeschrieben — Kundendaten (Baustelle, Konto, Name, Beschrieb, Firma) gehen über D() als Platzhalter und kommen
+    // unverändert zurück (E-47: «Bauhof Franken GmbH»). Im HTML: D(h(x)). Bei CH unverändert.
+    const land = await landDerFirma(supa as never, r.firma_id);
+    const { d: D, fertig: L } = landVorlage(land);
     const bez = r.baustelle?.bezeichnung ?? 'Baustelle';
     const knr = r.baustelle?.konto_nr ?? '';
     // Frist aus dem Werkvertrag des Kunden (Verwaltung → Kunden), Standard 3 Tage
     const fristTage = Math.min(60, Math.max(1, Number(r.baustelle?.kunde?.frist_tage ?? 3) || 3));
     const fristSatz = `Gemäss Vertrag ist der Rapport innert ${fristTage} ${fristTage === 1 ? 'Tag' : 'Tagen'} gegenzuzeichnen`;
     const betreffBasis = `Regie ${bez} · ${knr}`; // fester Betreff pro Baustelle → ein Mailverlauf
+    const betreffBasisL = `Regie ${D(bez)} · ${D(knr)}`; // dasselbe als Vorlage für L()
     // Name der absendenden Firma: aus ihrer Zeile (Migration 0021), sonst der globale Wert.
     // Die Adresse bleibt die verifizierte Absenderdomain — alles andere lehnt Resend ab.
     const eigene = (r as unknown as { firma?: { name: string; briefkopf_name: string | null; briefkopf_mail: string | null } | null }).firma;
     const firma = eigene?.briefkopf_name ?? eigene?.name ?? k.MAIL_FIRMA ?? 'Rapporto';
-    const gruss = absender.name ? `Freundliche Grüsse<br>${h(absender.name)}` : 'Freundliche Grüsse';
-    const grussText = absender.name ? `Freundliche Grüsse\n${absender.name}` : 'Freundliche Grüsse';
+    const gruss = absender.name ? `Freundliche Grüsse<br>${D(h(absender.name))}` : 'Freundliche Grüsse';
+    const grussText = absender.name ? `Freundliche Grüsse\n${D(absender.name)}` : 'Freundliche Grüsse';
     // Antworten gehen an ein echtes Postfach der Firma (Verwaltung → Einstellungen, Briefkopf-Mail), sonst an PureFlow.
     // Nie an die Anmelde-Adresse des Bauführers (20.10.2026): das ist nur ein Login (vorname.nachname@<mail_domain>),
     // kein Postfach — eine Antwortadresse ohne Postfach oder bei einer fremden Domain werten Spamfilter als Fälschung.
@@ -205,13 +212,14 @@ Deno.serve(async (req) => {
       const name = rapportName(r);
       const versandTag = r.versendet_am ? new Date(r.versendet_am).toLocaleDateString('de-CH', { timeZone: 'Europe/Zurich' }) : null;
       const betreff = `${nachfrage ? 'Nachfrage' : 'Erinnerung'}: ${betreffBasis}${r.nummer ? ` · ${r.nummer}` : ''}`;
+      const betreffL = `${nachfrage ? 'Nachfrage' : 'Erinnerung'}: ${betreffBasisL}${r.nummer ? ` · ${r.nummer}` : ''}`;
 
       // Wortlaut ohne «bestätigen Sie unter diesem Link — ohne Anmeldung» (20.10.2026): Link + «bestätigen» + «ohne
       // Anmeldung» + Frist ist das Muster von Phishing-Mails und kostet bei Spamfiltern Punkte.
-      const html = dokument(h(betreff), `
+      const html = dokument(D(h(L(betreffL))), `
         <div style="${STIL}">
         <p>Guten Tag</p>
-        <p>Wir haben noch keine Rückmeldung zum <strong>${h(name)}</strong> für <strong>${h(bez)}</strong> (Konto ${h(knr)})${chf ? ` über Fr. ${chf}` : ''}${versandTag ? `, den wir Ihnen am ${versandTag} zugestellt haben` : ''}.</p>
+        <p>Wir haben noch keine Rückmeldung zum <strong>${h(name)}</strong> für <strong>${D(h(bez))}</strong> (Konto ${D(h(knr))})${chf ? ` über Fr. ${chf}` : ''}${versandTag ? `, den wir Ihnen am ${versandTag} zugestellt haben` : ''}.</p>
         <p>${fristSatz}${r.frist_bis ? ` — die Frist war der ${new Date(r.frist_bis).toLocaleDateString('de-CH')}` : ''}.</p>
         ${neueFrist ? `<p><strong>Bitte prüfen Sie den Rapport bis ${h(neueFristText)}.</strong> Stimmt etwas nicht, können Sie über den Link direkt eine Rückfrage stellen.</p>` : ''}
         ${link ? `<p>Den Rapport mit allen Positionen können Sie hier ansehen und gegenzeichnen:</p>
@@ -219,12 +227,12 @@ Deno.serve(async (req) => {
         <p style="${LEISE}">Oder den Link kopieren: ${h(link)}</p>` : ''}
         <p>Bei Fragen antworten Sie einfach auf diese Mail.</p>
         <p>${gruss}</p>
-        <p style="font-size:12px;color:#6C7B81;border-top:1px solid #dfe5e4;padding-top:8px">${h(fuss)}</p>
+        <p style="font-size:12px;color:#6C7B81;border-top:1px solid #dfe5e4;padding-top:8px">${D(h(fuss))}</p>
         </div>`);
       const text = [
         'Guten Tag',
         '',
-        `Wir haben noch keine Rückmeldung zum ${name} für ${bez} (Konto ${knr})${chf ? ` über Fr. ${chf}` : ''}${versandTag ? `, den wir Ihnen am ${versandTag} zugestellt haben` : ''}.`,
+        `Wir haben noch keine Rückmeldung zum ${name} für ${D(bez)} (Konto ${D(knr)})${chf ? ` über Fr. ${chf}` : ''}${versandTag ? `, den wir Ihnen am ${versandTag} zugestellt haben` : ''}.`,
         `${fristSatz}${r.frist_bis ? ` — die Frist war der ${new Date(r.frist_bis).toLocaleDateString('de-CH')}` : ''}.`,
         ...(neueFrist ? [`Bitte prüfen Sie den Rapport bis ${neueFristText}. Stimmt etwas nicht, können Sie über den Link direkt eine Rückfrage stellen.`] : []),
         '',
@@ -233,10 +241,10 @@ Deno.serve(async (req) => {
         '',
         grussText,
         '',
-        fuss,
+        D(fuss),
       ].join('\n');
 
-      const mail: Record<string, unknown> = { from: von, to: [r.empfaenger_email], subject: betreff, html, text };
+      const mail: Record<string, unknown> = { from: von, to: [r.empfaenger_email], subject: L(betreffL), html: L(html), text: L(text) };
       if (antwortAn) mail.reply_to = antwortAn;
       const erg = await resend(mail);
       if (!erg.ok) return antwort(502, { fehler: erg.fehler });
@@ -293,10 +301,13 @@ Deno.serve(async (req) => {
       .or(`regierapport_id.eq.${r.id}${r.tagesmeldung_id ? `,tagesmeldung_id.eq.${r.tagesmeldung_id}` : ''}`);
 
     const betreff = `${betreffBasis}${r.nummer ? ` · ${r.nummer}` : ''}`;
+    const betreffL = `${betreffBasisL}${r.nummer ? ` · ${r.nummer}` : ''}`;
     const link = `${basis}/b/${r.link_token}`;
     const chf = chfText(r.betrag_rappen);
     const name = rapportName(r);
-    const anrede = r.baustelle?.kunde?.ansprechperson && gewuenscht === kundenMail ? `Guten Tag ${r.baustelle.kunde.ansprechperson}` : 'Guten Tag';
+    const person = r.baustelle?.kunde?.ansprechperson && gewuenscht === kundenMail ? r.baustelle.kunde.ansprechperson : null;
+    const anrede = person ? `Guten Tag ${D(person)}` : 'Guten Tag';
+    const anredeHtml = person ? `Guten Tag ${D(h(person))}` : 'Guten Tag';
     const fotoWort = fotoAnzahl === 1 ? 'Das Foto' : `Die ${fotoAnzahl} Fotos`;
     const fotoText = fotoAnzahl && fotoAnzahl > 0
       ? r.anhang_pfad
@@ -307,25 +318,25 @@ Deno.serve(async (req) => {
 
     // Gegen Spam-Einstufung: vollständiges HTML-Dokument mit Text-Teil, sichtbarer Link (Text = Ziel), Antwortadresse
     // eines echten Postfachs, Fusszeile mit Absender, kein Phishing-Wortlaut («ohne Anmeldung bestätigen»).
-    const html = dokument(h(betreff), `
+    const html = dokument(D(h(L(betreffL))), `
       <div style="${STIL}">
-      <p>${h(anrede)}</p>
-      <p>Anbei erhalten Sie den <strong>${h(name)}</strong> zu den ausgeführten Arbeiten auf <strong>${h(bez)}</strong> (Objekt ${h(knr)})${chf ? ` über Fr. ${chf}` : ''}.</p>
-      ${r.beschrieb ? `<p style="border-left:3px solid #dfe5e4;padding-left:12px;color:#46565d">${h(r.beschrieb).replace(/\n/g, '<br>')}</p>` : ''}
+      <p>${anredeHtml}</p>
+      <p>Anbei erhalten Sie den <strong>${h(name)}</strong> zu den ausgeführten Arbeiten auf <strong>${D(h(bez))}</strong> (Objekt ${D(h(knr))})${chf ? ` über Fr. ${chf}` : ''}.</p>
+      ${r.beschrieb ? `<p style="border-left:3px solid #dfe5e4;padding-left:12px;color:#46565d">${D(h(r.beschrieb).replace(/\n/g, '<br>'))}</p>` : ''}
       ${fotoSatz}
       <p>Den Rapport mit allen Positionen können Sie hier ansehen und gegenzeichnen:</p>
       <p><a href="${h(link)}" style="${KNOPF}">${h(name)} öffnen</a></p>
       <p style="${LEISE}">Oder den Link kopieren: ${h(link)}</p>
       <p style="${LEISE}">${fristSatz}.</p>
       <p>${gruss}</p>
-      <p style="font-size:12px;color:#6C7B81;border-top:1px solid #dfe5e4;padding-top:8px">${h(fuss)}</p>
+      <p style="font-size:12px;color:#6C7B81;border-top:1px solid #dfe5e4;padding-top:8px">${D(h(fuss))}</p>
       </div>`);
 
     const text = [
       anrede,
       '',
-      `Anbei erhalten Sie den ${name} zu den ausgeführten Arbeiten auf ${bez} (Objekt ${knr})${chf ? ` über Fr. ${chf}` : ''}.`,
-      ...(r.beschrieb ? ['', r.beschrieb, ''] : []),
+      `Anbei erhalten Sie den ${name} zu den ausgeführten Arbeiten auf ${D(bez)} (Objekt ${D(knr)})${chf ? ` über Fr. ${chf}` : ''}.`,
+      ...(r.beschrieb ? ['', D(r.beschrieb), ''] : []),
       fotoText,
       '',
       'Den Rapport mit allen Positionen können Sie hier ansehen und gegenzeichnen:',
@@ -335,10 +346,10 @@ Deno.serve(async (req) => {
       '',
       grussText,
       '',
-      fuss,
+      D(fuss),
     ].join('\n');
 
-    const mail: Record<string, unknown> = { from: von, to: [empfaenger_email], subject: betreff, html, text };
+    const mail: Record<string, unknown> = { from: von, to: [empfaenger_email], subject: L(betreffL), html: L(html), text: L(text) };
     if (antwortAn) mail.reply_to = antwortAn;
 
     // Anhang: das SORBA-Dokument, falls hochgeladen — sonst das automatisch erzeugte PDF (wie der SORBA-Ausdruck).

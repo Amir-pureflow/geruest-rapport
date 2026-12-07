@@ -13,6 +13,7 @@
 import { supabase } from './supabase';
 import { NORMALTAG_MIN } from './datum';
 import { FEIERABEND_STANDARD, gueltigerFeierabend, type Fenster } from './standort';
+import { landAus, landSetzen, type Land } from './land';
 import { ARBEITSTAG_STANDARD, ZNUENI_STANDARD, gueltigerArbeitstag, markiertePersonen, pausePasst, uhrzeit, type Arbeitstag, type Znueni } from './zeiten';
 
 export interface Einstellungen {
@@ -56,6 +57,11 @@ export interface Einstellungen {
    * `funktion()` — dort gilt auch, dass Unterschrift und Nachtrag nur mit Regie wirken.
    */
   funktionen: Record<Zusatzfunktion, boolean>;
+  /**
+   * Land der Firma (Migration 0075, T-54): 'CH' = wie bisher, 'DE' = deutsche Begriffe, Euro, Rundung auf den Cent
+   * (lib/land.ts). Setzt bei echten Firmen nur PureFlow (wie die Zusatzfunktionen), in der Demo-Firma das Büro.
+   */
+  land: Land;
 }
 
 /**
@@ -114,6 +120,7 @@ export const STANDARD: Einstellungen = {
   arbeitsbeginnMin: ARBEITSTAG_STANDARD.beginn, mittagVonMin: ARBEITSTAG_STANDARD.mittagVon, mittagBisMin: ARBEITSTAG_STANDARD.mittagBis,
   feierabendMin: FEIERABEND_STANDARD,
   funktionen: FUNKTIONEN_AUS,
+  land: 'CH',
 };
 
 /** Erlaubtes Tagestotal für «Sprachnotiz Pflicht ab»: 6.0 bis 12.0 h (Prüfregel 0046). null = jede Überstunde. */
@@ -194,8 +201,12 @@ let markierenGelesen: boolean | null = null;
 let funktionenGelesen: boolean | null = null;
 /** Kam der Feierabend (Live-Standort) aus der Datenbank? `false` = Migration 0067 fehlt, es gilt 18:00. */
 let feierabendGelesen: boolean | null = null;
+/** Kam das Land aus der Datenbank? `false` = Migration 0075 fehlt, es gilt CH. */
+let landGelesen: boolean | null = null;
 
 let zwischenspeicher: Einstellungen = lesenLokal();
+// Land (T-54) gleich aus dem Stand im Gerät — Beträge und Begriffe stimmen schon beim ersten Bild
+landSetzen(zwischenspeicher.land);
 /** Hat die Datenbank beim letzten Versuch geliefert? null = noch nicht versucht oder offline. */
 let gelesen: boolean | null = null;
 /** Die eigene Firma — fürs Speichern der Schalter und für den Namen in der Kopfzeile. */
@@ -255,6 +266,8 @@ function lesenLokal(): Einstellungen {
           // Zwischenspeicher von vor 0061 kennt sie nicht → alle aus
           funktionen: funktionenAus(x.funktionen),
           feierabendMin: gueltigerFeierabend(x.feierabendMin) ?? FEIERABEND_STANDARD,
+          // Zwischenspeicher von vor 0075 kennt es nicht → Schweiz
+          land: landAus(x.land),
         }
       : STANDARD;
   } catch {
@@ -391,6 +404,42 @@ export async function funktionSetzen(name: Zusatzfunktion, an: boolean): Promise
   return null;
 }
 
+/** Land der Firma (0075, T-54) — 'CH' oder 'DE'. */
+export function firmenLand(): Land {
+  return zwischenspeicher.land === 'DE' ? 'DE' : 'CH';
+}
+
+/** Stand das Land in der Datenbank? `false` = Migration 0075 fehlt noch (dann gilt CH). */
+export function landAusDatenbank(): boolean | null {
+  return landGelesen;
+}
+
+/**
+ * Land der Firma umstellen (0075). Gleiche Regel wie die Zusatzfunktionen: bei echten Firmen lehnt die Datenbank das
+ * ab (`firma_schutz`, nur PureFlow per SQL), in der Demo-Firma darf das Büro. Zählt, ob wirklich eine Zeile geändert
+ * wurde — Chefmonteur und Monteur lässt die Regel still nicht durch.
+ */
+export async function landSetzenDb(neu: Land): Promise<string | null> {
+  if (!supabase) return 'Keine Datenverbindung.';
+  if (!firma) return 'Die Firma ist noch nicht geladen. Seite neu laden und nochmals versuchen.';
+  const { data, error } = await supabase.from('firma').update({ land: neu }).eq('id', firma.id).select('id');
+  if (error) {
+    if (error.code === '42703' || (error.code === 'PGRST204' && /land/.test(error.message))) {
+      return 'Die Datenbank kennt das Land noch nicht — Migration 0075 fehlt.';
+    }
+    if (error.code === '42501' || /nur PureFlow/i.test(error.message)) return 'Das Land der Firma stellt PureFlow ein.';
+    return /row-level security|permission denied/i.test(error.message)
+      ? 'Die Datenbank lässt das nicht zu — Einstellungen ändert nur das Büro.'
+      : error.message;
+  }
+  if (!data || data.length === 0) return 'Die Datenbank lässt das nicht zu — Einstellungen ändert nur das Büro.';
+  landGelesen = true;
+  zwischenspeicher = { ...zwischenspeicher, land: neu };
+  landSetzen(neu);
+  try { localStorage.setItem(KEY, JSON.stringify(zwischenspeicher)); } catch { /* egal */ }
+  return null;
+}
+
 /** Stand der Znüni in der Datenbank? `false` = Migration 0036 fehlt noch. */
 export function znueniAusDatenbank(): boolean | null {
   return znueniGelesen;
@@ -500,6 +549,12 @@ export async function einstellungenLaden(): Promise<Einstellungen> {
   const fa = await supabase.from('firma').select('feierabend_min').eq('id', r.id).limit(1);
   const faWert = !fa.error && fa.data?.[0] ? gueltigerFeierabend((fa.data[0] as { feierabend_min: unknown }).feierabend_min) : null;
   feierabendGelesen = faWert !== null ? true : fa.error && /fetch|network|kein Netz/i.test(fa.error.message) ? null : false;
+  // Land (0075, T-54) für sich: fehlt die Spalte, gilt CH; jede andere Störung = letzter bekannter Stand
+  const ld = await supabase.from('firma').select('land').eq('id', r.id).limit(1);
+  const ldZeile = !ld.error && ld.data?.[0] ? (ld.data[0] as { land: unknown }) : null;
+  const ldSpalteFehlt = !!ld.error && ld.error.code === '42703';
+  const land: Land = ldZeile ? landAus(ldZeile.land) : ldSpalteFehlt ? 'CH' : zwischenspeicher.land;
+  landGelesen = ldZeile ? true : ldSpalteFehlt ? false : null;
   const neu: Einstellungen = {
     erfassung: r.modus_erfassung === 'regie' ? 'regie' : 'wochenblatt',
     sekretariat: r.modus_sekretariat === 'voll' ? 'voll' : 'stunden',
@@ -515,8 +570,10 @@ export async function einstellungenLaden(): Promise<Einstellungen> {
     arbeitsbeginnMin: tag.beginn, mittagVonMin: tag.mittagVon, mittagBisMin: tag.mittagBis,
     feierabendMin: faWert ?? (feierabendGelesen === null ? zwischenspeicher.feierabendMin : FEIERABEND_STANDARD),
     funktionen,
+    land,
   };
   zwischenspeicher = neu;
+  landSetzen(land);
   try { localStorage.setItem(KEY, JSON.stringify(neu)); } catch { /* ohne Speicher läuft es auch */ }
   return neu;
 }

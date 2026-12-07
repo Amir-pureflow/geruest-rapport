@@ -18,7 +18,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addTage, iso, montag } from './datum';
-import { tarifNachCode, positionBetrag, materialmiete, ETAPPE_MIN_RAPPEN, RUECKFALL_ANSATZ_RAPPEN, rund5 } from './tarif';
+import { tarifNachCode, positionBetrag, materialmiete, ETAPPE_MIN_RAPPEN, RUECKFALL_ANSATZ_RAPPEN, rundTotal } from './tarif';
 import type { DemoBetrieb, Protokoll } from './demo';
 import { funktion } from './einstellungen';
 import { demoStriche, unterschriftPng } from './unterschrift';
@@ -241,7 +241,7 @@ export function erzeugeDemoRegie(d: DemoBetrieb, opts: { heute: Date; userId: st
     regierapporte.push({
       id: rid, zusatzauftrag_id: za?.id ?? null, tagesmeldung_id: m.id, baustelle_id: m.baustelle_id,
       nummer: `RR-2026-${String(nummer++).padStart(4, '0')}`,
-      status, betrag_rappen: rund5(basis + miete) /* Total auf 5 Rappen wie echte Rapporte (0056) */, frist_bis: status === 'entwurf' ? null : iso(frist),
+      status, betrag_rappen: rundTotal(basis + miete) /* Total auf 5 Rappen wie echte Rapporte (0056) */, frist_bis: status === 'entwurf' ? null : iso(frist),
       erstellt_am: ts(erstellt, 9, z.int(0, 59)),
       versendet_am: status === 'entwurf' ? null : ts(versendet, 10, z.int(0, 59)),
       bestaetigt_am: bestaetigt ? ts(bestaetigt, 14, z.int(0, 59)) : null,
@@ -374,7 +374,7 @@ function demoBueroRapport(d: DemoBetrieb, heute: Date, nummer: number, kundeVon:
   return {
     rapport: {
       id: rid, zusatzauftrag_id: null, tagesmeldung_id: null, baustelle_id: bs.id, nummer: `RR-2026-${String(nummer).padStart(4, '0')}`,
-      status: 'entwurf', betrag_rappen: rund5(positionen.reduce((s, p) => s + p.betrag_rappen, 0)), frist_bis: null,
+      status: 'entwurf', betrag_rappen: rundTotal(positionen.reduce((s, p) => s + p.betrag_rappen, 0)), frist_bis: null,
       erstellt_am: erstellt.toISOString(), versendet_am: null, bestaetigt_am: null, empfaenger_email: k.email,
       arbeitstag: tagIso, erfasst_vom_buero: true, beschrieb_quelle: 'hand',
       beschrieb: 'Gerüst an der Nordseite auf Wunsch der Bauleitung um ein Feld verlängert, damit der Spengler die Rinne montieren kann.',

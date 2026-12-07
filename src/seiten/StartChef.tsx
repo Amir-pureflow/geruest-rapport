@@ -34,6 +34,7 @@ import { useAnsicht } from '../lib/ansicht';
 import { eintragText, usePosteingang } from '../lib/posteingang';
 import { istDemoFirma } from '../lib/demo';
 import { nachtragMoeglich } from '../lib/nachtrag';
+import { Daten } from '../ui/Daten';
 
 export const TEAM_KEY = 'teamgeraet-team-id';
 /** Zuletzt gewählte Teams auf diesem Gerät (max. 5, neuestes vorne) — gleiche Liste wie in der Erfassung. */
@@ -209,7 +210,7 @@ function LeuteZeile({ leute, tagWort, onFehlt, onZurueck }: {
       <p className="flex flex-wrap items-center gap-1.5 text-xs">
         <Users size={14} className="mr-0.5 text-ink3" aria-label="Leute" />
         {leute.map((p) => {
-          const text = <>{p.art === 'dazu' ? '+ ' : ''}{p.name.split(' ')[0]}{p.art === 'abwesend' ? ` · ${p.info}` : ''}{p.art === 'fehlt' ? ' · fehlt' : ''}{p.art === 'weg' ? ` → ${p.info}` : ''}</>;
+          const text = <>{p.art === 'dazu' ? '+ ' : ''}<Daten>{p.name.split(' ')[0]}</Daten>{p.art === 'abwesend' ? ` · ${p.info}` : ''}{p.art === 'fehlt' ? ' · fehlt' : ''}{p.art === 'weg' ? ` → ${p.info}` : ''}</>;
           return antippbar(p) ? (
             <button key={p.id + p.art} type="button" aria-pressed={frage?.id === p.id} onClick={() => { setAntwort(null); setFrage(frage?.id === p.id ? null : p); }}
               className={'tippflaeche rounded-full px-2 py-0.5 font-semibold transition ' + klasse[p.art] + (frage?.id === p.id ? ' ring-2 ring-ink/70' : ' hover:ring-1 hover:ring-ink/20')}>
@@ -224,8 +225,8 @@ function LeuteZeile({ leute, tagWort, onFehlt, onZurueck }: {
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-mittel bg-ground px-3 py-2.5" role="dialog" aria-label="Fehlt melden">
           <span className="text-sm text-ink">
             {frage.art === 'fehlt'
-              ? <>«Fehlt» für <b className="font-semibold">{frage.name}</b> zurücknehmen?</>
-              : <><b className="font-semibold">{frage.name}</b> fehlt {tagWort ?? 'heute'}?</>}
+              ? <>«Fehlt» für <b className="font-semibold"><Daten>{frage.name}</Daten></b> zurücknehmen?</>
+              : <><b className="font-semibold"><Daten>{frage.name}</Daten></b> fehlt {tagWort ?? 'heute'}?</>}
           </span>
           <span className="flex shrink-0 gap-1.5">
             <button type="button" disabled={laeuft} onClick={() => void los()} className="rounded-full bg-gradient-to-br from-[#ff6d4c] via-accent to-[#9c1409] text-white shadow-[0_10px_22px_-10px_rgb(224_48_30/0.7)] px-3.5 py-1.5 text-xs font-semibold disabled:opacity-50">
@@ -330,7 +331,7 @@ export function Warteschlange({ nurProbleme = false }: { nurProbleme?: boolean }
       })}
       {!nurProbleme && stand.fremd.map((f, i) => (
         <p key={i} className="rounded-mittel bg-surface-2 px-4 py-2.5 text-xs text-ink2">
-          {f.anzahl} Meldung{f.anzahl === 1 ? '' : 'en'} {f.name ? `von «${f.name}»` : 'einer anderen Anmeldung'} {f.anzahl === 1 ? 'wartet' : 'warten'} auf diesem Gerät — {f.anzahl === 1 ? 'sie geht' : 'sie gehen'} raus, sobald diese Firma hier wieder angemeldet ist.
+          {f.anzahl} Meldung{f.anzahl === 1 ? '' : 'en'} <Daten>{f.name ? `von «${f.name}»` : 'einer anderen Anmeldung'}</Daten> {f.anzahl === 1 ? 'wartet' : 'warten'} auf diesem Gerät — {f.anzahl === 1 ? 'sie geht' : 'sie gehen'} raus, sobald diese Firma hier wieder angemeldet ist.
         </p>
       ))}
     </>
@@ -684,8 +685,8 @@ export function StartChef() {
               <div className="grid grid-cols-2 gap-2">
                 {teamAuswahl.erste.map((t) => (
                   <button key={t.id} type="button" onClick={() => teamWaehlen(t.id)} className="chip py-4 text-base">
-                    {t.bezeichnung}
-                    {t.chefmonteur && <span className="block text-[11px] font-normal text-ink3">{t.chefmonteur.name}</span>}
+                    <Daten>{t.bezeichnung}</Daten>
+                    {t.chefmonteur && <span className="block text-[11px] font-normal text-ink3"><Daten>{t.chefmonteur.name}</Daten></span>}
                   </button>
                 ))}
               </div>
@@ -695,8 +696,8 @@ export function StartChef() {
                   <div className="grid grid-cols-2 gap-2">
                     {teamAuswahl.rest.slice(0, weitereTeams).map((t) => (
                       <button key={t.id} type="button" onClick={() => teamWaehlen(t.id)} className="chip py-4 text-base">
-                        {t.bezeichnung}
-                        {t.chefmonteur && <span className="block text-[11px] font-normal text-ink3">{t.chefmonteur.name}</span>}
+                        <Daten>{t.bezeichnung}</Daten>
+                        {t.chefmonteur && <span className="block text-[11px] font-normal text-ink3"><Daten>{t.chefmonteur.name}</Daten></span>}
                       </button>
                     ))}
                   </div>
@@ -707,8 +708,8 @@ export function StartChef() {
             <div className="grid grid-cols-2 gap-2">
               {[...teamAuswahl.erste, ...teamAuswahl.rest.slice(0, weitereTeams)].map((t) => (
                 <button key={t.id} type="button" onClick={() => teamWaehlen(t.id)} className="chip py-4 text-base">
-                  {t.bezeichnung}
-                  {t.chefmonteur && <span className="block text-[11px] font-normal text-ink3">{t.chefmonteur.name}</span>}
+                  <Daten>{t.bezeichnung}</Daten>
+                  {t.chefmonteur && <span className="block text-[11px] font-normal text-ink3"><Daten>{t.chefmonteur.name}</Daten></span>}
                 </button>
               ))}
             </div>
@@ -763,9 +764,9 @@ export function StartChef() {
         {/* Kopf: Team, Chefmonteur, Leute — eine Zeile (11.10.2026, Amir: «zu viel Text auf einen Blick») */}
         <header className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="font-display text-2xl font-semibold">{team?.bezeichnung ?? 'Team'}</h1>
+            <h1 className="font-display text-2xl font-semibold"><Daten>{team?.bezeichnung ?? 'Team'}</Daten></h1>
             <p className="text-sm text-ink3">
-              {team?.chefmonteur?.name ?? 'kein Chefmonteur'}{leute.length > 0 ? ` · ${leute.length} Leute` : ''}{kennzeichen(team?.fahrzeug) ? ` · ${kennzeichen(team?.fahrzeug)}` : ''}
+              <Daten>{team?.chefmonteur?.name ?? 'kein Chefmonteur'}</Daten>{leute.length > 0 ? ` · ${leute.length} Leute` : ''}{kennzeichen(team?.fahrzeug) ? ` · ${kennzeichen(team?.fahrzeug)}` : ''}
             </p>
           </div>
           <button type="button" className="btn-ghost shrink-0 text-xs" onClick={() => { localStorage.removeItem(TEAM_KEY); setTeamId(null); }}>Team wechseln</button>
@@ -826,7 +827,7 @@ export function StartChef() {
               heutige.map((m) => (
                 <p key={m.id} className="flex items-center gap-2 text-[15px]">
                   {m.baustelle && <span className="knr">{m.baustelle.konto_nr}</span>}
-                  <span className="min-w-0 flex-1 truncate font-medium">{m.baustelle?.bezeichnung ?? 'Baustelle'}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium"><Daten>{m.baustelle?.bezeichnung ?? 'Baustelle'}</Daten></span>
                   <span className="shrink-0 font-mono text-sm tabular-nums text-ink2">{jePerson(m.zeiteintrag)}</span>
                   {!m.normalfall && <span className="shrink-0 rounded-md bg-amber-soft px-1.5 py-0.5 text-[10px] font-semibold text-amber-deep">{ABWEICHUNG[m.abweichung_typ ?? ''] ?? 'Abweichung'}</span>}
                 </p>
@@ -839,7 +840,7 @@ export function StartChef() {
             ) : planHeute ? (
               <p className="flex items-center gap-2 text-[15px]">
                 <span className="knr">{planHeute.konto_nr}</span>
-                <span className="min-w-0 truncate font-medium">{planHeute.bezeichnung ?? ''}</span>
+                <span className="min-w-0 truncate font-medium"><Daten>{planHeute.bezeichnung ?? ''}</Daten></span>
               </p>
             ) : (
               <p className="text-sm text-ink3">Keine Baustelle geplant — du wählst sie beim Melden.</p>
@@ -923,9 +924,9 @@ export function StartChef() {
                   <div className="flex items-center gap-3">
                     <span className={'w-14 shrink-0 whitespace-nowrap text-xs ' + (dIso === heuteIso ? 'font-semibold text-accent-deep' : 'text-ink3')}>{WOCHENTAGE[i]} {kurz(d)}</span>
                     <span className="min-w-0 flex-1 truncate">
-                      {ms.length > 0
+                      <Daten>{ms.length > 0
                         ? ms.map((m) => m.baustelle?.bezeichnung ?? (m.baustelle ? m.baustelle.konto_nr : 'Baustelle')).filter((x, j, a) => a.indexOf(x) === j).join(' · ')
-                        : <span className="text-ink3">{geplant ? geplant.bezeichnung ?? geplant.konto_nr : '—'}</span>}
+                        : <span className="text-ink3">{geplant ? geplant.bezeichnung ?? geplant.konto_nr : '—'}</span>}</Daten>
                     </span>
                     {regieTag && <span className="shrink-0 rounded-md bg-amber-soft px-1.5 py-0.5 text-[10px] font-semibold text-amber-deep">{ABWEICHUNG[regieTag.abweichung_typ ?? ''] ?? 'Abweichung'}</span>}
                     {ms.length > 0 && <span className="shrink-0 font-mono text-xs tabular-nums text-ink2">{jePerson(ms.flatMap((m) => m.zeiteintrag))}</span>}
@@ -949,7 +950,7 @@ export function StartChef() {
                       </p>
                       {korr.map((k, j) => (
                         <div key={j} className="flex items-baseline gap-2 py-0.5">
-                          <span className="w-14 shrink-0 truncate font-medium text-ink2">{k.name ? k.name.split(' ')[0] : '—'}</span>
+                          <span className="w-14 shrink-0 truncate font-medium text-ink2"><Daten>{k.name ? k.name.split(' ')[0] : '—'}</Daten></span>
                           <span className="shrink-0 whitespace-nowrap font-mono tabular-nums text-ink3">
                             {stunden(k.alt)} → <b className="font-semibold text-amber-deep">{stunden(k.neu)}</b> h
                           </span>
@@ -983,7 +984,7 @@ export function StartChef() {
                     <span className="min-w-0 truncate text-sm"><b className="font-semibold">{taetigkeitText(a.taetigkeit)}</b><span className="text-ink3"> · {a.besteller_name}</span></span>
                     <span className="shrink-0 text-xs text-ink3">{a.stand === 'gemeldet' ? 'schon gemeldet' : a.geplant_fuer ? `für ${terminKurz(a.geplant_fuer, a.geplant_bis)}` : ''}</span>
                   </p>
-                  {b && <p className="truncate text-xs text-ink3"><span className="knr">{b.konto_nr}</span> {b.bezeichnung ?? ''}</p>}
+                  {b && <p className="truncate text-xs text-ink3"><span className="knr">{b.konto_nr}</span> <Daten>{b.bezeichnung ?? ''}</Daten></p>}
                 </div>
               );
             })}

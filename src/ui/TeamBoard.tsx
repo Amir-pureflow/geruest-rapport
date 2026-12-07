@@ -25,6 +25,7 @@
 import { Link } from 'react-router-dom';
 import { Check, CircleDashed } from 'lucide-react';
 import type { TeamStand } from '../lib/kennzahlen';
+import { Daten } from './Daten';
 
 type Zustand = 'gemeldet' | 'ueber' | 'fehlt';
 
@@ -52,7 +53,7 @@ function Kachel({ t }: { t: TeamStand }) {
       }
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate font-display text-[15px] font-semibold text-ink">{t.bezeichnung}</span>
+        <span className="truncate font-display text-[15px] font-semibold text-ink"><Daten>{t.bezeichnung}</Daten></span>
         <span className={'flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ' + s.abzeichen} aria-hidden="true">
           {zustand === 'fehlt' ? <CircleDashed size={11} strokeWidth={2.5} /> : <Check size={11} strokeWidth={3} />}
           {t.gemeldetUm ?? 'offen'}
@@ -61,7 +62,7 @@ function Kachel({ t }: { t: TeamStand }) {
       <p className="mt-1 truncate text-[12px] text-ink2">{t.chefmonteur ?? 'kein Chefmonteur hinterlegt'}</p>
       {/* Dritte Zeile bleibt auch leer stehen, damit alle Kacheln gleich hoch sind */}
       <p className="truncate text-[11px] text-ink3">
-        {zustand === 'fehlt' ? (
+        <Daten>{zustand === 'fehlt' ? (
           'noch keine Meldung'
         ) : t.abweichung ? (
           <>
@@ -70,7 +71,7 @@ function Kachel({ t }: { t: TeamStand }) {
           </>
         ) : (
           (ort ?? ' ')
-        )}
+        )}</Daten>
       </p>
     </li>
   );

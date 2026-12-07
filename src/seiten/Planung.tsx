@@ -29,6 +29,7 @@ import { Blaettern, Pille } from '../ui/Segment';
 import { baustellenSuchen } from '../lib/suche';
 import { warnungenZusammen, type WetterTag } from '../lib/wetter';
 import { WetterKopf, WetterWarnung, WetterZeile } from '../ui/WetterZeichen';
+import { Daten } from '../ui/Daten';
 
 /**
  * Planung (06.10.2026, ersetzt das Board): Zeilen = Teams, Spalten = Tage. Ein Einsatz ist ein Balken über
@@ -692,7 +693,7 @@ export function Planung() {
                   {ohneEinsatz.map((t) => (
                     <button key={t.id} type="button" onClick={() => neu(t.id, new Date(Math.max(Date.now(), start.getTime())))}
                       className="pille pille-plus">
-                      <span className="pille-icon" aria-hidden="true"><Plus size={12} strokeWidth={2.8} /></span>{t.bezeichnung}
+                      <span className="pille-icon" aria-hidden="true"><Plus size={12} strokeWidth={2.8} /></span><Daten>{t.bezeichnung}</Daten>
                     </button>
                   ))}
                 </span>
@@ -738,7 +739,7 @@ export function Planung() {
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink2">
             <span className="inline-flex items-center gap-1.5 font-semibold text-steel">
               <span className="h-2 w-2 rounded-full bg-steel" aria-hidden="true" />
-              {WOCHENTAGE[(ausIso(mark.tag).getDay() + 6) % 7]} {kurz(ausIso(mark.tag))}{markTeams.length > 0 && ` · ${markTeams.map((t) => t.bezeichnung).join(', ')}`} markiert
+              {WOCHENTAGE[(ausIso(mark.tag).getDay() + 6) % 7]} {kurz(ausIso(mark.tag))}<Daten>{markTeams.length > 0 && ` · ${markTeams.map((t) => t.bezeichnung).join(', ')}`}</Daten> markiert
             </span>
             <span className="text-ink3">von der Tageskarte — Tag antippen öffnet ihn</span>
             <button type="button" className="text-xs font-semibold text-ink3 underline underline-offset-2 hover:text-ink" onClick={markierungWeg}>Markierung aufheben</button>
@@ -802,13 +803,13 @@ export function Planung() {
                     {/* Team mit seinen Leuten (Mehmeti: «die 3 Namen sehen») — bleibt beim seitlichen Scrollen stehen; markiert mit blauem Strich links */}
                     <div className={'sticky left-0 z-20 flex min-w-0 flex-col justify-center gap-1 px-4 py-2.5 ' + (teamMarkiert ? 'bg-[#f8fbfe] shadow-[inset_3px_0_0_var(--color-steel),1px_0_0_rgb(17_17_19/0.06)]' : 'bg-white shadow-[1px_0_0_rgb(17_17_19/0.06)]')}>
                       <span className="flex items-center gap-2">
-                        <span className={'truncate font-display text-[14px] font-semibold ' + (teamMarkiert ? 'text-steel' : 'text-ink')}>{team.bezeichnung}</span>
+                        <span className={'truncate font-display text-[14px] font-semibold ' + (teamMarkiert ? 'text-steel' : 'text-ink')}><Daten>{team.bezeichnung}</Daten></span>
                         <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-surface-2 px-1.5 py-px text-[10px] font-semibold tabular-nums text-ink3"><Users size={10} aria-hidden="true" />{fest.length}</span>
                       </span>
                       {fest.length > 0 ? (
                         <span className="line-clamp-2 text-[11.5px] leading-snug text-ink3">
                           {fest.map((id, i) => (
-                            <span key={id}>{i > 0 && ' · '}<span className={id === team.chefmonteur_id ? 'font-semibold text-ink2' : ''}>{kurzName(namen.get(id) ?? '')}</span></span>
+                            <span key={id}>{i > 0 && ' · '}<span className={id === team.chefmonteur_id ? 'font-semibold text-ink2' : ''}><Daten>{kurzName(namen.get(id) ?? '')}</Daten></span></span>
                           ))}
                         </span>
                       ) : (
@@ -879,7 +880,7 @@ export function Planung() {
                             {eng ? (
                               <>
                                 {zeit && <span className={'text-[12px] font-bold leading-none tabular-nums ' + (alleinText ? 'text-amber-deep' : 'text-ink')}>{zeit}{alleinText && ' ?'}</span>}
-                                <span className={'min-w-0 font-semibold text-ink2 [overflow-wrap:anywhere] ' + (zeit ? 'truncate text-[12.5px] leading-tight' : 'line-clamp-2 text-[12.5px] leading-[1.15]')}>{name}</span>
+                                <span className={'min-w-0 font-semibold text-ink2 [overflow-wrap:anywhere] ' + (zeit ? 'truncate text-[12.5px] leading-tight' : 'line-clamp-2 text-[12.5px] leading-[1.15]')}><Daten>{name}</Daten></span>
                                 {/* Serie (0065): dezentes Zeichen oben rechts, die Regel steht im Tooltip */}
                                 {plan.serie_id && <Repeat size={10} strokeWidth={2.2} className="absolute right-1.5 top-1.5 text-ink3/70" aria-label="Teil einer Serie" />}
                               </>
@@ -887,7 +888,7 @@ export function Planung() {
                               <>
                                 {/* Ohne grauen Hintergrund, wie im schmalen Balken (Amir 28.11.2026: einheitlich) */}
                                 {zeit && <span className={'shrink-0 text-[12.5px] font-bold tabular-nums ' + (alleinText ? 'text-amber-deep' : 'text-ink')}>{zeit}{alleinText && ' ?'}</span>}
-                                <span className="min-w-0 truncate text-[14px] font-semibold text-ink2">{name}</span>
+                                <span className="min-w-0 truncate text-[14px] font-semibold text-ink2"><Daten>{name}</Daten></span>
                                 {/* Hinweis fürs Team (0049): kleines Zeichen, der Text steht im Tooltip und im Tag */}
                                 {plan.hinweis && <MessageSquareText size={12} className="shrink-0 text-ink3" aria-label="mit Hinweis" />}
                                 {plan.serie_id && <Repeat size={11} strokeWidth={2.2} className="shrink-0 text-ink3" aria-label="Teil einer Serie" />}
@@ -1206,7 +1207,7 @@ function BaustellenWahl({ baustellen, waehlen, autoFokus = false }: { baustellen
         {treffer.map((b) => (
           <button key={b.id} type="button" onClick={() => waehlen(b)} className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-ground">
             <span className="knr">{b.konto_nr}</span>
-            <span className="truncate text-ink2">{b.bezeichnung || 'Baustelle'}</span>
+            <span className="truncate text-ink2"><Daten>{b.bezeichnung || 'Baustelle'}</Daten></span>
           </button>
         ))}
         {treffer.length === 0 && <p className="px-3 py-3 text-sm text-ink3">Nichts gefunden.</p>}
@@ -1409,7 +1410,7 @@ function TagDialog({
                 )}
                 <div className={'mb-2 flex items-center justify-between gap-3 rounded-gross border border-line bg-white py-2.5 pl-3.5 pr-2.5' + (mitZeit ? ' ml-1' : '')}>
                   <span className="min-w-0">
-                    <span className="flex items-center gap-2"><span className="knr">{p.baustelle?.konto_nr}</span><span className="truncate text-sm font-semibold text-ink">{p.baustelle?.bezeichnung || 'Baustelle'}</span></span>
+                    <span className="flex items-center gap-2"><span className="knr">{p.baustelle?.konto_nr}</span><span className="truncate text-sm font-semibold text-ink"><Daten>{p.baustelle?.bezeichnung || 'Baustelle'}</Daten></span></span>
                     {/* «nur dieser Tag» weg (Konzept 21.11.2026) — nur noch mehrtägige Einsätze nennen ihren Zeitraum */}
                     {p.von !== p.bis && <span className="mt-0.5 block text-[11.5px] text-ink3">Einsatz {kurz(ausIso(p.von))} – {kurz(ausIso(p.bis))}</span>}
                     {p.serie_id && <span className="mt-0.5 flex items-center gap-1 text-[11.5px] text-ink3"><Repeat size={11} strokeWidth={2.2} aria-hidden="true" />Serie · {serieText?.(p.serie_id) ?? 'wiederkehrend'}</span>}
@@ -1418,7 +1419,7 @@ function TagDialog({
                     )}
                     {p.hinweis && (
                       <span className="mt-1.5 flex items-start gap-1.5 rounded-mittel bg-steel-soft/60 px-2.5 py-1.5 text-[12px] text-ink">
-                        <MessageSquareText size={13} className="mt-px shrink-0 text-steel" aria-hidden="true" />{p.hinweis}
+                        <MessageSquareText size={13} className="mt-px shrink-0 text-steel" aria-hidden="true" /><Daten>{p.hinweis}</Daten>
                       </span>
                     )}
                     {/* Wetter an der Baustelle (MeteoSchweiz) — ohne Ort das Gebiet der Firma */}
@@ -1464,7 +1465,7 @@ function TagDialog({
             {(
               <>
                 {gemeldeteBaustellen.map(([id, b]) => (
-                  <p key={id} className="flex items-center gap-2 text-sm"><span className="knr">{b.konto_nr}</span><span className="text-ink2">{b.bezeichnung || 'Baustelle'}</span></p>
+                  <p key={id} className="flex items-center gap-2 text-sm"><span className="knr">{b.konto_nr}</span><span className="text-ink2"><Daten>{b.bezeichnung || 'Baustelle'}</Daten></span></p>
                 ))}
                 <p className="text-[11px] text-ink3">
                   {gemeldet!.personen.size} {gemeldet!.personen.size === 1 ? 'Person' : 'Leute'} gemeldet
@@ -1498,7 +1499,7 @@ function TagDialog({
                   <div className="flex items-center gap-2.5 px-3 py-2">
                     <Avatar name={namen.get(id) ?? '?'} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-ink">{namen.get(id) ?? '—'}</span>
+                      <span className="block truncate text-sm font-medium text-ink"><Daten>{namen.get(id) ?? '—'}</Daten></span>
                       <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink3">
                         {id === team.chefmonteur_id && <span>Chefmonteur</span>}
                         {dazu && <span className="font-semibold text-good-deep">eingeteilt{stamm.get(id) ? ` · sonst ${teamName(stamm.get(id)!)}` : ''}</span>}
@@ -1518,12 +1519,12 @@ function TagDialog({
                   </div>
                   {offenFuer === id && (
                     <div className="border-t border-line bg-ground/70 px-3 pb-3 pt-2.5">
-                      <p className="mb-2 text-[11px] text-ink3">{(namen.get(id) ?? '').split(' ')[0]} {bereich === 'woche' && mehrTage ? `${tagKurz(d)} bis Freitag` : `am ${tagKurz(d)}`} in:</p>
+                      <p className="mb-2 text-[11px] text-ink3"><Daten>{(namen.get(id) ?? '').split(' ')[0]}</Daten> {bereich === 'woche' && mehrTage ? `${tagKurz(d)} bis Freitag` : `am ${tagKurz(d)}`} in:</p>
                       <div className="flex flex-wrap gap-1.5">
                         {teams.filter((t) => t.id !== team.id).map((t) => (
                           <button key={t.id} type="button" disabled={laeuft} onClick={() => { setOffenFuer(null); void versetzen(id, t.id); }}
                             className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-white px-3 py-1.5 text-xs font-semibold text-ink shadow-[0_1px_2px_rgb(17_17_19/0.06)] transition hover:border-accent/40 hover:text-accent-deep disabled:opacity-50">
-                            {t.bezeichnung}
+                            <Daten>{t.bezeichnung}</Daten>
                             <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-ink3"><Users size={10} aria-hidden="true" />{anzahlHeute(t.id)}</span>
                             {stamm.get(id) === t.id && <span className="rounded-full bg-good-soft px-1.5 text-[10px] font-semibold text-good-deep">festes Team</span>}
                           </button>
@@ -1538,7 +1539,7 @@ function TagDialog({
               <li key={w.id} className="flex items-center gap-2.5 bg-ground/60 px-3 py-2">
                 <span className="opacity-50"><Avatar name={namen.get(w.id) ?? '?'} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm text-ink3 line-through">{namen.get(w.id) ?? '—'}</span>
+                  <span className="block truncate text-sm text-ink3 line-through"><Daten>{namen.get(w.id) ?? '—'}</Daten></span>
                   <span className="text-[11px] font-semibold text-amber-deep">an diesem Tag in {teamName(w.nach)}</span>
                 </span>
                 <button type="button" disabled={laeuft || einsatzFehlt} onClick={() => void versetzen(w.id, team.id)} className="shrink-0 text-xs link disabled:opacity-50">zurückholen</button>
@@ -1567,12 +1568,12 @@ function TagDialog({
               <div className="max-h-64 overflow-y-auto pb-1">
                 {dazuGruppen.map((g) => (
                   <div key={g.id || 'ohne'}>
-                    <p className="sticky top-0 bg-white/95 px-3 pb-1 pt-2.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink3 backdrop-blur">{g.name}</p>
+                    <p className="sticky top-0 bg-white/95 px-3 pb-1 pt-2.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-ink3 backdrop-blur"><Daten>{g.name}</Daten></p>
                     {g.leute.map((p) => (
                       <button key={p.id} type="button" disabled={laeuft} onClick={() => { setDazuOffen(false); setDazuSuche(''); void versetzen(p.id, team.id); }}
                         className="group/p flex w-full items-center gap-2.5 px-3 py-2 text-left transition hover:bg-ground disabled:opacity-50">
                         <Avatar name={p.name} />
-                        <span className="min-w-0 flex-1 truncate text-sm text-ink">{p.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-sm text-ink"><Daten>{p.name}</Daten></span>
                         {abwesend.get(p.id) && <ArtPille art={abwesend.get(p.id)!} />}
                         <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-accent transition group-hover/p:bg-accent-soft"><Plus size={15} aria-hidden="true" /></span>
                       </button>
@@ -1938,7 +1939,7 @@ function EinsatzDialog({
         <div className="mb-5 flex items-start justify-between gap-3">
           <span className="min-w-0">
             <span id="einsatz-titel" className="block font-display text-xl font-semibold tracking-[-0.015em] text-ink">{bestehend ? 'Einsatz ändern' : neueSerie ? 'Serie planen' : 'Einsatz planen'}</span>
-            <span className="block truncate text-[13.5px] text-ink3">{[team?.bezeichnung, baustelle?.bezeichnung].filter(Boolean).join(' · ') || 'Team, Baustelle, Zeitraum'}</span>
+            <span className="block truncate text-[13.5px] text-ink3"><Daten>{[team?.bezeichnung, baustelle?.bezeichnung].filter(Boolean).join(' · ') || 'Team, Baustelle, Zeitraum'}</Daten></span>
           </span>
           <button type="button" onClick={onSchliessen} aria-label="Schliessen" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-ink3 hover:text-ink"><X size={17} /></button>
         </div>
@@ -1977,7 +1978,7 @@ function EinsatzDialog({
                   <span className="w-20 shrink-0 text-[13.5px] font-semibold text-ink3">Baustelle</span>
                   <span className="flex min-w-0 flex-1 items-center gap-2">
                     <span className="knr">{baustelle.konto_nr}</span>
-                    <span className="truncate text-[15px] font-semibold text-ink">{baustelle.bezeichnung || 'Baustelle'}</span>
+                    <span className="truncate text-[15px] font-semibold text-ink"><Daten>{baustelle.bezeichnung || 'Baustelle'}</Daten></span>
                   </span>
                   <ChevronRight size={16} className="shrink-0 text-ink3" aria-hidden="true" />
                 </button>
@@ -2101,7 +2102,7 @@ function EinsatzDialog({
           {folgeKonflikte.length > 0 && (
             <div className="rounded-gross border border-amber/40 bg-amber-soft/60 p-4">
               <p className="font-display text-[15px] font-semibold text-ink">
-                {team?.bezeichnung ?? 'Das Team'} ist an {folgeKonflikte.length === 1 ? 'einem dieser Tage' : `${folgeKonflikte.length} dieser Tage`} schon eingeplant
+                <Daten>{team?.bezeichnung ?? 'Das Team'}</Daten> ist an {folgeKonflikte.length === 1 ? 'einem dieser Tage' : `${folgeKonflikte.length} dieser Tage`} schon eingeplant
               </p>
               <ul className="mt-2 space-y-0.5 text-sm">
                 {folgeKonflikte.slice(0, 4).map((k) => (
@@ -2138,13 +2139,13 @@ function EinsatzDialog({
           {andere.length > 0 && (
             <div className="rounded-gross border border-amber/40 bg-amber-soft/60 p-4">
               <p className="font-display text-[15px] font-semibold text-ink">
-                {team?.bezeichnung} ist {von === bis ? `am ${tagKurz(ausIso(von))}` : 'in dieser Zeit'} schon eingeplant
+                <Daten>{team?.bezeichnung}</Daten> ist {von === bis ? `am ${tagKurz(ausIso(von))}` : 'in dieser Zeit'} schon eingeplant
               </p>
               <ul className="mt-2 space-y-1">
                 {andere.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
                     <span className="knr">{p.baustelle?.konto_nr}</span>
-                    <b className="font-semibold text-ink">{p.baustelle?.bezeichnung ?? 'Baustelle'}</b>
+                    <b className="font-semibold text-ink"><Daten>{p.baustelle?.bezeichnung ?? 'Baustelle'}</Daten></b>
                     <span className="text-xs font-semibold text-amber-deep">{p.von === p.bis ? tagKurz(ausIso(p.von)) : `${tagKurz(ausIso(p.von))} – ${tagKurz(ausIso(p.bis))}`}</span>
                   </li>
                 ))}
@@ -2170,11 +2171,11 @@ function EinsatzDialog({
               {doppeltWahl === 'zeiten' && (
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <label className="block text-xs text-ink2">
-                    <span className="mb-1 block font-semibold">{baustelle?.bezeichnung ?? 'Neue Baustelle'} ab</span>
+                    <span className="mb-1 block font-semibold"><Daten>{baustelle?.bezeichnung ?? 'Neue Baustelle'}</Daten> ab</span>
                     <input className="field" inputMode="numeric" value={beginn} onChange={(e) => setBeginn(e.target.value)} placeholder="07:00" />
                   </label>
                   <label className="block text-xs text-ink2">
-                    <span className="mb-1 block font-semibold">{andere[0]?.baustelle?.bezeichnung ?? 'Bisherige'} ab</span>
+                    <span className="mb-1 block font-semibold"><Daten>{andere[0]?.baustelle?.bezeichnung ?? 'Bisherige'}</Daten> ab</span>
                     <input className="field" inputMode="numeric" value={beginnAlt} onChange={(e) => setBeginnAlt(e.target.value)} placeholder="13:00" />
                   </label>
                 </div>
@@ -2297,7 +2298,7 @@ function WochenAgenda({ tage, teams, plaene, heuteIso, istFrei, wetter, onTag, o
                       <span className={p.beginn_min != null ? 'text-sm font-bold tabular-nums text-ink' : 'pt-0.5 text-[11.5px] font-semibold leading-tight text-ink3'}>{p.beginn_min != null ? uhrzeit(p.beginn_min) : 'ganzer Tag'}</span>
                       <span className={'mt-1.5 h-2.5 w-2.5 rounded-full ' + f.punkt} aria-hidden="true" />
                       <span className="min-w-0">
-                        <span className="block truncate text-[14.5px] font-semibold text-ink">{p.baustelle?.bezeichnung || 'Baustelle'}</span>
+                        <span className="block truncate text-[14.5px] font-semibold text-ink"><Daten>{p.baustelle?.bezeichnung || 'Baustelle'}</Daten></span>
                         <span className="block truncate text-[12.5px] text-ink3">{unten}</span>
                       </span>
                     </button>
@@ -2308,7 +2309,7 @@ function WochenAgenda({ tage, teams, plaene, heuteIso, istFrei, wetter, onTag, o
             {onNeu && ohne.length > 0 && (
               <p className="flex flex-wrap items-center gap-1.5 border-t border-line pt-2 text-xs text-ink3">
                 noch frei:
-                {ohne.map((t) => <Pille key={t.id} plus onClick={() => onNeu(t.id, d)}>{t.bezeichnung}</Pille>)}
+                {ohne.map((t) => <Pille key={t.id} plus onClick={() => onNeu(t.id, d)}><Daten>{t.bezeichnung}</Daten></Pille>)}
               </p>
             )}
           </div>
