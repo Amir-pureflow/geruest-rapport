@@ -32,7 +32,7 @@ import { serienTage } from './serie';
  * Nur diese Firmen dürfen den Demo-Betrieb laden oder leeren. Er ersetzt ALLE Bewegungsdaten —
  * in einer echten Firma (Gerüst GmbH) wäre das ein Totalverlust mit zwei Klicks.
  */
-export const DEMO_FIRMEN = ['We-Plan'];
+export const DEMO_FIRMEN = ['We-Plan', 'We-Plan Deutschland'];
 
 export function istDemoFirma(): boolean {
   const f = eigeneFirma();
