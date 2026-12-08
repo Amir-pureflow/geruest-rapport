@@ -283,7 +283,7 @@ function NavLink({ e, aktiv }: { e: NavEintrag; aktiv: boolean }) {
       to={e.zu}
       aria-current={aktiv ? 'page' : undefined}
       className={
-        'nav-link group/nav flex items-center gap-2.5 rounded-mittel px-3 py-[7px] text-[14px] max-[1200px]:h-10 max-[1200px]:w-10 max-[1200px]:justify-center max-[1200px]:px-0 ' +
+        'nav-link group/nav flex items-center gap-2.5 rounded-mittel px-3 py-[7px] text-[14px] [@media(max-height:760px)]:py-[5px] max-[1200px]:h-10 max-[1200px]:w-10 max-[1200px]:justify-center max-[1200px]:px-0 ' +
         (aktiv ? 'nav-link-on font-medium text-accent-deep' : 'font-normal text-ink2 hover:bg-surface-2 hover:text-ink')
       }
     >
@@ -400,12 +400,15 @@ export function Shell({
     <div className={'min-h-screen ' + (buero ? 'buero-raster' : '')}>
       {/* Auch im Vollbild (Baustellen-Chat) die normale Seitenleiste mit Text — wie auf allen Seiten (04.12.2026, Amir) */}
       {buero && nav && (
-        <aside className="hidden lg:sticky lg:top-0 lg:z-30 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-line lg:bg-ground lg:px-4 lg:py-6 max-[1200px]:items-center max-[1200px]:px-0">
-          <Link to="/" className="flex items-center gap-2.5 px-2" aria-label="Zur Übersicht">
+        <aside className="hidden lg:sticky lg:top-0 lg:z-30 lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden lg:border-r lg:border-line lg:bg-ground lg:px-4 lg:py-6 [@media(max-height:860px)]:lg:py-4 max-[1200px]:items-center max-[1200px]:px-0">
+          <Link to="/" className="flex shrink-0 items-center gap-2.5 px-2" aria-label="Zur Übersicht">
             <Marke />
             <span className="max-[1200px]:hidden"><Wortmarke /></span>
           </Link>
-          <nav className="mt-8 flex flex-col gap-6 max-[1200px]:items-center max-[1200px]:gap-3" aria-label="Bereiche">
+          {/* Niedrige Bildschirme (Laptop, Zoom): Leiste läuft nie über die Höhe hinaus — sonst scrollte die ganze Seite und
+              unter Vollbild-Seiten (Chat) erschien der Hintergrund. Abstände werden enger, notfalls scrollt nur die Liste
+              (erst ab 1200 px: darunter nur Symbole mit seitlichem Hinweis, den ein Scrollbereich abschneiden würde). */}
+          <nav className="-mx-1 mt-8 flex min-h-0 flex-1 flex-col gap-6 px-1 min-[1200px]:overflow-y-auto [scrollbar-width:none] max-[1200px]:items-center max-[1200px]:gap-3 [@media(max-height:860px)]:mt-5 [@media(max-height:860px)]:gap-3.5" aria-label="Bereiche">
             {(leiste ?? nav).map((g, i) => (
               <div key={g.titel ?? i} className="max-[1200px]:flex max-[1200px]:flex-col max-[1200px]:items-center">
                 {g.titel && <p className="mb-1 px-3 text-xs font-medium text-ink3 max-[1200px]:sr-only">{g.titel}</p>}
@@ -416,7 +419,7 @@ export function Shell({
               </div>
             ))}
           </nav>
-          <div className="mt-auto px-2 pt-6">
+          <div className="shrink-0 px-2 pt-6 [@media(max-height:860px)]:pt-3">
             <span className="max-[1200px]:hidden">{wechselLeiste}</span>
             <span className="hidden max-[1200px]:block">{ansicht && <Konto ansicht={ansicht} platz="leiste" schmal />}</span>
           </div>

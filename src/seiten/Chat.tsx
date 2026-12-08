@@ -1080,7 +1080,7 @@ function ChatBildschirm({ id }: { id: string | null }) {
   return (
     <Shell vollbild krume="Gespräch">
       {/* Masse wie Konzept B (Amir 04.12.2026): Liste 340, Infos 300 ab 1280 px, Gespräch dazwischen */}
-      <div className="grid h-screen grid-cols-[340px_minmax(0,1fr)] bg-ground xl:grid-cols-[340px_minmax(0,1fr)_300px]">
+      <div className="grid h-dvh grid-cols-[340px_minmax(0,1fr)] bg-ground xl:grid-cols-[340px_minmax(0,1fr)_300px]">
         <aside className="flex min-h-0 flex-col border-r border-line bg-surface" aria-label="Baustellen">
           <div className="px-[18px] pb-3 pt-5">
             <h1 className="text-[18px] font-bold leading-[1.15] tracking-[-0.01em] text-ink">Baustellen-Chat</h1>

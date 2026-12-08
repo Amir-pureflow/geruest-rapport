@@ -110,7 +110,8 @@ function Zelle({ z, team, tag }: { z: LeitZelle; team: string; tag: string }) {
   return (
     <Link to={z.zu} aria-label={`${team}, ${tag}: ${stand}`}
       className={'group/zelle relative flex h-[42px] items-center justify-center gap-1.5 rounded-[10px] text-[14px] font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-steel ' + ZELLE[z.art]}>
-      {mitZahl ? stunden(z.min) : z.art === 'abends' ? 'abends' : z.art === 'leer' ? '–' : ''}
+      {/* Heute ohne Meldung bleibt leer (Amir 08.12.2026: «abends» in jeder Zeile verwirrte) — «meldet am Abend» steht im Hinweis beim Überfahren */}
+      {mitZahl ? stunden(z.min) : z.art === 'leer' ? '–' : ''}
       {z.art !== 'spaeter' && (
         <span role="tooltip" className="pointer-events-none absolute left-1/2 top-[calc(100%+8px)] z-20 hidden -translate-x-1/2 whitespace-nowrap rounded-[10px] bg-white px-[11px] py-2 text-left text-[12px] font-normal leading-[1.4] text-ink2 shadow-[0_0_0_1px_rgb(17_17_19/0.06),0_12px_28px_-10px_rgb(17_17_19/0.28)] group-hover/zelle:block group-focus-visible/zelle:block">
           <b className="block text-[12.5px] font-semibold text-ink">{team} · {tag}</b>
