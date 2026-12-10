@@ -697,6 +697,11 @@ export async function demoZuruecksetzen(client: SupabaseClient, log: Protokoll):
   const { error } = await client.from('baustelle').update({ kunde_id: null, status: 'aktiv', fertigstellung_am: null }).not('id', 'is', null);
   if (error) throw new Error('baustelle zurücksetzen: ' + error.message);
   await alles('kunde');
+  // Bautagebuch-Wetter (0076): nur Demo-Werte, immer leeren — auch mit Schalter aus
+  {
+    const { demoWetterLeeren } = await import('./demo_bautagebuch');
+    await demoWetterLeeren(client, log);
+  }
   await verlaufLeeren(client, log);
   log('Alles geleert — die Konten bleiben.');
 }
@@ -743,6 +748,11 @@ export async function demoLaden(client: SupabaseClient, userId: string, log: Pro
 
   await demoZuruecksetzen(client, log);
   const d = erzeugeDemoBetrieb({ baustellen: bs, heute: new Date(), userId, umfang, normaltagMin: normaltagMin() });
+  // Bautagebuch (T-69, 0076): eine Baustelle bekommt zweieinhalb Wochen Geschichte mit Frost, Regen, Sturm, Fotos —
+  // vor dem Speichern, damit Regie und Material die verschobenen Meldungen schon sehen
+  const tagebuch = funktion('bautagebuch')
+    ? (await import('./demo_bautagebuch')).bautagebuchDemoAnpassen(d, new Date(), normaltagMin())
+    : null;
 
   await inChunks(client, 'kunde', d.kunden, log);
   await inChunks(client, 'mitarbeiter', d.mitarbeiter, log);
@@ -777,6 +787,11 @@ export async function demoLaden(client: SupabaseClient, userId: string, log: Pro
   if (funktion('material')) {
     const { demoMaterialLaden } = await import('./demo_material');
     await demoMaterialLaden(client, d, log);
+  }
+
+  if (tagebuch) {
+    const { demoBautagebuchLaden } = await import('./demo_bautagebuch');
+    await demoBautagebuchLaden(client, d, tagebuch, log, { material: funktion('material'), nachtrag: funktion('nachtrag') && einstellungen().erfassung === 'regie' });
   }
 
   await verlaufLeeren(client, log);

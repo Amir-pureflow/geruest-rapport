@@ -228,6 +228,9 @@ const NEU_IN_RAPPORTO: Record<string, string> = {
   'Posteingang am PC': 'Inbox on the computer', 'Startseite': 'Home page', 'Baustellen-Chat': 'Site chat',
   'Karte': 'Map', 'Oben in der App': 'At the top of the app',
   // Büro — neu
+  'Bautagebuch auf Knopfdruck': 'Site diary at the push of a button',
+  'Baustelle und Zeitraum wählen: je Tag Wetter, Teams, gemeldete Zeiten, Notizen und Fotos — als PDF für Bauherr und GU, ohne Beträge.':
+    'Pick a site and a period: weather, teams, reported times, notes and photos per day — as a PDF for the client and the general contractor, without amounts.',
   'Die ganze Woche auf einen Blick': 'The whole week at a glance',
   'Oben die Kennzahlen, darunter die Woche als Tabelle: Stunden je Team und Tag. Tage ohne Hinweis geben Sie gleich dort frei.':
     'Key figures at the top, the week as a table below: hours per team and day. Approve days without a flag right there.',

@@ -103,6 +103,8 @@ export function seitenFuer(a: Ansicht): string[] {
   if (funktion('material') && a !== 'monteur' && a !== 'kunde') s.push('material');
   // Baustellen-Chat (T-19, 0066, Schalter `funk_chat`): Büro und Chefmonteur, nie Monteur oder Lager
   if (funktion('chat') && (a === 'bauf' || a === 'chef' || (a === 'sekretariat' && einstellungen().sekretariat === 'voll'))) s.push('chat');
+  // Bautagebuch (T-69, 0076, Schalter `funk_bautagebuch`): nur das Büro (Bauführer und Sekretariat)
+  if (funktion('bautagebuch') && (a === 'bauf' || a === 'sekretariat')) s.push('bautagebuch');
   return s;
 }
 

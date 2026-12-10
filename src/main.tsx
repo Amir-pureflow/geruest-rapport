@@ -34,6 +34,8 @@ const NACHLADEN = {
   nachtragLink: () => import('./seiten/NachtragLink'),
   // Baustellen-Chat (T-19, funk_chat)
   chat: () => import('./seiten/Chat'),
+  // Bautagebuch (T-69, funk_bautagebuch)
+  bautagebuch: () => import('./seiten/Bautagebuch'),
 };
 const Zusatzauftrag = lazy(() => NACHLADEN.zusatzauftrag().then((m) => ({ default: m.Zusatzauftrag })));
 const RegieListe = lazy(() => NACHLADEN.regieListe().then((m) => ({ default: m.RegieListe })));
@@ -47,6 +49,7 @@ const Bestaetigung = lazy(() => NACHLADEN.bestaetigung().then((m) => ({ default:
 const NachtragLink = lazy(() => NACHLADEN.nachtragLink().then((m) => ({ default: m.NachtragLink })));
 const ChatListe = lazy(() => NACHLADEN.chat().then((m) => ({ default: m.ChatListe })));
 const ChatBaustelle = lazy(() => NACHLADEN.chat().then((m) => ({ default: m.ChatBaustelle })));
+const Bautagebuch = lazy(() => NACHLADEN.bautagebuch().then((m) => ({ default: m.Bautagebuch })));
 
 /** Kundenlinks ohne Konto: /b/:token (Regierapport) und /n/:token (Nachtrag, T-9). */
 function kundenlink(): boolean {
@@ -352,6 +355,8 @@ function App() {
         {hat('planung') && <Route path="/planung" element={<Planung />} />}
         {hat('chat') && <Route path="/chat" element={<ChatListe />} />}
         {hat('chat') && <Route path="/chat/:id" element={<ChatBaustelle />} />}
+        {/* Bautagebuch (T-69, 0076): /bautagebuch?baustelle=<id> öffnet gleich den Dialog für diese Baustelle */}
+        {hat('bautagebuch') && <Route path="/bautagebuch" element={<Bautagebuch />} />}
         {/* Wer plant, sieht auch die Tageskarte (24.10.2026) */}
         {hat('planung') && <Route path="/karte" element={<Tageskarte />} />}
         {/* Das Board ist seit 06.10.2026 die Planung — alte Lesezeichen leiten weiter */}

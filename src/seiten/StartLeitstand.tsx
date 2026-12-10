@@ -14,6 +14,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, Check, Clock, FileText, SquareCheckBig, Users, type LucideIcon } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { funktion } from '../lib/einstellungen';
 import { addTage, ausIso, iso, kurz, kw, montag, stunden } from '../lib/datum';
 import { zeitFreigeben, type FreigabeEintrag } from '../lib/freigabe';
 import { kennzahlKarten, leitstand as leitstandRechnen, sammelLeiste, wenigTeams, zeilenKnoepfe, zeilenMarke, zellStand, type KennzahlKarte, type LeitTeam, type LeitZelle, type ZellArt } from '../lib/leitstand';
@@ -450,7 +451,11 @@ export function StartLeitstand({ k, regie, rz, regieFehler, leit, leitFehler, ei
     <div className={'min-w-0 px-5 py-[18px] ' + (!regie ? '' : kompakt ? 'border-t border-line xl:border-l xl:border-t-0' : 'border-t border-line')}>
       <div className="flex min-h-6 items-center justify-between gap-3">
         <h2 className={TITEL}>{frei ? 'Nächster Einsatz' : 'Heute im Einsatz'}</h2>
-        {einsatzMeta && <span className="whitespace-nowrap text-[12.5px] font-medium tabular-nums text-ink3">{einsatzMeta}</span>}
+        <span className="flex items-center gap-3">
+          {einsatzMeta && <span className="whitespace-nowrap text-[12.5px] font-medium tabular-nums text-ink3">{einsatzMeta}</span>}
+          {/* Bautagebuch (T-69): Baustelle wählen, Zeitraum, PDF — nur mit funk_bautagebuch */}
+          {funktion('bautagebuch') && <Link to="/bautagebuch" className={LNK + ' whitespace-nowrap'}>Bautagebuch ›</Link>}
+        </span>
       </div>
       {einsatzZeilen.length === 0 ? (
         <p className="pt-3 text-[13px] text-ink3">{frei ? 'Noch nichts geplant.' : stand ? 'Keine aktiven Teams.' : ' '}</p>

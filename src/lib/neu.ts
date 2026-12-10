@@ -24,8 +24,9 @@ import type { Zusatzfunktion } from './einstellungen';
  * Version dieser Einführung. Neue Karten für ein neues Update → neue Version, sonst sieht sie niemand.
  * '2026-12' = Erstfassung (T-21); '2026-12b' = zweite Fassung (T-41/T-44): Leitstand, Regierapport selbst erstellen,
  * Regierapporte als Tabelle (T-43), Material-Board, Zusatzauftrag über mehrere Tage, Posteingang erledigen.
+ * '2026-12c' = Bautagebuch auf Knopfdruck (T-69, 0076) — nur wo `funk_bautagebuch` an ist.
  */
-export const NEU_VERSION = '2026-12b';
+export const NEU_VERSION = '2026-12c';
 
 /** Höchstens so viele Karten auf einmal (Amir: kurz halten) — die neuesten zuerst, ältere füllen nur auf. */
 export const MAX_KARTEN = 7;
@@ -46,7 +47,7 @@ export type NeuBild =
   | 'leitstand' | 'regie-erstellen' | 'regie-tabelle' | 'material-board' | 'mehrere-tage' | 'posteingang'
   | 'unterschrift' | 'nachtrag' | 'serien' | 'chat-buero' | 'standort-buero' | 'nachfrage' | 'betrag'
   | 'auftrag-chef' | 'korrektur-chef' | 'material-chef' | 'chat-chef' | 'standort-chef'
-  | 'material-lager';
+  | 'material-lager' | 'bautagebuch';
 
 export interface NeuKarte {
   id: string;
@@ -78,6 +79,13 @@ export interface NeuKarte {
  * übrige App). Chefmonteur- und Lager-Texte stehen zusätzlich in `albanisch_woerter.ts`, alle in `englisch_woerter.ts`.
  */
 export const NEU_KARTEN: readonly NeuKarte[] = [
+  // ── Büro: Bautagebuch (T-69, 0076) — nur mit funk_bautagebuch ──
+  {
+    id: 'bautagebuch', bild: 'bautagebuch', gruppe: 'buero', funktion: 'bautagebuch', seite: 'bautagebuch', ansehen: '/bautagebuch',
+    ort: 'Planung & Daten',
+    titel: 'Bautagebuch auf Knopfdruck',
+    text: 'Baustelle und Zeitraum wählen: je Tag Wetter, Teams, gemeldete Zeiten, Notizen und Fotos — als PDF für Bauherr und GU, ohne Beträge.',
+  },
   // ── Büro: neu seit der Erstfassung (T-24 bis T-31) ──
   {
     id: 'leitstand', bild: 'leitstand', gruppe: 'buero', ansicht: 'bauf', funktion: 'leitstand',

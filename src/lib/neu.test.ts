@@ -45,9 +45,15 @@ function ids(k: Partial<NeuKontext> & { ansicht: Ansicht }): string[] {
 const NEU_BUERO = ['leitstand', 'regie-erstellen', 'regie-tabelle', 'material', 'mehrere-tage', 'posteingang'];
 
 describe('Version', () => {
-  it('zweite Fassung: neue Version, damit die Einführung bei allen nochmals erscheint', () => {
-    expect(NEU_VERSION).toBe('2026-12b');
+  it('dritte Fassung (Bautagebuch, T-69): neue Version, damit die Einführung nochmals erscheint', () => {
+    expect(NEU_VERSION).toBe('2026-12c');
+    expect(NEU_VERSION).not.toBe('2026-12b');
     expect(NEU_VERSION).not.toBe('2026-12');
+  });
+  it('wer die zweite Fassung gesehen hat, sieht die dritte trotzdem', () => {
+    speicher.clear();
+    neuGesehenSetzen('u1', 'buero', '2026-12b');
+    expect(neuGesehen('u1', 'buero')).toBe(false);
   });
   it('wer die Erstfassung gesehen hat, sieht die neue trotzdem', () => {
     speicher.clear();
@@ -69,6 +75,20 @@ describe('Karten je Rolle und Schalter', () => {
     const f = firma(true, 'unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'leitstand');
     const o = { regie: true, voll: true, material: true, chat: true };
     expect(ids({ ansicht: 'bauf', funktion: f, regie: true, seiten: seiten('bauf', o) })).toEqual([...NEU_BUERO, 'unterschrift']);
+  });
+
+  it('Bautagebuch (T-69): nur mit funk_bautagebuch und der Seite, zuerst; Bauführer und Sekretariat, nie die Baustelle', () => {
+    const o = { regie: true, voll: true, material: true, chat: true };
+    const mit = (a: Ansicht) => [...seiten(a, o), ...(a === 'bauf' || a === 'sekretariat' ? ['bautagebuch'] : [])];
+    const f = firma(true, 'unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'leitstand', 'bautagebuch');
+    expect(ids({ ansicht: 'bauf', funktion: f, regie: true, seiten: mit('bauf') })).toEqual(['bautagebuch', ...NEU_BUERO]);
+    expect(ids({ ansicht: 'sekretariat', funktion: f, regie: true, seiten: mit('sekretariat') })[0]).toBe('bautagebuch');
+    for (const a of ['chef', 'monteur', 'lager'] as Ansicht[]) expect(ids({ ansicht: a, funktion: f, regie: true, seiten: mit(a) })).not.toContain('bautagebuch');
+    // Schalter aus: keine Karte, auch wenn die Seite da wäre; Schalter an ohne Seite: auch keine
+    expect(ids({ ansicht: 'bauf', funktion: firma(true, 'leitstand'), regie: true, seiten: mit('bauf') })).not.toContain('bautagebuch');
+    expect(ids({ ansicht: 'bauf', funktion: an('bautagebuch'), regie: true, seiten: seiten('bauf', o) })).not.toContain('bautagebuch');
+    // Echte Firma mit nur dem Bautagebuch: die Karte erscheint (Schalter-Karte)
+    expect(ids({ ansicht: 'bauf', demo: false, funktion: an('bautagebuch'), seiten: [...seiten('bauf'), 'bautagebuch'] })).toEqual(['bautagebuch', 'mehrere-tage', 'posteingang']);
   });
 
   it('T-44: keine Karten für zurückgenommene Funktionen (ruhige Optik)', () => {
@@ -132,7 +152,7 @@ describe('Karten je Rolle und Schalter', () => {
     const k = NEU_KARTEN.filter((c) => c.gruppe === 'buero' && !c.begleitend);
     const ersteAlte = k.findIndex((c) => c.frueher);
     expect(k.slice(ersteAlte).every((c) => c.frueher)).toBe(true);
-    expect(k.slice(0, ersteAlte).map((c) => c.id)).toEqual(NEU_BUERO);
+    expect(k.slice(0, ersteAlte).map((c) => c.id)).toEqual(['bautagebuch', ...NEU_BUERO]);
   });
 
   it('Sekretariat «nur Stunden»: nur Material', () => {
@@ -206,7 +226,7 @@ describe('«Ansehen ›»', () => {
     expect(ansehenZiel(karte('leitstand'), ['cockpit'])).toBeNull(); // die Startseite selbst: kein Link nötig
   });
   it('jedes Ziel ist eine Seite, die es gibt', () => {
-    const seitenAlle = ['zusatzauftrag', 'erfassung', 'heute', 'cockpit', 'regie', 'auswertung', 'planung', 'verwaltung', 'material', 'chat', 'export'];
+    const seitenAlle = ['zusatzauftrag', 'erfassung', 'heute', 'cockpit', 'regie', 'auswertung', 'planung', 'verwaltung', 'material', 'chat', 'export', 'bautagebuch'];
     for (const c of NEU_KARTEN.filter((x) => x.ansehen)) expect(ansehenZiel(c, seitenAlle), c.id).not.toBeNull();
   });
 });
