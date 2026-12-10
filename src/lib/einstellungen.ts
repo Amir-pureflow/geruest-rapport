@@ -68,12 +68,12 @@ export interface Einstellungen {
  * Zusatzfunktionen je Firma (0061) — kommen mit der Ausbaustufe für eine neue Gerüstbaufirma. Bei echten Firmen
  * stellt sie nur PureFlow ein (die Datenbank sperrt das Büro, `firma_schutz`), in der Demo-Firma das Büro selbst.
  */
-export type Zusatzfunktion = 'unterschrift' | 'nachtrag' | 'material' | 'serien' | 'chat' | 'standort' | 'leitstand' | 'hintergrund';
+export type Zusatzfunktion = 'unterschrift' | 'nachtrag' | 'material' | 'serien' | 'chat' | 'standort' | 'leitstand' | 'hintergrund' | 'bautagebuch';
 /** Alle Zusatzfunktionen in der Reihenfolge, in der sie in Verwaltung → Einstellungen stehen. */
-export const ZUSATZFUNKTIONEN: readonly Zusatzfunktion[] = ['unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'standort', 'leitstand', 'hintergrund'];
+export const ZUSATZFUNKTIONEN: readonly Zusatzfunktion[] = ['unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'standort', 'leitstand', 'bautagebuch', 'hintergrund'];
 /**
- * Die sechs Schalter aus 0061 werden zusammen gelesen. `leitstand` (0070, T-27) und `hintergrund` (0072, T-40) je für
- * sich: fehlt nur eine dieser Spalten, bleiben die übrigen gültig — sonst schaltete eine fehlende 0070/0072 alle
+ * Die sechs Schalter aus 0061 werden zusammen gelesen. `leitstand` (0070, T-27), `hintergrund` (0072, T-40) und
+ * `bautagebuch` (0076, T-69) je für sich: fehlt nur eine dieser Spalten, bleiben die übrigen gültig — sonst schaltete eine fehlende 0070/0072 alle
  * Zusatzfunktionen aus.
  */
 const FUNKTIONEN_0061: readonly Zusatzfunktion[] = ['unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'standort'];
@@ -96,10 +96,10 @@ export const NUR_MIT_REGIE: readonly Zusatzfunktion[] = ['unterschrift', 'nachtr
 const FUNKTION_SPALTE: Record<Zusatzfunktion, string> = {
   unterschrift: 'funk_unterschrift', nachtrag: 'funk_nachtrag', material: 'funk_material',
   serien: 'funk_serien', chat: 'funk_chat', standort: 'funk_standort', leitstand: 'funk_leitstand',
-  hintergrund: 'funk_hintergrund_alt',
+  hintergrund: 'funk_hintergrund_alt', bautagebuch: 'funk_bautagebuch',
 };
 const FUNKTIONEN_AUS: Record<Zusatzfunktion, boolean> = {
-  unterschrift: false, nachtrag: false, material: false, serien: false, chat: false, standort: false, leitstand: false, hintergrund: false,
+  unterschrift: false, nachtrag: false, material: false, serien: false, chat: false, standort: false, leitstand: false, hintergrund: false, bautagebuch: false,
 };
 
 /** Nur echte `true` zählen — alles andere (fehlt, null, Unsinn im Speicher) ist aus. */
@@ -390,6 +390,7 @@ export async function funktionSetzen(name: Zusatzfunktion, an: boolean): Promise
     if (funktionSpalteFehlt(error)) {
       return name === 'leitstand' ? 'Die Datenbank kennt den Leitstand noch nicht — Migration 0070 fehlt.'
         : name === 'hintergrund' ? 'Die Datenbank kennt den klassischen Hintergrund noch nicht — Migration 0072 fehlt.'
+        : name === 'bautagebuch' ? 'Die Datenbank kennt das Bautagebuch noch nicht — Migration 0076 fehlt.'
         : 'Die Datenbank kennt die Zusatzfunktionen noch nicht — Migration 0061 fehlt.';
     }
     if (error.code === '42501' || /nur PureFlow/i.test(error.message)) return 'Zusatzfunktionen stellt PureFlow ein.';
@@ -544,7 +545,9 @@ export async function einstellungenLaden(): Promise<Einstellungen> {
   };
   const leitstand = await einzeln('leitstand');
   const hintergrund = await einzeln('hintergrund');
-  const funktionen = { ...funktionen0061, leitstand, hintergrund };
+  // Bautagebuch (0076, T-69) genauso für sich
+  const bautagebuch = await einzeln('bautagebuch');
+  const funktionen = { ...funktionen0061, leitstand, hintergrund, bautagebuch };
   // Feierabend (0067, Live-Standort) für sich: fehlt die Spalte, gilt 18:00; kurz kein Netz = letzter Stand
   const fa = await supabase.from('firma').select('feierabend_min').eq('id', r.id).limit(1);
   const faWert = !fa.error && fa.data?.[0] ? gueltigerFeierabend((fa.data[0] as { feierabend_min: unknown }).feierabend_min) : null;

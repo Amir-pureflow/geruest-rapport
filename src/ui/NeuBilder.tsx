@@ -13,7 +13,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import {
   AlertTriangle, CalendarDays, Check, CheckCircle2, Clock, Download, FileText, Inbox, Mail, MessageCircle, Minus, Pause,
-  PencilLine, Plus, Repeat, Send, Users,
+  PencilLine, Plus, Repeat, Send, Users, CloudRain, Wind,
 } from 'lucide-react';
 import type { NeuBild } from '../lib/neu';
 
@@ -792,6 +792,40 @@ function BildMaterialLager() {
 }
 
 /** Das Bild zur Karte. */
+/** Bautagebuch (T-69): Deckblatt mit Kennzahlen, darunter ein Sturmtag — und der Knopf «PDF herunterladen» */
+function BildBautagebuch() {
+  const tage = [
+    { d: 'Mi 2.12.', w: <CloudRain size={11} className="text-steel" />, t: 'Team 3 · 24.0 h', warn: false },
+    { d: 'Do 3.12.', w: <Wind size={11} className="text-accent-deep" />, t: 'Sturm, Böen 96 km/h', warn: true },
+    { d: 'Fr 4.12.', w: <CloudRain size={11} className="text-steel" />, t: 'Team 3 eingeplant · keine Meldung', warn: false },
+  ];
+  return (
+    <div className="flex w-[300px] flex-col">
+      <Blatt className="w-[272px] p-3.5">
+        <p className="text-[8.5px] font-bold uppercase tracking-[0.08em] text-accent">Bautagebuch</p>
+        <p className="mt-0.5 text-[13px] font-bold text-ink" data-bleibt-deutsch>Kirchenfeldstrasse 12</p>
+        <p className="text-[10px] text-ink3">23.11.2026 – 04.12.2026</p>
+        <div className="mt-2 grid grid-cols-3 gap-1.5">
+          {[['9', 'Arbeitstage'], ['216.0', 'Personen-h'], ['1', 'Sturmtag']].map(([z, l], i) => (
+            <div key={l} className={'neu-auf neu-v' + (2 + i) + ' rounded-klein bg-surface-2/80 px-2 py-1.5'}>
+              <p className={'text-[13px] font-bold leading-none tabular-nums ' + (i === 2 ? 'text-accent-deep' : 'text-ink')}>{z}</p>
+              <p className="mt-1 text-[8.5px] text-ink2">{l}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 space-y-1">
+          {tage.map((x, i) => (
+            <div key={x.d} className={'neu-auf neu-v' + (5 + i) + ' flex items-center gap-1.5 rounded-klein px-2 py-1 text-[9.5px] ' + (x.warn ? 'bg-amber-soft font-semibold text-amber-deep' : 'bg-surface-2/50 text-ink2')}>
+              <span className="w-[42px] shrink-0 font-semibold text-ink">{x.d}</span>{x.w}<span className="truncate">{x.t}</span>
+            </div>
+          ))}
+        </div>
+      </Blatt>
+      <span className="neu-auf neu-v8 cta cta-accent relative z-10 -mt-3 ml-auto inline-flex h-8! w-auto! items-center gap-1.5 px-3! text-[11px]!"><Download size={12} /> PDF herunterladen</span>
+    </div>
+  );
+}
+
 export function NeuBildAnzeige({ bild }: { bild: NeuBild }) {
   switch (bild) {
     case 'leitstand': return <BildLeitstand />;
@@ -813,5 +847,6 @@ export function NeuBildAnzeige({ bild }: { bild: NeuBild }) {
     case 'chat-chef': return <BildChatChef />;
     case 'standort-chef': return <BildStandortChef />;
     case 'material-lager': return <BildMaterialLager />;
+    case 'bautagebuch': return <BildBautagebuch />;
   }
 }

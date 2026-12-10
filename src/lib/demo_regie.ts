@@ -419,7 +419,7 @@ export async function demoRegieLaden(
  * «Nicht so» setzen — das darf nur die Demo-Firma (`nachtrag_schutz`). Fehlt 0063, werden sie übersprungen; die
  * Aufträge stehen dann als gewöhnliche Zusatzaufträge da.
  */
-async function demoNachtraegeLaden(client: SupabaseClient, liste: DemoNachtrag[], log: Protokoll): Promise<void> {
+export async function demoNachtraegeLaden(client: SupabaseClient, liste: DemoNachtrag[], log: Protokoll): Promise<void> {
   const lauf = Date.now().toString(36);
   for (const n of liste) {
     const { danach, ...zeile } = n;

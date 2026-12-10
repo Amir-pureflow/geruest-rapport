@@ -17,6 +17,7 @@ import { baustelleEntfernen, baustellePruefen } from '../../lib/entfernen';
 import { AdressenNachtragen } from './AdressenNachtragen';
 import { PC, useBreite } from '../../lib/breite';
 import { Daten } from '../../ui/Daten';
+import { BautagebuchKnopf } from '../../ui/BautagebuchWahl';
 
 // Karte mit verschiebbarem Punkt (Schritt 7) — nachgeladen, die Kartenbibliothek ist gross
 const OrtWahl = lazy(() => import('../../ui/OrtWahl').then((m) => ({ default: m.OrtWahl })));
@@ -276,6 +277,8 @@ export function Baustellen() {
             <MessagesSquare size={16} className="text-ink3" aria-hidden="true" /> Chat und Unterlagen <span className="ml-auto text-ink3" aria-hidden="true">›</span>
           </Link>
         )}
+        {/* Bautagebuch (T-69, nur mit funk_bautagebuch — der Knopf prüft es selbst) */}
+        <BautagebuchKnopf baustelle={{ id: b.id, name: b.bezeichnung ?? `Konto ${b.konto_nr}` }} />
         <div className="flex flex-wrap gap-2">
           {b.status === 'aktiv' && (
             <button type="button" onClick={() => void aendern(b.id, { status: 'fertig_gemeldet', fertigstellung_am: iso(new Date()) })} className="cta w-auto px-4 py-2.5 text-sm">Fertigstellung melden</button>

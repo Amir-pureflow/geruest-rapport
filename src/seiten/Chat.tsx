@@ -26,6 +26,7 @@ import {
   Search, Undo2, Upload, X,
 } from 'lucide-react';
 import { Shell } from '../ui/Shell';
+import { BautagebuchKnopf } from '../ui/BautagebuchWahl';
 import { supabase } from '../lib/supabase';
 import { seitenFuer, useAnsicht, type Ansicht } from '../lib/ansicht';
 import { zugang } from '../lib/zugang';
@@ -1056,6 +1057,8 @@ function InfoInhalt({ id, g, teams }: { id: string; g: Gespraech; teams: Baustel
           </p>
         )}
       </section>
+      {/* Bautagebuch dieser Baustelle (T-69, nur mit funk_bautagebuch — der Knopf prüft es selbst) */}
+      <BautagebuchKnopf baustelle={{ id, name: titelVon(k) }} />
       {gross && <Gross src={gross} onZu={zu} />}
     </div>
   );

@@ -90,14 +90,14 @@ beforeEach(() => {
 describe('Standard: alles aus', () => {
   it('ohne geladene Einstellungen ist jede Zusatzfunktion aus', async () => {
     const e = await laden();
-    expect(e.STANDARD.funktionen).toEqual({ unterschrift: false, nachtrag: false, material: false, serien: false, chat: false, standort: false, leitstand: false, hintergrund: false });
+    expect(e.STANDARD.funktionen).toEqual({ unterschrift: false, nachtrag: false, material: false, serien: false, chat: false, standort: false, leitstand: false, hintergrund: false, bautagebuch: false });
     for (const f of e.ZUSATZFUNKTIONEN) expect(e.funktion(f)).toBe(false);
     expect(e.funktionenAusDatenbank()).toBeNull();
   });
 
   it('alle sechs in der Reihenfolge der Einstellungen-Seite', async () => {
     const e = await laden();
-    expect(e.ZUSATZFUNKTIONEN).toEqual(['unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'standort', 'leitstand', 'hintergrund']);
+    expect(e.ZUSATZFUNKTIONEN).toEqual(['unterschrift', 'nachtrag', 'material', 'serien', 'chat', 'standort', 'leitstand', 'bautagebuch', 'hintergrund']);
   });
 
   it('Zwischenspeicher von vor 0061 (ohne Feld) → alle aus, die übrigen Einstellungen bleiben', async () => {
@@ -111,7 +111,7 @@ describe('Standard: alles aus', () => {
   it('Unsinn im Zwischenspeicher zählt nicht als eingeschaltet — nur echtes true', async () => {
     h.speicher.set('firma-einstellungen', JSON.stringify({ funktionen: { chat: 'ja', serien: true, material: 1, standort: null } }));
     const e = await laden();
-    expect(e.einstellungen().funktionen).toEqual({ unterschrift: false, nachtrag: false, material: false, serien: true, chat: false, standort: false, leitstand: false, hintergrund: false });
+    expect(e.einstellungen().funktionen).toEqual({ unterschrift: false, nachtrag: false, material: false, serien: true, chat: false, standort: false, leitstand: false, hintergrund: false, bautagebuch: false });
   });
 });
 
@@ -189,6 +189,25 @@ describe('Laden aus der Datenbank', () => {
     const e = await laden();
     await e.einstellungenLaden();
     expect(e.funktion('hintergrund')).toBe(true);
+  });
+
+  it('Bautagebuch (0076) für sich gelesen: an, die übrigen bleiben, wie sie sind', async () => {
+    h.zeile = { ...VOR_0061, ...AUS, funk_chat: true, funk_leitstand: false, funk_hintergrund_alt: false, funk_bautagebuch: true };
+    const e = await laden();
+    await e.einstellungenLaden();
+    expect(e.funktion('bautagebuch')).toBe(true);
+    expect(e.funktion('chat')).toBe(true);
+    expect(e.funktion('leitstand')).toBe(false);
+  });
+
+  it('nur 0076 fehlt: Bautagebuch aus, alles andere gültig', async () => {
+    h.speicher.set('firma-einstellungen', JSON.stringify({ funktionen: { bautagebuch: true } }));
+    h.zeile = { ...VOR_0061, ...AUS, funk_material: true, funk_leitstand: true, funk_hintergrund_alt: false };
+    const e = await laden();
+    await expect(e.einstellungenLaden()).resolves.toBeTruthy();
+    expect(e.funktion('bautagebuch')).toBe(false);
+    expect(e.funktion('material')).toBe(true);
+    expect(e.funktion('leitstand')).toBe(true);
   });
 
   it('Spalten fehlen (0061 nicht eingespielt): alles aus, ohne Fehler, die übrigen Einstellungen bleiben', async () => {
@@ -329,6 +348,19 @@ describe('funktionSetzen', () => {
     expect(await e.funktionSetzen('hintergrund', true)).toMatch(/Migration 0072 fehlt/);
   });
 
+  it('Spalte des Bautagebuchs fehlt: nennt 0076; Demo-Büro schreibt funk_bautagebuch', async () => {
+    h.zeile = { ...VOR_0061, ...AUS, funk_leitstand: false, funk_hintergrund_alt: false };
+    const e = await laden();
+    await e.einstellungenLaden();
+    h.updateAntwort = { data: null, error: { message: "Could not find the 'funk_bautagebuch' column of 'firma' in the schema cache", code: 'PGRST204' } };
+    expect(await e.funktionSetzen('bautagebuch', true)).toMatch(/Migration 0076 fehlt/);
+    h.updateAntwort = null;
+    h.zeile = { ...h.zeile, funk_bautagebuch: false };
+    expect(await e.funktionSetzen('bautagebuch', true)).toBeNull();
+    expect(h.updates.at(-1)).toEqual({ funk_bautagebuch: true });
+    expect(e.funktion('bautagebuch')).toBe(true);
+  });
+
   it('Demo-Büro schaltet den Hintergrund: schreibt funk_hintergrund_alt', async () => {
     h.zeile = { ...VOR_0061, ...AUS, funk_leitstand: false, funk_hintergrund_alt: false };
     const e = await laden();
@@ -340,7 +372,7 @@ describe('funktionSetzen', () => {
 });
 
 describe('Karte «Zusatzfunktionen» in den Einstellungen (T-40)', () => {
-  const alleAus = { unterschrift: false, nachtrag: false, material: false, serien: false, chat: false, standort: false, leitstand: false, hintergrund: false };
+  const alleAus = { unterschrift: false, nachtrag: false, material: false, serien: false, chat: false, standort: false, leitstand: false, hintergrund: false, bautagebuch: false };
 
   it('echte Firma nur mit klassischem Hintergrund (Gerüst GmbH): keine Zeile, Karte bleibt versteckt', async () => {
     const e = await laden();
