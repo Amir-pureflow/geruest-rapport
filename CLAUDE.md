@@ -274,8 +274,8 @@ Danach darf im Dashboard auch «Allow anonymous sign-ins» aus.
 
 Amir: Zugang für einen Bauführer aus Deutschland (Ömer). Spalte `firma.land` (`CH` Standard, `DE`), Prüfregel
 `firma_land_check`. Umstellen wie die Zusatzfunktionen: bei echten Firmen **nur PureFlow per SQL** (`firma_schutz`,
-42501 «Das Land der Firma stellt nur PureFlow ein.»), in der Demo-Firma das Büro unter Verwaltung → Einstellungen →
-«Land» (Schalter `.schiene`, lädt neu). Echte CH-Firmen sehen die Karte nicht; eine DE-Firma sieht ihr Land zum Ansehen.
+42501 «Das Land der Firma stellt nur PureFlow ein.»), in der Demo-Firma das Büro unter Verwaltung → Demo →
+«Für Vorführungen» → «Land» (seit T-70; Schalter `.schiene`, lädt neu). Echte CH-Firmen sehen die Karte nicht; eine DE-Firma sieht ihr Land zum Ansehen.
 **Bestehende Firmen ändern sich um keinen Pixel:** jede Hilfe gibt für CH genau das Alte zurück, und der Übersetzer
 im DOM ist bei CH nie eingeschaltet.
 - **Eine Quelle:** `supabase/functions/_shared/land.ts` (Begriffe `BEGRIFFE`, `geld`/`betragZahl`/`geldTeile`,
@@ -766,9 +766,41 @@ sortiert Tailwind v4 vor sm…2xl, dann gewinnt `xl:`) der Inhalt um:
 - **Tagesübersicht**: Team-Spalte 240 px, Baustelle und Leute gleich breit (Namen in einer Reihe), Fortschrittsbalken ab 2xl bis zu den Zahlen rechts, Notiztext höchstens 90 Zeichen breit.
 - **Regierapport-Detail**: seit T-51 Stand-Leiste + zwei Spalten (siehe unten).
 - **Auswertung**: «Pro Kunde» und «ohne Regie» in einer 440-px-Spalte rechts der Tabelle.
-- **Verwaltung**: Einstellungen in drei CSS-Spalten (von oben nach unten, keine Lücken), Teams vier Karten je Reihe,
+- **Verwaltung**: Einstellungen seit T-70 als Lesespalte (Gruppen, höchstens 64rem — siehe unten), Teams vier Karten je Reihe,
   Abwesenheiten Formular 600 px + Liste, Material-Favoriten ab xl in Spalten (2, ab 3xl 3). Demo bleibt eine Lesespalte (`max-w-3xl`).
 - RegieVorschau (`/regie/neu`) bleibt `schmal`: kurze Vorschau, mit bestehendem Rapport leitet sie ins Detail weiter.
+
+## Verwaltung einfacher (T-70, Amir 09.12.2026)
+
+Amir: «die Verwaltung bzw. Einstellungen ist viel zu kompliziert und viel zu viel.» Vorher 8 Reiter, Einstellungen mit
+14 Karten und ~950 Wörtern; jetzt **5 Reiter** und **4 Gruppen** (Demo-Firma We-Plan: 488 Wörter, Gerüst-artige Firma ~260).
+- **Reiter** (`reiterListe` in `lib/verwaltung.ts`): Mitarbeitende · Teams · Abwesenheiten · Baustellen · Einstellungen.
+  Kunden stehen unter Baustellen (Umschalter «Baustellen | Kunden», `Segment klein`). Demo-Firmen: «Demo» abgesetzt als
+  kleiner gestrichelter Zusatz. **Alte Links bleiben gültig** (`zielAusHash`): `#kunden` → Baustellen/Kunden, `#material` →
+  Einstellungen, scrollt zur Gruppe «Material-Schnellwahl» (nur mit `funk_material`), `#demo` nur in Demo-Firmen, Unbekanntes
+  → Mitarbeitende. Beim Umschalten schreibt die Seite `#baustellen`/`#kunden`/`#einstellungen` … (`hashFuer`).
+- **Einstellungen** (`verwaltung/Einstellungen.tsx`, Bausteine `EinstellungTeile.tsx`: `Gruppe` = Titel links/Karte rechts ab lg,
+  `Zeile` = Titel + eine Zeile Text links, Bedienung rechts ab Kartenbreite 42rem, am Handy darunter; `useSpeichern` =
+  Toast + Fehlersatz). Gruppen: **Arbeitstag** (eine Karte: Zeitleiste `arbeitstagLeiste` — Arbeit, Pause, Mittag, «8.4 h voll
+  um 16:39, danach Überstunden»; Zeilen Arbeitsbeginn, Pause am Morgen, Pause abziehen, Mittag, Normaler Arbeitstag,
+  Feierabend nur mit Live-Standort) · **Kontrolle** (Gelb markieren ab, Sprachnotiz Pflicht ab) · **Firma** (Werkhof,
+  Lieferwagen nur wenn `lieferwagenZeigen` — aktive Externe oder Betrag ≠ 0, Briefkopf nur mit Regie und eingeklappt
+  «Bearbeiten», Land nur bei echter DE-Firma zum Ansehen) · **Funktionen** (`ZusatzfunktionenKarte` **inhaltlich
+  unverändert**, nur umhüllt — T-69 ergänzt dort `bautagebuch`) · **Material-Schnellwahl** (`MaterialFavoriten ohneKopf`).
+  Dauer, Gelb, Pflicht, Lieferwagen als `Auswahl` (Segmente mit 5–6 Teilen brachen am Handy um). Grenzen, Speichern und
+  Neuladen wie vorher (einstellungSetzen, arbeitstagSetzen, znueniSetzen, briefkopfSetzen; der Normaltag erst mit
+  «x h speichern»). Keine DB-/Rechte-Änderung.
+- **Keine Technik in der Oberfläche:** Fehler laufen durch `ohneTechnik()` (Migrationsnummern → «… noch nicht eingerichtet.
+  Bitte PureFlow melden.»); fehlende Spalte = leise Zeile «Noch nicht eingerichtet — es gilt …». Ausnahme: der Text in der
+  unveränderten Zusatzfunktionen-Karte (nur Demo).
+- **Reiter «Demo»**: Demo-Betrieb (Demo.tsx) + «Für Vorführungen» (`DemoEinstellungen.tsx`): Was der Chefmonteur meldet,
+  Was das Sekretariat sieht, Land, Sprache der Oberfläche — vorher lose Karten zwischen den echten Einstellungen.
+- **Briefkopf** (E-83): die Zeile zeigt immer den gespeicherten Stand; «Schliessen» mit ungespeicherten Änderungen fragt
+  «verwerfen?» («Verwerfen» stellt den gespeicherten Stand her) — `briefkopfSchritt` in lib/verwaltung.ts (+ Tests).
+- **Wegweiser in Texten** (E-82): «Verwaltung → Baustellen → Kunden» (App, englische Demo, Edge Functions
+  `regierapport-senden`, `nachtrag-senden`, `mehrkosten-anzeigen`). Neuer Reiter/Unterbereich → alle Texte mit
+  «Verwaltung →» mitziehen (`grep -rn "Verwaltung →" src supabase/functions`).
+- Prüfbilder: `Render-Cache/rapporto/macher2-t70/` (vorher/nachher, 1440 + 390, `shot.py` gegen lokale Supabase).
 
 ## Startseite Sekretariat im Stil des Leitstands (T-53, Amir 06.12.2026)
 
@@ -1010,7 +1042,7 @@ mit diesen Grenzen (revDSG, alle auch in der Datenbank geprüft):
   Bauführer und Sekretariat mit eigenem Konto senden nie (`standort_darf_senden`). Ein Punkt je **Team**, nicht je Person.
 - **Wann:** nur solange Rapporto offen und sichtbar ist (kein Hintergrund, kein Service Worker), nur an Arbeitstagen
   (Kanton Bern, `arbeitstag_bern`) von Arbeitsbeginn (`arbeitsbeginn_min`, 0047) bis **Feierabend** (`firma.feierabend_min`,
-  neu in 0067, Standard 18:00, 15:00–22:00, Verwaltung → Einstellungen → Karte «Live-Standort», nur mit Schalter). Die
+  neu in 0067, Standard 18:00, 15:00–22:00, Verwaltung → Einstellungen → Arbeitstag → «Feierabend» (T-70), nur mit Schalter). Die
   Datenbank lehnt Senden ausserhalb mit Fehlercode **RPS01** ab. Takt: alle 60 s ein ungenauer Ort (`enableHighAccuracy:
   false`, höchstens 1 Min. alt), gesendet bei > 50 m Bewegung, sonst alle 2 Min.; Orte ungenauer als 1 km nicht.
 - **Kein Verlauf:** Tabelle `standort` hält je Team nur den letzten Punkt (Upsert), auf 0.0005° (~50 m) gerundet,
@@ -1250,7 +1282,10 @@ src/lib/konto.ts                  Anmelden, abmelden, «ist jemand angemeldet»,
 src/seiten/Anmelden.tsx           Anmeldung der Firma — die erste Seite
 src/seiten/verwaltung/Konto.tsx   Im Mitarbeiter-Dialog: Benutzerkonto anlegen, Passwort neu, löschen (RPCs aus 0034)
 src/lib/benutzername.ts           vorname.nachname, Adresse mit Firmen-Domain, Passwortvorschlag (+ Tests)
-src/seiten/verwaltung/Einstellungen.tsx  Die Schalter umlegen (lädt die App danach neu), Zusatzfunktionen (Demo umschaltbar, sonst nur Anzeige)
+src/seiten/verwaltung/Einstellungen.tsx  Einstellungen in 4 Gruppen (T-70): Arbeitstag mit Zeitleiste, Kontrolle, Firma, Funktionen (+ Material-Schnellwahl)
+src/seiten/verwaltung/EinstellungTeile.tsx  Gruppe, Karte, Zeile, useSpeichern (T-70)
+src/seiten/verwaltung/DemoEinstellungen.tsx  Reiter Demo → «Für Vorführungen»: Modus, Land, Sprache (nur Demo-Firma)
+src/lib/verwaltung.ts             Reiter, alte Links (#kunden/#material/#demo), Lieferwagen zeigen?, Zeitleiste, Fehler ohne Technik (+ Tests)
 src/ui/Karten.tsx                 NavKarte, Kachel (optional `hinweis` = Bernstein-Pille), MONATE — gemeinsam für alle Startseiten
 src/ui/Kennzahl.tsx               Kennzahl-Karte (Symbol-Quadrat, Zahl, Status-Pille, Handlung) + LEISTE_KZ — Leitstand, Regierapporte, Auswertung (T-35)
 src/seiten/Tag.tsx                Tagesübersicht: welche Teams haben gemeldet, welche nicht

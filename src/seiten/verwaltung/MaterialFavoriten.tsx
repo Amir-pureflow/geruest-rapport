@@ -1,5 +1,5 @@
 /**
- * Verwaltung → Material (T-17, 0064): Favoriten der Materialliste. Was hier steht, tippt der Chefmonteur in der
+ * Verwaltung → Einstellungen → «Material-Schnellwahl» (bis T-70 eigener Reiter «Material»; T-17, 0064): Favoriten der Materialliste. Was hier steht, tippt der Chefmonteur in der
  * Schnellwahl an, statt es zu schreiben. Einfach eine Liste von Bezeichnungen: hinzufügen, umbenennen, nach oben/unten,
  * «A–Z», entfernen. Nur mit der Zusatzfunktion `funk_material`; schreiben darf nur das Büro (die Datenbank prüft es).
  */
@@ -12,7 +12,8 @@ import { Daten } from '../../ui/Daten';
 const meldung = (e: { code?: string; message: string }) =>
   e.code === '23505' ? 'Diesen Favoriten gibt es schon.' : e.code === '42501' ? 'Favoriten pflegt das Büro.' : e.message;
 
-export function MaterialFavoriten() {
+/** `ohneKopf`: in Einstellungen → «Material-Schnellwahl» (T-70) steht der Titel schon an der Gruppe. */
+export function MaterialFavoriten({ ohneKopf = false }: { ohneKopf?: boolean }) {
   const [liste, setListe] = useState<Favorit[] | null>(null);
   const [neu, setNeu] = useState('');
   const [fehler, setFehler] = useState('');
@@ -64,10 +65,10 @@ export function MaterialFavoriten() {
 
   return (
     <div className="space-y-4">
-      <div>
+      {!ohneKopf && <div>
         <h2 className="text-lg font-semibold">Material — Favoriten</h2>
         <p className="mt-0.5 text-sm text-ink3">Was die Teams oft brauchen. Der Chefmonteur tippt es in der Materialliste an, statt es zu schreiben — in dieser Reihenfolge.</p>
-      </div>
+      </div>}
 
       <form className="flex items-center gap-2 sm:max-w-md" onSubmit={(e) => { e.preventDefault(); void hinzufuegen(); }}>
         <input value={neu} onChange={(e) => setNeu(e.target.value)} maxLength={MAX_FAVORIT} placeholder="z. B. Rahmen 2.0 m" aria-label="Neuer Favorit" className="field min-w-0 flex-1" />

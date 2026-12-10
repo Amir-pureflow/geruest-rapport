@@ -97,8 +97,8 @@ Deno.serve(async (req) => {
       return antwort(403, {
         feld: 'kunde_email',
         fehler: km
-          ? `Die Adresse muss zum Kunden gehören: ${km}${dom ? ` oder eine Adresse @${dom}` : ''}. Weitere Adressen unter Verwaltung → Kunden eintragen.`
-          : 'Beim Kunden dieser Baustelle ist keine E-Mail hinterlegt (Verwaltung → Kunden).',
+          ? `Die Adresse muss zum Kunden gehören: ${km}${dom ? ` oder eine Adresse @${dom}` : ''}. Weitere Adressen unter Verwaltung → Baustellen → Kunden eintragen.`
+          : 'Beim Kunden dieser Baustelle ist keine E-Mail hinterlegt (Verwaltung → Baustellen → Kunden).',
       });
     }
     const simuliert = fantasieAdresse(gewuenscht);
