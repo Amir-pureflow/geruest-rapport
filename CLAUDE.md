@@ -1180,12 +1180,14 @@ Zusatzfunktion `funk_bautagebuch` (`funktion('bautagebuch')`, für sich gelesen 
   «Team 1 meldet 3 Personen · 27.0 h» mit Zeiten je Person (Minuten, ganze Zahlen; DE mit Komma), Sprachnotiz (übersetzt,
   Originalsprache vermerkt), Einsatz-Hinweis am ersten Tag, Material, Zusatzauftrag/Nachtrag, Regierapport, Ausfälle,
   Fotos. Eingeplant ohne Meldung = Warnung; leere Wochenenden/Feiertage zu einer Zeile zusammengefasst; Tage mit starker
-  Warnung hervorgehoben. «Namen ausblenden»: nur Teams und Anzahl; Ansprechperson → «Ansprechperson Kunde», Besteller
-  → «Besteller», Unterschrift → «vom Kunden unterschrieben/bestätigt am …», «Erstellt» → Firmenname; in Freitexten
-  alle Mitarbeitenden der Firma (RPC `namen`) und Kundenkontakte → «[Name]» (Anrede bleibt). Dialog sagt ehrlich:
-  freie Texte vor dem Versand prüfen.
+  Warnung hervorgehoben. «Namen ausblenden»: nur Teams und Anzahl; keine «z. H.»-Zeile, «Bestellt vom Kunden
+  (Bauleiter)», Unterschrift → «vom Kunden unterschrieben/bestätigt am …», «Erstellt» → Firmenname. Freitexte
+  (`namenErsetzen(text, mitarbeitende, kontakte)`): ganzer Name und Name nach Anrede (Frau, Herr, Hr., Fr.) immer →
+  «[Name]» (Anrede bleibt); Mitarbeitende (alle der Firma, RPC `namen`) auch einzeln, ausser der Teil ist ein normales
+  Wort (`NAME_IST_WORT`: Keller, Bauer, Koch …) oder steht nach «im/am/beim …»; Kundenkontakte nie einzeln («Netz im
+  Keller» bleibt). Dialog sagt ehrlich: freie Texte vor dem Versand prüfen.
 - **Fotos nur aus dem eigenen Ordner** (wie `pfadPasst`, ohne «..»): Meldung `fotos/<client_uuid>/`, Regie
-  `fotos/rapport/<id>/` (oder Ordner der verknüpften Meldung), Chat `baustellen/<b>/chat/<id>/`, Unterlage
+  `fotos/rapport/<id>/` (oder Ordner der verknüpften Meldung derselben Baustelle), Chat `baustellen/<b>/chat/<id>/`, Unterlage
   `baustellen/<b>/unterlagen/<id>.` — ein Pfad auf eine andere Baustelle kommt nie ins Bautagebuch.
   Land: `begriffe(land)`, dd.mm.yyyy, Glossar («Pause», nie «Znüni»).
 - **PDF** (`lib/bautagebuch_pdf.ts`): eigener PDF-Schreiber ohne Bibliothek, im Browser (keine Edge Function): Helvetica

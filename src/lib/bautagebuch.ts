@@ -310,21 +310,61 @@ function herkunftVon(wetter: RohWetter[]): WetterHerkunft {
   return wetter.some((w) => w.gebiet) ? 'gebiet' : 'ort';
 }
 
-const ANREDEN = new Set(['herr', 'herrn', 'frau', 'dr', 'prof', 'ing', 'dipl', 'familie', 'signor', 'signora', 'madame', 'monsieur', 'senhor', 'senhora', 'pan', 'pani']);
+const ANREDEN = new Set(['herr', 'herrn', 'hr', 'frau', 'fr', 'dr', 'prof', 'ing', 'dipl', 'familie', 'fam', 'signor', 'signora', 'madame', 'monsieur', 'senhor', 'senhora', 'pan', 'pani']);
+/** Anrede vor einem Namen im Text: «Frau Keller», «Hr. Meier», «Dr. Graf» */
+const ANREDE_MUSTER = '(?:Frau|Herrn?|Hr\\.|Fr\\.|Dr\\.|Prof\\.|Familie|Fam\\.|Signora?|Madame|Monsieur)';
+/** Nachnamen, die auch ein normales Wort sind («im Keller», «der Bauer», «müller» klein) — allein nie ersetzt */
+const NAME_IST_WORT = new Set([
+  'keller', 'bauer', 'koch', 'schmid', 'schmied', 'müller', 'fischer', 'weber', 'wagner', 'schneider', 'maurer', 'maler',
+  'zimmermann', 'gärtner', 'schreiner', 'schlosser', 'becker', 'decker', 'meister', 'graf', 'wolf', 'fuchs', 'hahn',
+  'vogel', 'berg', 'stein', 'bach', 'busch', 'lang', 'klein', 'gross', 'jung', 'alt', 'weiss', 'schwarz', 'braun',
+  'winter', 'sommer', 'frei', 'mann', 'stark', 'wirt', 'dach', 'holz', 'kraus', 'hirt', 'senn',
+]);
+/** Präposition mit Artikel davor: «im Keller», «beim Bauer» — danach steht kein Name */
+const PRAEP_DAVOR = /(?:^|[^\p{L}])(?:im|am|beim|vom|zum|zur|ins|ans|aufs|übers|unterm|überm|hinterm|vorm)\s+$/iu;
 
-/** Namen in einem Freitext durch «[Name]» ersetzen (ganze Wörter, ab drei Buchstaben, ganze Namen zuerst). */
-export function namenErsetzen(text: string, namen: readonly string[]): string {
-  const teile = new Set<string>();
-  for (const n of namen) {
-    const voll = n.trim();
-    if (voll.length >= 3) teile.add(voll);
-    // Anreden und Titel sind kein Name («Frau Keller» ersetzt nicht jedes «Frau» im Text)
-    for (const w of voll.split(/\s+/)) if (w.length >= 3 && !ANREDEN.has(w.toLowerCase().replace(/\.$/, ''))) teile.add(w);
+const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const WORTGRENZE_V = '(?<![\\p{L}\\p{N}])';
+const WORTGRENZE_N = '(?![\\p{L}\\p{N}])';
+
+function namensTeile(n: string): string[] {
+  return n.trim().split(/\s+/).filter((w) => w && !ANREDEN.has(w.toLowerCase().replace(/\.$/, '')));
+}
+
+/**
+ * Namen in einem Freitext durch «[Name]» ersetzen (ganze Wörter, längere zuerst), ohne normale Wörter zu treffen:
+ * - Vor- und Nachname zusammen (bei allen) und ein Name nach einer Anrede («Frau Keller» → «Frau [Name]») immer;
+ * - Mitarbeitende zusätzlich einzeln («Marco»), ausser der Teil ist auch ein normales Wort (`NAME_IST_WORT`) oder steht
+ *   nach Präposition mit Artikel («im Keller»);
+ * - Kundenkontakte nie einzeln — «Netz im Keller verstaut» bleibt stehen.
+ */
+export function namenErsetzen(text: string, mitarbeitende: readonly string[], kontakte: readonly string[] = []): string {
+  const ganz = new Set<string>();
+  const teileAlle = new Set<string>();
+  const teileMa = new Set<string>();
+  for (const [liste, ma] of [[mitarbeitende, true], [kontakte, false]] as const) {
+    for (const n of liste) {
+      const voll = n.trim();
+      const teile = namensTeile(voll);
+      if (voll.length >= 3 && teile.length >= 1 && (teile.length >= 2 || voll !== teile[0])) ganz.add(voll);   // «Frau Keller», «P. Meier»
+      if (teile.length >= 2) ganz.add(teile.join(' '));
+      for (const w of teile) {
+        if (w.replace(/\.$/, '').length < 3) continue;
+        teileAlle.add(w);
+        if (ma) teileMa.add(w);
+      }
+    }
   }
-  const liste = [...teile].sort((a, b) => b.length - a.length).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  if (liste.length === 0) return text;
-  const muster = new RegExp(`(?<![\\p{L}\\p{N}])(?:${liste.join('|')})(?![\\p{L}\\p{N}])`, 'gu');
-  return text.replace(muster, '[Name]').replace(/\[Name\](\s+\[Name\])+/g, '[Name]');
+  let t = text;
+  const muster = (xs: Iterable<string>) => [...xs].sort((a, b) => b.length - a.length).map(esc).join('|');
+  if (ganz.size) t = t.replace(new RegExp(`${WORTGRENZE_V}(?:${muster(ganz)})${WORTGRENZE_N}`, 'gu'), '[Name]');
+  if (teileAlle.size) t = t.replace(new RegExp(`${WORTGRENZE_V}(${ANREDE_MUSTER})\\s+(?:${muster(teileAlle)})${WORTGRENZE_N}`, 'gu'), '$1 [Name]');
+  const einzeln = [...teileMa].filter((w) => !NAME_IST_WORT.has(w.toLowerCase()));
+  if (einzeln.length) {
+    t = t.replace(new RegExp(`${WORTGRENZE_V}(?:${muster(einzeln)})${WORTGRENZE_N}`, 'gu'), (treffer, pos: number, ganzText: string) =>
+      PRAEP_DAVOR.test(ganzText.slice(Math.max(0, pos - 12), pos)) ? treffer : '[Name]');
+  }
+  return t.replace(/\[Name\](\s+\[Name\])+/g, '[Name]');
 }
 
 function wetterAnzeige(w: RohWetter | undefined): WetterAnzeige | null {
@@ -368,16 +408,19 @@ export function bautagebuchBauen(roh: BautagebuchRoh, zeitraum: Zeitraum, opt: O
 
   // Alle Namen (für «Namen ausblenden» in Freitexten)
   // Alle Mitarbeitenden der Firma (nicht nur die im Zeitraum) und alle Kundenkontakte, die irgendwo stehen
-  const alleNamen = new Set<string>(roh.namen ?? []);
-  for (const m of roh.meldungen) for (const z of m.zeiten) if (z.name) alleNamen.add(z.name);
-  for (const a of roh.ausfaelle) if (a.name) alleNamen.add(a.name);
-  if (roh.kunde?.ansprechperson) alleNamen.add(roh.kunde.ansprechperson);
-  if (roh.erstellt_von) alleNamen.add(roh.erstellt_von);
-  for (const a of roh.auftraege) for (const n of [a.besteller_name, a.nachtrag?.unterschrieben_von]) if (n) alleNamen.add(n);
-  for (const r of roh.regie) if (r.unterschrieben_von) alleNamen.add(r.unterschrieben_von);
-  for (const f of roh.fotos) if (f.quelle === 'chat' && f.titel) alleNamen.add(f.titel);
+  // Mitarbeitende (alle der Firma, dazu Gemeldete, wer es erstellt) und Kundenkontakte getrennt: Kontakte werden nur mit
+  // Anrede oder ganzem Namen ersetzt (namenErsetzen)
+  const mitarbeitende = new Set<string>(roh.namen ?? []);
+  for (const m of roh.meldungen) for (const z of m.zeiten) if (z.name) mitarbeitende.add(z.name);
+  for (const a of roh.ausfaelle) if (a.name) mitarbeitende.add(a.name);
+  if (roh.erstellt_von) mitarbeitende.add(roh.erstellt_von);
+  for (const f of roh.fotos) if (f.quelle === 'chat' && f.titel) mitarbeitende.add(f.titel);
+  const kontakte = new Set<string>();
+  if (roh.kunde?.ansprechperson) kontakte.add(roh.kunde.ansprechperson);
+  for (const a of roh.auftraege) for (const n of [a.besteller_name, a.nachtrag?.unterschrieben_von]) if (n) kontakte.add(n);
+  for (const r of roh.regie) if (r.unterschrieben_von) kontakte.add(r.unterschrieben_von);
   const verdeckt = opt.namenAusblenden;
-  const frei = (s: string) => (opt.namenAusblenden ? namenErsetzen(s, [...alleNamen]) : s);
+  const frei = (s: string) => (opt.namenAusblenden ? namenErsetzen(s, [...mitarbeitende], [...kontakte]) : s);
 
   const wetterAm = new Map(roh.wetter.map((w) => [w.datum, w]));
   const meldungenAm = new Map<string, RohMeldung[]>();
@@ -467,11 +510,11 @@ export function bautagebuchBauen(roh: BautagebuchRoh, zeitraum: Zeitraum, opt: O
       if (start !== datum) continue;
       const bis = a.geplant_bis && a.geplant_bis !== a.tag ? ` (bis ${datumText(a.geplant_bis)})` : '';
       const wer = verdeckt
-        ? `Besteller${a.besteller_rolle ? ` (${a.besteller_rolle})` : ''}`
+        ? `vom Kunden${a.besteller_rolle ? ` (${a.besteller_rolle})` : ''}`
         : [a.besteller_name, a.besteller_rolle ? `(${a.besteller_rolle})` : null].filter(Boolean).join(' ');
       const wie = a.kanal ? KANAL[a.kanal] ?? a.kanal : null;
       const kopf = `Zusatzauftrag · ${taetigkeitText(a.taetigkeit)}${bis}`;
-      const text = [a.notiz ? frei(a.notiz) : null, wer ? `Bestellt von ${wer}${wie ? ' ' + wie : ''}` : null].filter(Boolean).join(' — ');
+      const text = [a.notiz ? frei(a.notiz) : null, wer ? `Bestellt ${verdeckt ? '' : 'von '}${wer}${wie ? ' ' + wie : ''}` : null].filter(Boolean).join(' — ');
       if (a.nachtrag) {
         const n = a.nachtrag;
         const stand = n.unterschrieben_am
@@ -586,7 +629,8 @@ export function bautagebuchBauen(roh: BautagebuchRoh, zeitraum: Zeitraum, opt: O
   return {
     titel: 'Bautagebuch',
     baustelle: { name: bs.bezeichnung?.trim() || `Konto ${bs.konto_nr}`, kontoNr: bs.konto_nr, adresse },
-    kunde: roh.kunde && verdeckt && roh.kunde.ansprechperson ? { ...roh.kunde, ansprechperson: 'Ansprechperson Kunde' } : roh.kunde,
+    // Ausgeblendet: keine «z. H.»-Zeile (ohne Namen sagt sie nichts)
+    kunde: roh.kunde && verdeckt ? { ...roh.kunde, ansprechperson: null } : roh.kunde,
     zeitraum,
     zeitraumBisAnzeige: bisAnzeige,
     // Ausgeblendet: statt der Person, die es erstellt hat, die Firma

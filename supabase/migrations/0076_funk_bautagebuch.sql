@@ -387,6 +387,7 @@ begin
            and strpos(fo.pfad, '..') = 0
            and (starts_with(fo.pfad, 'fotos/rapport/' || r.id || '/')
                 or exists (select 1 from tagesmeldung tm where tm.id = r.tagesmeldung_id and tm.firma_id = f
+                             and tm.baustelle_id = p_baustelle
                              and starts_with(fo.pfad, 'fotos/' || tm.client_uuid || '/')))
            and coalesce(r.arbeitstag, (r.erstellt_am at time zone 'Europe/Zurich')::date) between p_von and p_bis
         union all

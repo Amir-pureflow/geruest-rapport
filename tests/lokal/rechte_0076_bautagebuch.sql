@@ -134,6 +134,29 @@ insert into foto (id, regierapport_id, pfad) values
   (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000091', 'fotos/rapport/' || gen_random_uuid() || '/fremd-rapport.jpg'),
   (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000091', 'fotos/rapport/aaaaaaaa-0000-4000-8000-000000000091/eigen-rapport.jpg');
 update tagesmeldung set foto_pfad = 'fotos/' || gen_random_uuid() || '/fremd-alt.jpg' where id = 'aaaaaaaa-0000-4000-8000-0000000000d1';
+-- Regie-Foto im Ordner der verknüpften Meldung — aber die Meldung gehört zu einer anderen Baustelle derselben Firma
+-- (Abschrift von Baustelle A und ihrer Meldung): der Regierapport zeigt kurz auf diese Meldung
+insert into baustelle select (jsonb_populate_record(null::baustelle,
+  to_jsonb(b) || jsonb_build_object('id', 'aaaaaaaa-0000-4000-8000-0000000000b9', 'konto_nr', coalesce(b.konto_nr::text, '') || '9'))).*
+  from baustelle b where b.id = 'aaaaaaaa-0000-4000-8000-0000000000b1';
+insert into tagesmeldung select (jsonb_populate_record(null::tagesmeldung,
+  to_jsonb(m) || jsonb_build_object('id', 'aaaaaaaa-0000-4000-8000-0000000000d9', 'client_uuid', 'aaaaaaaa-0000-4000-8000-0000000000c9',
+                                    'baustelle_id', 'aaaaaaaa-0000-4000-8000-0000000000b9', 'foto_pfad', null))).*
+  from tagesmeldung m where m.id = 'aaaaaaaa-0000-4000-8000-0000000000d1';
+-- Der Schutz-Auslöser hält den Arbeitstag nach dem Versand fest; für diesen Umbau der Testdaten kurz aus (rollt zurück)
+set local session_replication_role = replica;
+update regierapport set tagesmeldung_id = 'aaaaaaaa-0000-4000-8000-0000000000d9' where id = 'aaaaaaaa-0000-4000-8000-000000000091';
+set local session_replication_role = origin;
+insert into foto (id, regierapport_id, pfad) values
+  (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000091', 'fotos/aaaaaaaa-0000-4000-8000-0000000000c9/andere-baustelle.jpg');
+select pg_temp.als('buero@testbau-a.test');
+set local role authenticated;
+select pg_temp.fall('Fotos: Regie-Foto aus dem Ordner einer Meldung einer anderen Baustelle erscheint nicht',
+  (bautagebuch_daten('aaaaaaaa-0000-4000-8000-0000000000b1', current_date - 400, current_date + 30) -> 'fotos')::text !~ 'andere-baustelle');
+reset role;
+set local session_replication_role = replica;
+update regierapport set tagesmeldung_id = 'aaaaaaaa-0000-4000-8000-0000000000d1' where id = 'aaaaaaaa-0000-4000-8000-000000000091';
+set local session_replication_role = origin;
 select pg_temp.als('buero@testbau-a.test');
 set local role authenticated;
 select pg_temp.fall('Fotos: eigenes Meldungs- und Rapportfoto erscheinen',

@@ -152,11 +152,12 @@ describe('Namen ausblenden', () => {
   });
   it('Kundenkontakte, Besteller, Unterschriften und «Erstellt» ohne Namen (E-87)', () => {
     for (const n of ['Keller', 'Meier', 'Sandra', 'Brunner']) expect(text).not.toContain(n);
-    expect(bt.kunde!.ansprechperson).toBe('Ansprechperson Kunde');
+    expect(bt.kunde!.ansprechperson).toBeNull();   // keine «z. H.»-Zeile
     expect(bt.erstelltVon).toBe('We-Plan');
     const alle = bt.tage.flatMap((t) => t.hinweise);
     const nachtrag = alle.find((h) => h.art === 'nachtrag')!;
-    expect(nachtrag.text).toContain('Bestellt von Besteller (Bauleiter)');
+    expect(nachtrag.text).toContain('Bestellt vom Kunden (Bauleiter)');
+    expect(text).not.toContain('Besteller');
     expect(nachtrag.text).toContain('Nachtrag vom Kunden unterschrieben am 30.11.2026');
     expect(alle.find((h) => h.art === 'regie')!.text).toContain('vom Kunden bestätigt am 02.12.2026');
   });
@@ -173,7 +174,28 @@ describe('Namen ausblenden', () => {
     expect(alleTexte(offen)).toContain('unterschrieben von P. Meier');
   });
   it('Anreden allein werden nicht ersetzt', () => {
-    expect(namenErsetzen('Frau Keller und eine Frau', ['Frau Keller'])).toBe('[Name] und eine Frau');
+    expect(namenErsetzen('Frau Keller und eine Frau', [], ['Frau Keller'])).toBe('[Name] und eine Frau');
+  });
+  it('normale Wörter, die wie ein Name aussehen, bleiben stehen', () => {
+    // Kundenkontakt «Frau Keller»: nur mit Anrede oder ganzem Namen
+    expect(namenErsetzen('Netz im Keller verstaut, Keller war zu', [], ['Frau Keller'])).toBe('Netz im Keller verstaut, Keller war zu');
+    expect(namenErsetzen('Hr. Keller und Fr. Keller kamen, dann Herr Keller', [], ['Frau Keller'])).toBe('Hr. [Name] und Fr. [Name] kamen, dann Herr [Name]');
+    expect(namenErsetzen('Petra Keller rief an', [], ['Petra Keller'])).toBe('[Name] rief an');
+    // Mitarbeitende: Vor- und Nachname immer, Nachname allein nur, wenn er kein normales Wort ist
+    const ma = ['Hans Keller', 'Urs Bauer', 'Reto Meier', 'Anna Koch'];
+    expect(namenErsetzen('Hans Keller und Urs Bauer kamen', ma)).toBe('[Name] und [Name] kamen');
+    expect(namenErsetzen('Material im Keller, der Bauer half, Koch kam spät', ma)).toBe('Material im Keller, der Bauer half, Koch kam spät');
+    expect(namenErsetzen('Meier hat Hans geholt', ma)).toBe('[Name] hat [Name] geholt');
+    expect(namenErsetzen('Frau Koch rief an', ma)).toBe('Frau [Name] rief an');
+    // Faustregel: nach Präposition mit Artikel kein Name
+    expect(namenErsetzen('Gerüst beim Meier abgeholt, am Graben gearbeitet', ['Reto Meier', 'Lia Graben'])).toBe('Gerüst beim Meier abgeholt, am Graben gearbeitet');
+    expect(namenErsetzen('Graben ist krank', ['Lia Graben'])).toBe('[Name] ist krank');
+  });
+  it('Kundenkontakt im Text: Notiz mit «Keller» als Wort bleibt, mit Anrede wird ersetzt', () => {
+    const r = roh();
+    r.meldungen[0].transkript = 'Netz im Keller verstaut. Frau Keller kam vorbei.';
+    expect(bautagebuchBauen(r, WOCHE, { ...OPT, namenAusblenden: true }).tage[0].teams[0].notiz!.text)
+      .toBe('Netz im Keller verstaut. [Name] kam vorbei.');
   });
   it('Summen bleiben gleich', () => {
     expect(bt.zusammenfassung.personenMin).toBe(bautagebuchBauen(roh(), WOCHE, OPT).zusammenfassung.personenMin);
