@@ -72,18 +72,18 @@ function BaustellenWahl() {
   }, [liste, suche, aktiv]);
 
   return (
-    <div className="mx-auto max-w-[880px] space-y-5">
+    <div className="space-y-5">
       <Kopf />
       <div className={KARTE + ' p-4 sm:p-5'}>
-        <label className="relative block">
+        <label className="relative block lg:max-w-md">
           <span className="sr-only">Baustelle suchen</span>
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink3" aria-hidden="true" />
           <input value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Baustelle oder Konto-Nr. suchen" className="field w-full pl-9" autoFocus />
         </label>
         {fehler && <p className="mt-3 text-sm text-accent-deep" role="alert">{fehler}</p>}
-        <ul className="mt-3 divide-y divide-line">
+        <ul className="mt-3 grid gap-x-6 lg:grid-cols-2 3xl:grid-cols-3">
           {sichtbar.map((b) => (
-            <li key={b.id}>
+            <li key={b.id} className="border-b border-line">
               <Link to={wahlAdresse(b.id, wahlAusAdresse(new URLSearchParams()))} className="flex items-center gap-3 rounded-mittel px-2 py-3 hover:bg-surface-2">
                 <span className="rounded-md bg-surface-2 px-2 py-0.5 font-mono text-xs text-ink2">{b.konto_nr}</span>
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink"><Daten>{b.bezeichnung ?? `Konto ${b.konto_nr}`}</Daten></span>
@@ -92,7 +92,7 @@ function BaustellenWahl() {
               </Link>
             </li>
           ))}
-          {sichtbar.length === 0 && !fehler && <li className="px-2 py-6 text-center text-sm text-ink3">{suche ? 'Keine Baustelle gefunden.' : 'Noch keine Baustellen.'}</li>}
+          {sichtbar.length === 0 && !fehler && <li className="col-span-full px-2 py-6 text-center text-sm text-ink3">{suche ? 'Keine Baustelle gefunden.' : 'Noch keine Baustellen.'}</li>}
         </ul>
       </div>
     </div>
@@ -152,7 +152,7 @@ function Vorschau({ baustelleId, wahl, setzen }: { baustelleId: string; wahl: Wa
   );
 
   return (
-    <div className="mx-auto max-w-[1320px] space-y-5">
+    <div className="space-y-5">
       <Kopf>
         <Link to="/bautagebuch" className="btn-ghost inline-flex items-center gap-2"><ArrowLeft size={16} aria-hidden="true" /> Andere Baustelle</Link>
       </Kopf>
