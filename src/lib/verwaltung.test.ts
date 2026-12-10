@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arbeitstagLeiste, hashFuer, lieferwagenZeigen, ohneTechnik, reiterListe, zielAusHash } from './verwaltung';
+import { arbeitstagLeiste, briefkopfKurz, briefkopfSchritt, briefkopfStart, hashFuer, lieferwagenZeigen, ohneTechnik, reiterListe, zielAusHash, type BriefkopfAktion } from './verwaltung';
 
 describe('Reiter der Verwaltung (T-70)', () => {
   it('echte Firma: genau fünf Reiter, ohne Kunden/Material/Demo', () => {
@@ -97,5 +97,40 @@ describe('Zeitleiste des Arbeitstags', () => {
     for (let i = 1; i < l.teile.length; i++) expect(l.teile[i].von).toBe(l.teile[i - 1].bis);
     expect(l.teile[0].von).toBe(l.von);
     expect(l.teile.at(-1)!.bis).toBe(l.bis);
+  });
+});
+
+describe('Briefkopf: Schliessen ohne Speichern (E-83)', () => {
+  const alt = { name: 'We-Plan', adresse: 'Industriestrasse 12, 3052 Zollikofen', tel: '' };
+  const lauf = (...aktionen: BriefkopfAktion<typeof alt>[]) => aktionen.reduce(briefkopfSchritt, briefkopfStart(alt));
+
+  it('Name ändern, Schliessen → Rückfrage, Zeile zeigt weiter den gespeicherten Namen', () => {
+    const z = lauf({ typ: 'oeffnen' }, { typ: 'aendern', feld: 'name', wert: 'Falsch AG' }, { typ: 'schliessen' });
+    expect(z.fragen).toBe(true);
+    expect(z.offen).toBe(true);
+    expect(briefkopfKurz(z.gespeichert)).toBe('We-Plan · Industriestrasse 12, 3052 Zollikofen');
+  });
+  it('Verwerfen stellt den gespeicherten Stand wieder her — auch beim nächsten Öffnen', () => {
+    const z = lauf({ typ: 'oeffnen' }, { typ: 'aendern', feld: 'name', wert: 'Falsch AG' }, { typ: 'schliessen' }, { typ: 'verwerfen' });
+    expect(z.offen).toBe(false);
+    expect(z.entwurf).toEqual(alt);
+    expect(briefkopfSchritt(z, { typ: 'oeffnen' }).entwurf.name).toBe('We-Plan');
+  });
+  it('Weiter bearbeiten lässt den Entwurf stehen', () => {
+    const z = lauf({ typ: 'oeffnen' }, { typ: 'aendern', feld: 'name', wert: 'Neu AG' }, { typ: 'schliessen' }, { typ: 'weiter' });
+    expect(z).toMatchObject({ offen: true, fragen: false });
+    expect(z.entwurf.name).toBe('Neu AG');
+  });
+  it('ohne Änderung klappt Schliessen gleich zu (auch wenn hin und zurück getippt)', () => {
+    expect(lauf({ typ: 'oeffnen' }, { typ: 'schliessen' })).toMatchObject({ offen: false, fragen: false });
+    expect(lauf({ typ: 'oeffnen' }, { typ: 'aendern', feld: 'name', wert: 'X' }, { typ: 'aendern', feld: 'name', wert: 'We-Plan' }, { typ: 'schliessen' }).offen).toBe(false);
+  });
+  it('nach dem Speichern ist der Entwurf der neue gespeicherte Stand', () => {
+    const z = lauf({ typ: 'oeffnen' }, { typ: 'aendern', feld: 'name', wert: 'Neu AG' }, { typ: 'gespeichert' });
+    expect(z.offen).toBe(false);
+    expect(briefkopfKurz(z.gespeichert)).toBe('Neu AG · Industriestrasse 12, 3052 Zollikofen');
+  });
+  it('Kurzfassung leer, wenn nichts erfasst', () => {
+    expect(briefkopfKurz({ name: ' ', adresse: '' })).toBe('');
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Verwaltung → Material (T-17, 0064): Favoriten der Materialliste. Was hier steht, tippt der Chefmonteur in der
+ * Verwaltung → Einstellungen → «Material-Schnellwahl» (bis T-70 eigener Reiter «Material»; T-17, 0064): Favoriten der Materialliste. Was hier steht, tippt der Chefmonteur in der
  * Schnellwahl an, statt es zu schreiben. Einfach eine Liste von Bezeichnungen: hinzufügen, umbenennen, nach oben/unten,
  * «A–Z», entfernen. Nur mit der Zusatzfunktion `funk_material`; schreiben darf nur das Büro (die Datenbank prüft es).
  */

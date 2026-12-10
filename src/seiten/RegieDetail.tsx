@@ -672,7 +672,7 @@ export function RegieDetail() {
       <input id="empfaenger" type="email" value={empfaenger} onChange={(e) => setEmpfaenger(e.target.value)} placeholder="bauleitung@firma.ch" className="field" />
     </div>
   );
-  const empfaengerHinweis = <p className="text-[11px] text-ink3">Erlaubt: die hinterlegte Bauleitung, weitere Adressen des Kunden (Verwaltung → Kunden) und Adressen derselben Firma.</p>;
+  const empfaengerHinweis = <p className="text-[11px] text-ink3">Erlaubt: die hinterlegte Bauleitung, weitere Adressen des Kunden (Verwaltung → Baustellen → Kunden) und Adressen derselben Firma.</p>;
   const sendenKnopf = (
     <button type="button" onClick={() => void senden()} disabled={sendet} className="cta cta-accent lg:w-auto! lg:px-8">
       {sendet ? 'Sendet …' : 'Regierapport senden'}

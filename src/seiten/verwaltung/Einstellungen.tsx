@@ -7,7 +7,7 @@
  * steht im Reiter «Demo» (DemoEinstellungen.tsx). Die Schalter gelten für alle Geräte der Firma; gespeichert wird wie
  * bisher sofort (einstellungSetzen & Co.), die Grenzen kommen aus einstellungen.ts/zeiten.ts.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { Minus, Plus, Puzzle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AdressSuche } from '../../ui/AdressSuche';
@@ -22,7 +22,7 @@ import {
 } from '../../lib/einstellungen';
 import { ARBEITSTAG_BEREICH, uhrzeit } from '../../lib/zeiten';
 import { FEIERABEND_BEREICH } from '../../lib/standort';
-import { arbeitstagLeiste, lieferwagenZeigen, type Leiste } from '../../lib/verwaltung';
+import { arbeitstagLeiste, briefkopfGeaendert, briefkopfKurz, briefkopfSchritt, briefkopfStart, lieferwagenZeigen, type Leiste } from '../../lib/verwaltung';
 import { Segment } from '../../ui/Segment';
 import { Schalter } from '../../ui/Schalter';
 import { Meldung } from '../../ui/Meldung';
@@ -359,39 +359,47 @@ function briefkopfFeldLand(f: (typeof BRIEFKOPF_FELDER)[number]): (typeof BRIEFK
  * darum eingeklappt: die Zeile zeigt, was draufsteht, «Bearbeiten» öffnet das Formular.
  */
 function BriefkopfZeile() {
-  const [werte, setWerte] = useState<Briefkopf>(briefkopf);
-  const [offen, setOffen] = useState(false);
+  // E-83: die Zeile zeigt den gespeicherten Stand; Schliessen mit ungespeicherten Änderungen fragt nach (briefkopfSchritt)
+  const [z, tun] = useReducer(briefkopfSchritt<Briefkopf>, briefkopf(), briefkopfStart);
   const s = useSpeichern();
-  const kurz = [werte.name, werte.adresse].map((x) => x.trim()).filter(Boolean).join(' · ');
+  const kurz = briefkopfKurz(z.gespeichert);
 
-  const speichern = () => void s.los(() => briefkopfSetzen(werte), 'Briefkopf gespeichert ✓').then((ok) => { if (ok) setOffen(false); });
+  const speichern = () => void s.los(() => briefkopfSetzen(z.entwurf), 'Briefkopf gespeichert ✓').then((ok) => { if (ok) tun({ typ: 'gespeichert' }); });
 
   return (
     <Zeile titel="Briefkopf auf dem Rapport" text="Steht oben auf dem PDF, das der Kunde bekommt."
       unten={<>
-        {offen && (
+        {z.offen && (
           <div className="mt-3 space-y-3 rounded-mittel border border-line bg-ground/60 p-3.5">
             <div className="grid gap-2.5 sm:grid-cols-2">
               {BRIEFKOPF_FELDER.map((f) => briefkopfFeldLand(f)).map((f) => (
                 <div key={f.feld} className={f.breit ? 'sm:col-span-2' : ''}>
                   <label className="lbl" htmlFor={'bk-' + f.feld}>{f.label}</label>
-                  <input id={'bk-' + f.feld} value={werte[f.feld]} placeholder={f.platzhalter} className="field"
-                    onChange={(e) => setWerte({ ...werte, [f.feld]: e.target.value })} />
+                  <input id={'bk-' + f.feld} value={z.entwurf[f.feld]} placeholder={f.platzhalter} className="field"
+                    onChange={(e) => tun({ typ: 'aendern', feld: f.feld, wert: e.target.value })} />
                 </div>
               ))}
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="button" disabled={s.speichert} onClick={speichern} className="cta w-auto px-5 py-2.5 text-sm disabled:opacity-60">
-                {s.speichert ? 'Speichert …' : 'Briefkopf speichern'}
-              </button>
-              <span className="text-[11px] text-ink3">Leere Felder werden weggelassen.</span>
-            </div>
+            {z.fragen ? (
+              <div role="alertdialog" aria-label="Änderungen verwerfen?" className="flex flex-wrap items-center gap-3 rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2.5">
+                <span className="text-sm font-semibold text-amber-deep">Änderungen nicht gespeichert — verwerfen?</span>
+                <button type="button" onClick={() => tun({ typ: 'verwerfen' })} className="btn-ghost py-1.5 text-xs">Verwerfen</button>
+                <button type="button" onClick={() => tun({ typ: 'weiter' })} className="btn-ghost py-1.5 text-xs">Weiter bearbeiten</button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" disabled={s.speichert || !briefkopfGeaendert(z.entwurf, z.gespeichert)} onClick={speichern} className="cta w-auto px-5 py-2.5 text-sm disabled:opacity-60">
+                  {s.speichert ? 'Speichert …' : 'Briefkopf speichern'}
+                </button>
+                <span className="text-[11px] text-ink3">Leere Felder werden weggelassen.</span>
+              </div>
+            )}
           </div>
         )}
         {s.anzeige}
       </>}>
       <span className={'min-w-0 truncate text-sm ' + (kurz ? 'font-medium text-ink' : 'text-ink3')}><Daten>{kurz || 'Noch leer'}</Daten></span>
-      <button type="button" onClick={() => setOffen(!offen)} aria-expanded={offen} className="btn-ghost py-1.5 text-xs">{offen ? 'Schliessen' : 'Bearbeiten'}</button>
+      <button type="button" onClick={() => tun({ typ: z.offen ? 'schliessen' : 'oeffnen' })} aria-expanded={z.offen} className="btn-ghost py-1.5 text-xs">{z.offen ? 'Schliessen' : 'Bearbeiten'}</button>
     </Zeile>
   );
 }
@@ -560,7 +568,7 @@ export function Einstellungen({ anker = null }: { anker?: 'material' | null }) {
         <KontrolleKarte />
       </Gruppe>
 
-      <Gruppe id="firma" titel="Firma" text="Angaben, die auf Karten, Rapporten und im Export stehen.">
+      <Gruppe id="firma" titel="Firma" text="Feste Angaben zur Firma, zum Beispiel der Werkhof.">
         <Karte>
           <WerkhofZeile />
           {lieferwagen && rp !== null && <LieferwagenZeile rp={rp} />}

@@ -141,3 +141,49 @@ export function arbeitstagLeiste(
   if (bis > ueberAb) teile.push({ art: 'ueber', von: ueberAb, bis });
   return { teile, voll, von: a.beginn, bis };
 }
+
+/**
+ * Briefkopf in Einstellungen → Firma (eingeklappt, «Bearbeiten»). E-83: Die Zeile zeigt immer den **gespeicherten**
+ * Stand, nie den Entwurf. «Schliessen» ohne Änderung klappt zu; mit ungespeicherten Änderungen fragt die Zeile
+ * «Änderungen verwerfen?» — «Verwerfen» stellt den gespeicherten Stand wieder her, «Weiter bearbeiten» lässt offen.
+ */
+export interface BriefkopfZustand<B extends { [K in keyof B]: string }> {
+  gespeichert: B;
+  entwurf: B;
+  offen: boolean;
+  /** Rückfrage «Änderungen verwerfen?» sichtbar */
+  fragen: boolean;
+}
+
+export type BriefkopfAktion<B extends { [K in keyof B]: string }> =
+  | { typ: 'oeffnen' }
+  | { typ: 'aendern'; feld: keyof B; wert: string }
+  | { typ: 'schliessen' }
+  | { typ: 'verwerfen' }
+  | { typ: 'weiter' }
+  | { typ: 'gespeichert' };
+
+export function briefkopfGeaendert<B extends { [K in keyof B]: string }>(a: B, b: B): boolean {
+  return (Object.keys({ ...a, ...b }) as (keyof B)[]).some((k) => (a[k] ?? '') !== (b[k] ?? ''));
+}
+
+export function briefkopfStart<B extends { [K in keyof B]: string }>(gespeichert: B): BriefkopfZustand<B> {
+  return { gespeichert, entwurf: gespeichert, offen: false, fragen: false };
+}
+
+export function briefkopfSchritt<B extends { [K in keyof B]: string }>(z: BriefkopfZustand<B>, a: BriefkopfAktion<B>): BriefkopfZustand<B> {
+  switch (a.typ) {
+    case 'oeffnen': return { ...z, entwurf: z.gespeichert, offen: true, fragen: false };
+    case 'aendern': return { ...z, entwurf: { ...z.entwurf, [a.feld]: a.wert }, fragen: false };
+    case 'schliessen':
+      return briefkopfGeaendert(z.entwurf, z.gespeichert) ? { ...z, fragen: true } : { ...z, offen: false, fragen: false };
+    case 'verwerfen': return { ...z, entwurf: z.gespeichert, offen: false, fragen: false };
+    case 'weiter': return { ...z, fragen: false };
+    case 'gespeichert': return { gespeichert: z.entwurf, entwurf: z.entwurf, offen: false, fragen: false };
+  }
+}
+
+/** Kurzfassung für die Zeile: Firmenname · Adresse — aus dem gespeicherten Stand. */
+export function briefkopfKurz(b: { name?: string; adresse?: string }): string {
+  return [b.name ?? '', b.adresse ?? ''].map((x) => x.trim()).filter(Boolean).join(' · ');
+}

@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
     const kundenMail = mailNorm(a.baustelle?.kunde?.email) || null;
     const test = String(k.MAIL_TESTEMPFAENGER ?? '').split(',').map(mailNorm).filter(Boolean);
     const gewuenscht = mailNorm(body?.empfaenger_email) || kundenMail;
-    if (!gewuenscht) return antwort(400, { fehler: 'Beim Kunden dieser Baustelle ist keine E-Mail hinterlegt (Verwaltung → Kunden).' });
+    if (!gewuenscht) return antwort(400, { fehler: 'Beim Kunden dieser Baustelle ist keine E-Mail hinterlegt (Verwaltung → Baustellen → Kunden).' });
     if (gewuenscht !== kundenMail && !test.includes(gewuenscht)) {
       return antwort(403, { fehler: `Empfänger muss die hinterlegte Kunden-Mail sein${kundenMail ? ` (${kundenMail})` : ''}.` });
     }

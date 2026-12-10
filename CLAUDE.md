@@ -273,8 +273,8 @@ Danach darf im Dashboard auch «Allow anonymous sign-ins» aus.
 
 Amir: Zugang für einen Bauführer aus Deutschland (Ömer). Spalte `firma.land` (`CH` Standard, `DE`), Prüfregel
 `firma_land_check`. Umstellen wie die Zusatzfunktionen: bei echten Firmen **nur PureFlow per SQL** (`firma_schutz`,
-42501 «Das Land der Firma stellt nur PureFlow ein.»), in der Demo-Firma das Büro unter Verwaltung → Einstellungen →
-«Land» (Schalter `.schiene`, lädt neu). Echte CH-Firmen sehen die Karte nicht; eine DE-Firma sieht ihr Land zum Ansehen.
+42501 «Das Land der Firma stellt nur PureFlow ein.»), in der Demo-Firma das Büro unter Verwaltung → Demo →
+«Für Vorführungen» → «Land» (seit T-70; Schalter `.schiene`, lädt neu). Echte CH-Firmen sehen die Karte nicht; eine DE-Firma sieht ihr Land zum Ansehen.
 **Bestehende Firmen ändern sich um keinen Pixel:** jede Hilfe gibt für CH genau das Alte zurück, und der Übersetzer
 im DOM ist bei CH nie eingeschaltet.
 - **Eine Quelle:** `supabase/functions/_shared/land.ts` (Begriffe `BEGRIFFE`, `geld`/`betragZahl`/`geldTeile`,
@@ -794,6 +794,11 @@ Amir: «die Verwaltung bzw. Einstellungen ist viel zu kompliziert und viel zu vi
   unveränderten Zusatzfunktionen-Karte (nur Demo).
 - **Reiter «Demo»**: Demo-Betrieb (Demo.tsx) + «Für Vorführungen» (`DemoEinstellungen.tsx`): Was der Chefmonteur meldet,
   Was das Sekretariat sieht, Land, Sprache der Oberfläche — vorher lose Karten zwischen den echten Einstellungen.
+- **Briefkopf** (E-83): die Zeile zeigt immer den gespeicherten Stand; «Schliessen» mit ungespeicherten Änderungen fragt
+  «verwerfen?» («Verwerfen» stellt den gespeicherten Stand her) — `briefkopfSchritt` in lib/verwaltung.ts (+ Tests).
+- **Wegweiser in Texten** (E-82): «Verwaltung → Baustellen → Kunden» (App, englische Demo, Edge Functions
+  `regierapport-senden`, `nachtrag-senden`, `mehrkosten-anzeigen`). Neuer Reiter/Unterbereich → alle Texte mit
+  «Verwaltung →» mitziehen (`grep -rn "Verwaltung →" src supabase/functions`).
 - Prüfbilder: `Render-Cache/rapporto/macher2-t70/` (vorher/nachher, 1440 + 390, `shot.py` gegen lokale Supabase).
 
 ## Startseite Sekretariat im Stil des Leitstands (T-53, Amir 06.12.2026)
@@ -1036,7 +1041,7 @@ mit diesen Grenzen (revDSG, alle auch in der Datenbank geprüft):
   Bauführer und Sekretariat mit eigenem Konto senden nie (`standort_darf_senden`). Ein Punkt je **Team**, nicht je Person.
 - **Wann:** nur solange Rapporto offen und sichtbar ist (kein Hintergrund, kein Service Worker), nur an Arbeitstagen
   (Kanton Bern, `arbeitstag_bern`) von Arbeitsbeginn (`arbeitsbeginn_min`, 0047) bis **Feierabend** (`firma.feierabend_min`,
-  neu in 0067, Standard 18:00, 15:00–22:00, Verwaltung → Einstellungen → Karte «Live-Standort», nur mit Schalter). Die
+  neu in 0067, Standard 18:00, 15:00–22:00, Verwaltung → Einstellungen → Arbeitstag → «Feierabend» (T-70), nur mit Schalter). Die
   Datenbank lehnt Senden ausserhalb mit Fehlercode **RPS01** ab. Takt: alle 60 s ein ungenauer Ort (`enableHighAccuracy:
   false`, höchstens 1 Min. alt), gesendet bei > 50 m Bewegung, sonst alle 2 Min.; Orte ungenauer als 1 km nicht.
 - **Kein Verlauf:** Tabelle `standort` hält je Team nur den letzten Punkt (Upsert), auf 0.0005° (~50 m) gerundet,

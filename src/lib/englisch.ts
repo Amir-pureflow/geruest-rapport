@@ -2,7 +2,7 @@
  * Englische Oberfläche — nur für die Demo-Firma (14.10.2026, Amir: Launch-Video auf Englisch, «App zuerst übersetzen»).
  *
  * Kein Umbau aller Seiten: Ein Übersetzer ersetzt sichtbare deutsche Texte im DOM durch Englisch (Wörterbuch
- * `englisch_woerter.ts` + Muster für Texte mit Zahlen), sobald die Demo-Firma unter Verwaltung → Einstellungen «English»
+ * `englisch_woerter.ts` + Muster für Texte mit Zahlen), sobald die Demo-Firma unter Verwaltung → Demo → «Sprache der Oberfläche» «English»
  * gewählt hat. Echte Firmen sehen nie etwas davon: übersetzt wird nur, wenn `istDemoFirma()` gilt — auch wenn der
  * Schalter auf einem geteilten Gerät noch gesetzt ist. Eingaben (input, textarea) und deren Werte bleiben unberührt,
  * ebenso aria-label (nicht sichtbar; Aufnahme-Skripte und Tests suchen Knöpfe daran).
