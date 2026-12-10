@@ -85,7 +85,7 @@ function BaustellenWahl() {
           {sichtbar.map((b) => (
             <li key={b.id} className="border-b border-line">
               <Link to={wahlAdresse(b.id, wahlAusAdresse(new URLSearchParams()))} className="flex items-center gap-3 rounded-mittel px-2 py-3 hover:bg-surface-2">
-                <span className="rounded-md bg-surface-2 px-2 py-0.5 font-mono text-xs text-ink2">{b.konto_nr}</span>
+                <span className="knr w-[4.75rem] shrink-0">{b.konto_nr}</span>
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink"><Daten>{b.bezeichnung ?? `Konto ${b.konto_nr}`}</Daten></span>
                 {aktiv.has(b.id) && <span className="shrink-0 rounded-full bg-good-soft px-2 py-0.5 text-[11px] font-semibold text-good-deep">gemeldet in den letzten 30 Tagen</span>}
                 <span className="text-ink3" aria-hidden="true">›</span>
