@@ -17,7 +17,7 @@ describe('funktionsFehlerText — Fehler der Edge Functions verständlich, nie s
   });
 
   it('400 keine Kunden-Mail: der Text der Function erscheint', async () => {
-    const t = await funktionsFehlerText(null, httpFehler(400, JSON.stringify({ fehler: 'Beim Kunden dieser Baustelle ist keine E-Mail hinterlegt (Verwaltung → Kunden).' })), 'Nicht gesendet');
+    const t = await funktionsFehlerText(null, httpFehler(400, JSON.stringify({ fehler: 'Beim Kunden dieser Baustelle ist keine E-Mail hinterlegt (Verwaltung → Baustellen → Kunden).' })), 'Nicht gesendet');
     expect(t).toContain('keine E-Mail hinterlegt');
   });
 

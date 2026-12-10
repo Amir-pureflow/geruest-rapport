@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
     const { d: D, fertig: L } = landVorlage(land);
     const bez = r.baustelle?.bezeichnung ?? 'Baustelle';
     const knr = r.baustelle?.konto_nr ?? '';
-    // Frist aus dem Werkvertrag des Kunden (Verwaltung → Kunden), Standard 3 Tage
+    // Frist aus dem Werkvertrag des Kunden (Verwaltung → Baustellen → Kunden), Standard 3 Tage
     const fristTage = Math.min(60, Math.max(1, Number(r.baustelle?.kunde?.frist_tage ?? 3) || 3));
     const fristSatz = `Gemäss Vertrag ist der Rapport innert ${fristTage} ${fristTage === 1 ? 'Tag' : 'Tagen'} gegenzuzeichnen`;
     const betreffBasis = `Regie ${bez} · ${knr}`; // fester Betreff pro Baustelle → ein Mailverlauf
@@ -273,7 +273,7 @@ Deno.serve(async (req) => {
       .filter((s) => s.length > 0);
     const gewuenscht = mailNorm(body?.empfaenger_email) || kundenMail;
     if (!gewuenscht) {
-      return antwort(400, { fehler: 'Beim Kunden dieser Baustelle ist keine E-Mail hinterlegt (Verwaltung → Kunden).' });
+      return antwort(400, { fehler: 'Beim Kunden dieser Baustelle ist keine E-Mail hinterlegt (Verwaltung → Baustellen → Kunden).' });
     }
     // Erlaubt: die Kunden-Mail, weitere hinterlegte Adressen, dieselbe Firma (gleiche Domain) — und Testempfänger.
     // Alles andere lehnt der Server ab: ein Regierapport mit Preisen darf nicht an eine vertippte Adresse gehen.
@@ -287,8 +287,8 @@ Deno.serve(async (req) => {
     if (!erlaubt) {
       return antwort(403, {
         fehler: kundenMail
-          ? `Empfänger muss zur Bauleitung gehören: ${kundenMail}${kundenDomain ? ` oder eine Adresse @${kundenDomain}` : ''}. Weitere Adressen unter Verwaltung → Kunden eintragen.`
-          : 'Beim Kunden dieser Baustelle ist keine E-Mail hinterlegt (Verwaltung → Kunden).',
+          ? `Empfänger muss zur Bauleitung gehören: ${kundenMail}${kundenDomain ? ` oder eine Adresse @${kundenDomain}` : ''}. Weitere Adressen unter Verwaltung → Baustellen → Kunden eintragen.`
+          : 'Beim Kunden dieser Baustelle ist keine E-Mail hinterlegt (Verwaltung → Baustellen → Kunden).',
       });
     }
     const empfaenger_email = gewuenscht;

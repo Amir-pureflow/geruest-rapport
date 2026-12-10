@@ -1,10 +1,14 @@
 /**
- * Verwaltung → Einstellungen: wie diese Firma arbeitet (Entscheid 02.10.2026).
- * Ein Code für alle Firmen; die Schalter stehen in `konfiguration` (Migration 0017) und gelten
- * für alle Geräte dieser Firma. Nach dem Umschalten lädt die App neu, damit Menü und Erfassung passen.
+ * Verwaltung → Einstellungen: wie diese Firma arbeitet (Entscheid 02.10.2026, einfacher seit T-70, 09.12.2026).
+ * Vier Gruppen statt zwölf Karten (Amir: «viel zu kompliziert und viel zu viel»): Arbeitstag (eine Karte mit
+ * Zeitleiste), Kontrolle, Firma, Funktionen — dazu die Material-Schnellwahl, wenn die Firma die Materialliste hat.
+ * Jede Einstellung: Titel, eine Zeile Text, Bedienung. Was für die Firma nicht gilt, steht nicht da (Lieferwagen ohne
+ * Externe, Briefkopf ohne Regie, Feierabend ohne Live-Standort). Was nur zum Vorführen dient (Land, Sprache, Modus),
+ * steht im Reiter «Demo» (DemoEinstellungen.tsx). Die Schalter gelten für alle Geräte der Firma; gespeichert wird wie
+ * bisher sofort (einstellungSetzen & Co.), die Grenzen kommen aus einstellungen.ts/zeiten.ts.
  */
-import { useEffect, useState } from 'react';
-import { Check, Clock3, Coffee, Globe2, Highlighter, MapPin, Mic, Minus, Plus, Puzzle, Sunrise, Truck, Warehouse } from 'lucide-react';
+import { useEffect, useReducer, useState } from 'react';
+import { Minus, Plus, Puzzle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { AdressSuche } from '../../ui/AdressSuche';
 import {
@@ -12,629 +16,252 @@ import {
   briefkopf, briefkopfSetzen, normaltagMin, normaltagAusDatenbank, NORMALTAG_BEREICH,
   markierenAbMin, markierenAusDatenbank, znueni, znueniAusDatenbank, znueniSetzen, lieferwagenTagRp,
   arbeitstag, arbeitstagAusDatenbank, arbeitstagSetzen, funktion, standortFenster, feierabendAusDatenbank,
-  notizPflichtAbMin, notizAusDatenbank, firmenLand, landAusDatenbank, landSetzenDb,
+  notizPflichtAbMin, notizAusDatenbank, firmenLand,
   funktionSetzen, funktionenAusDatenbank, sichtbareZusatzfunktionen, NUR_MIT_REGIE,
-  type Briefkopf, type Einstellungen, type EinzelEinstellung, type Zusatzfunktion,
+  type Briefkopf, type Einstellungen, type Zusatzfunktion,
 } from '../../lib/einstellungen';
-import { stunden } from '../../lib/datum';
 import { ARBEITSTAG_BEREICH, uhrzeit } from '../../lib/zeiten';
 import { FEIERABEND_BEREICH } from '../../lib/standort';
+import { arbeitstagLeiste, briefkopfGeaendert, briefkopfKurz, briefkopfSchritt, briefkopfStart, lieferwagenZeigen, type Leiste } from '../../lib/verwaltung';
 import { Segment } from '../../ui/Segment';
 import { Schalter } from '../../ui/Schalter';
 import { Meldung } from '../../ui/Meldung';
 import { Auswahl } from '../../ui/Auswahl';
 import { istDemoFirma } from '../../lib/demo';
-import { englischGewaehlt, englischSetzen } from '../../lib/englisch';
-import { b, begriffe, mwstSatzText, type Land } from '../../lib/land';
+import { b, begriffe, mwstSatzText } from '../../lib/land';
 import { Daten } from '../../ui/Daten';
+import { MaterialFavoriten } from './MaterialFavoriten';
+import { Gruppe, Karte, NochNicht, Zeile, useSpeichern } from './EinstellungTeile';
 
 /** Häufige Normaltage im Bau: 8.0 · 8.2 · 8.4 (42-h-Woche) · 8.5 · 9.0 h. */
 const NORMALTAG_VORSCHLAEGE = [480, 492, 504, 510, 540];
 const alsStunden = (min: number) => (min / 60).toFixed(1);
-const alsUhrzeit = (min: number) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
+const VIERTELSTUNDEN = (von: number, bis: number) => Array.from({ length: Math.max(0, (bis - von) / 15 + 1) }, (_, i) => von + i * 15);
+const MITTAG_DAUER = [30, 45, 60, 90];
+const PAUSE_DAUER = [10, 15, 20, 30, 45];
+const mitWert = (liste: number[], w: number) => (liste.includes(w) ? liste : [...liste, w].sort((x, y) => x - y));
+const dauerText = (d: number) => (d % 60 === 0 ? `${d / 60} h` : `${d} Min.`);
+
+/* ------------------------------------------------------------------------------------------------------------------ */
+/* Arbeitstag                                                                                                           */
+/* ------------------------------------------------------------------------------------------------------------------ */
+
+const LEISTE_FARBE = {
+  arbeit: 'bg-steel',
+  pause: 'bg-amber',
+  mittag: 'bg-[repeating-linear-gradient(135deg,var(--color-line-strong)_0_3px,transparent_3px_7px)] bg-surface-2',
+  ueber: 'bg-steel/25',
+} as const;
+
+/** Wie der Tag aussieht: Beginn, Pause, Mittag, und wann der normale Arbeitstag voll ist. */
+function TagesLeiste({ l, normaltag }: { l: Leiste; normaltag: number }) {
+  const spanne = Math.max(1, l.bis - l.von);
+  const breite = (von: number, bis: number) => `${((bis - von) / spanne) * 100}%`;
+  const pause = l.teile.find((t) => t.art === 'pause');
+  const mittag = l.teile.find((t) => t.art === 'mittag')!;
+  const vollPos = ((l.voll - l.von) / spanne) * 100;
+  const zeigeVoll = l.voll < l.bis && vollPos > 8 && vollPos < 92;
+  return (
+    <div className="pb-4 pt-3" aria-label={`Arbeitstag: Beginn ${uhrzeit(l.von)}, ${normaltag / 60} Stunden voll um ${uhrzeit(l.voll)}`}>
+      <div className="relative">
+        <div className="flex h-3 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+          {l.teile.map((t) => (
+            <span key={t.art + t.von} style={{ width: breite(t.von, t.bis) }}
+              className={LEISTE_FARBE[t.art] + (t.art === 'pause' && t.bezahlt ? ' opacity-45' : '') + ' h-full border-r border-white/70 last:border-r-0'} />
+          ))}
+        </div>
+        {zeigeVoll && <span aria-hidden="true" className="absolute -top-1 h-5 w-0.5 rounded-full bg-ink" style={{ left: `${vollPos}%` }} />}
+      </div>
+      <div className="mt-1.5 flex justify-between text-[11px] tabular-nums text-ink3" aria-hidden="true">
+        <span>{uhrzeit(l.von)}</span>
+        <span>{uhrzeit(l.bis)}</span>
+      </div>
+      <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink2">
+        <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-steel" aria-hidden="true" /><span>Arbeit ab <b className="font-semibold text-ink">{uhrzeit(l.von)}</b></span></span>
+        {pause && <span className="inline-flex items-center gap-1.5"><i className={'h-2 w-2 rounded-full bg-amber' + (pause.bezahlt ? ' opacity-45' : '')} aria-hidden="true" />Pause {uhrzeit(pause.von)}–{uhrzeit(pause.bis)}</span>}
+        <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-line-strong" aria-hidden="true" />Mittag {uhrzeit(mittag.von)}–{uhrzeit(mittag.bis)}</span>
+        <span className="inline-flex items-center gap-1.5"><i className="h-2 w-0.5 rounded-full bg-ink" aria-hidden="true" /><span>{alsStunden(normaltag)} h voll um <b className="font-semibold text-ink">{uhrzeit(l.voll)}</b>, danach Überstunden</span></span>
+      </p>
+    </div>
+  );
+}
 
 /**
- * Normaler Arbeitstag (08.10.2026): Jede Firma bestimmt selbst, ab wann Überstunden zählen —
- * Gerüst GmbH 8.4 h, eine andere Firma vielleicht 8.2 h. Gilt für neue Meldungen und Korrekturen;
- * was schon gemeldet ist, bleibt, wie es ist (die Aufteilung steht im Zeiteintrag).
+ * Eine Karte für den ganzen Tag (vorher fünf: Arbeitszeiten, Pause am Morgen, Normaler Arbeitstag, Live-Standort):
+ * Zeitleiste oben, darunter je Einstellung eine Zeile. Gleiche Wirkung und Grenzen wie vorher:
+ * - Arbeitsbeginn/Mittag (0047): Mittag frühestens 2 h nach Beginn, Dauer aus 30/45/60/90 Min. (+ gespeicherter Wert)
+ * - Pause am Morgen (0036/0044): Beginn ½ h nach Arbeitsbeginn bis 1 h vor Mittag, Dauer 10–45 Min., abziehen immer/
+ *   nur wenn der Bauherr nicht zahlt; verschiebt man den Beginn, endet sie höchstens beim Mittag
+ * - Normaler Arbeitstag (0026): 6.0–10.0 h in 6-Min.-Schritten, gespeichert erst mit «Speichern»
+ * - Feierabend (0067): nur mit Live-Standort, frühestens 4 h nach Beginn, halbe Stunden
  */
-function NormaltagKarte() {
+function ArbeitstagKarte() {
+  const [a, setA] = useState(arbeitstag);
+  const [z, setZ] = useState(znueni);
   const [gespeichert, setGespeichert] = useState(normaltagMin);
   const [min, setMin] = useState(normaltagMin);
-  const [speichert, setSpeichert] = useState(false);
-  const [meldung, setMeldung] = useState<{ text: string; art: 'ok' | 'fehler' } | null>(null);
-  const ausDatenbank = normaltagAusDatenbank();
+  const [fenster, setFenster] = useState(standortFenster);
+  const standort = funktion('standort');
+  const s = useSpeichern();
+  const ber = ARBEITSTAG_BEREICH;
+  const mittagDauer = a.mittagBis - a.mittagVon;
+  const pauseDauer = z.bis - z.von;
   const { min: unten, max: oben, schritt } = NORMALTAG_BEREICH;
-  const stellen = (neu: number) => { setMin(Math.min(oben, Math.max(unten, neu))); setMeldung(null); };
-  const beispiel = 600; // 7:00–12:00 und 13:00–18:00
 
-  async function speichern() {
-    setSpeichert(true);
-    const f = await einstellungSetzen('normaltagMin', min);
-    setSpeichert(false);
-    if (f) { setMeldung({ text: f, art: 'fehler' }); return; }
-    setGespeichert(min);
-    setMeldung({ text: 'Normaler Arbeitstag gespeichert ✓', art: 'ok' });
-  }
+  function neuLesen() { setA(arbeitstag()); setZ(znueni()); setFenster(standortFenster()); }
 
-  return (
-    <section className="@container card space-y-4">
-      <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
-          <Clock3 size={19} strokeWidth={2.2} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="font-display text-[15px] font-semibold">Normaler Arbeitstag</h2>
-          <p className="mt-0.5 text-xs text-ink3">
-            So viele Stunden zählen pro Tag als normal. Was darüber liegt, sind Überstunden — in der Erfassung, in der
-            Wochenübersicht und im Lohn-Export.
-          </p>
-        </div>
-      </div>
-
-      {/* Nebeneinander erst, wenn die Karte selbst breit genug ist (nicht nach Fensterbreite — am PC stehen zwei Karten nebeneinander) */}
-      <div className="flex flex-col gap-4 @xl:flex-row @xl:items-center @xl:justify-between">
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={() => stellen(min - schritt)} disabled={min <= unten} aria-label="6 Minuten weniger"
-            className="grid h-11 w-11 place-items-center rounded-full border border-line bg-white text-ink2 transition hover:text-ink disabled:opacity-40">
-            <Minus size={18} aria-hidden="true" />
-          </button>
-          <div className="min-w-[9.5rem] text-center">
-            <div className="font-display text-4xl font-semibold leading-none tabular-nums">{alsStunden(min)}<span className="ml-1 text-lg text-ink3">h</span></div>
-            <div className="mt-1.5 text-xs tabular-nums text-ink3">{alsUhrzeit(min)} · {alsStunden(min * 5)} h pro Woche</div>
-          </div>
-          <button type="button" onClick={() => stellen(min + schritt)} disabled={min >= oben} aria-label="6 Minuten mehr"
-            className="grid h-11 w-11 place-items-center rounded-full border border-line bg-white text-ink2 transition hover:text-ink disabled:opacity-40">
-            <Plus size={18} aria-hidden="true" />
-          </button>
-        </div>
-        <div className="min-w-0 space-y-1.5">
-          <p className="lbl">Schnellwahl</p>
-          <Segment
-            label="Normaler Arbeitstag"
-            optionen={NORMALTAG_VORSCHLAEGE.map((v) => ({ wert: v, text: `${alsStunden(v)} h` }))}
-            wert={NORMALTAG_VORSCHLAEGE.includes(min) ? min : -1}
-            aendern={stellen}
-          />
-        </div>
-      </div>
-
-      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
-        Beispiel: 7:00–12:00 und 13:00–18:00 = {alsStunden(beispiel)} h →{' '}
-        <b className="text-ink">{alsStunden(Math.min(beispiel, min))} h normal</b>
-        {beispiel > min && <> + <b className="text-amber-deep">{alsStunden(beispiel - min)} h Überstunden</b></>}
-      </p>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" disabled={speichert || min === gespeichert} onClick={() => void speichern()} className="cta w-auto px-5 py-2.5 text-sm disabled:opacity-50">
-          {speichert ? 'Speichert …' : 'Arbeitstag speichern'}
-        </button>
-        {meldung?.art === 'fehler' && <span className="text-sm font-semibold text-accent-deep">{meldung.text}</span>}
-        <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
-        <span className="text-[11px] text-ink3">Gilt ab sofort für neue Meldungen und Korrekturen. Bereits gemeldete Tage bleiben, wie sie sind.</span>
-      </div>
-      {ausDatenbank === false && (
-        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
-          Die Datenbank kennt diese Einstellung noch nicht (Migration 0026 fehlt) — bis dahin gilt 8.4 h.
-        </p>
-      )}
-    </section>
-  );
-}
-
-/** «Gelb markieren ab»: 0 steht im Umschalter für null = wie der normale Arbeitstag. */
-const MARKIEREN_VORSCHLAEGE = [0, 510, 540, 570, 600];
-
-/**
- * Gelb markieren ab (09.10.2026): Arbnor will einen Tag erst gelb sehen, wenn eine Person auf 9.0 h kommt —
- * 8.4 h normal + 0.4 h Überstunden soll aussehen wie ein normaler Tag. Gezählt (Lohn, Export) wird weiter ab dem
- * normalen Arbeitstag; das hier ändert nur die Markierung. Gilt sofort, auch für schon gemeldete Tage.
- */
-function MarkierenKarte() {
-  const [wert, setWert] = useState(markierenAbMin);
-  const [speichert, setSpeichert] = useState(false);
-  const [meldung, setMeldung] = useState<{ text: string; art: 'ok' | 'fehler' } | null>(null);
-  const ausDatenbank = markierenAusDatenbank();
-  const normaltag = normaltagMin();
-  // Beispiel knapp unter der Schwelle: der normale Tag plus etwas Überstunden, und trotzdem nicht gelb
-  const beispiel = wert !== null && wert - 6 > normaltag ? wert - 6 : null;
-
-  async function waehlen(neu: number) {
-    const ziel = neu === 0 ? null : neu;
-    if (ziel === wert || speichert) return;
-    setSpeichert(true);
-    setMeldung(null);
-    const f = await einstellungSetzen('markierenAbMin', ziel);
-    setSpeichert(false);
-    if (f) { setMeldung({ text: f, art: 'fehler' }); return; }
-    setWert(ziel);
-    setMeldung({ text: '«Gelb markieren ab» gespeichert ✓', art: 'ok' });
-  }
-
-  return (
-    <section className="@container card space-y-4">
-      <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_147_15/0.6)]">
-          <Highlighter size={19} strokeWidth={2.2} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="font-display text-[15px] font-semibold">Gelb markieren ab</h2>
-          <p className="mt-0.5 text-xs text-ink3">
-            Ein Tag mit Überstunden wird in der Übersicht, der Wochen- und der Tagesübersicht erst gelb, wenn eine Person
-            auf so viele Stunden kommt. Darunter sieht er aus wie jeder andere Tag. Überstunden fürs Lohnbüro zählen
-            weiter ab dem normalen Arbeitstag ({alsStunden(normaltag)} h).
-          </p>
-        </div>
-      </div>
-
-      <Segment
-        label="Gelb markieren ab"
-        optionen={MARKIEREN_VORSCHLAEGE.map((v) => ({ wert: v, text: v === 0 ? 'wie Arbeitstag' : `${alsStunden(v)} h` }))}
-        wert={wert === null ? 0 : MARKIEREN_VORSCHLAEGE.includes(wert) ? wert : -1}
-        aendern={(v) => void waehlen(v)}
-      />
-
-      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
-        {beispiel !== null ? (
-          <>
-            Beispiel: {alsStunden(normaltag)} h normal + <b className="text-ink">{alsStunden(beispiel - normaltag)} h Überstunden</b> = {alsStunden(beispiel)} h →
-            nicht gelb. Ab <b className="text-amber-deep">{alsStunden(wert!)} h gelb</b>.
-          </>
-        ) : wert === null ? (
-          <>Jede Überstunde wird <b className="text-amber-deep">gelb</b>, auch eine kurze.</>
-        ) : (
-          <>Gelb ab <b className="text-amber-deep">{alsStunden(wert)} h</b> Tagestotal einer Person.</>
-        )}
-      </p>
-
-      {(meldung?.art === 'fehler' || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
-          {speichert ? 'Speichert …' : meldung?.text}
-        </p>
-      )}
-      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
-      {ausDatenbank === false && (
-        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
-          Die Datenbank kennt diese Einstellung noch nicht (Migration 0028 fehlt) — bis dahin wird jede Überstunde gelb.
-        </p>
-      )}
-    </section>
-  );
-}
-
-/**
- * Sprachnotiz bei Überstunden (0045/0046, 14.10.2026, Amir: «ab wie viel Überstunden muss man reden»; «bei Arbnor ab
- * 9 h muss man erklären»): Ab diesem Tagestotal einer Person muss der Chefmonteur beim Melden kurz sagen, warum.
- * Darunter freiwillig — gezählt und angezeigt werden die Überstunden trotzdem. Regie braucht immer eine Notiz.
- * Gebaut wie «Gelb markieren ab»: 0 steht im Umschalter für null = jede Überstunde.
- */
-const NOTIZ_VORSCHLAEGE = [0, 510, 540, 570, 600];
-
-function NotizKarte() {
-  const [wert, setWert] = useState(notizPflichtAbMin);
-  const [speichert, setSpeichert] = useState(false);
-  const [meldung, setMeldung] = useState<{ text: string; art: 'ok' | 'fehler' } | null>(null);
-  const ausDatenbank = notizAusDatenbank();
-  const normaltag = normaltagMin();
-  // Ein Wert ausserhalb der Vorschläge (z. B. 8.9 h aus der Umrechnung von «30 Min.») steht als eigene Wahl da
-  const wahl = wert !== null && !NOTIZ_VORSCHLAEGE.includes(wert) ? [...NOTIZ_VORSCHLAEGE, wert].sort((a, b) => a - b) : NOTIZ_VORSCHLAEGE;
-  // Beispiel knapp unter der Grenze: der normale Tag plus etwas Überstunden, und trotzdem freiwillig
-  const beispiel = wert !== null && wert - 6 > normaltag ? wert - 6 : null;
-
-  async function waehlen(neu: number) {
-    const ziel = neu === 0 ? null : neu;
-    if (ziel === wert || speichert) return;
-    setSpeichert(true);
-    setMeldung(null);
-    const f = await einstellungSetzen('notizPflichtAbMin', ziel);
-    setSpeichert(false);
-    if (f) { setMeldung({ text: f, art: 'fehler' }); return; }
-    setWert(ziel);
-    setMeldung({ text: 'Pflicht für die Sprachnotiz gespeichert ✓', art: 'ok' });
-  }
-
-  return (
-    <section className="@container card space-y-4">
-      <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(17_17_19/0.35)]">
-          <Mic size={19} strokeWidth={2.2} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="font-display text-[15px] font-semibold">Sprachnotiz bei Überstunden — Pflicht ab</h2>
-          <p className="mt-0.5 text-xs text-ink3">
-            Kommt eine Person auf so viele Stunden am Tag, muss der Chefmonteur beim Melden kurz sagen, warum. Darunter
-            ist die Sprachnotiz freiwillig. Die Überstunden werden so oder so gezählt und dem Bauführer gezeigt. Regie
-            braucht immer eine Sprachnotiz.
-          </p>
-        </div>
-      </div>
-
-      <Segment
-        label="Sprachnotiz Pflicht ab"
-        optionen={wahl.map((v) => ({ wert: v, text: v === 0 ? 'jede Überstunde' : `${alsStunden(v)} h` }))}
-        wert={wert === null ? 0 : wert}
-        aendern={(v) => void waehlen(v)}
-      />
-
-      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
-        {beispiel !== null ? (
-          <>
-            Beispiel: {alsStunden(normaltag)} h normal + {alsStunden(beispiel - normaltag)} h Überstunden = {alsStunden(beispiel)} h →
-            Sprachnotiz freiwillig. Ab <b className="text-ink">{alsStunden(wert!)} h</b> Pflicht.
-          </>
-        ) : wert === null ? (
-          <>Jede Überstunde braucht eine <b className="text-ink">Sprachnotiz</b>, auch eine kurze.</>
-        ) : (
-          <>Pflicht ab <b className="text-ink">{alsStunden(wert)} h</b> Tagestotal einer Person.</>
-        )}
-      </p>
-
-      {(meldung?.art === 'fehler' || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
-          {speichert ? 'Speichert …' : meldung?.text}
-        </p>
-      )}
-      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
-      {ausDatenbank === false && (
-        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
-          Die Datenbank kennt diese Einstellung noch nicht (Migration 0046 fehlt) — bis dahin gilt 9.0 h.
-        </p>
-      )}
-    </section>
-  );
-}
-
-/**
- * Arbeitszeiten (Migration 0047, Amir 15.10.2026: «dass die Firma die Arbeitszeiten, Mittag und alles selbst bestimmen
- * kann»): Arbeitsbeginn und Mittag. Daraus macht das Teamgerät die Vorgabe (Vormittag Beginn–Mittag, Nachmittag ab
- * Mittagsende, Ende trägt das Team ein), den Mittag-Hinweis und die Wechselzeiten bei zwei Baustellen. Gilt für neue
- * Meldungen; was gemeldet ist, bleibt. Der Mittag ist unbezahlt und wird nie abgezogen — er ist nur als Lücke vorgegeben.
- */
-const VIERTELSTUNDEN = (von: number, bis: number) => Array.from({ length: (bis - von) / 15 + 1 }, (_, i) => von + i * 15);
-const MITTAG_DAUER = [30, 45, 60, 90];
-
-function ArbeitstagKarte({ geaendert }: { geaendert: () => void }) {
-  const [a, setA] = useState(arbeitstag);
-  const [speichert, setSpeichert] = useState(false);
-  const [meldung, setMeldung] = useState<{ text: string; art: 'ok' | 'fehler' } | null>(null);
-  const ausDatenbank = arbeitstagAusDatenbank();
-  const b = ARBEITSTAG_BEREICH;
-  const dauer = a.mittagBis - a.mittagVon;
-
-  async function speichern(beginn: number, mittagVon: number, mittagBis: number) {
-    if (speichert) return;
-    setSpeichert(true);
-    setMeldung(null);
-    const fehler = await arbeitstagSetzen(beginn, mittagVon, mittagBis);
-    setSpeichert(false);
-    if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
-    setA(arbeitstag());
-    setMeldung({ text: 'Arbeitszeiten gespeichert ✓', art: 'ok' });
-    geaendert();
-  }
+  const zeitenSetzen = (beginn: number, mittagVon: number, mittagBis: number) =>
+    void s.los(() => arbeitstagSetzen(beginn, mittagVon, mittagBis), 'Arbeitszeiten gespeichert ✓').then((ok) => { if (ok) neuLesen(); });
+  const pauseSetzen = (f: () => Promise<string | null>) =>
+    void s.los(f, 'Pause am Morgen gespeichert ✓').then((ok) => { if (ok) neuLesen(); });
+  const normaltagSpeichern = () =>
+    void s.los(() => einstellungSetzen('normaltagMin', min), 'Normaler Arbeitstag gespeichert ✓').then((ok) => { if (ok) setGespeichert(min); });
+  const feierabendSetzen = (neu: number) =>
+    void s.los(() => einstellungSetzen('feierabendMin', neu), 'Feierabend gespeichert ✓').then((ok) => { if (ok) neuLesen(); });
+  const stellen = (neu: number) => setMin(Math.min(oben, Math.max(unten, neu)));
 
   // Nur Zeiten, die die Prüfregel zulässt: Mittag frühestens 2 h nach Arbeitsbeginn
-  const beginnListe = VIERTELSTUNDEN(b.beginnMin, b.beginnMax).filter((m) => m <= a.mittagVon - b.vormittagMin);
-  const mittagListe = VIERTELSTUNDEN(b.mittagMin, b.mittagMax).filter((m) => m >= a.beginn + b.vormittagMin);
-  const dauerListe = MITTAG_DAUER.includes(dauer) ? MITTAG_DAUER : [...MITTAG_DAUER, dauer].sort((x, y) => x - y);
+  const beginnListe = VIERTELSTUNDEN(ber.beginnMin, ber.beginnMax).filter((m) => m <= a.mittagVon - ber.vormittagMin);
+  const mittagListe = VIERTELSTUNDEN(ber.mittagMin, ber.mittagMax).filter((m) => m >= a.beginn + ber.vormittagMin);
+  // Pause im Vormittag der Firma: ½ h nach Arbeitsbeginn bis 1 h vor dem Mittag (Gerüst GmbH: 7:30 … 11:00)
+  const pauseBeginnListe = mitWert(VIERTELSTUNDEN(Math.ceil((a.beginn + 30) / 15) * 15, Math.floor((a.mittagVon - 60) / 15) * 15), z.von);
+  const feierabendListe = mitWert(VIERTELSTUNDEN(FEIERABEND_BEREICH.min, FEIERABEND_BEREICH.max).filter((m) => m % 30 === 0 && m >= fenster.beginn + 240), fenster.feierabend);
+
+  const leiste = arbeitstagLeiste(a, z, min, standort ? fenster.feierabend : null);
+  const fehlt = (x: boolean | null) => x === false;
 
   return (
-    <section className="@container card space-y-4">
-      <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-amber text-white shadow-[0_4px_10px_-4px_rgb(217_147_15/0.6)]">
-          <Sunrise size={19} strokeWidth={2.2} aria-hidden="true" />
+    <Karte>
+      <TagesLeiste l={leiste} normaltag={min} />
+
+      <Zeile titel="Arbeitsbeginn" text={fehlt(arbeitstagAusDatenbank()) ? <NochNicht>Noch nicht eingerichtet — es gilt 7:00, Mittag 12–13 Uhr.</NochNicht> : 'Das Teamgerät schlägt diese Zeit vor.'}>
+        <Auswahl id="arbeitsbeginn" label="Arbeitsbeginn" wert={String(a.beginn)} suche={false} art="pille"
+          aendern={(v) => zeitenSetzen(Number(v), a.mittagVon, a.mittagBis)}
+          optionen={beginnListe.map((m) => ({ wert: String(m), text: uhrzeit(m) }))} />
+      </Zeile>
+
+      <Zeile titel="Pause am Morgen" text={fehlt(znueniAusDatenbank()) ? <NochNicht>Noch nicht eingerichtet — es gilt 9:00–9:30.</NochNicht> : 'Steht im Teamgerät schon geteilt da.'}>
+        <Auswahl id="pause-beginn" label="Beginn der Pause" wert={String(z.von)} suche={false} art="pille"
+          aendern={(v) => { const von = Number(v); pauseSetzen(() => znueniSetzen(von, Math.min(von + pauseDauer, a.mittagVon))); }}
+          optionen={pauseBeginnListe.map((m) => ({ wert: String(m), text: uhrzeit(m) }))} />
+        <Auswahl id="pause-dauer" label="Dauer der Pause" wert={String(pauseDauer)} suche={false} art="pille"
+          aendern={(v) => { const d = Number(v); pauseSetzen(() => znueniSetzen(z.von, z.von + d)); }}
+          optionen={mitWert(PAUSE_DAUER, pauseDauer).map((d) => ({ wert: String(d), text: `${d} Min.` }))} />
+      </Zeile>
+
+      <Zeile titel="Pause abziehen" text={z.immer ? 'Wird bei jeder Meldung abgezogen.' : 'Nur mit «− Pause» beim Melden, wenn der Bauherr sie nicht zahlt.'}>
+        <Segment label="Pause abziehen" optionen={[{ wert: 1, text: 'immer' }, { wert: 0, text: 'nur wenn Bauherr nicht zahlt' }]}
+          wert={z.immer ? 1 : 0} aendern={(v) => { if ((v === 1) !== z.immer) pauseSetzen(() => einstellungSetzen('znueniImmer', v === 1)); }} />
+      </Zeile>
+
+      <Zeile titel="Mittag" text="Unbezahlt — die App zieht nichts ab, er steht als Lücke da.">
+        <Auswahl id="mittag-ab" label="Beginn des Mittags" wert={String(a.mittagVon)} suche={false} art="pille"
+          aendern={(v) => { const von = Number(v); zeitenSetzen(a.beginn, von, von + mittagDauer); }}
+          optionen={mittagListe.map((m) => ({ wert: String(m), text: uhrzeit(m) }))} />
+        <Auswahl id="mittag-dauer" label="Dauer des Mittags" wert={String(mittagDauer)} suche={false} art="pille"
+          aendern={(v) => zeitenSetzen(a.beginn, a.mittagVon, a.mittagVon + Number(v))}
+          optionen={mitWert(MITTAG_DAUER, mittagDauer).map((d) => ({ wert: String(d), text: dauerText(d) }))} />
+      </Zeile>
+
+      <Zeile titel="Normaler Arbeitstag"
+        text={fehlt(normaltagAusDatenbank()) ? <NochNicht>Noch nicht eingerichtet — es gilt 8.4 h.</NochNicht> : `Was darüber liegt, sind Überstunden · ${alsStunden(min * 5)} h pro Woche.`}
+        unten={min !== gespeichert && (
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+            <span className="text-[11px] text-ink3">Gilt für neue Meldungen und Korrekturen.</span>
+            <button type="button" onClick={() => setMin(gespeichert)} className="btn-ghost py-2 text-sm">Zurück</button>
+            <button type="button" disabled={s.speichert} onClick={normaltagSpeichern} className="cta w-auto px-5 py-2.5 text-sm disabled:opacity-50">
+              {s.speichert ? 'Speichert …' : `${alsStunden(min)} h speichern`}
+            </button>
+          </div>
+        )}>
+        <span className="inline-flex items-center gap-1">
+          <button type="button" onClick={() => stellen(min - schritt)} disabled={min <= unten} aria-label="6 Minuten weniger"
+            className="grid h-9 w-9 place-items-center rounded-full border border-line bg-white text-ink2 transition hover:text-ink disabled:opacity-40">
+            <Minus size={16} aria-hidden="true" />
+          </button>
+          <span className="min-w-[4.5rem] text-center font-display text-xl font-semibold tabular-nums">{alsStunden(min)}<span className="ml-0.5 text-sm text-ink3">h</span></span>
+          <button type="button" onClick={() => stellen(min + schritt)} disabled={min >= oben} aria-label="6 Minuten mehr"
+            className="grid h-9 w-9 place-items-center rounded-full border border-line bg-white text-ink2 transition hover:text-ink disabled:opacity-40">
+            <Plus size={16} aria-hidden="true" />
+          </button>
         </span>
-        <div>
-          <h2 className="font-display text-[15px] font-semibold">Arbeitszeiten</h2>
-          <p className="mt-0.5 text-xs text-ink3">
-            Wann der Arbeitstag beginnt und wann Mittag ist. Das Teamgerät schlägt diese Zeiten vor — das Team ändert sie,
-            wenn es anders war. Der Mittag ist unbezahlt und steht als Lücke da; die App zieht nichts ab.
-          </p>
-        </div>
-      </div>
+        <Segment label="Normaler Arbeitstag" optionen={NORMALTAG_VORSCHLAEGE.map((v) => ({ wert: v, text: `${alsStunden(v)} h` }))}
+          wert={NORMALTAG_VORSCHLAEGE.includes(min) ? min : -1} aendern={stellen} />
+      </Zeile>
 
-      <div className="grid gap-3 @md:grid-cols-2">
-        <div className="space-y-1.5">
-          <p className="lbl">Arbeitsbeginn</p>
-          <Auswahl
-            id="arbeitsbeginn"
-            label="Arbeitsbeginn"
-            wert={String(a.beginn)}
-            aendern={(v) => void speichern(Number(v), a.mittagVon, a.mittagBis)}
-            optionen={beginnListe.map((m) => ({ wert: String(m), text: uhrzeit(m) }))}
-            suche={false}
-            art="pille"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <p className="lbl">Mittag ab</p>
-          <Auswahl
-            id="mittag-ab"
-            label="Beginn des Mittags"
-            wert={String(a.mittagVon)}
-            aendern={(v) => { const von = Number(v); void speichern(a.beginn, von, von + dauer); }}
-            optionen={mittagListe.map((m) => ({ wert: String(m), text: uhrzeit(m) }))}
-            suche={false}
-            art="pille"
-          />
-        </div>
-        <div className="space-y-1.5 @md:col-span-2">
-          <p className="lbl">Mittag dauert</p>
-          <Segment
-            label="Dauer des Mittags"
-            optionen={dauerListe.map((d) => ({ wert: d, text: d % 60 === 0 ? `${d / 60} h` : `${d} Min.` }))}
-            wert={dauer}
-            aendern={(d) => void speichern(a.beginn, a.mittagVon, a.mittagVon + d)}
-          />
-        </div>
-      </div>
-
-      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
-        Vorgabe im Teamgerät: Vormittag <b className="text-ink">{uhrzeit(a.beginn)}–{uhrzeit(a.mittagVon)}</b>, Nachmittag ab{' '}
-        <b className="text-ink">{uhrzeit(a.mittagBis)}</b> (das Ende trägt das Team ein). Mittag {uhrzeit(a.mittagVon)}–{uhrzeit(a.mittagBis)} unbezahlt.
-        Bei zwei Baustellen am Tag wählt das Team den Wechsel um {uhrzeit(a.mittagVon)} oder {uhrzeit(a.mittagBis)}.
-      </p>
-
-      {(meldung?.art === 'fehler' || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
-          {speichert ? 'Speichert …' : meldung?.text}
-        </p>
+      {standort && (
+        <Zeile titel="Feierabend" text={fehlt(feierabendAusDatenbank()) ? <NochNicht>Noch nicht eingerichtet — bis dahin wird kein Standort geteilt.</NochNicht> : `Bis dann teilt das Teamgerät seinen Standort (ab ${uhrzeit(fenster.beginn)}).`}>
+          <Auswahl id="feierabend" label="Feierabend" wert={String(fenster.feierabend)} suche={false} art="pille"
+            aendern={(v) => feierabendSetzen(Number(v))}
+            optionen={feierabendListe.map((m) => ({ wert: String(m), text: uhrzeit(m) }))} />
+        </Zeile>
       )}
-      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
-      {ausDatenbank === false && (
-        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
-          Die Datenbank kennt diese Einstellung noch nicht (Migration 0047 fehlt) — bis dahin gilt Arbeitsbeginn 7:00, Mittag 12:00–13:00.
-        </p>
-      )}
-    </section>
+      {s.anzeige}
+    </Karte>
   );
 }
 
-/**
- * Live-Standort (T-20, 0067): nur mit dem Schalter sichtbar. Das Teamgerät teilt seinen Ort an Arbeitstagen von
- * Arbeitsbeginn (Karte «Arbeitszeiten») bis Feierabend — hier stellt das Büro den Feierabend ein. Die Datenbank prüft das
- * Fenster selbst; ausserhalb speichert sie nichts.
- */
-function StandortKarte() {
-  const [f, setF] = useState(standortFenster);
-  const [speichert, setSpeichert] = useState(false);
-  const [meldung, setMeldung] = useState<{ text: string; art: 'ok' | 'fehler' } | null>(null);
-  const ausDatenbank = feierabendAusDatenbank();
-  const liste = VIERTELSTUNDEN(FEIERABEND_BEREICH.min, FEIERABEND_BEREICH.max).filter((m) => m % 30 === 0 && m >= f.beginn + 240);
+/* ------------------------------------------------------------------------------------------------------------------ */
+/* Kontrolle                                                                                                            */
+/* ------------------------------------------------------------------------------------------------------------------ */
 
-  async function waehlen(neu: number) {
-    if (speichert) return;
-    setSpeichert(true);
-    setMeldung(null);
-    const fehler = await einstellungSetzen('feierabendMin', neu);
-    setSpeichert(false);
-    if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
-    setF(standortFenster());
-    setMeldung({ text: 'Live-Standort gespeichert ✓', art: 'ok' });
-  }
+/** 0 steht im Umschalter für null = wie der normale Arbeitstag bzw. jede Überstunde. */
+const MARKIEREN_VORSCHLAEGE = [0, 510, 540, 570, 600];
+const NOTIZ_VORSCHLAEGE = [0, 510, 540, 570, 600];
+
+/**
+ * Gelb markieren ab (0028) und Sprachnotiz Pflicht ab (0045/0046) — beide ein Tagestotal einer Person, gleich gebaut.
+ * Gezählt (Lohn, Export) wird weiter ab dem normalen Arbeitstag; Regie braucht immer eine Sprachnotiz.
+ */
+function KontrolleKarte() {
+  const [gelb, setGelb] = useState(markierenAbMin);
+  const [notiz, setNotiz] = useState(notizPflichtAbMin);
+  const s = useSpeichern();
+  const normaltag = alsStunden(normaltagMin());
+  // Ein Wert ausserhalb der Vorschläge (z. B. 8.9 h aus der Umrechnung von «30 Min.») steht als eigene Wahl da
+  const notizWahl = notiz !== null ? mitWert(NOTIZ_VORSCHLAEGE, notiz) : NOTIZ_VORSCHLAEGE;
+
+  const gelbSetzen = (v: number) => {
+    const ziel = v === 0 ? null : v;
+    if (ziel === gelb) return;
+    void s.los(() => einstellungSetzen('markierenAbMin', ziel), '«Gelb markieren ab» gespeichert ✓').then((ok) => { if (ok) setGelb(ziel); });
+  };
+  const notizSetzen = (v: number) => {
+    const ziel = v === 0 ? null : v;
+    if (ziel === notiz) return;
+    void s.los(() => einstellungSetzen('notizPflichtAbMin', ziel), 'Pflicht für die Sprachnotiz gespeichert ✓').then((ok) => { if (ok) setNotiz(ziel); });
+  };
 
   return (
-    <section className="@container card space-y-4">
-      <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
-          <MapPin size={19} strokeWidth={2.2} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="font-display text-[15px] font-semibold">Live-Standort</h2>
-          <p className="mt-0.5 text-xs text-ink3">
-            Das Teamgerät teilt seinen Ort nur an Arbeitstagen von Arbeitsbeginn bis Feierabend und nur, solange Rapporto
-            offen ist. Gespeichert wird je Team nur der letzte Ort, auf etwa 50 Meter gerundet — kein Verlauf. Nach
-            Feierabend ist er gelöscht. Das Team sieht dauernd, dass geteilt wird, und kann pausieren.
-          </p>
-        </div>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <p className="lbl">Ab (Arbeitsbeginn)</p>
-          <p className="py-1.5 text-sm font-semibold text-ink">{uhrzeit(f.beginn)}</p>
-        </div>
-        <div className="space-y-1.5">
-          <p className="lbl">Bis (Feierabend)</p>
-          <Auswahl
-            id="feierabend"
-            label="Feierabend"
-            wert={String(f.feierabend)}
-            aendern={(v) => void waehlen(Number(v))}
-            optionen={(liste.includes(f.feierabend) ? liste : [...liste, f.feierabend].sort((a, b) => a - b)).map((m) => ({ wert: String(m), text: uhrzeit(m) }))}
-            suche={false}
-            art="pille"
-          />
-        </div>
-      </div>
-      {(meldung?.art === 'fehler' || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
-          {speichert ? 'Speichert …' : meldung?.text}
-        </p>
-      )}
-      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
-      {ausDatenbank === false && (
-        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
-          Die Datenbank kennt den Live-Standort noch nicht (Migration 0067 fehlt) — bis dahin wird nichts geteilt.
-        </p>
-      )}
-    </section>
+    <Karte>
+      <Zeile titel="Gelb markieren ab"
+        text={markierenAusDatenbank() === false ? <NochNicht>Noch nicht eingerichtet — jede Überstunde wird gelb.</NochNicht>
+          : `Erst ab so vielen Stunden einer Person wird der Tag gelb. Überstunden zählen weiter ab ${normaltag} h.`}>
+        <Auswahl id="gelb-ab" label="Gelb markieren ab" wert={String(gelb ?? 0)} suche={false} art="pille"
+          aendern={(v) => gelbSetzen(Number(v))}
+          optionen={(gelb !== null ? mitWert(MARKIEREN_VORSCHLAEGE, gelb) : MARKIEREN_VORSCHLAEGE).map((v) => ({ wert: String(v), text: v === 0 ? 'wie Arbeitstag' : `${alsStunden(v)} h` }))} />
+      </Zeile>
+      <Zeile titel="Sprachnotiz Pflicht ab"
+        text={notizAusDatenbank() === false ? <NochNicht>Noch nicht eingerichtet — es gilt 9.0 h.</NochNicht>
+          : 'Ab so vielen Stunden sagt der Chefmonteur beim Melden kurz, warum. Bei Regie immer.'}>
+        <Auswahl id="notiz-ab" label="Sprachnotiz Pflicht ab" wert={String(notiz ?? 0)} suche={false} art="pille"
+          aendern={(v) => notizSetzen(Number(v))}
+          optionen={notizWahl.map((v) => ({ wert: String(v), text: v === 0 ? 'jede Überstunde' : `${alsStunden(v)} h` }))} />
+      </Zeile>
+      {s.anzeige}
+    </Karte>
   );
 }
 
-/**
- * Pause am Morgen (Migration 0036, Arbnor 10.10.2026; frei einstellbar seit 0044, 13.10.2026): Bei der Gerüst GmbH
- * dauert sie 9:00–9:15 und wird immer abgezogen — vom Vormittag 7–12 werden 4.75 h bezahlt. Andere Firmen wählen
- * Beginn und Dauer selbst und ziehen sie immer oder nur dann ab, wenn der Bauherr sie nicht zahlt («− Pause»).
- * Gilt für neue Meldungen; was gemeldet ist, bleibt.
- */
-const PAUSE_DAUER = [10, 15, 20, 30, 45];
-
-function ZnueniKarte() {
-  const [z, setZ] = useState(znueni);
-  const [speichert, setSpeichert] = useState(false);
-  const [meldung, setMeldung] = useState<{ text: string; art: 'ok' | 'fehler' } | null>(null);
-  const ausDatenbank = znueniAusDatenbank();
-  const dauer = z.bis - z.von;
-  const a = arbeitstag(); // Vormittag der Firma (0047)
-  const vormittag = a.mittagVon - a.beginn;
-
-  async function speichern(f: () => Promise<string | null>) {
-    if (speichert) return;
-    setSpeichert(true);
-    setMeldung(null);
-    const fehler = await f();
-    setSpeichert(false);
-    if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
-    setZ(znueni());
-    setMeldung({ text: 'Pause am Morgen gespeichert ✓', art: 'ok' });
-  }
-  /** Beginn verschieben, Dauer behalten — reicht sie nicht mehr bis zum Mittag, endet sie beim Mittag */
-  const beginnSetzen = (von: number) => void speichern(() => znueniSetzen(von, Math.min(von + dauer, a.mittagVon)));
-  const dauerSetzen = (d: number) => void speichern(() => znueniSetzen(z.von, z.von + d));
-
-  // Beginn im Vormittag der Firma: ½ h nach Arbeitsbeginn bis 1 h vor dem Mittag (Gerüst GmbH: 7:30 … 11:00)
-  const imVormittag = VIERTELSTUNDEN(Math.ceil((a.beginn + 30) / 15) * 15, Math.floor((a.mittagVon - 60) / 15) * 15);
-  const beginnListe = imVormittag.includes(z.von) ? imVormittag : [...imVormittag, z.von].sort((x, y) => x - y);
-  const dauerListe = PAUSE_DAUER.includes(dauer) ? PAUSE_DAUER : [...PAUSE_DAUER, dauer].sort((x, y) => x - y);
-
-  return (
-    <section className="@container card space-y-4">
-      <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-good text-white shadow-[0_4px_10px_-4px_rgb(31_157_85/0.6)]">
-          <Coffee size={19} strokeWidth={2.2} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="font-display text-[15px] font-semibold">Pause am Morgen</h2>
-          <p className="mt-0.5 text-xs text-ink3">
-            Wann die Pause am Morgen beginnt, wie lange sie dauert und ob sie immer abgezogen wird. Im Teamgerät steht der
-            Vormittag dann schon geteilt da — gezählt wird, was dasteht.
-          </p>
-        </div>
-      </div>
-
-      <div className="space-y-1.5">
-        <p className="lbl">Abziehen</p>
-        <Segment
-          label="Pause abziehen"
-          optionen={[{ wert: 1, text: 'immer' }, { wert: 0, text: 'nur wenn Bauherr nicht zahlt' }]}
-          wert={z.immer ? 1 : 0}
-          aendern={(v) => void speichern(() => einstellungSetzen('znueniImmer', v === 1))}
-        />
-      </div>
-
-      <div className="grid gap-3 @2xl:grid-cols-[minmax(0,12rem)_1fr]">
-        <div className="space-y-1.5">
-          <p className="lbl">Beginn</p>
-          <Auswahl
-            id="pause-beginn"
-            label="Beginn der Pause"
-            wert={String(z.von)}
-            aendern={(v) => beginnSetzen(Number(v))}
-            optionen={beginnListe.map((m) => ({ wert: String(m), text: uhrzeit(m) }))}
-            suche={false}
-            art="pille"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <p className="lbl">Dauer</p>
-          <Segment
-            label="Dauer der Pause"
-            optionen={dauerListe.map((d) => ({ wert: d, text: `${d} Min.` }))}
-            wert={dauer}
-            aendern={dauerSetzen}
-          />
-        </div>
-      </div>
-
-      <p className="rounded-mittel bg-ground px-3.5 py-2.5 text-xs text-ink2">
-        Pause {uhrzeit(z.von)}–{uhrzeit(z.bis)} ({dauer} Min.).{' '}
-        {z.immer ? (
-          <>Vormittag {uhrzeit(a.beginn)}–{uhrzeit(a.mittagVon)} → <b className="text-ink">{stunden(vormittag - dauer)} h bezahlt</b>. Das Teamgerät zeigt {uhrzeit(a.beginn)}–{uhrzeit(z.von)} und {uhrzeit(z.bis)}–{uhrzeit(a.mittagVon)}.</>
-        ) : (
-          <>Vormittag {uhrzeit(a.beginn)}–{uhrzeit(a.mittagVon)} → <b className="text-ink">{stunden(vormittag)} h</b>. Zahlt der Bauherr die Pause nicht, tippt der Chefmonteur «− Pause» → {stunden(vormittag - dauer)} h.</>
-        )}
-      </p>
-
-      {(meldung?.art === 'fehler' || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
-          {speichert ? 'Speichert …' : meldung?.text}
-        </p>
-      )}
-      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
-      {ausDatenbank === false && (
-        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
-          Die Datenbank kennt diese Einstellung noch nicht (Migration 0036 fehlt) — bis dahin gilt 9:00–9:30, abgezogen nur auf Knopfdruck.
-        </p>
-      )}
-    </section>
-  );
-}
-
-/** Häufige Beträge pro Tag in Rappen; 0 = aus (kein Haken beim Melden). */
-const LIEFERWAGEN_VORSCHLAEGE = [0, 5000, 8000, 10000, 12000, 15000];
+/* ------------------------------------------------------------------------------------------------------------------ */
+/* Firma                                                                                                                */
+/* ------------------------------------------------------------------------------------------------------------------ */
 
 /**
- * Lieferwagen für Subunternehmer (Migration 0036, Arbnor 10.10.2026): Nehmen Subunternehmer den Lieferwagen der Firma
- * mit, kostet das pro Tag einen festen Betrag. Beim Melden tippen sie an, ob sie ihn hatten; das Sekretariat sieht die
- * Tage im Export (Blatt «Lieferwagen»).
+ * Werkhof (0050): Treffpunkt «Werkhof» bei den Einsätzen, Haus auf der Tageskarte, Mittelpunkt der Adresssuche.
+ * Gesucht wie eine Baustelle (geo.admin.ch), zuerst mit der Adresse aus dem Briefkopf.
  */
-function LieferwagenKarte() {
-  const [rp, setRp] = useState(lieferwagenTagRp);
-  const [speichert, setSpeichert] = useState(false);
-  const [meldung, setMeldung] = useState<{ text: string; art: 'ok' | 'fehler' } | null>(null);
-
-  async function waehlen(neu: number) {
-    if (neu === rp || speichert) return;
-    setSpeichert(true);
-    setMeldung(null);
-    const f = await einstellungSetzen('lieferwagenTagRp', neu);
-    setSpeichert(false);
-    if (f) { setMeldung({ text: f, art: 'fehler' }); return; }
-    setRp(neu);
-    setMeldung({ text: 'Lieferwagen gespeichert ✓', art: 'ok' });
-  }
-
-  return (
-    <section className="@container card space-y-4">
-      <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
-          <Truck size={19} strokeWidth={2.2} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="font-display text-[15px] font-semibold">Lieferwagen für Subunternehmer</h2>
-          <p className="mt-0.5 text-xs text-ink3">
-            Teams mit Leuten der Anstellung «extern» sehen beim Melden einen Haken «Lieferwagen der Firma gebraucht». Pro Tag
-            und Team zählt der Betrag einmal — im Export als eigenes Blatt.
-          </p>
-        </div>
-      </div>
-      {rp === null ? (
-        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
-          Die Datenbank kennt diese Einstellung noch nicht (Migration 0036 fehlt) — bis dahin gibt es den Haken beim Melden nicht.
-        </p>
-      ) : (
-        <Segment
-          label="Betrag pro Tag"
-          optionen={LIEFERWAGEN_VORSCHLAEGE.map((v) => ({ wert: v, text: v === 0 ? 'aus' : b().waehrung === '€' ? `${v / 100} €` : `Fr. ${v / 100}` }))}
-          wert={LIEFERWAGEN_VORSCHLAEGE.includes(rp) ? rp : -1}
-          aendern={(v) => void waehlen(v)}
-        />
-      )}
-      {(meldung?.art === 'fehler' || speichert) && (
-        <p className={'text-sm font-semibold ' + (speichert ? 'text-ink3' : 'text-accent-deep')}>
-          {speichert ? 'Speichert …' : meldung?.text}
-        </p>
-      )}
-      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
-    </section>
-  );
-}
-
-/**
- * Werkhof (0050, 24.10.2026): wo der Treffpunkt «Werkhof» ist — als Haus auf der Tageskarte, Mittelpunkt der
- * Adresssuche für Baustellen. Gesucht wie eine Baustelle (geo.admin.ch), zuerst mit der Adresse aus dem Briefkopf.
- */
-function WerkhofKarte() {
+function WerkhofZeile() {
   const firma = eigeneFirma();
   const [wert, setWert] = useState<{ adresse: string | null; lat: number | null; lon: number | null } | null>(null);
   const [fehlt, setFehlt] = useState(false);
@@ -660,37 +287,50 @@ function WerkhofKarte() {
   }
 
   return (
-    <section className="@container card space-y-4">
-      <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-steel text-white shadow-[0_4px_10px_-4px_rgb(43_108_176/0.6)]">
-          <Warehouse size={19} strokeWidth={2.2} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="font-display text-[15px] font-semibold">Werkhof</h2>
-          <p className="mt-0.5 text-xs text-ink3">
-            Treffpunkt «Werkhof» bei den Einsätzen und das Haus auf der Tageskarte. Die Adresssuche für Baustellen zeigt
-            Treffer in der Nähe zuerst.
-          </p>
-        </div>
-      </div>
-      {fehlt ? (
-        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">Die Datenbank kennt den Werkhof noch nicht (Migration 0050 fehlt).</p>
-      ) : wert && (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-mittel border border-line bg-white px-3 py-2.5">
-            <span className={'text-sm ' + (wert.adresse ? 'font-medium text-ink' : 'text-ink3')}><Daten>{wert.adresse ?? 'Noch nicht erfasst'}</Daten></span>
-            <button type="button" onClick={() => setOffen(!offen)} className="btn-ghost py-1.5 text-xs">{offen ? 'Schliessen' : wert.adresse ? 'Ändern' : 'Adresse suchen'}</button>
-          </div>
-          {offen && (
+    <Zeile titel="Werkhof"
+      text={fehlt ? <NochNicht>Noch nicht eingerichtet.</NochNicht> : 'Treffpunkt bei den Einsätzen und Haus auf der Tageskarte.'}
+      unten={<>
+        {offen && wert && (
+          <div className="mt-3">
             <AdressSuche start={briefkopf().adresse} naehe={null}
               onWaehlen={(t) => void speichern({ adresse: `${t.strasse}, ${t.plz} ${t.ort}`, lat: t.lat, lon: t.lon })}
               fuss={wert.adresse && <button type="button" onClick={() => void speichern({ adresse: null, lat: null, lon: null })} className="font-semibold text-ink3 hover:text-accent-deep">Werkhof entfernen</button>} />
-          )}
+          </div>
+        )}
+        {meldung?.art === 'fehler' && <p role="alert" className="mt-2 text-xs font-semibold text-accent-deep">{meldung.text}</p>}
+        <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
+      </>}>
+      {!fehlt && wert && (
+        <>
+          <span className={'min-w-0 text-sm ' + (wert.adresse ? 'font-medium text-ink' : 'text-ink3')}><Daten>{wert.adresse ?? 'Noch nicht erfasst'}</Daten></span>
+          <button type="button" onClick={() => setOffen(!offen)} className="btn-ghost py-1.5 text-xs">{offen ? 'Schliessen' : wert.adresse ? 'Ändern' : 'Adresse suchen'}</button>
         </>
       )}
-      {meldung?.art === 'fehler' && <p className="text-sm font-semibold text-accent-deep">{meldung.text}</p>}
-        <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
-    </section>
+    </Zeile>
+  );
+}
+
+/** Häufige Beträge pro Tag in Rappen; 0 = aus (kein Haken beim Melden). */
+const LIEFERWAGEN_VORSCHLAEGE = [0, 5000, 8000, 10000, 12000, 15000];
+
+/**
+ * Lieferwagen für Subunternehmer (0036): Teams mit Leuten der Anstellung «extern» sehen beim Melden den Haken
+ * «Lieferwagen der Firma gebraucht»; pro Tag und Team zählt der Betrag einmal (Export, Blatt «Lieferwagen»).
+ * Steht nur da, wenn es die Firma betrifft (`lieferwagenZeigen`).
+ */
+function LieferwagenZeile({ rp: start }: { rp: number }) {
+  const [rp, setRp] = useState(start);
+  const s = useSpeichern();
+  const waehlen = (neu: number) => {
+    if (neu === rp) return;
+    void s.los(() => einstellungSetzen('lieferwagenTagRp', neu), 'Lieferwagen gespeichert ✓').then((ok) => { if (ok) setRp(neu); });
+  };
+  return (
+    <Zeile titel="Lieferwagen für Subunternehmer" text="Betrag pro Tag, wenn Externe den Lieferwagen der Firma brauchen." unten={s.anzeige}>
+      <Auswahl id="lieferwagen" label="Lieferwagen: Betrag pro Tag" wert={String(rp)} suche={false} art="pille"
+        aendern={(v) => waehlen(Number(v))}
+        optionen={mitWert(LIEFERWAGEN_VORSCHLAEGE, rp).map((v) => ({ wert: String(v), text: v === 0 ? 'aus' : b().waehrung === '€' ? `${v / 100} € pro Tag` : `Fr. ${v / 100} pro Tag` }))} />
+    </Zeile>
   );
 }
 
@@ -715,79 +355,71 @@ function briefkopfFeldLand(f: (typeof BRIEFKOPF_FELDER)[number]): (typeof BRIEFK
 }
 
 /**
- * Briefkopf für den Regierapport als PDF. Nur sichtbar, wenn die Firma mit Regie arbeitet —
- * ohne Regie entsteht nie ein PDF, dann wäre das Formular nur im Weg.
+ * Briefkopf für den Regierapport als PDF (0021) — nur mit Regie (ohne Regie entsteht nie ein PDF). Selten geändert,
+ * darum eingeklappt: die Zeile zeigt, was draufsteht, «Bearbeiten» öffnet das Formular.
  */
-function BriefkopfKarte() {
-  const [werte, setWerte] = useState<Briefkopf>(briefkopf);
-  const [speichert, setSpeichert] = useState(false);
-  const [meldung, setMeldung] = useState<{ text: string; art: 'ok' | 'fehler' } | null>(null);
+function BriefkopfZeile() {
+  // E-83: die Zeile zeigt den gespeicherten Stand; Schliessen mit ungespeicherten Änderungen fragt nach (briefkopfSchritt)
+  const [z, tun] = useReducer(briefkopfSchritt<Briefkopf>, briefkopf(), briefkopfStart);
+  const s = useSpeichern();
+  const kurz = briefkopfKurz(z.gespeichert);
 
-  async function speichern() {
-    setSpeichert(true);
-    const f = await briefkopfSetzen(werte);
-    setSpeichert(false);
-    setMeldung(f ? { text: f, art: 'fehler' } : { text: 'Briefkopf gespeichert ✓', art: 'ok' });
-  }
+  const speichern = () => void s.los(() => briefkopfSetzen(z.entwurf), 'Briefkopf gespeichert ✓').then((ok) => { if (ok) tun({ typ: 'gespeichert' }); });
 
   return (
-    <section className="card space-y-2.5">
-      <div>
-        <h2 className="font-display text-[15px] font-semibold">Briefkopf auf dem Rapport</h2>
-        <p className="mt-0.5 text-xs text-ink3">Steht oben auf dem PDF, das der Kunde bekommt. Leere Felder werden weggelassen.</p>
-      </div>
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        {BRIEFKOPF_FELDER.map((f) => briefkopfFeldLand(f)).map((f) => (
-          <div key={f.feld} className={f.breit ? 'sm:col-span-2' : ''}>
-            <label className="lbl" htmlFor={'bk-' + f.feld}>{f.label}</label>
-            <input
-              id={'bk-' + f.feld}
-              value={werte[f.feld]}
-              onChange={(e) => { setWerte({ ...werte, [f.feld]: e.target.value }); setMeldung(null); }}
-              placeholder={f.platzhalter}
-              className="field"
-            />
+    <Zeile titel="Briefkopf auf dem Rapport" text="Steht oben auf dem PDF, das der Kunde bekommt."
+      unten={<>
+        {z.offen && (
+          <div className="mt-3 space-y-3 rounded-mittel border border-line bg-ground/60 p-3.5">
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {BRIEFKOPF_FELDER.map((f) => briefkopfFeldLand(f)).map((f) => (
+                <div key={f.feld} className={f.breit ? 'sm:col-span-2' : ''}>
+                  <label className="lbl" htmlFor={'bk-' + f.feld}>{f.label}</label>
+                  <input id={'bk-' + f.feld} value={z.entwurf[f.feld]} placeholder={f.platzhalter} className="field"
+                    onChange={(e) => tun({ typ: 'aendern', feld: f.feld, wert: e.target.value })} />
+                </div>
+              ))}
+            </div>
+            {z.fragen ? (
+              <div role="alertdialog" aria-label="Änderungen verwerfen?" className="flex flex-wrap items-center gap-3 rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2.5">
+                <span className="text-sm font-semibold text-amber-deep">Änderungen nicht gespeichert — verwerfen?</span>
+                <button type="button" onClick={() => tun({ typ: 'verwerfen' })} className="btn-ghost py-1.5 text-xs">Verwerfen</button>
+                <button type="button" onClick={() => tun({ typ: 'weiter' })} className="btn-ghost py-1.5 text-xs">Weiter bearbeiten</button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" disabled={s.speichert || !briefkopfGeaendert(z.entwurf, z.gespeichert)} onClick={speichern} className="cta w-auto px-5 py-2.5 text-sm disabled:opacity-60">
+                  {s.speichert ? 'Speichert …' : 'Briefkopf speichern'}
+                </button>
+                <span className="text-[11px] text-ink3">Leere Felder werden weggelassen.</span>
+              </div>
+            )}
           </div>
-        ))}
-      </div>
-      <div className="flex items-center gap-3">
-        <button type="button" disabled={speichert} onClick={() => void speichern()} className="cta w-auto px-5 py-2.5 text-sm disabled:opacity-60">
-          {speichert ? 'Speichert …' : 'Briefkopf speichern'}
-        </button>
-        {meldung?.art === 'fehler' && <span className="text-sm font-semibold text-accent-deep">{meldung.text}</span>}
-        <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
-      </div>
-    </section>
+        )}
+        {s.anzeige}
+      </>}>
+      <span className={'min-w-0 truncate text-sm ' + (kurz ? 'font-medium text-ink' : 'text-ink3')}><Daten>{kurz || 'Noch leer'}</Daten></span>
+      <button type="button" onClick={() => tun({ typ: z.offen ? 'schliessen' : 'oeffnen' })} aria-expanded={z.offen} className="btn-ghost py-1.5 text-xs">{z.offen ? 'Schliessen' : 'Bearbeiten'}</button>
+    </Zeile>
   );
 }
 
-interface Wahl<K extends keyof Einstellungen> {
-  feld: K;
-  titel: string;
-  erklaerung: string;
-  optionen: { wert: Einstellungen[K]; label: string; text: string }[];
+/** Eine echte Firma in Deutschland sieht ihr Land zum Ansehen (umstellen nur PureFlow, T-54); Schweizer Firmen nicht. */
+function LandZeile() {
+  const land = firmenLand();
+  return (
+    <div data-bleibt-deutsch>
+      <Zeile titel="Land" text="Begriffe, Währung und Rundung. Umstellen lässt es sich bei PureFlow.">
+        <span className="text-sm font-medium text-ink">{begriffe(land).landName}</span>
+        <span className="text-xs text-ink3">{begriffe(land).regierapport} · MwSt {mwstSatzText(land)}</span>
+      </Zeile>
+    </div>
+  );
 }
 
-const WAHLEN = [
-  {
-    feld: 'erfassung',
-    titel: 'Was der Chefmonteur am Abend meldet',
-    erklaerung: 'Auf dem Handy, auf der Baustelle.',
-    optionen: [
-      { wert: 'wochenblatt', label: 'Nur die Stunden', text: 'Baustelle, wer war dabei, Stunden. Mehr nicht. Gibt es Überstunden, sagt er kurz ins Mikrofon, warum. Der Bauführer hört es und entscheidet.' },
-      { wert: 'regie', label: 'Stunden und Zusatzarbeit', text: 'Hat das Team Überstunden, fragt die App, ob es Regie war. Bei Ja sagt er, wer es wollte, trägt die Stunden je Person ein und macht Fotos.' },
-    ],
-  } as Wahl<'erfassung'>,
-  {
-    feld: 'sekretariat',
-    titel: 'Was das Sekretariat sieht',
-    erklaerung: 'Für die Lohnabrechnung braucht es nur einen Teil.',
-    optionen: [
-      { wert: 'stunden', label: 'Nur die Stunden', text: 'Die Stunden je Mitarbeiter, der Export fürs Lohn-Excel und die Stammdaten. Sonst nichts.' },
-      { wert: 'voll', label: 'Alles wie der Bauführer', text: 'Dazu die Tages- und die Wochenübersicht. Führt die Firma Zusatzarbeit, sieht das Sekretariat auch die Rapporte an die Kunden.' },
-    ],
-  } as Wahl<'sekretariat'>,
-];
+/* ------------------------------------------------------------------------------------------------------------------ */
+/* Funktionen (Komponente unverändert aus der Zeit vor T-70 — T-69 ergänzt dort `bautagebuch`)                          */
+/* ------------------------------------------------------------------------------------------------------------------ */
 
 /** Was jede Zusatzfunktion tut — ein kurzer Satz, so wie ihn das Büro versteht. */
 const ZUSATZ_TEXTE: Record<Zusatzfunktion, { titel: string; text: string }> = {
@@ -881,188 +513,80 @@ function ZusatzfunktionenKarte({ werte, waehlbar }: { werte: Einstellungen; waeh
 }
 
 /**
- * Land der Firma (T-54, Migration 0075): Schweiz oder Deutschland — Begriffe («Regierapport» / «Stundenlohnzettel»),
- * Währung, Rundung und MwSt-Satz. Gleiche Regel wie die Zusatzfunktionen: bei echten Firmen stellt es PureFlow ein
- * (`firma_schutz`), nur die Demo-Firma schaltet hier selbst um. Echte Schweizer Firmen sehen die Karte nicht (keine
- * Änderung für bestehende Firmen); eine deutsche Firma sieht ihr Land zum Ansehen.
+ * Wie viele aktive Leute mit Anstellung «extern» die Firma hat — nur, damit der Lieferwagen nicht bei Firmen ohne
+ * Subunternehmer herumsteht. `undefined` = lädt noch, `null` = unbekannt (dann lieber zeigen).
  */
-function LandKarte({ waehlbar }: { waehlbar: boolean }) {
-  const [land, setLand] = useState<Land>(firmenLand);
-  const [speichert, setSpeichert] = useState(false);
-  const [meldung, setMeldung] = useState<{ text: string; art: 'ok' | 'fehler' } | null>(null);
-  const ausDatenbank = landAusDatenbank();
-  if (!waehlbar && land !== 'DE') return null;
-
-  async function waehlen(neu: Land) {
-    if (speichert || neu === land) return;
-    setSpeichert(true);
-    setMeldung(null);
-    const fehler = await landSetzenDb(neu);
-    setSpeichert(false);
-    if (fehler) { setMeldung({ text: fehler, art: 'fehler' }); return; }
-    setLand(neu);
-    setMeldung({ text: 'Land gespeichert ✓ — die App lädt neu.', art: 'ok' });
-    // Begriffe, Beträge und Menü hängen daran — neu laden ist ehrlicher als halb umgestellt
-    setTimeout(() => location.reload(), 400);
-  }
-
-  const zeile = (l: Land) => `${begriffe(l).regierapport} · ${l === 'DE' ? '1.234,50 €' : "Fr. 1'234.50"} · MwSt ${mwstSatzText(l)}`;
-  return (
-    <section className="@container card space-y-4" data-bleibt-deutsch>
-      <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-mittel bg-ink2 text-white shadow-[0_4px_10px_-4px_rgb(20_20_19/0.45)]">
-          <Globe2 size={19} strokeWidth={2.2} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="font-display text-[15px] font-semibold">Land{waehlbar ? ' (Demo)' : ''}</h2>
-          <p className="mt-0.5 text-xs text-ink3">
-            {waehlbar
-              ? 'Begriffe, Währung und Rundung wie in diesem Land. Bei Kunden stellt PureFlow das Land ein.'
-              : 'Begriffe, Währung und Rundung wie in diesem Land. Umstellen lässt es sich bei PureFlow.'}
-          </p>
-        </div>
-      </div>
-      {waehlbar ? (
-        <Segment<Land>
-          label="Land"
-          wert={land}
-          aendern={(neu) => void waehlen(neu)}
-          optionen={(['CH', 'DE'] as Land[]).map((l) => ({ wert: l, text: begriffe(l).landName, gesperrt: speichert }))}
-        />
-      ) : (
-        <p className="text-sm font-semibold text-ink">{begriffe(land).landName}</p>
-      )}
-      <p className="text-xs leading-snug text-ink2">{zeile(land)}</p>
-      {waehlbar && ausDatenbank === false && (
-        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-3.5 py-2 text-xs text-amber-deep">
-          Die Datenbank kennt das Land noch nicht (Migration 0075 fehlt) — bis dahin gilt Schweiz.
-        </p>
-      )}
-      {meldung?.art === 'fehler' && <p className="text-sm font-semibold text-accent-deep">{meldung.text}</p>}
-      <Meldung text={meldung?.art === 'ok' && meldung.text} weg={() => setMeldung(null)} />
-    </section>
-  );
+function useExterne(): number | null | undefined {
+  const [n, setN] = useState<number | null | undefined>(undefined);
+  useEffect(() => {
+    if (!supabase) { setN(null); return; }
+    void supabase.from('mitarbeiter').select('id', { count: 'exact', head: true }).eq('typ', 'extern').eq('aktiv', true)
+      .then(({ count, error }) => setN(error ? null : count ?? 0));
+  }, []);
+  return n;
 }
 
-/** Nur Demo-Firma: Oberfläche auf Englisch (für Vorführungen und das englische Launch-Video, 14.10.2026). */
-function SpracheKarte() {
-  const en = englischGewaehlt();
-  const optionen: { wert: boolean; label: string; text: string }[] = [
-    { wert: false, label: 'Deutsch', text: 'Wie bei allen Kunden.' },
-    { wert: true, label: 'English', text: 'Nur auf diesem Gerät und nur in der Demo-Firma — echte Firmen bleiben deutsch.' },
-  ];
-  return (
-    <section className="card space-y-2.5">
-      <div>
-        <h2 className="font-display text-[15px] font-semibold">Sprache der Oberfläche (nur Demo)</h2>
-        <p className="mt-0.5 text-xs text-ink3">Für Vorführungen auf Englisch. Sprachnotizen und Daten bleiben, wie sie sind.</p>
-      </div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {optionen.map((o) => {
-          const aktiv = en === o.wert;
-          return (
-            <button key={o.label} type="button" onClick={() => { if (!aktiv) englischSetzen(o.wert); }} aria-pressed={aktiv}
-              className={'rounded-mittel border p-3 text-left transition ' + (aktiv ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface hover:bg-ground')}>
-              <span className="flex items-center gap-2 text-sm font-semibold">{aktiv && <span className="hak h-4 w-4" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>}{o.label}</span>
-              <span className="mt-1 block text-xs leading-snug text-ink2">{o.text}</span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-export function Einstellungen() {
-  const [werte, setWerte] = useState(einstellungen());
-  // Nach dem Speichern der Arbeitszeiten neu zeichnen — die Pause-Karte rechnet dann mit dem neuen Vormittag
-  const [, neuZeichnen] = useState(0);
-  const [fehler, setFehler] = useState('');
-  const [speichert, setSpeichert] = useState<string | null>(null);
-  // Kam beim Start nichts aus der Datenbank, zeigt die Seite unten nur die Standardwerte — das muss dastehen
-  const ohneDatenbank = schalterGelesen() === false;
+export function Einstellungen({ anker = null }: { anker?: 'material' | null }) {
+  const [werte] = useState(einstellungen());
   const firma = eigeneFirma();
-  // Wie die Firma arbeitet (nur Stunden / mit Zusatzarbeit, was das Sekretariat sieht) stellt PureFlow beim Einrichten
-  // ein — in echten Firmen steht die Wahl nicht mehr auf der Seite (12.10.2026, Amir: «nimm das bei Arbnor weg»).
-  // Nur in der Demo-Firma bleibt sie, für Vorführungen. Umstellen bei Kunden: `konfiguration` per SQL.
-  const modusWaehlbar = istDemoFirma();
+  // Kam beim Start nichts aus der Datenbank, gilt der letzte bekannte Stand — das muss dastehen
+  const ohneDatenbank = schalterGelesen() === false;
+  // Zusatzfunktionen schaltet nur die Demo-Firma selbst um (bei echten Firmen PureFlow, `firma_schutz`)
+  const demo = istDemoFirma();
+  const regie = werte.erfassung === 'regie';
+  const rp = lieferwagenTagRp();
+  const externe = useExterne();
+  const lieferwagen = externe !== undefined && lieferwagenZeigen(rp, externe);
+  const funktionenSichtbar = sichtbareZusatzfunktionen(werte.funktionen, demo).length > 0;
+  const material = funktion('material');
 
-  async function setzen<K extends EinzelEinstellung>(feld: K, wert: Einstellungen[K]) {
-    if (werte[feld] === wert || speichert) return;
-    setSpeichert(feld);
-    const f = await einstellungSetzen(feld, wert);
-    setSpeichert(null);
-    if (f) { setFehler('Konnte nicht speichern: ' + f); return; }
-    setFehler('');
-    setWerte({ ...werte, [feld]: wert });
-    // Menü, Startseiten und Erfassung hängen daran — neu laden ist ehrlicher als halb umgestellt
-    setTimeout(() => location.reload(), 400);
-  }
+  // Alter Link #material (früher eigener Reiter): direkt zur Material-Schnellwahl
+  useEffect(() => {
+    if (anker !== 'material') return;
+    const t = window.setTimeout(() => document.getElementById('material')?.scrollIntoView({ block: 'start' }), 150);
+    return () => window.clearTimeout(t);
+  }, [anker]);
 
   return (
-    // Am PC (T-30) zwei Karten nebeneinander — die Formulare werden nicht 1200 px breit. Ab 1760 px (T-49, volle Breite)
-    // drei Spalten, aufgefüllt von oben nach unten (CSS-Spalten): die Karten sind verschieden hoch, im Raster blieben Lücken.
-    <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0 3xl:block 3xl:columns-3 3xl:gap-4 3xl:[&>*]:mb-4 3xl:[&>*]:break-inside-avoid">
-      <p className="text-sm text-ink2 lg:col-span-2 3xl:[column-span:all]">
-        Gilt für <Daten>{firma?.name ?? 'diese Firma'}</Daten> und für alle ihre Geräte. Andere Firmen arbeiten in derselben App, sehen aber
-        weder diese Einstellungen noch diese Daten.
+    // Lesespalte statt drei Spalten (T-70): Titel der Gruppe links, Einstellungen rechts — wie grosse Apps
+    <div className="max-w-[64rem] space-y-6">
+      <p className="text-sm text-ink2">
+        Gilt für alle Geräte von <Daten>{firma?.name ?? 'dieser Firma'}</Daten>. Änderungen gelten sofort für neue Meldungen — gemeldete Tage bleiben, wie sie sind.
       </p>
-      {ohneDatenbank && !fehler && (
-        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-2.5 text-sm text-amber-deep lg:col-span-2 3xl:[column-span:all]">
-          Diese Einstellungen konnten nicht gelesen werden. Entweder fehlt Migration 0019, oder dieser Zugang hängt an
-          keiner Firma. Bis dahin gilt, was unten angekreuzt ist, und Umschalten wird abgewiesen.
+      {ohneDatenbank && (
+        <p className="rounded-mittel border border-amber/40 bg-amber-soft px-4 py-2.5 text-sm text-amber-deep">
+          Die Einstellungen konnten nicht geladen werden. Es gilt der zuletzt bekannte Stand; ändern geht erst wieder, wenn
+          die Verbindung steht. Bleibt es so, bitte PureFlow melden.
         </p>
       )}
-      {fehler && <p className="rounded-mittel border border-accent/40 bg-accent-soft px-4 py-2.5 text-sm text-accent-deep lg:col-span-2 3xl:[column-span:all]">{fehler}</p>}
 
-      <ArbeitstagKarte geaendert={() => neuZeichnen((n) => n + 1)} />
-      {funktion('standort') && <StandortKarte />}
-      <ZnueniKarte />
-      <NormaltagKarte />
-      <MarkierenKarte />
-      <NotizKarte />
-      <LieferwagenKarte />
-      <WerkhofKarte />
-      {modusWaehlbar && <SpracheKarte />}
-      <LandKarte waehlbar={modusWaehlbar} />
+      <Gruppe id="arbeitstag" titel="Arbeitstag" text="Wann gearbeitet wird und ab wann Überstunden zählen.">
+        <ArbeitstagKarte />
+      </Gruppe>
 
-      {modusWaehlbar && WAHLEN.map((w) => (
-        <section key={w.feld} className="card space-y-2.5">
-          <div>
-            <h2 className="font-display text-[15px] font-semibold">{w.titel}</h2>
-            <p className="mt-0.5 text-xs text-ink3">{w.erklaerung}</p>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {w.optionen.map((o) => {
-              const aktiv = werte[w.feld] === o.wert;
-              return (
-                <button
-                  key={String(o.wert)}
-                  type="button"
-                  disabled={speichert !== null}
-                  onClick={() => void setzen(w.feld, o.wert as never)}
-                  aria-pressed={aktiv}
-                  className={'rounded-mittel border p-3 text-left transition disabled:opacity-60 ' + (aktiv ? 'border-line-strong bg-white shadow-[0_1px_2px_rgb(20_20_19/0.04)]' : 'border-line bg-surface hover:bg-ground')}
-                >
-                  <span className="flex items-center gap-2 text-sm font-semibold">
-                    {aktiv && <span className="hak h-4 w-4" aria-hidden="true"><Check size={10} strokeWidth={3} /></span>}{o.label}
-                  </span>
-                  <span className="mt-1 block text-xs leading-snug text-ink2">{o.text}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+      <Gruppe id="kontrolle" titel="Kontrolle" text="Was beim Prüfen der Stunden auffällt.">
+        <KontrolleKarte />
+      </Gruppe>
 
-      <ZusatzfunktionenKarte werte={werte} waehlbar={modusWaehlbar} />
+      <Gruppe id="firma" titel="Firma" text="Feste Angaben zur Firma, zum Beispiel der Werkhof.">
+        <Karte>
+          <WerkhofZeile />
+          {lieferwagen && rp !== null && <LieferwagenZeile rp={rp} />}
+          {regie && <BriefkopfZeile />}
+          {!demo && firmenLand() === 'DE' && <LandZeile />}
+        </Karte>
+      </Gruppe>
 
-      {werte.erfassung === 'regie' && <BriefkopfKarte />}
+      {funktionenSichtbar && (
+        <Gruppe id="funktionen" titel="Funktionen" text={demo ? 'In der Demo hier umschaltbar — bei Kunden stellt PureFlow sie ein.' : 'Was eure Firma zusätzlich nutzt.'}>
+          <ZusatzfunktionenKarte werte={werte} waehlbar={demo} />
+        </Gruppe>
+      )}
 
-      {modusWaehlbar && (
-        <p className="text-[11px] text-ink3 lg:col-span-2 3xl:[column-span:all]">
-          Nach dem Umschalten lädt die App neu. Was schon gemeldet wurde, bleibt so, wie es ist.
-        </p>
+      {material && (
+        <Gruppe id="material" titel="Material-Schnellwahl" text="Was der Chefmonteur in der Materialliste antippt, statt es zu schreiben.">
+          <MaterialFavoriten ohneKopf />
+        </Gruppe>
       )}
     </div>
   );
