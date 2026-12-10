@@ -55,6 +55,8 @@ export interface BautagebuchRoh {
   kunde: { name: string; adresse: string | null; ansprechperson: string | null } | null;
   firma: { name: string; land?: string | null; regie: boolean; material: boolean; chat: boolean; nachtrag: boolean };
   erstellt_von: string | null;
+  /** Alle Mitarbeitenden der Firma (0076) — «Namen ausblenden» ersetzt sie in jedem freien Text */
+  namen?: string[];
   erste_meldung: string | null;
   letzte_meldung: string | null;
   teams: { id: string; name: string }[];
@@ -218,6 +220,8 @@ export interface WetterAnzeige {
   warnungen: Warnung[];
   stark: boolean;
   gebiet: boolean;
+  /** Beispielwetter der Demo, keine Prognose */
+  demo: boolean;
 }
 export interface Tag {
   datum: string;
@@ -274,8 +278,39 @@ export interface Bautagebuch {
   zusammenfassung: Zusammenfassung;
   eintraege: Eintrag[];
   tage: Tag[];
-  wetterQuelle: boolean;
+  /** Woher das Wetter stammt — nur «ort» darf «Lokalprognose für den Ort der Baustelle» heissen */
+  wetterHerkunft: WetterHerkunft;
 }
+
+export type WetterHerkunft = 'ort' | 'gebiet' | 'demo' | 'gemischt' | 'keins';
+
+/** Ehrlicher Satz zur Herkunft des Wetters (Lesehilfe in Vorschau und PDF) */
+export function wetterHinweis(h: WetterHerkunft, land: Land): string {
+  switch (h) {
+    case 'ort': return 'Wetter: Lokalprognose von MeteoSchweiz für den Ort der Baustelle am jeweiligen Tag (Quelle: MeteoSchweiz).';
+    case 'gebiet': return 'Wetter: Lokalprognose von MeteoSchweiz, an Tagen mit «Region» für die Region der Firma, nicht genau für die Baustelle (Quelle: MeteoSchweiz).';
+    case 'demo': return 'Wetter: Beispielwetter (Demo), keine echte Prognose.';
+    case 'gemischt': return 'Wetter: teils Lokalprognose von MeteoSchweiz, teils Beispielwetter (Demo).';
+    default: return land === 'DE' ? 'Kein Wetter: die Prognose von MeteoSchweiz gibt es nur für Orte in der Schweiz.' : 'Für diesen Zeitraum ist kein Wetter gespeichert.';
+  }
+}
+
+/** Kurz für die Fusszeile; leer = nichts schreiben */
+export function wetterFuss(h: WetterHerkunft): string {
+  return h === 'ort' || h === 'gebiet' ? 'Wetter: Quelle MeteoSchweiz'
+    : h === 'demo' ? 'Wetter: Beispielwetter (Demo)'
+      : h === 'gemischt' ? 'Wetter: MeteoSchweiz / Beispielwetter (Demo)' : '';
+}
+
+function herkunftVon(wetter: RohWetter[]): WetterHerkunft {
+  if (wetter.length === 0) return 'keins';
+  const demo = wetter.filter((w) => w.quelle === 'demo').length;
+  if (demo === wetter.length) return 'demo';
+  if (demo > 0) return 'gemischt';
+  return wetter.some((w) => w.gebiet) ? 'gebiet' : 'ort';
+}
+
+const ANREDEN = new Set(['herr', 'herrn', 'frau', 'dr', 'prof', 'ing', 'dipl', 'familie', 'signor', 'signora', 'madame', 'monsieur', 'senhor', 'senhora', 'pan', 'pani']);
 
 /** Namen in einem Freitext durch «[Name]» ersetzen (ganze Wörter, ab drei Buchstaben, ganze Namen zuerst). */
 export function namenErsetzen(text: string, namen: readonly string[]): string {
@@ -283,7 +318,8 @@ export function namenErsetzen(text: string, namen: readonly string[]): string {
   for (const n of namen) {
     const voll = n.trim();
     if (voll.length >= 3) teile.add(voll);
-    for (const w of voll.split(/\s+/)) if (w.length >= 3) teile.add(w);
+    // Anreden und Titel sind kein Name («Frau Keller» ersetzt nicht jedes «Frau» im Text)
+    for (const w of voll.split(/\s+/)) if (w.length >= 3 && !ANREDEN.has(w.toLowerCase().replace(/\.$/, ''))) teile.add(w);
   }
   const liste = [...teile].sort((a, b) => b.length - a.length).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   if (liste.length === 0) return text;
@@ -311,6 +347,7 @@ function wetterAnzeige(w: RohWetter | undefined): WetterAnzeige | null {
     warnungen: warn,
     stark: warn.some((x) => x.stark),
     gebiet: !!w.gebiet,
+    demo: w.quelle === 'demo',
   };
 }
 
@@ -330,9 +367,16 @@ export function bautagebuchBauen(roh: BautagebuchRoh, zeitraum: Zeitraum, opt: O
   const imZeitraum = (d: string) => d >= zeitraum.von && d <= bisAnzeige;
 
   // Alle Namen (für «Namen ausblenden» in Freitexten)
-  const alleNamen = new Set<string>();
+  // Alle Mitarbeitenden der Firma (nicht nur die im Zeitraum) und alle Kundenkontakte, die irgendwo stehen
+  const alleNamen = new Set<string>(roh.namen ?? []);
   for (const m of roh.meldungen) for (const z of m.zeiten) if (z.name) alleNamen.add(z.name);
   for (const a of roh.ausfaelle) if (a.name) alleNamen.add(a.name);
+  if (roh.kunde?.ansprechperson) alleNamen.add(roh.kunde.ansprechperson);
+  if (roh.erstellt_von) alleNamen.add(roh.erstellt_von);
+  for (const a of roh.auftraege) for (const n of [a.besteller_name, a.nachtrag?.unterschrieben_von]) if (n) alleNamen.add(n);
+  for (const r of roh.regie) if (r.unterschrieben_von) alleNamen.add(r.unterschrieben_von);
+  for (const f of roh.fotos) if (f.quelle === 'chat' && f.titel) alleNamen.add(f.titel);
+  const verdeckt = opt.namenAusblenden;
   const frei = (s: string) => (opt.namenAusblenden ? namenErsetzen(s, [...alleNamen]) : s);
 
   const wetterAm = new Map(roh.wetter.map((w) => [w.datum, w]));
@@ -422,14 +466,17 @@ export function bautagebuchBauen(roh: BautagebuchRoh, zeitraum: Zeitraum, opt: O
       const start = a.tag < zeitraum.von ? zeitraum.von : a.tag;
       if (start !== datum) continue;
       const bis = a.geplant_bis && a.geplant_bis !== a.tag ? ` (bis ${datumText(a.geplant_bis)})` : '';
-      const wer = [a.besteller_name, a.besteller_rolle ? `(${a.besteller_rolle})` : null].filter(Boolean).join(' ');
+      const wer = verdeckt
+        ? `Besteller${a.besteller_rolle ? ` (${a.besteller_rolle})` : ''}`
+        : [a.besteller_name, a.besteller_rolle ? `(${a.besteller_rolle})` : null].filter(Boolean).join(' ');
       const wie = a.kanal ? KANAL[a.kanal] ?? a.kanal : null;
       const kopf = `Zusatzauftrag · ${taetigkeitText(a.taetigkeit)}${bis}`;
       const text = [a.notiz ? frei(a.notiz) : null, wer ? `Bestellt von ${wer}${wie ? ' ' + wie : ''}` : null].filter(Boolean).join(' — ');
       if (a.nachtrag) {
         const n = a.nachtrag;
         const stand = n.unterschrieben_am
-          ? `unterschrieben${n.unterschrieben_von ? ` von ${n.unterschrieben_von}` : ''} am ${zeitpunktText(n.unterschrieben_am)} Uhr`
+          ? (verdeckt ? `vom Kunden unterschrieben am ${zeitpunktText(n.unterschrieben_am)} Uhr`
+            : `unterschrieben${n.unterschrieben_von ? ` von ${n.unterschrieben_von}` : ''} am ${zeitpunktText(n.unterschrieben_am)} Uhr`)
           : n.abgelehnt_am ? `vom Kunden abgelehnt am ${zeitpunktText(n.abgelehnt_am)} Uhr`
           : n.versendet_am ? 'wartet auf die Unterschrift des Kunden' : 'noch nicht gesendet';
         hinweise.push({ art: 'nachtrag', titel: `Nachtrag · ${taetigkeitText(a.taetigkeit)}${bis}`, text: [text, `Nachtrag ${stand}`].filter(Boolean).join(' — '), ton: n.unterschrieben_am ? 'gut' : n.abgelehnt_am ? 'warn' : 'neutral' });
@@ -442,7 +489,8 @@ export function bautagebuchBauen(roh: BautagebuchRoh, zeitraum: Zeitraum, opt: O
     for (const r of roh.regie.filter((x) => x.tag === datum)) {
       const stand = REGIE_STAND[r.status] ?? r.status;
       const best = r.status === 'bestaetigt' && r.bestaetigt_am
-        ? `bestätigt${r.unterschrieben_von ? ` von ${r.unterschrieben_von}` : ''} am ${zeitpunktText(r.bestaetigt_am)} Uhr`
+        ? (verdeckt ? `vom Kunden bestätigt am ${zeitpunktText(r.bestaetigt_am)} Uhr`
+          : `bestätigt${r.unterschrieben_von ? ` von ${r.unterschrieben_von}` : ''} am ${zeitpunktText(r.bestaetigt_am)} Uhr`)
         : stand;
       hinweise.push({ art: 'regie', titel: `${B.regierapport}${r.nummer ? ' ' + r.nummer : ''}`, text: [r.beschrieb ? frei(r.beschrieb) : null, best].filter(Boolean).join(' — '), ton: r.status === 'bestaetigt' ? 'gut' : 'neutral' });
     }
@@ -538,17 +586,18 @@ export function bautagebuchBauen(roh: BautagebuchRoh, zeitraum: Zeitraum, opt: O
   return {
     titel: 'Bautagebuch',
     baustelle: { name: bs.bezeichnung?.trim() || `Konto ${bs.konto_nr}`, kontoNr: bs.konto_nr, adresse },
-    kunde: roh.kunde,
+    kunde: roh.kunde && verdeckt && roh.kunde.ansprechperson ? { ...roh.kunde, ansprechperson: 'Ansprechperson Kunde' } : roh.kunde,
     zeitraum,
     zeitraumBisAnzeige: bisAnzeige,
-    erstelltVon: roh.erstellt_von,
+    // Ausgeblendet: statt der Person, die es erstellt hat, die Firma
+    erstelltVon: verdeckt ? roh.firma.name || null : roh.erstellt_von,
     namenAusblenden: opt.namenAusblenden,
     land: opt.land,
     regie: roh.firma.regie,
     zusammenfassung,
     eintraege,
     tage,
-    wetterQuelle: roh.wetter.length > 0,
+    wetterHerkunft: herkunftVon(roh.wetter.filter((w) => imZeitraum(w.datum))),
   };
 }
 

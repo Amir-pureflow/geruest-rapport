@@ -8,6 +8,7 @@ import {
   type BautagebuchRoh, type Optionen,
 } from './bautagebuch';
 import { roh, T2 } from './bautagebuch_testdaten';
+import { wetterHinweis, wetterFuss } from './bautagebuch';
 
 const OPT: Optionen = { namenAusblenden: false, fotos: true, land: 'CH', heute: '2026-12-09' };
 const WOCHE = { von: '2026-11-30', bis: '2026-12-06' };
@@ -149,6 +150,31 @@ describe('Namen ausblenden', () => {
     expect(bt.tage[1].hinweise.find((h) => h.art === 'ausfall')!.text).toBe('1 Person fehlt (vom Team gemeldet)');
     expect(bt.tage[3].fotos[0].text).toBe('Team 1 · 09:20');
   });
+  it('Kundenkontakte, Besteller, Unterschriften und «Erstellt» ohne Namen (E-87)', () => {
+    for (const n of ['Keller', 'Meier', 'Sandra', 'Brunner']) expect(text).not.toContain(n);
+    expect(bt.kunde!.ansprechperson).toBe('Ansprechperson Kunde');
+    expect(bt.erstelltVon).toBe('We-Plan');
+    const alle = bt.tage.flatMap((t) => t.hinweise);
+    const nachtrag = alle.find((h) => h.art === 'nachtrag')!;
+    expect(nachtrag.text).toContain('Bestellt von Besteller (Bauleiter)');
+    expect(nachtrag.text).toContain('Nachtrag vom Kunden unterschrieben am 30.11.2026');
+    expect(alle.find((h) => h.art === 'regie')!.text).toContain('vom Kunden bestätigt am 02.12.2026');
+  });
+  it('ersetzt alle Mitarbeitenden der Firma, auch wer im Zeitraum nicht gemeldet hat, und Kundenkontakte in Notizen', () => {
+    const r = roh();
+    r.meldungen[0].transkript = 'Thomas Graf hat den Kran geholt, Frau Keller und Herr Meier waren da. Frau Brunner rief an.';
+    const b2 = bautagebuchBauen(r, WOCHE, { ...OPT, namenAusblenden: true });
+    expect(b2.tage[0].teams[0].notiz!.text).toBe('[Name] hat den Kran geholt, [Name] und [Name] waren da. Frau [Name] rief an.');
+  });
+  it('ohne «Namen ausblenden» bleibt alles stehen', () => {
+    const offen = bautagebuchBauen(roh(), WOCHE, OPT);
+    expect(offen.kunde!.ansprechperson).toBe('Frau Keller');
+    expect(offen.erstelltVon).toBe('Sandra Brunner');
+    expect(alleTexte(offen)).toContain('unterschrieben von P. Meier');
+  });
+  it('Anreden allein werden nicht ersetzt', () => {
+    expect(namenErsetzen('Frau Keller und eine Frau', ['Frau Keller'])).toBe('[Name] und eine Frau');
+  });
   it('Summen bleiben gleich', () => {
     expect(bt.zusammenfassung.personenMin).toBe(bautagebuchBauen(roh(), WOCHE, OPT).zusammenfassung.personenMin);
   });
@@ -194,7 +220,7 @@ describe('leere Daten und Zeitraum ohne Meldungen', () => {
     expect(bt.tage.every((t) => t.ohneMeldung && t.teams.length === 0 && t.wetter === null)).toBe(true);
     expect(bt.zusammenfassung).toMatchObject({ arbeitstage: 0, personenMin: 0, personen: 0, fotos: 0, tageRegen: 0 });
     expect(bt.kunde).toBeNull();
-    expect(bt.wetterQuelle).toBe(false);
+    expect(bt.wetterHerkunft).toBe('keins');
   });
   it('Zeitraum mit Daten, aber andere Woche: keine Meldung', () => {
     const bt = bautagebuchBauen(roh(), { von: '2026-11-16', bis: '2026-11-22' }, OPT);
@@ -214,5 +240,39 @@ describe('leere Daten und Zeitraum ohne Meldungen', () => {
   it('Dateiname ohne Sonderzeichen', () => {
     const bt = bautagebuchBauen(roh(), WOCHE, OPT);
     expect(dateiName(bt)).toBe('Bautagebuch_903673_2026-11-30_bis_2026-12-06.pdf');
+  });
+});
+
+describe('Herkunft des Wetters (ehrlich benannt)', () => {
+  it('nur MeteoSchweiz am Ort: «Lokalprognose für den Ort der Baustelle»', () => {
+    const bt = bautagebuchBauen(roh(), WOCHE, OPT);
+    expect(bt.wetterHerkunft).toBe('ort');
+    expect(wetterHinweis(bt.wetterHerkunft, 'CH')).toContain('für den Ort der Baustelle');
+    expect(wetterFuss(bt.wetterHerkunft)).toBe('Wetter: Quelle MeteoSchweiz');
+  });
+  it('Gebiet der Firma: nicht «für den Ort der Baustelle»', () => {
+    const r = roh();
+    r.wetter = r.wetter.map((w) => ({ ...w, gebiet: true }));
+    const bt = bautagebuchBauen(r, WOCHE, OPT);
+    expect(bt.wetterHerkunft).toBe('gebiet');
+    expect(wetterHinweis(bt.wetterHerkunft, 'CH')).not.toContain('für den Ort der Baustelle');
+    expect(bt.tage[0].wetter!.gebiet).toBe(true);
+  });
+  it('Demo-Wetter: «Beispielwetter (Demo)», nie «Quelle MeteoSchweiz»', () => {
+    const r = roh();
+    r.wetter = r.wetter.map((w) => ({ ...w, quelle: 'demo' }));
+    const bt = bautagebuchBauen(r, WOCHE, OPT);
+    expect(bt.wetterHerkunft).toBe('demo');
+    expect(wetterFuss(bt.wetterHerkunft)).toBe('Wetter: Beispielwetter (Demo)');
+    expect(wetterHinweis(bt.wetterHerkunft, 'CH')).not.toContain('MeteoSchweiz');
+    expect(bt.tage[0].wetter!.demo).toBe(true);
+  });
+  it('ohne Wetter in DE: ehrlicher Hinweis', () => {
+    const r = roh();
+    r.wetter = [];
+    const bt = bautagebuchBauen(r, WOCHE, { ...OPT, land: 'DE' });
+    expect(bt.wetterHerkunft).toBe('keins');
+    expect(wetterHinweis(bt.wetterHerkunft, 'DE')).toContain('nur für Orte in der Schweiz');
+    expect(wetterFuss(bt.wetterHerkunft)).toBe('');
   });
 });

@@ -46,7 +46,7 @@ export function BautagebuchOptionen({ wahl, aendern, kompakt = false }: { wahl: 
       </div>
       <div className={kompakt ? 'grid gap-1' : 'grid gap-1 sm:grid-cols-2'}>
         <Schalter an={wahl.namenAusblenden} aendern={(an) => aendern({ ...wahl, namenAusblenden: an })}
-          text={<span><span className="font-medium text-ink">Namen ausblenden</span><span className="block text-xs text-ink3">Nur Teams und Anzahl Personen</span></span>} />
+          text={<span><span className="font-medium text-ink">Namen ausblenden</span><span className="block text-xs text-ink3">Namen von Mitarbeitenden und Kundenkontakten werden ersetzt. Freie Texte bitte vor dem Versand kurz prüfen.</span></span>} />
         <Schalter an={wahl.fotos} aendern={(an) => aendern({ ...wahl, fotos: an })}
           text={<span><span className="font-medium text-ink">Fotos mitnehmen</span><span className="block text-xs text-ink3">Aus Rapporten, Chat und Unterlagen</span></span>} />
       </div>

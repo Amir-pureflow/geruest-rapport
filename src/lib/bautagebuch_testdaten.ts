@@ -16,7 +16,9 @@ export function roh(): BautagebuchRoh {
     baustelle: { id: 'b1', konto_nr: '903673', bezeichnung: 'Gerüst Kirchenfeldstrasse 12', strasse: 'Kirchenfeldstrasse 12', plz: '3005', ort: 'Bern' },
     kunde: { name: 'Wohnbau Aare AG', adresse: 'Marktgasse 1, 3011 Bern', ansprechperson: 'Frau Keller' },
     firma: { name: 'We-Plan', land: 'CH', regie: true, material: true, chat: true, nachtrag: true },
-    erstellt_von: 'Büro We-Plan',
+    erstellt_von: 'Sandra Brunner',
+    // Alle Mitarbeitenden der Firma — auch Thomas Graf, der im Zeitraum nicht gemeldet ist
+    namen: ['Marco Rossi', 'Luca Bianchi', 'Arben Krasniqi', 'Pedro Alves', 'Jonas Weber', 'Thomas Graf'],
     erste_meldung: '2026-11-30',
     letzte_meldung: '2026-12-04',
     teams: [{ id: T1, name: 'Team 1' }, { id: T2, name: 'Team 2' }, { id: T3, name: 'Team 3' }],

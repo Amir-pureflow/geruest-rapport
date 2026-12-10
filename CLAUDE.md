@@ -1172,11 +1172,21 @@ Zusatzfunktion `funk_bautagebuch` (`funktion('bautagebuch')`, für sich gelesen 
   jede Baustelle mit Meldung oder Einsatz fest — aufgerufen von `wetter_anstossen()` (pg_cron aus 0054), **bevor** der
   Cache ältere Tage löscht. Neuere Prognose ersetzt ältere, Demo-Werte bleiben. Das Archiv beginnt erst mit dem
   Einspielen von 0076 — ältere Tage stehen ohne Wetter da. Demo-Büro darf nur `quelle = 'demo'` schreiben.
+  Nur nahe Punkte (`wetter_punkt_nah`): Ort höchstens ~25 km vom nächsten MeteoSchweiz-Punkt, sonst PLZ; Firma mit Land
+  ≠ CH bekommt **kein** Wetter (MeteoSchweiz gilt nur in der Schweiz). Hinweis im PDF ehrlich (`wetterHinweis`,
+  `wetterFuss`): «Lokalprognose … für den Ort der Baustelle» nur bei echtem Ort, «Region» bei Gebiet, Demo-Werte als
+  «Beispielwetter (Demo)», nie «Quelle MeteoSchweiz».
 - **Inhalt je Tag** (`lib/bautagebuch.ts`, rein, getestet): Datum und Wochentag, Wetter mit Warnungen (`lib/wetter.ts`),
   «Team 1 meldet 3 Personen · 27.0 h» mit Zeiten je Person (Minuten, ganze Zahlen; DE mit Komma), Sprachnotiz (übersetzt,
   Originalsprache vermerkt), Einsatz-Hinweis am ersten Tag, Material, Zusatzauftrag/Nachtrag, Regierapport, Ausfälle,
   Fotos. Eingeplant ohne Meldung = Warnung; leere Wochenenden/Feiertage zu einer Zeile zusammengefasst; Tage mit starker
-  Warnung hervorgehoben. «Namen ausblenden»: nur Teams und Anzahl, Namen auch in Freitexten → «[Name]».
+  Warnung hervorgehoben. «Namen ausblenden»: nur Teams und Anzahl; Ansprechperson → «Ansprechperson Kunde», Besteller
+  → «Besteller», Unterschrift → «vom Kunden unterschrieben/bestätigt am …», «Erstellt» → Firmenname; in Freitexten
+  alle Mitarbeitenden der Firma (RPC `namen`) und Kundenkontakte → «[Name]» (Anrede bleibt). Dialog sagt ehrlich:
+  freie Texte vor dem Versand prüfen.
+- **Fotos nur aus dem eigenen Ordner** (wie `pfadPasst`, ohne «..»): Meldung `fotos/<client_uuid>/`, Regie
+  `fotos/rapport/<id>/` (oder Ordner der verknüpften Meldung), Chat `baustellen/<b>/chat/<id>/`, Unterlage
+  `baustellen/<b>/unterlagen/<id>.` — ein Pfad auf eine andere Baustelle kommt nie ins Bautagebuch.
   Land: `begriffe(land)`, dd.mm.yyyy, Glossar («Pause», nie «Znüni»).
 - **PDF** (`lib/bautagebuch_pdf.ts`): eigener PDF-Schreiber ohne Bibliothek, im Browser (keine Edge Function): Helvetica
   (WinAnsi, Breiten aus `lib/pdf_schrift.ts`), Fotos als JPEG (DCTDecode). Deckblatt mit Briefkopf (wie Regierapport),

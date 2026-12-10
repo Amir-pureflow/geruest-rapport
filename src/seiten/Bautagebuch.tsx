@@ -22,7 +22,7 @@ import { supabase } from '../lib/supabase';
 import { alle } from '../lib/abfrage';
 import { baustellenSuchen } from '../lib/suche';
 import { addTage, iso } from '../lib/datum';
-import { h as stundenText, zeitraumText, type Bautagebuch as Tagebuch, type Hinweis, type Tag, type TeamTag } from '../lib/bautagebuch';
+import { h as stundenText, zeitraumText, wetterHinweis, type Bautagebuch as Tagebuch, type Hinweis, type Tag, type TeamTag } from '../lib/bautagebuch';
 import type { WetterArt } from '../lib/wetter';
 import { BautagebuchFehler, bautagebuchErstellen, fotoLinks, wahlAdresse, wahlAusAdresse, type Wahl } from '../lib/bautagebuch_laden';
 
@@ -146,7 +146,7 @@ function Vorschau({ baustelleId, wahl, setzen }: { baustelleId: string; wahl: Wa
         </button>
         {pdf.fehler && <p className="mt-3 rounded-mittel bg-accent-soft px-3 py-2 text-sm text-accent-deep" role="alert">{pdf.fehler}</p>}
         {pdf.mitteilung && <p className="mt-3 rounded-mittel bg-amber-soft px-3 py-2 text-sm text-amber-deep" role="status">{pdf.mitteilung}</p>}
-        <p className="mt-3 text-xs leading-snug text-ink3">Zeiten wie von den Teams gemeldet. Wetter: Quelle MeteoSchweiz.</p>
+        <p className="mt-3 text-xs leading-snug text-ink3">Zeiten wie von den Teams gemeldet.{bt ? ' ' + (bt.wetterHerkunft === 'demo' ? 'Wetter: Beispielwetter (Demo).' : bt.wetterHerkunft === 'keins' ? '' : 'Wetter: Quelle MeteoSchweiz.') : ''}</p>
       </div>
     </div>
   );
@@ -207,8 +207,8 @@ function Blatt({ bt, links, laedt }: { bt: Tagebuch; links: Record<string, strin
           ))}
         </div>
         <p className="mt-3 text-xs leading-snug text-ink3">
-          Zeiten und Stunden stehen so, wie die Teams sie gemeldet haben. {bt.wetterQuelle ? 'Wetter: Lokalprognose von MeteoSchweiz für den Ort der Baustelle (Quelle: MeteoSchweiz).' : 'Für diesen Zeitraum ist kein Wetter gespeichert.'}
-          {bt.namenAusblenden && ' Namen ausgeblendet: nur Teams und Anzahl Personen.'}
+          Zeiten und Stunden stehen so, wie die Teams sie gemeldet haben. {wetterHinweis(bt.wetterHerkunft, bt.land)}
+          {bt.namenAusblenden && ' Namen ausgeblendet: statt Personen stehen Teams und die Anzahl; Namen von Mitarbeitenden und Kundenkontakten sind ersetzt.'}
         </p>
       </section>
 
@@ -238,7 +238,7 @@ function WetterTeil({ t, klein = false }: { t: Tag; klein?: boolean }) {
   if (!t.wetter) return <span className="text-xs text-ink3">kein Wetter gespeichert</span>;
   const Icon = WETTER[t.wetter.art];
   return (
-    <span className={'inline-flex min-w-0 items-center gap-1.5 ' + (klein ? 'text-xs' : 'text-[13px]') + ' text-ink2'} title="Quelle: MeteoSchweiz">
+    <span className={'inline-flex min-w-0 items-center gap-1.5 ' + (klein ? 'text-xs' : 'text-[13px]') + ' text-ink2'} title={t.wetter.demo ? 'Beispielwetter (Demo)' : 'Quelle: MeteoSchweiz'}>
       <Icon size={klein ? 14 : 16} className={t.wetter.stark ? 'shrink-0 text-amber-deep' : 'shrink-0 text-ink3'} aria-hidden="true" />
       <span className="min-w-0 sm:truncate">{t.wetter.text}{t.wetter.gebiet ? ' (Region)' : ''}</span>
     </span>

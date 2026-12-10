@@ -16,7 +16,7 @@
  */
 import { HELVETICA, HELVETICA_BOLD, WINANSI_EXTRA } from './pdf_schrift';
 import { begriffe, landText } from './land';
-import { h as stundenText, zeitraumText, type Bautagebuch, type Tag, type TeamTag, type Hinweis, type FotoRef, type LeerBlock } from './bautagebuch';
+import { h as stundenText, zeitraumText, wetterHinweis, wetterFuss, type Bautagebuch, type Tag, type TeamTag, type Hinweis, type FotoRef, type LeerBlock } from './bautagebuch';
 import type { WetterArt } from './wetter';
 
 export interface PdfFoto { jpeg: Uint8Array; breite: number; hoehe: number }
@@ -297,11 +297,9 @@ export function bautagebuchPdf(e: PdfEingabe): Uint8Array {
   // Lesehilfe
   const hinweis = [
     'Zeiten und Stunden stehen so, wie die Teams sie in Rapporto gemeldet haben («Team meldet …»).',
-    bt.wetterQuelle
-      ? 'Wetter: Lokalprognose von MeteoSchweiz für den Ort der Baustelle am jeweiligen Tag (Quelle: MeteoSchweiz).'
-      : 'Für diesen Zeitraum ist kein Wetter gespeichert.',
+    wetterHinweis(bt.wetterHerkunft, bt.land),
     'Sprachnotizen sind ins Deutsche übersetzt; die Originalsprache ist vermerkt.',
-    bt.namenAusblenden ? 'Namen ausgeblendet: es stehen nur Teams und die Anzahl Personen.' : '',
+    bt.namenAusblenden ? 'Namen ausgeblendet: statt Personen stehen Teams und die Anzahl; Namen von Mitarbeitenden und Kundenkontakten sind ersetzt.' : '',
   ].filter(Boolean).map(v).join(' ');
   for (const zz of umbrechen(hinweis, 7.5, BREITE)) { s.text(zz, L, y, { g: 7.5, farbe: FARBE.grau }); y += 10; }
   y += 14;
@@ -483,7 +481,7 @@ export function bautagebuchPdf(e: PdfEingabe): Uint8Array {
           : `${t.feiertag ? `${t.feiertag} · ` : ''}keine Meldung${plan}`;
         sx.text(kuerzen(v(rest), 8.5, 230), L + 16 + textBreite(titel, 9.5, 'f'), yy + 14.5, { g: 8.5, farbe: t.geplantOhneMeldung.length ? FARBE.amberDeep : FARBE.grau });
         if (t.wetter) {
-          const wt = kuerzen(t.wetter.text, 8, 190);
+          const wt = kuerzen(t.wetter.text + (t.wetter.gebiet ? ' (Region)' : ''), 8, 190);
           sx.text(wt, R - 10, yy + 14.5, { g: 8, farbe: FARBE.tinte2, rechts: true });
           wetterZeichen(sx, t.wetter.art, R - 10 - textBreite(wt, 8) - 16, yy + 4.5, 12);
         }
@@ -526,7 +524,7 @@ export function bautagebuchPdf(e: PdfEingabe): Uint8Array {
   // ── Fusszeilen ──────────────────────────────────────────────────────────────────────────────────────────────
   const anzahl = seiten.length;
   const fussLinks = kuerzen(`Bautagebuch · ${bt.baustelle.name} · ${zeitraumText(bt.zeitraum)}`, 7, BREITE - 90);
-  const fuss2 = v(`Erstellt mit Rapporto am ${datumKurz(e.erstelltAm)}${bt.wetterQuelle ? ' · Wetter: Quelle MeteoSchweiz' : ''}`);
+  const fuss2 = v(`Erstellt mit Rapporto am ${datumKurz(e.erstelltAm)}${wetterFuss(bt.wetterHerkunft) ? ' · ' + wetterFuss(bt.wetterHerkunft) : ''}`);
   seiten.forEach((sx, i) => {
     sx.linie(L, A4H - 44, R, A4H - 44, FARBE.linie);
     sx.text(fussLinks, L, A4H - 32, { g: 7, farbe: FARBE.grau });

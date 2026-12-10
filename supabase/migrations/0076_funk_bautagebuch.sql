@@ -115,6 +115,36 @@ create table if not exists baustelle_wetter (
   primary key (baustelle_id, datum)
 );
 create index if not exists baustelle_wetter_firma on baustelle_wetter (firma_id, datum);
+-- Das Bautagebuch und das Festhalten suchen Einsätze je Baustelle
+create index if not exists jahresplan_baustelle_zeit_idx on jahresplan (baustelle_id, von, bis);
+
+-- Wetterpunkt nur, wenn er wirklich nahe liegt: MeteoSchweiz deckt die Schweiz ab. Mit Koordinaten der nächste Ort,
+-- aber höchstens 25 km entfernt (sonst wäre es nicht das Wetter der Baustelle); ohne Koordinaten die Schweizer PLZ.
+-- Firmen mit Land DE bekommen keinen Punkt (eine deutsche PLZ träfe sonst zufällig eine Schweizer).
+create or replace function wetter_punkt_nah(p_plz text, p_lat double precision, p_lon double precision, p_land text)
+returns table (typ smallint, punkt_id integer)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if coalesce(p_land, 'CH') <> 'CH' then return; end if;
+  if p_lat is not null and p_lon is not null then
+    return query
+      select o.typ, o.punkt_id from wetter_ort o
+       where o.typ = 2
+         and 111.2 * sqrt((o.lat - p_lat) ^ 2 + ((o.lon - p_lon) * 0.68) ^ 2) <= 25
+       order by (o.lat - p_lat) ^ 2 + ((o.lon - p_lon) * 0.68) ^ 2
+       limit 1;
+    return;
+  end if;
+  if p_plz is not null then
+    return query select o.typ, o.punkt_id from wetter_ort o where o.typ = 2 and o.plz = p_plz order by o.punkt_id limit 1;
+  end if;
+end;
+$$;
+revoke all on function wetter_punkt_nah(text, double precision, double precision, text) from public, anon, authenticated;
 
 comment on table baustelle_wetter is 'Wetter je Baustelle und Tag, festgehalten aus der Lokalprognose von MeteoSchweiz (wetter, 0054) — Beleg fürs Bautagebuch (0076). Demo-Firmen schreiben eigene Werte.';
 
@@ -157,20 +187,24 @@ begin
     select d::date as datum from generate_series(heute_ch() - 1, heute_ch(), interval '1 day') d
   ),
   bedarf as (
-    select distinct b.id as bid, b.firma_id, b.plz, b.lat, b.lon, t.datum
+    select distinct b.id as bid, b.firma_id, b.plz, b.lat, b.lon, t.datum,
+           coalesce(to_jsonb(fx) ->> 'land', 'CH') as land
       from tage t
       join baustelle b on exists (select 1 from tagesmeldung m where m.baustelle_id = b.id and m.datum = t.datum)
                        or exists (select 1 from jahresplan j where j.baustelle_id = b.id and t.datum between j.von and j.bis)
+      join firma fx on fx.id = b.firma_id
   ),
+  -- Nur Punkte in der Nähe (wetter_punkt_nah): ohne nahen Punkt an der Baustelle das Gebiet der Firma (als «gebiet»
+  -- vermerkt), ohne nahen Punkt im Gebiet gar nichts. Land DE: nie.
   punkte as (
     select x.bid, x.firma_id, x.datum, p.typ, p.punkt_id, false as gebiet
-      from bedarf x cross join lateral wetter_punkt(x.plz, x.lat, x.lon) p
+      from bedarf x cross join lateral wetter_punkt_nah(x.plz, x.lat, x.lon, x.land) p
     union all
     select x.bid, x.firma_id, x.datum, p.typ, p.punkt_id, true
       from bedarf x
       cross join lateral wetter_gebiet(x.firma_id) g
-      cross join lateral wetter_punkt(null, g.lat, g.lon) p
-     where not exists (select 1 from wetter_punkt(x.plz, x.lat, x.lon))
+      cross join lateral wetter_punkt_nah(null, g.lat, g.lon, x.land) p
+     where not exists (select 1 from wetter_punkt_nah(x.plz, x.lat, x.lon, x.land))
   )
   insert into baustelle_wetter as bw (firma_id, baustelle_id, datum, symbol, tmax, tmin, regen_mm, boe_kmh, lauf, gebiet, quelle, festgehalten_am)
   select distinct on (p.bid, p.datum) p.firma_id, p.bid, p.datum, w.symbol, w.tmax, w.tmin, w.regen_mm, w.boe_kmh, w.lauf, p.gebiet, 'meteoschweiz', now()
@@ -292,7 +326,7 @@ begin
                                     'plz', b.plz, 'ort', b.ort, 'status', b.status, 'fertigstellung_am', b.fertigstellung_am),
     'kunde', (select jsonb_build_object('name', k.name, 'adresse', k.adresse, 'ansprechperson', k.ansprechperson)
                 from kunde k where k.id = b.kunde_id and k.firma_id = f),
-    'firma', jsonb_build_object('name', fi.name, 'land', fi.land, 'regie', regie,
+    'firma', jsonb_build_object('name', fi.name, 'land', coalesce(to_jsonb(fi) ->> 'land', 'CH'), 'regie', regie,
                                 'material', coalesce(fi.funk_material, false), 'chat', coalesce(fi.funk_chat, false),
                                 'nachtrag', coalesce(fi.funk_nachtrag, false) and regie),
     'erstellt_von', (select coalesce(mi.name, bu.bezeichnung, fi.name)
@@ -300,6 +334,8 @@ begin
                       where bu.auth_user_id = auth.uid() limit 1),
     'erste_meldung', (select min(m.datum) from tagesmeldung m where m.baustelle_id = p_baustelle and m.firma_id = f and m.ersetzt_am is null),
     'letzte_meldung', (select max(m.datum) from tagesmeldung m where m.baustelle_id = p_baustelle and m.firma_id = f and m.ersetzt_am is null),
+    -- Alle Mitarbeitenden der Firma (auch frühere): «Namen ausblenden» ersetzt sie in jedem freien Text
+    'namen', coalesce((select jsonb_agg(distinct mi.name) from mitarbeiter mi where mi.firma_id = f and mi.name is not null), '[]'::jsonb),
     'teams', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.bezeichnung) order by t.bezeichnung)
                          from team t where t.firma_id = f and t.id in (select team_id from teams_hier)), '[]'::jsonb),
     'meldungen', coalesce((select jsonb_agg(jsonb_build_object(
@@ -326,7 +362,7 @@ begin
         union all
         -- Noch nicht festgehalten (heute, gestern, kommende Tage): direkt aus der Prognose
         select w.datum, w.symbol, w.tmax, w.tmin, w.regen_mm, w.boe_kmh, false, 'meteoschweiz'
-          from wetter_punkt(b.plz, b.lat, b.lon) p
+          from wetter_punkt_nah(b.plz, b.lat, b.lon, coalesce(to_jsonb(fi) ->> 'land', 'CH')) p
           join wetter w on w.typ = p.typ and w.punkt_id = p.punkt_id
          where w.datum between p_von and p_bis
            and not exists (select 1 from baustelle_wetter bw where bw.baustelle_id = p_baustelle and bw.datum = w.datum)
@@ -334,16 +370,24 @@ begin
     'fotos', coalesce((select jsonb_agg(jsonb_build_object('pfad', y.pfad, 'datum', y.datum, 'zeit', y.zeit, 'quelle', y.quelle,
                                                           'titel', y.titel, 'team_id', y.team_id) order by y.datum, y.zeit)
       from (
+        -- Jeder Pfad nur aus dem Ordner seiner eigenen Zeile (wie `pfadPasst` in den Functions, ohne «..»): ein Pfad, der
+        -- auf eine andere Meldung, einen anderen Rapport oder eine andere Baustelle zeigt, kommt nicht ins Bautagebuch
         select fo.pfad, m.datum, fo.erstellt_am as zeit, 'meldung'::text as quelle, null::text as titel, m.team_id
           from foto fo join meld m on m.id = fo.tagesmeldung_id
+         where starts_with(fo.pfad, 'fotos/' || m.client_uuid || '/') and strpos(fo.pfad, '..') = 0
         union all
         -- ältere Meldungen mit einem Foto direkt an der Meldung (foto_pfad, vor der Tabelle foto)
         select m.foto_pfad, m.datum, m.erfasst_am, 'meldung', null, m.team_id
           from meld m where m.foto_pfad is not null and not exists (select 1 from foto fo where fo.pfad = m.foto_pfad)
+           and starts_with(m.foto_pfad, 'fotos/' || m.client_uuid || '/') and strpos(m.foto_pfad, '..') = 0
         union all
         select fo.pfad, coalesce(r.arbeitstag, (r.erstellt_am at time zone 'Europe/Zurich')::date), fo.erstellt_am, 'regie', r.nummer, null::uuid
           from foto fo join regierapport r on r.id = fo.regierapport_id
          where regie and r.baustelle_id = p_baustelle and r.firma_id = f
+           and strpos(fo.pfad, '..') = 0
+           and (starts_with(fo.pfad, 'fotos/rapport/' || r.id || '/')
+                or exists (select 1 from tagesmeldung tm where tm.id = r.tagesmeldung_id and tm.firma_id = f
+                             and starts_with(fo.pfad, 'fotos/' || tm.client_uuid || '/')))
            and coalesce(r.arbeitstag, (r.erstellt_am at time zone 'Europe/Zurich')::date) between p_von and p_bis
         union all
         select c.datei_pfad, (c.geschrieben_am at time zone 'Europe/Zurich')::date, c.geschrieben_am, 'chat',
@@ -351,12 +395,14 @@ begin
           from chat_nachricht c
          where coalesce(fi.funk_chat, false) and c.baustelle_id = p_baustelle and c.firma_id = f and c.art = 'foto'
            and c.zurueckgezogen_am is null and c.datei_pfad is not null
+           and starts_with(c.datei_pfad, 'baustellen/' || p_baustelle || '/chat/' || c.id || '/') and strpos(c.datei_pfad, '..') = 0
            and (c.geschrieben_am at time zone 'Europe/Zurich')::date between p_von and p_bis
         union all
         select u.datei_pfad, (u.erstellt_am at time zone 'Europe/Zurich')::date, u.erstellt_am, 'unterlage', u.titel, null::uuid
           from baustelle_unterlage u
          where coalesce(fi.funk_chat, false) and u.baustelle_id = p_baustelle and u.firma_id = f and u.ausgeblendet_am is null
            and u.datei_typ like 'image/%'
+           and starts_with(u.datei_pfad, 'baustellen/' || p_baustelle || '/unterlagen/' || u.id || '.') and strpos(u.datei_pfad, '..') = 0
            and (u.erstellt_am at time zone 'Europe/Zurich')::date between p_von and p_bis
       ) y), '[]'::jsonb),
     'material', case when coalesce(fi.funk_material, false) then coalesce((select jsonb_agg(jsonb_build_object(

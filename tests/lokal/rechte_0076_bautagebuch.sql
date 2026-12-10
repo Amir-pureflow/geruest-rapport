@@ -125,6 +125,25 @@ set local role authenticated;
 select pg_temp.fall('Büro B: Baustelle von A → RPB02', pg_temp.code('aaaaaaaa-0000-4000-8000-0000000000b1', current_date - 60, current_date) = 'RPB02');
 reset role;
 
+-- ── Fotos nur aus dem Ordner der eigenen Zeile (E-86, wie `pfadPasst`) ───────────────────────────
+-- Pfade, die auf eine andere Meldung / einen anderen Rapport (z. B. einer anderen Baustelle) zeigen, dürfen nicht erscheinen
+insert into foto (id, tagesmeldung_id, pfad) values
+  (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-0000000000d1', 'fotos/' || gen_random_uuid() || '/fremd-meldung.jpg'),
+  (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-0000000000d1', 'fotos/aaaaaaaa-0000-4000-8000-0000000000f1/../../fotos/x/fremd-punkte.jpg');
+insert into foto (id, regierapport_id, pfad) values
+  (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000091', 'fotos/rapport/' || gen_random_uuid() || '/fremd-rapport.jpg'),
+  (gen_random_uuid(), 'aaaaaaaa-0000-4000-8000-000000000091', 'fotos/rapport/aaaaaaaa-0000-4000-8000-000000000091/eigen-rapport.jpg');
+update tagesmeldung set foto_pfad = 'fotos/' || gen_random_uuid() || '/fremd-alt.jpg' where id = 'aaaaaaaa-0000-4000-8000-0000000000d1';
+select pg_temp.als('buero@testbau-a.test');
+set local role authenticated;
+select pg_temp.fall('Fotos: eigenes Meldungs- und Rapportfoto erscheinen',
+  (bautagebuch_daten('aaaaaaaa-0000-4000-8000-0000000000b1', current_date - 400, current_date + 30) -> 'fotos')::text ~ 'foto-A\.jpg'
+  and (bautagebuch_daten('aaaaaaaa-0000-4000-8000-0000000000b1', current_date - 400, current_date + 30) -> 'fotos')::text ~ 'eigen-rapport\.jpg');
+select pg_temp.fall('Fotos: fremder Pfad (andere Meldung, anderer Rapport, «..», alter foto_pfad) erscheint nicht',
+  (bautagebuch_daten('aaaaaaaa-0000-4000-8000-0000000000b1', current_date - 400, current_date + 30) -> 'fotos')::text !~ 'fremd');
+reset role;
+update tagesmeldung set foto_pfad = null where id = 'aaaaaaaa-0000-4000-8000-0000000000d1';
+
 select pg_temp.als('chef@testbau-a.test');
 set local role authenticated;
 select pg_temp.fall('Chefmonteur A: abgelehnt (42501)', pg_temp.code('aaaaaaaa-0000-4000-8000-0000000000b1', current_date - 60, current_date) = '42501');
@@ -230,7 +249,7 @@ select pg_temp.fall('postgres: wetter_festhalten läuft', wetter_festhalten() >=
 
 -- Festhalten wirklich: Baustelle A mit PLZ, Meldung heute, Prognose für heute → Zeile «meteoschweiz»; neuere Prognose
 -- ersetzt sie; ein Demo-Wert wird nie überschrieben
-update baustelle set plz = '3999', lat = null, lon = null where id = 'aaaaaaaa-0000-4000-8000-0000000000b1';
+update baustelle set plz = '3999', lat = null, lon = null, lage_quelle = null where id = 'aaaaaaaa-0000-4000-8000-0000000000b1';
 insert into wetter_ort (typ, punkt_id, plz, name, lat, lon) values (2, 399999, '3999', 'Testort', 46.9, 7.4) on conflict do nothing;
 insert into wetter (typ, punkt_id, datum, symbol, tmax, tmin, regen_mm, boe_kmh, lauf)
 values (2, 399999, heute_ch(), 6, 9, 3, 12, 61, now() - interval '2 hours') on conflict (typ, punkt_id, datum) do update set boe_kmh = 61, lauf = now() - interval '2 hours';
@@ -251,6 +270,32 @@ update wetter set boe_kmh = 90, lauf = now() + interval '1 minute' where typ = 2
 select wetter_festhalten();
 select pg_temp.fall('festhalten: Demo-Wert bleibt unberührt',
   (select boe_kmh from baustelle_wetter where baustelle_id = 'aaaaaaaa-0000-4000-8000-0000000000b1' and datum = heute_ch()) = 20);
+
+-- Nur nahe Wetterpunkte: Baustelle mit Ort weit weg von jedem Schweizer Punkt (Berlin) → nichts festgehalten, auch
+-- nicht über das Gebiet der Firma (das liegt dann ebenfalls dort)
+delete from baustelle_wetter where baustelle_id = 'aaaaaaaa-0000-4000-8000-0000000000b1' and datum = heute_ch();
+update baustelle set plz = null, lat = 52.52, lon = 13.40, lage_quelle = 'von_hand' where id = 'aaaaaaaa-0000-4000-8000-0000000000b1';
+update firma set werkhof_lat = 52.52, werkhof_lon = 13.40 where id = 'aaaaaaaa-0000-4000-8000-000000000001';
+select wetter_festhalten();
+select pg_temp.fall('festhalten: Ort über 25 km vom nächsten Punkt → kein Wetter',
+  not exists (select 1 from baustelle_wetter where baustelle_id = 'aaaaaaaa-0000-4000-8000-0000000000b1' and datum = heute_ch()));
+select pg_temp.als('buero@testbau-a.test');
+set local role authenticated;
+select pg_temp.fall('Bautagebuch: Ort über 25 km → auch keine Prognose direkt aus dem Cache',
+  jsonb_array_length(bautagebuch_daten('aaaaaaaa-0000-4000-8000-0000000000b1', heute_ch(), heute_ch()) -> 'wetter') = 0);
+reset role;
+-- Land DE: MeteoSchweiz gilt nicht — auch eine passende PLZ bringt kein Wetter
+update baustelle set plz = '3999', lat = null, lon = null, lage_quelle = null where id = 'aaaaaaaa-0000-4000-8000-0000000000b1';
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_name = 'firma' and column_name = 'land') then
+    execute $q$update firma set land = 'DE' where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$;
+    perform wetter_festhalten();
+    perform pg_temp.fall('festhalten: Firma mit Land DE → kein Wetter',
+      not exists (select 1 from baustelle_wetter where baustelle_id = 'aaaaaaaa-0000-4000-8000-0000000000b1' and datum = heute_ch()));
+  else
+    perform pg_temp.fall('festhalten: Firma mit Land DE (0075 fehlt lokal — übersprungen)', true);
+  end if;
+end $$;
 
 -- ── Ergebnis (rollt alles zurück) ─────────────────────────────────────────────────────────────
 do $$

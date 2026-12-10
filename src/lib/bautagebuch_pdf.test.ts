@@ -93,8 +93,17 @@ describe('PDF', () => {
 
   it('Namen ausblenden gilt auch im PDF', () => {
     const t = pdfText(pdfAus(roh(), { ...OPT, namenAusblenden: true }));
-    for (const n of ['Marco', 'Rossi', 'Bianchi', 'Krasniqi', 'Jonas']) expect(t).not.toContain(n);
+    for (const n of ['Marco', 'Rossi', 'Bianchi', 'Krasniqi', 'Jonas', 'Keller', 'Meier', 'Brunner']) expect(t).not.toContain(n);
     expect(t.replace(/\n/g, ' ')).toContain('Namen ausgeblendet');
+  });
+
+  it('Demo-Wetter: im PDF «Beispielwetter (Demo)», nicht «Quelle MeteoSchweiz»', () => {
+    const r = roh();
+    r.wetter = r.wetter.map((w) => ({ ...w, quelle: 'demo' }));
+    const t = pdfText(pdfAus(r)).replace(/\n/g, ' ');
+    expect(t).toContain('Beispielwetter (Demo)');
+    expect(t).not.toContain('MeteoSchweiz');
+    expect(pdfText(pdfAus(roh()))).toContain('Quelle MeteoSchweiz');
   });
 
   it('DE: Stundenlohnzettel, Komma bei Stunden', () => {
